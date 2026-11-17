@@ -1,0 +1,179 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/api_client.dart';
+import 'models/glimpse.dart';
+import 'models/person.dart';
+import 'models/search.dart';
+import 'models/story.dart';
+
+final contentRepositoryProvider = Provider<ContentRepository>((ref) {
+  return ContentRepository(ref.watch(dioProvider));
+});
+
+class ContentRepository {
+  ContentRepository(this._dio);
+
+  final Dio _dio;
+
+  Future<List<Story>> loadStories() async {
+    final response = await _dio.get<List<dynamic>>('/stories');
+    return (response.data ?? const [])
+        .whereType<Map>()
+        .map((e) => Story.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<Story?> loadStory(String slug) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/stories/$slug');
+      final data = response.data;
+      if (data == null) return null;
+      return Story.fromJson(data);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<List<Glimpse>> loadGlimpses({
+    String? country,
+    String? storySlug,
+    int? limit,
+  }) async {
+    final response = await _dio.get<List<dynamic>>(
+      '/glimpses',
+      queryParameters: {
+        if (country != null && country.isNotEmpty) 'country': country,
+        if (storySlug != null && storySlug.isNotEmpty) 'storySlug': storySlug,
+        'limit': ?limit,
+      },
+    );
+    return (response.data ?? const [])
+        .whereType<Map>()
+        .map((e) => Glimpse.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<List<CountryItem>> loadEnabledCountries() async {
+    final settings = await _dio.get<Map<String, dynamic>>('/settings');
+    final countries = await _dio.get<List<dynamic>>('/countries');
+    final enabled = ((settings.data?['app'] as Map?)?['enabledCountries'] as List?)
+            ?.map((e) => '$e'.toUpperCase())
+            .toSet() ??
+        {};
+    return (countries.data ?? const [])
+        .whereType<Map>()
+        .map((e) => CountryItem.fromJson(e.cast<String, dynamic>()))
+        .where((c) => enabled.isEmpty || enabled.contains(c.code.toUpperCase()))
+        .toList();
+  }
+
+  Future<List<FlightDeal>> loadFlightDeals({String? origin, int limit = 4}) async {
+    final response = await _dio.get<dynamic>(
+      '/flight-deals',
+      queryParameters: {
+        if (origin != null && origin.isNotEmpty) 'origin': origin.toUpperCase(),
+        'limit': limit,
+        'sort': 'featured',
+      },
+    );
+    final data = response.data;
+    final items = data is Map
+        ? (data['items'] as List? ?? const [])
+        : (data is List ? data : const []);
+    return items
+        .whereType<Map>()
+        .map((e) => FlightDeal.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<Person?> loadMe() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/me');
+      final data = response.data;
+      if (data == null) return null;
+      return Person.fromJson(data);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) return null;
+      rethrow;
+    }
+  }
+
+  Future<List<CreatorListItem>> loadCreators({
+    String? country,
+    int limit = 12,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/creators',
+      queryParameters: {
+        if (country != null && country.isNotEmpty) 'country': country,
+        'limit': limit,
+      },
+    );
+    final items = response.data?['items'] as List? ?? const [];
+    return items
+        .whereType<Map>()
+        .map((e) => CreatorListItem.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<SearchPage> search({
+    String q = '',
+    String kind = 'all',
+    String country = '',
+    String find = '',
+    String sort = 'relevance',
+    int page = 1,
+    int limit = 8,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/search',
+      queryParameters: {
+        'q': q,
+        'kind': kind,
+        'country': country,
+        'find': find,
+        'sort': sort,
+        'page': page,
+        'limit': limit,
+      },
+    );
+    return SearchPage.fromJson(response.data ?? const {});
+  }
+
+  Future<List<Story>> loadDestinations({String? country, int limit = 20}) async {
+    final response = await _dio.get<List<dynamic>>(
+      '/destinations',
+      queryParameters: {
+        if (country != null && country.isNotEmpty) 'country': country,
+        'limit': limit,
+      },
+    );
+    return (response.data ?? const [])
+        .whereType<Map>()
+        .map((e) => Story.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<FlightDeal?> loadFlightDeal(String id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/flight-deals/$id');
+      final data = response.data;
+      if (data == null) return null;
+      return FlightDeal.fromJson(data);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<void> trackFlightDealEvent(String dealId, String type) async {
+    try {
+      await _dio.post(
+        '/flight-deals/$dealId/events',
+        data: {'type': type},
+      );
+    } catch (_) {}
+  }
+}

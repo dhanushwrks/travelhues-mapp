@@ -1,0 +1,216 @@
+class Creator {
+  const Creator({
+    required this.username,
+    required this.displayName,
+    required this.bio,
+    required this.avatarUrl,
+  });
+
+  final String username;
+  final String displayName;
+  final String bio;
+  final String avatarUrl;
+
+  factory Creator.fromJson(Map<String, dynamic> json) {
+    return Creator(
+      username: json['username'] as String? ?? '',
+      displayName: json['displayName'] as String? ?? '',
+      bio: json['bio'] as String? ?? '',
+      avatarUrl: json['avatarUrl'] as String? ?? '',
+    );
+  }
+}
+
+class Destination {
+  const Destination({
+    required this.name,
+    required this.country,
+    required this.lat,
+    required this.lng,
+  });
+
+  final String name;
+  final String country;
+  final double lat;
+  final double lng;
+
+  factory Destination.fromJson(Map<String, dynamic> json) {
+    return Destination(
+      name: json['name'] as String? ?? '',
+      country: json['country'] as String? ?? '',
+      lat: (json['lat'] as num?)?.toDouble() ?? 0,
+      lng: (json['lng'] as num?)?.toDouble() ?? 0,
+    );
+  }
+}
+
+class Spot {
+  const Spot({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.description,
+    required this.images,
+    required this.lat,
+    required this.lng,
+    required this.address,
+    required this.avgMinutes,
+    required this.avgCostThb,
+    required this.tags,
+    this.locked = false,
+    this.purchaseOnly = false,
+  });
+
+  final String id;
+  final String type;
+  final String title;
+  final String description;
+  final List<String> images;
+  final double lat;
+  final double lng;
+  final String address;
+  final int avgMinutes;
+  final int avgCostThb;
+  final List<String> tags;
+  final bool locked;
+  final bool purchaseOnly;
+
+  factory Spot.fromJson(Map<String, dynamic> json) {
+    return Spot(
+      id: json['id'] as String? ?? '',
+      type: json['type'] as String? ?? 'activity',
+      title: json['title'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      images: (json['images'] as List?)?.map((e) => '$e').toList() ?? const [],
+      lat: (json['lat'] as num?)?.toDouble() ?? 0,
+      lng: (json['lng'] as num?)?.toDouble() ?? 0,
+      address: json['address'] as String? ?? '',
+      avgMinutes: (json['avgMinutes'] as num?)?.toInt() ?? 0,
+      avgCostThb: (json['avgCostThb'] as num?)?.toInt() ?? 0,
+      tags: (json['tags'] as List?)?.map((e) => '$e').toList() ?? const [],
+      locked: json['locked'] as bool? ?? false,
+      purchaseOnly: json['purchaseOnly'] as bool? ?? false,
+    );
+  }
+}
+
+class Itinerary {
+  const Itinerary({
+    required this.slug,
+    required this.title,
+    required this.summary,
+    required this.coverUrl,
+    required this.days,
+    this.locked = false,
+    this.purchaseOnly = false,
+  });
+
+  final String slug;
+  final String title;
+  final String summary;
+  final String coverUrl;
+  final List<dynamic> days;
+  final bool locked;
+  final bool purchaseOnly;
+
+  factory Itinerary.fromJson(Map<String, dynamic> json) {
+    return Itinerary(
+      slug: json['slug'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      summary: json['summary'] as String? ?? '',
+      coverUrl: json['coverUrl'] as String? ?? '',
+      days: json['days'] as List? ?? const [],
+      locked: json['locked'] as bool? ?? false,
+      purchaseOnly: json['purchaseOnly'] as bool? ?? false,
+    );
+  }
+}
+
+class StoryBlog {
+  const StoryBlog({
+    required this.slug,
+    required this.title,
+    required this.body,
+    this.coverUrl = '',
+    this.locked = false,
+  });
+
+  final String slug;
+  final String title;
+  final String body;
+  final String coverUrl;
+  final bool locked;
+
+  factory StoryBlog.fromJson(Map<String, dynamic> json) {
+    return StoryBlog(
+      slug: json['slug'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
+      coverUrl: json['coverUrl'] as String? ?? '',
+      locked: json['locked'] as bool? ?? false,
+    );
+  }
+}
+
+class Story {
+  const Story({
+    required this.slug,
+    required this.title,
+    required this.summary,
+    required this.coverUrl,
+    required this.destination,
+    required this.creator,
+    required this.spots,
+    required this.itineraries,
+    this.images = const [],
+    this.blogs = const [],
+    this.highlightVideoUrl = '',
+    this.highlightStreamUrl = '',
+  });
+
+  final String slug;
+  final String title;
+  final String summary;
+  final String coverUrl;
+  final List<String> images;
+  final Destination destination;
+  final Creator creator;
+  final List<Spot> spots;
+  final List<Itinerary> itineraries;
+  final List<StoryBlog> blogs;
+  final String highlightVideoUrl;
+  final String highlightStreamUrl;
+
+  factory Story.fromJson(Map<String, dynamic> json) {
+    return Story(
+      slug: json['slug'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      summary: json['summary'] as String? ?? '',
+      coverUrl: json['coverUrl'] as String? ?? '',
+      images: (json['images'] as List?)?.map((e) => '$e').toList() ?? const [],
+      destination: Destination.fromJson(
+        (json['destination'] as Map?)?.cast<String, dynamic>() ?? const {},
+      ),
+      creator: Creator.fromJson(
+        (json['creator'] as Map?)?.cast<String, dynamic>() ?? const {},
+      ),
+      spots: (json['spots'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Spot.fromJson(e.cast<String, dynamic>()))
+              .toList() ??
+          const [],
+      itineraries: (json['itineraries'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Itinerary.fromJson(e.cast<String, dynamic>()))
+              .toList() ??
+          const [],
+      blogs: (json['blogs'] as List?)
+              ?.whereType<Map>()
+              .map((e) => StoryBlog.fromJson(e.cast<String, dynamic>()))
+              .toList() ??
+          const [],
+      highlightVideoUrl: json['highlightVideoUrl'] as String? ?? '',
+      highlightStreamUrl: json['highlightStreamUrl'] as String? ?? '',
+    );
+  }
+}

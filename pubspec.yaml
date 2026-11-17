@@ -1,0 +1,29 @@
+name: travelhues_mapp
+description: TravelHues mobile app — Flutter mirror of travelhues-app for travelers, creators (TCC), and admin.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  go_router: ^18.1.4
+  flutter_riverpod: ^3.5.0
+  dio: ^5.11.1
+  flutter_secure_storage: ^11.2.0
+  google_fonts: ^9.0.0
+  cached_network_image: ^4.0.7
+  video_player: ^2.14.1
+  supabase_flutter: ^2.18.3
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
