@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.travelhues.travelhues_mapp"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
