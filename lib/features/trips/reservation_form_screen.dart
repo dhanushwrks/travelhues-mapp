@@ -35,6 +35,9 @@ class _ReservationFormScreenState extends ConsumerState<ReservationFormScreen> {
   final _cost = TextEditingController();
   final _notes = TextEditingController();
   var _kind = ReservationKind.flight;
+  var _status = ReservationStatus.booked;
+  var _direction = '';
+  var _source = 'manual';
   String _start = '';
   String _end = '';
   var _existing = <TripAttachment>[];
@@ -56,6 +59,9 @@ class _ReservationFormScreenState extends ConsumerState<ReservationFormScreen> {
 
   void _prefill(Reservation r) {
     _kind = r.kind;
+    _status = r.status;
+    _direction = r.direction;
+    _source = r.source;
     _title.text = r.title;
     _provider.text = r.provider;
     _code.text = r.confirmationCode;
@@ -112,7 +118,10 @@ class _ReservationFormScreenState extends ConsumerState<ReservationFormScreen> {
   }
 
   Future<void> _save(Reservation? current) async {
-    final isFlight = _kind == ReservationKind.flight;
+    final routed = _kind == ReservationKind.flight ||
+        _kind == ReservationKind.bus ||
+        _kind == ReservationKind.train ||
+        _kind == ReservationKind.drive;
     String? problem;
     if (_title.text.trim().isEmpty) {
       problem = 'Add a title, like "Flight to Goa"';
@@ -142,9 +151,13 @@ class _ReservationFormScreenState extends ConsumerState<ReservationFormScreen> {
           'confirmationCode': _code.text.trim(),
           'startAt': _start,
           'endAt': _end,
-          'fromPlace': isFlight ? _from.text.trim() : '',
-          'toPlace': isFlight ? _to.text.trim() : '',
-          'location': isFlight ? '' : _location.text.trim(),
+          'fromPlace': routed ? _from.text.trim() : '',
+          'toPlace': routed ? _to.text.trim() : '',
+          'location': _kind == ReservationKind.flight ? '' : _location.text.trim(),
+          'status': _status.wire,
+          'direction': _direction,
+          'source': _source,
+          'details': current?.details ?? const {},
           'costInr': _cost.text.trim().isEmpty ? null : double.parse(_cost.text.trim()),
           'notes': _notes.text.trim(),
         },
@@ -216,7 +229,10 @@ class _ReservationFormScreenState extends ConsumerState<ReservationFormScreen> {
       }
     }
 
-    final isFlight = _kind == ReservationKind.flight;
+    final isFlight = _kind == ReservationKind.flight ||
+        _kind == ReservationKind.bus ||
+        _kind == ReservationKind.train ||
+        _kind == ReservationKind.drive;
     final isStay = _kind == ReservationKind.stay;
     final files = _existing.where((f) => !_removed.contains(f.id)).toList();
 
@@ -256,6 +272,9 @@ class _ReservationFormScreenState extends ConsumerState<ReservationFormScreen> {
                     ReservationKind.stay => 'Beach hut, Palolem',
                     ReservationKind.event => 'Sunset cruise',
                     ReservationKind.other => 'Airport transfer',
+                    ReservationKind.bus => 'VRL to Goa',
+                    ReservationKind.train => '12951 Rajdhani',
+                    ReservationKind.drive => 'Drive down',
                   },
                   autofocus: false,
                   textCapitalization: TextCapitalization.sentences,

@@ -91,7 +91,11 @@ class PlansHomeScreen extends ConsumerWidget {
                             ),
                             child: _PlanCard(
                               plan: plan,
-                              onTap: () => context.push('/plans/${plan.slug}'),
+                              onTap: () => context.push(
+                                plan.collab?.setupOpen == true
+                                    ? '/plans/new?resume=${plan.slug}'
+                                    : '/plans/${plan.slug}',
+                              ),
                             ),
                           );
                         },
@@ -175,6 +179,9 @@ class _PlanCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         [
+                          if (plan.collab?.setupOpen == true) 'Finish setup',
+                          if (plan.collab != null && plan.collab!.startDate.isNotEmpty)
+                            plan.collab!.startDate,
                           if (plan.destination.name.isNotEmpty)
                             plan.destination.name,
                           if (itineraries > 0) '$itineraries itineraries',

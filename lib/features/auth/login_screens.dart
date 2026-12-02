@@ -247,7 +247,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
       }
       if (!mounted) return;
       final back = safeReturnPath(widget.next);
-      final destination = _isSignup ? '/welcome' : (back ?? homeForRole(session.role));
+      final destination = back ?? (_isSignup ? '/welcome' : homeForRole(session.role));
       // The walkthrough comes first, then on to where they were going.
       context.go(
         introRouteAfterLogin(
@@ -474,7 +474,11 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                   ] else if (!_isAdmin)
                     stagger(
                       TextButton(
-                        onPressed: () => _isSignup ? context.go('/login/user') : context.go('/signup'),
+                        onPressed: () {
+                          final back = safeReturnPath(widget.next);
+                          final target = _isSignup ? '/login/user' : '/signup';
+                          context.go(back == null ? target : '$target?next=${Uri.encodeComponent(back)}');
+                        },
                         child: Text(
                           _isSignup
                               ? 'Already have an account? Sign in'

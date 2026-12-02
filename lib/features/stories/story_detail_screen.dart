@@ -589,7 +589,25 @@ Future<void> _unlock(
     title: title,
     priceInr: price,
   );
-  if (done) ref.invalidate(storyProvider(story.slug));
+  if (done) {
+    ref.invalidate(storyProvider(story.slug));
+    if (kind == 'itinerary' && context.mounted) {
+      final use = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Use it now?'),
+          content: const Text('Start a trip from this plan. You can change the dates.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Not now')),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Use it')),
+          ],
+        ),
+      );
+      if (use == true && context.mounted) {
+        context.push('/plans/new?story=${story.slug}&itinerary=$itemId');
+      }
+    }
+  }
 }
 
 class _Empty extends StatelessWidget {

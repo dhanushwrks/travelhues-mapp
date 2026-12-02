@@ -189,17 +189,35 @@ class StoryBlog {
 
 /// A shared trip as seen from the signed-in traveller's side.
 class StoryCollab {
-  const StoryCollab({required this.role, required this.members, required this.ownerName});
+  const StoryCollab({
+    required this.role,
+    required this.members,
+    required this.ownerName,
+    this.setupStep = 'done',
+    this.startDate = '',
+    this.days = 0,
+    this.origin = '',
+  });
 
   /// `owner`, `editor` or `viewer`.
   final String role;
   final int members;
   final String ownerName;
+  final String setupStep;
+  final String startDate;
+  final int days;
+  final String origin;
+
+  bool get setupOpen => setupStep.isNotEmpty && setupStep != 'done';
 
   factory StoryCollab.fromJson(Map<String, dynamic> json) => StoryCollab(
         role: json['role'] as String? ?? 'owner',
         members: (json['members'] as num?)?.toInt() ?? 1,
         ownerName: json['ownerName'] as String? ?? '',
+        setupStep: json['setupStep'] as String? ?? 'done',
+        startDate: json['startDate'] as String? ?? '',
+        days: (json['days'] as num?)?.toInt() ?? 0,
+        origin: json['origin'] as String? ?? '',
       );
 }
 

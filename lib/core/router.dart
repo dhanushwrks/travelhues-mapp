@@ -30,6 +30,12 @@ import '../features/trips/expenses_screen.dart';
 import '../features/trips/reservation_form_screen.dart';
 import '../features/trips/reservations_screen.dart';
 import '../features/trips/travellers_screen.dart';
+import '../features/trips/trip_setup_screen.dart';
+import '../features/trips/trip_invite_screen.dart';
+import '../features/trips/inbox_screen.dart';
+import '../features/trips/vault_screen.dart';
+import '../features/trips/chat_screen.dart';
+import '../features/trips/share_target_screen.dart';
 import '../features/studio/plan_form_screen.dart';
 import '../features/studio/short_form_screen.dart';
 import '../features/studio/spot_form_screen.dart';
@@ -82,14 +88,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '$login?next=${Uri.encodeComponent(state.uri.path)}';
       }
       if (session != null && loggingIn) {
-        final destination = safeReturnPath(state.uri.queryParameters['next']) ??
-            (path == '/signup' ? '/welcome' : homeForRole(session.role));
+        final back = safeReturnPath(state.uri.queryParameters['next']);
+        final destination = back ?? (path == '/signup' ? '/welcome' : homeForRole(session.role));
         return introRouteAfterLogin(
               seen: ref.read(introSeenProvider).asData?.value,
               role: session.role,
               destination: destination,
             ) ??
-            (path == '/signup' ? homeForRole(session.role) : destination);
+            (path == '/signup' && back == null ? homeForRole(session.role) : destination);
       }
       if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
@@ -147,8 +153,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/signup',
-        builder: (_, _) =>
-            const AuthFormScreen(mode: 'signup', intent: 'traveler'),
+        builder: (_, state) => AuthFormScreen(
+          mode: 'signup',
+          intent: 'traveler',
+          next: state.uri.queryParameters['next'],
+        ),
       ),
       GoRoute(
         path: '/welcome',
@@ -200,6 +209,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => ItineraryPlannerScreen(
               storySlug: state.pathParameters['slug']!,
               itinerarySlug: state.pathParameters['itinerarySlug']!,
+              adopt: true,
             ),
           ),
           GoRoute(
@@ -215,7 +225,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/plans/new',
         parentNavigatorKey: _rootKey,
-        builder: (_, _) => const StoryFormScreen(trip: true),
+        builder: (_, state) => TripSetupScreen(
+          sourceStory: state.uri.queryParameters['story'],
+          sourceItinerary: state.uri.queryParameters['itinerary'],
+          resumeSlug: state.uri.queryParameters['resume'],
+        ),
+      ),
+      GoRoute(
+        path: '/plans/share',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => ShareTargetScreen(text: state.uri.queryParameters['text'] ?? ''),
+      ),
+      GoRoute(
+        path: '/trip-invite/:token',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => TripInviteScreen(token: state.pathParameters['token']!),
       ),
       GoRoute(
         path: '/plans/:slug',
@@ -231,6 +255,21 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'travellers',
             parentNavigatorKey: _rootKey,
             builder: (_, state) => TravellersScreen(slug: state.pathParameters['slug']!),
+          ),
+          GoRoute(
+            path: 'inbox',
+            parentNavigatorKey: _rootKey,
+            builder: (_, state) => InboxScreen(slug: state.pathParameters['slug']!),
+          ),
+          GoRoute(
+            path: 'vault',
+            parentNavigatorKey: _rootKey,
+            builder: (_, state) => VaultScreen(slug: state.pathParameters['slug']!),
+          ),
+          GoRoute(
+            path: 'chat',
+            parentNavigatorKey: _rootKey,
+            builder: (_, state) => ChatScreen(slug: state.pathParameters['slug']!),
           ),
           GoRoute(
             path: 'reservations',
@@ -260,7 +299,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'new',
                 parentNavigatorKey: _rootKey,
-                builder: (_, state) => ExpenseFormScreen(slug: state.pathParameters['slug']!),
+                builder: (_, state) => ExpenseFormScreen(
+                  slug: state.pathParameters['slug']!,
+                  initialTitle: state.uri.queryParameters['title'],
+                  initialAmount: state.uri.queryParameters['amount'],
+                ),
               ),
               GoRoute(
                 path: ':id',

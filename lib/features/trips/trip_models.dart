@@ -56,6 +56,8 @@ class TripInfo {
     required this.maxMembers,
     required this.members,
     required this.canInvite,
+    this.details,
+    this.pendingInvites = const [],
   });
 
   final String slug;
@@ -64,9 +66,12 @@ class TripInfo {
   final int maxMembers;
   final List<TripMember> members;
   final bool canInvite;
+  final TripDetails? details;
+  final List<PendingInvite> pendingInvites;
 
   bool get canEdit => myRole.canEdit;
   bool get isOwner => myRole == TripRole.owner;
+  bool get setupOpen => details != null && details!.setupStep != 'done';
 
   TripMember? member(String userId) => members.where((m) => m.userId == userId).firstOrNull;
 
@@ -88,12 +93,111 @@ class TripInfo {
                 .toList() ??
             const [],
         canInvite: json['canInvite'] as bool? ?? false,
+        details: json['details'] is Map
+            ? TripDetails.fromJson((json['details'] as Map).cast<String, dynamic>())
+            : null,
+        pendingInvites: (json['pendingInvites'] as List?)
+                ?.whereType<Map>()
+                .map((e) => PendingInvite.fromJson(e.cast<String, dynamic>()))
+                .toList() ??
+            const [],
+      );
+}
+
+class TripSource {
+  const TripSource({
+    required this.storySlug,
+    required this.itinerarySlug,
+    required this.title,
+    required this.creatorName,
+  });
+
+  final String storySlug;
+  final String itinerarySlug;
+  final String title;
+  final String creatorName;
+
+  factory TripSource.fromJson(Map<String, dynamic> json) => TripSource(
+        storySlug: json['storySlug'] as String? ?? '',
+        itinerarySlug: json['itinerarySlug'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        creatorName: json['creatorName'] as String? ?? '',
+      );
+}
+
+class TripDetails {
+  const TripDetails({
+    required this.startDate,
+    required this.endDate,
+    required this.days,
+    required this.nights,
+    required this.origin,
+    required this.setupStep,
+    required this.source,
+  });
+
+  final String startDate;
+  final String endDate;
+  final int days;
+  final int nights;
+  final String origin;
+  final String setupStep;
+  final TripSource? source;
+
+  factory TripDetails.fromJson(Map<String, dynamic> json) => TripDetails(
+        startDate: json['startDate'] as String? ?? '',
+        endDate: json['endDate'] as String? ?? '',
+        days: (json['days'] as num?)?.toInt() ?? 1,
+        nights: (json['nights'] as num?)?.toInt() ?? 0,
+        origin: json['origin'] as String? ?? '',
+        setupStep: json['setupStep'] as String? ?? 'done',
+        source: json['sourceItinerary'] is Map
+            ? TripSource.fromJson((json['sourceItinerary'] as Map).cast<String, dynamic>())
+            : null,
+      );
+}
+
+class PendingInvite {
+  const PendingInvite({required this.id, required this.role, required this.expiresAt, required this.url});
+
+  final String id;
+  final TripRole role;
+  final String expiresAt;
+  final String url;
+
+  factory PendingInvite.fromJson(Map<String, dynamic> json) => PendingInvite(
+        id: json['id'] as String? ?? '',
+        role: tripRoleFrom(json['role'] as String?),
+        expiresAt: json['expiresAt'] as String? ?? '',
+        url: json['url'] as String? ?? '',
       );
 }
 
 // ── Reservations ──────────────────────────────────────────────────────────
 
-enum ReservationKind { flight, stay, event, other }
+enum ReservationKind { flight, stay, event, other, bus, train, drive }
+
+enum ReservationStatus { booked, toBook, skipped }
+
+ReservationStatus reservationStatusFrom(String? value) => switch (value) {
+      'to_book' => ReservationStatus.toBook,
+      'skipped' => ReservationStatus.skipped,
+      _ => ReservationStatus.booked,
+    };
+
+extension ReservationStatusWire on ReservationStatus {
+  String get wire => switch (this) {
+        ReservationStatus.booked => 'booked',
+        ReservationStatus.toBook => 'to_book',
+        ReservationStatus.skipped => 'skipped',
+      };
+
+  String get label => switch (this) {
+        ReservationStatus.booked => 'Booked',
+        ReservationStatus.toBook => 'To book',
+        ReservationStatus.skipped => 'Skipped',
+      };
+}
 
 ReservationKind reservationKindFrom(String? value) => ReservationKind.values.firstWhere(
       (k) => k.name == value,
@@ -138,6 +242,10 @@ class Reservation {
     required this.costInr,
     required this.notes,
     required this.attachments,
+    this.direction = '',
+    this.status = ReservationStatus.booked,
+    this.source = 'manual',
+    this.details = const {},
   });
 
   final String id;
@@ -153,6 +261,17 @@ class Reservation {
   final double? costInr;
   final String notes;
   final List<TripAttachment> attachments;
+  final String direction;
+  final ReservationStatus status;
+  final String source;
+  final Map<String, dynamic> details;
+
+  bool get simulated => source == 'simulated_lookup' || details['sample'] == true;
+  bool get routed =>
+      kind == ReservationKind.flight ||
+      kind == ReservationKind.bus ||
+      kind == ReservationKind.train ||
+      kind == ReservationKind.drive;
 
   factory Reservation.fromJson(Map<String, dynamic> json) => Reservation(
         id: json['id'] as String? ?? '',
@@ -167,6 +286,10 @@ class Reservation {
         location: json['location'] as String? ?? '',
         costInr: (json['costInr'] as num?)?.toDouble(),
         notes: json['notes'] as String? ?? '',
+        direction: json['direction'] as String? ?? '',
+        status: reservationStatusFrom(json['status'] as String?),
+        source: json['source'] as String? ?? 'manual',
+        details: (json['details'] as Map?)?.cast<String, dynamic>() ?? const {},
         attachments: (json['attachments'] as List?)
                 ?.whereType<Map>()
                 .map((e) => TripAttachment.fromJson(e.cast<String, dynamic>()))

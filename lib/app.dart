@@ -9,6 +9,8 @@ import 'core/router.dart';
 import 'core/session_controller.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_repository.dart';
+import 'features/trips/push_registration.dart';
+import 'features/trips/share_intent.dart';
 
 class TravelhuesApp extends ConsumerStatefulWidget {
   const TravelhuesApp({super.key});
@@ -19,6 +21,7 @@ class TravelhuesApp extends ConsumerStatefulWidget {
 
 class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
   StreamSubscription<AuthState>? _authSub;
+  StreamSubscription<String>? _shareSub;
 
   @override
   void initState() {
@@ -32,6 +35,11 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
         // Supabase was not initialised (tests, missing config): email sign-in still works.
       }
     }
+    _shareSub = sharedText().listen((text) {
+      final link = text.trim();
+      if (!mounted || link.isEmpty) return;
+      ref.read(routerProvider).go('/plans/share?text=${Uri.encodeComponent(link)}');
+    }, onError: (_) {});
   }
 
   Future<void> _onAuth(AuthState state) async {
@@ -51,17 +59,20 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
   @override
   void dispose() {
     _authSub?.cancel();
+    _shareSub?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
-    return MaterialApp.router(
-      title: 'Travelhues',
-      debugShowCheckedModeBanner: false,
-      theme: buildTravelhuesTheme(),
-      routerConfig: router,
+    return PushRegistration(
+      child: MaterialApp.router(
+        title: 'Travelhues',
+        debugShowCheckedModeBanner: false,
+        theme: buildTravelhuesTheme(),
+        routerConfig: router,
+      ),
     );
   }
 }

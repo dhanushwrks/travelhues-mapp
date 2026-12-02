@@ -18,6 +18,9 @@ IconData reservationIcon(ReservationKind kind) => switch (kind) {
       ReservationKind.stay => Icons.bed_outlined,
       ReservationKind.event => Icons.confirmation_number_outlined,
       ReservationKind.other => Icons.bookmark_border_rounded,
+      ReservationKind.bus => Icons.directions_bus_outlined,
+      ReservationKind.train => Icons.train_outlined,
+      ReservationKind.drive => Icons.directions_car_outlined,
     };
 
 String reservationKindLabel(ReservationKind kind) => switch (kind) {
@@ -25,7 +28,22 @@ String reservationKindLabel(ReservationKind kind) => switch (kind) {
       ReservationKind.stay => 'Stay',
       ReservationKind.event => 'Event',
       ReservationKind.other => 'Other',
+      ReservationKind.bus => 'Bus',
+      ReservationKind.train => 'Train',
+      ReservationKind.drive => 'Drive',
     };
+
+String _groupOf(Reservation item) {
+  if (item.routed) return 'Getting there';
+  if (item.kind == ReservationKind.stay) return 'Stays';
+  return 'Activities';
+}
+
+int _groupRank(Reservation item) {
+  if (item.routed) return 0;
+  if (item.kind == ReservationKind.stay) return 1;
+  return 2;
+}
 
 /// Flights, stays, and events saved for the trip, with their tickets and
 /// confirmations attached.
@@ -79,7 +97,12 @@ class _ReservationsScreenState extends ConsumerState<ReservationsScreen> {
                   : 'Nothing has been saved to this trip yet.',
             );
           }
-          final shown = _filter == null ? all : all.where((r) => r.kind == _filter).toList();
+          final shown = (_filter == null ? [...all] : all.where((r) => r.kind == _filter).toList())
+            ..sort((a, b) {
+              final group = _groupRank(a).compareTo(_groupRank(b));
+              if (_filter == null && group != 0) return group;
+              return a.startAt.compareTo(b.startAt);
+            });
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(reservationsProvider(widget.slug));
@@ -106,12 +129,18 @@ class _ReservationsScreenState extends ConsumerState<ReservationsScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                ..._nudges(context, all),
                 if (shown.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(32),
                     child: Text('Nothing of that type.', textAlign: TextAlign.center, style: TextStyle(color: ThColors.muted)),
                   ),
-                for (final (i, item) in shown.indexed)
+                for (final (i, item) in shown.indexed) ...[
+                  if (_filter == null && (i == 0 || _groupOf(shown[i - 1]) != _groupOf(item)))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 8),
+                      child: Text(_groupOf(item), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
                   FadeSlideIn.index(
                     i,
                     child: Padding(
@@ -119,15 +148,53 @@ class _ReservationsScreenState extends ConsumerState<ReservationsScreen> {
                       child: _ReservationCard(
                         item: item,
                         onTap: () => _open(context, item, canEdit),
+                        onExpense: item.costInr != null && item.costInr! > 0
+                            ? () => context.push(
+                                  '/plans/${widget.slug}/expenses/new?title=${Uri.encodeComponent(item.title)}&amount=${item.costInr}',
+                                )
+                            : null,
                       ),
                     ),
                   ),
+                ],
               ],
             ),
           );
         },
       ),
     );
+  }
+
+  List<Widget> _nudges(BuildContext context, List<Reservation> all) {
+    final info = ref.watch(tripInfoProvider(widget.slug)).value;
+    final days = info?.details?.days ?? 0;
+    final stays = all.where((item) => item.kind == ReservationKind.stay && item.status == ReservationStatus.booked);
+    final covered = stays.isNotEmpty;
+    final outbound = all.where((item) => item.direction == 'outbound');
+    final returning = all.any((item) => item.direction == 'return');
+    final notes = <String>[
+      if (days > 1 && !covered) 'No stay covers these nights yet.',
+      if (outbound.isNotEmpty && !returning) 'There is no return leg yet.',
+      if (all.any((item) => item.status == ReservationStatus.toBook)) 'Some bookings are still to do.',
+    ];
+    if (notes.isEmpty) return const [];
+    return [
+      for (final note in notes)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Material(
+            color: ThColors.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            child: ListTile(
+              dense: true,
+              title: Text(note, style: const TextStyle(fontSize: 13.5)),
+              trailing: note.contains('stay') || note.contains('to do')
+                  ? TextButton(onPressed: () => context.push('/deals'), child: const Text('Deals'))
+                  : null,
+            ),
+          ),
+        ),
+    ];
   }
 
   void _open(BuildContext context, Reservation item, bool canEdit) {
@@ -140,10 +207,11 @@ class _ReservationsScreenState extends ConsumerState<ReservationsScreen> {
 }
 
 class _ReservationCard extends StatelessWidget {
-  const _ReservationCard({required this.item, required this.onTap});
+  const _ReservationCard({required this.item, required this.onTap, this.onExpense});
 
   final Reservation item;
   final VoidCallback onTap;
+  final VoidCallback? onExpense;
 
   String get _when {
     if (item.startAt.isEmpty) return 'Date to be added';
@@ -152,7 +220,7 @@ class _ReservationCard extends StatelessWidget {
   }
 
   String get _where {
-    if (item.kind == ReservationKind.flight) {
+    if (item.routed) {
       return [item.fromPlace, item.toPlace].where((e) => e.isNotEmpty).join(' → ');
     }
     return item.location;
@@ -191,10 +259,17 @@ class _ReservationCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
+                      _Pill(
+                        item.status == ReservationStatus.booked ? Icons.check_rounded : Icons.schedule_rounded,
+                        item.status.label,
+                      ),
+                      if (item.simulated) const _Pill(Icons.info_outline_rounded, 'Sample, verify'),
                       if (item.confirmationCode.isNotEmpty) _Pill(Icons.tag_rounded, item.confirmationCode),
                       if (item.attachments.isNotEmpty)
                         _Pill(Icons.attach_file_rounded, '${item.attachments.length} ${item.attachments.length == 1 ? 'file' : 'files'}'),
                       if (item.costInr != null && item.costInr! > 0) _Pill(Icons.payments_outlined, formatInrExact(item.costInr!)),
+                      if (onExpense != null)
+                        TextButton(onPressed: onExpense, child: const Text('Add to expenses')),
                     ],
                   ),
                 ],
@@ -307,7 +382,7 @@ class ReservationSheet extends ConsumerWidget {
               const SizedBox(height: 16),
               row(item.kind == ReservationKind.stay ? 'Check-in' : 'Starts', formatWhen(item.startAt)),
               row(item.kind == ReservationKind.stay ? 'Check-out' : 'Ends', formatWhen(item.endAt)),
-              if (item.kind == ReservationKind.flight) ...[
+              if (item.routed) ...[
                 row('From', item.fromPlace),
                 row('To', item.toPlace),
               ] else
@@ -341,6 +416,19 @@ class ReservationSheet extends ConsumerWidget {
                   ),
                 ),
               row('Cost', item.costInr == null ? '' : formatInrExact(item.costInr!)),
+              if (item.costInr != null && item.costInr! > 0)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      context.push(
+                        '/plans/$slug/expenses/new?title=${Uri.encodeComponent(item.title)}&amount=${item.costInr}',
+                      );
+                    },
+                    child: const Text('Add to expenses'),
+                  ),
+                ),
               row('Notes', item.notes),
               if (item.attachments.isNotEmpty) ...[
                 const SizedBox(height: 6),

@@ -71,6 +71,30 @@ class ContentRepository {
         .toList();
   }
 
+  Future<List<ReadyItinerary>> loadDestinationItineraries({
+    required String name,
+    required String country,
+    required double lat,
+    required double lng,
+  }) async {
+    final response = await _dio.get<List<dynamic>>(
+      '/itineraries/by-destination',
+      queryParameters: {'name': name, 'country': country, 'lat': lat, 'lng': lng},
+    );
+    return (response.data ?? const [])
+        .whereType<Map>()
+        .map((e) => ReadyItinerary.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<List<OwnedPurchase>> loadPurchases() async {
+    final response = await _dio.get<List<dynamic>>('/me/purchases');
+    return (response.data ?? const [])
+        .whereType<Map>()
+        .map((e) => OwnedPurchase.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
   Future<Story?> loadStory(String slug) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>('/stories/$slug');
@@ -269,4 +293,77 @@ class ContentRepository {
       rethrow;
     }
   }
+}
+
+/// A creator itinerary offered while a traveller is starting a trip.
+class ReadyItinerary {
+  const ReadyItinerary({
+    required this.storySlug,
+    required this.itinerarySlug,
+    required this.title,
+    required this.summary,
+    required this.coverUrl,
+    required this.dayCount,
+    required this.priceInr,
+    required this.purchaseOnly,
+    required this.free,
+    required this.owned,
+    required this.creatorName,
+    required this.match,
+  });
+
+  final String storySlug;
+  final String itinerarySlug;
+  final String title;
+  final String summary;
+  final String coverUrl;
+  final int dayCount;
+  final int priceInr;
+  final bool purchaseOnly;
+  final bool free;
+  final bool owned;
+  final String creatorName;
+  final String match;
+
+  factory ReadyItinerary.fromJson(Map<String, dynamic> json) => ReadyItinerary(
+        storySlug: json['storySlug'] as String? ?? '',
+        itinerarySlug: json['itinerarySlug'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        summary: json['summary'] as String? ?? '',
+        coverUrl: json['coverUrl'] as String? ?? '',
+        dayCount: (json['dayCount'] as num?)?.toInt() ?? 0,
+        priceInr: (json['priceInr'] as num?)?.toInt() ?? 99,
+        purchaseOnly: json['purchaseOnly'] as bool? ?? false,
+        free: json['free'] as bool? ?? false,
+        owned: json['owned'] as bool? ?? false,
+        creatorName: json['creatorName'] as String? ?? '',
+        match: json['match'] as String? ?? 'exact',
+      );
+}
+
+class OwnedPurchase {
+  const OwnedPurchase({
+    required this.storySlug,
+    required this.kind,
+    required this.itemId,
+    required this.title,
+    required this.dayCount,
+    required this.destinationName,
+  });
+
+  final String storySlug;
+  final String kind;
+  final String itemId;
+  final String title;
+  final int dayCount;
+  final String destinationName;
+
+  factory OwnedPurchase.fromJson(Map<String, dynamic> json) => OwnedPurchase(
+        storySlug: json['storySlug'] as String? ?? '',
+        kind: json['kind'] as String? ?? '',
+        itemId: json['itemId'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        dayCount: (json['dayCount'] as num?)?.toInt() ?? 0,
+        destinationName: json['destinationName'] as String? ?? '',
+      );
 }

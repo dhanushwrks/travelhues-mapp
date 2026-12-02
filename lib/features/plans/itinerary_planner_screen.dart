@@ -30,10 +30,14 @@ class ItineraryPlannerScreen extends ConsumerStatefulWidget {
     super.key,
     required this.storySlug,
     required this.itinerarySlug,
+    this.adopt = false,
   });
 
   final String storySlug;
   final String itinerarySlug;
+
+  /// Offers "Use for my trip" on a creator's public plan.
+  final bool adopt;
 
   @override
   ConsumerState<ItineraryPlannerScreen> createState() =>
@@ -137,13 +141,27 @@ class _ItineraryPlannerScreenState
                           title: plan.title,
                           priceInr: plan.priceInr ?? 99,
                         );
-                        if (done) {
+                        if (done && context.mounted) {
                           ref.invalidate(
                             itineraryPlannerProvider((
                               story: widget.storySlug,
                               plan: widget.itinerarySlug,
                             )),
                           );
+                          final use = await showDialog<bool>(
+                            context: context,
+                            builder: (dialog) => AlertDialog(
+                              title: const Text('Use this plan?'),
+                              content: const Text('Start a trip with these days. You can change the dates.'),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Not now')),
+                                FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Use it')),
+                              ],
+                            ),
+                          );
+                          if (use == true && context.mounted) {
+                            context.push('/plans/new?story=${story.slug}&itinerary=${plan.slug}');
+                          }
                         }
                       },
                     ),
@@ -282,6 +300,21 @@ class _ItineraryPlannerScreenState
                   ),
                 ],
               ),
+              if (widget.adopt)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 96,
+                  child: SafeArea(
+                    top: false,
+                    child: FilledButton(
+                      onPressed: () => context.push(
+                        '/plans/new?story=${story.slug}&itinerary=${plan.slug}',
+                      ),
+                      child: const Text('Use for my trip'),
+                    ),
+                  ),
+                ),
               Positioned(
                 left: 16,
                 right: 16,

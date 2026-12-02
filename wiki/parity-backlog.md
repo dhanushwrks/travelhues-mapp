@@ -14,14 +14,15 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 - **Studio (creator) and trips (traveler)** — shared `StoryDeskScreen` / forms (`lib/features/studio`): create/edit story (cover upload, map pin), add/edit finds (photos, packed tips/booking/reference, ₹ price, archive), plan builder (days, reorderable blocks, stop picker), blogs, archive/restore. Traveler trips reuse the same screens at `/plans/:slug`.
 - **Shorts** — `/studio/short`: ≤8 MB upload or direct link, tied to a story / plan / find.
 - **Purchases** — public story detail shows locked finds/plans/blogs with ₹ price; `showPurchaseSheet` records the purchase (no payment, same as web); blog reader and itinerary lock gate.
+- **Trip setup** — `/plans/new` walks destination, a purchased or free itinerary (or scratch), dates, getting there, and friends. `POST /trips/:slug/apply-itinerary` clones the plan into the traveller's private trip. Resume from My plans when setup is still open. The web app does not have this.
 
 - **Intro tour** — `/intro` (`lib/features/intro/`): five slides (plan with creators, everything in one place, travel together and split costs, trip assistant, step-by-step day). One dashed route line runs under the pager and acts as the progress indicator. Shown once, only to signed-out first-timers landing on `/` (`shouldShowIntro`); deep links, sign-in and creator invites are never interrupted. Replay from Profile and My plans. Slide 4 (assistant) and slide 5 (reminders) carry a "Coming soon" tag controlled by `IntroFlags` in `intro_content.dart` — flip the flag when the feature ships.
 
 ## Next
 
-0. **Intro follow-ups** — local reminders from itinerary commute times (then drop the slide 5 tag), AI booking import / trip assistant (needs an LLM endpoint), copy a creator plan into your own trip (slide 1 currently shows "save itinerary"), per-trip packing list, offline reservations, an invite link with Editor / View-only role.
+0. **Intro follow-ups** — local reminders from itinerary commute times (then drop the slide 5 tag), AI booking import / trip assistant (needs an LLM endpoint), per-trip packing list, offline reservations. Copying a creator plan into a trip, and an invite link with an editor or viewer role, shipped on the Flutter app.
 
-1. **Plan reservations editing** — itinerary-level reservations/commute fields are preserved on save but not editable. Trip-level reservations (flight, stay, event with files), travellers and shared expenses are done in `lib/features/trips`; the web app does not have them yet.
+1. **Plan reservations editing** — itinerary-level reservations/commute fields are preserved on save but not editable. Trip-level reservations (flight, bus, train, drive, stay, event, with files), travellers, inbox, vault, chat, and shared expenses are done in `lib/features/trips`; the web app does not have them yet. Android accepts a shared text link, and the iOS Share Extension target opens the app with that link. The extension uses the app group `group.com.travelhues.travelhuesMapp`, which must be enabled on the Apple developer account before an iOS share can be signed. Chat registers this install for push; delivery starts when a Firebase token is sent to `POST /me/devices`.
 2. **Post** — omitted: the web Post flow is a local-only mock with no API.
 3. **Admin analytics / settings / manage** against `/admin/*` (waitlist + invites are done).
 4. **Guest hues limits** — persist guest shorts count like web cookie.

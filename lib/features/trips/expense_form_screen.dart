@@ -19,10 +19,12 @@ import 'trip_widgets.dart';
 /// Adds or edits an expense: what it cost, who paid, and who shares it by
 /// equal parts, shares, percent, or exact amounts.
 class ExpenseFormScreen extends ConsumerStatefulWidget {
-  const ExpenseFormScreen({super.key, required this.slug, this.expenseId});
+  const ExpenseFormScreen({super.key, required this.slug, this.expenseId, this.initialTitle, this.initialAmount});
 
   final String slug;
   final String? expenseId;
+  final String? initialTitle;
+  final String? initialAmount;
 
   @override
   ConsumerState<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
@@ -68,6 +70,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     _paidBy = selfId;
     if (expense == null) {
       _included.addAll(info.members.map((m) => m.userId));
+      if (widget.initialTitle != null && widget.initialTitle!.isNotEmpty) _title.text = widget.initialTitle!;
+      if (widget.initialAmount != null && widget.initialAmount!.isNotEmpty) _amount.text = widget.initialAmount!;
       return;
     }
     _title.text = expense.title;
