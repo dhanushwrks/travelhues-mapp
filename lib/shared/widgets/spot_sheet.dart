@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../models/story.dart';
 import '../spot_copy.dart';
+import 'route_map.dart';
 
 Future<void> showSpotSheet(BuildContext context, Spot spot) {
   return showModalBottomSheet<void>(
@@ -178,6 +179,27 @@ class SpotSheet extends StatelessWidget {
                   ],
                   if (spot.hasCoords) ...[
                     const SizedBox(height: 18),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: SizedBox(
+                        height: 200,
+                        width: double.infinity,
+                        child: RouteMap(
+                          points: [
+                            RouteMapPoint(
+                              id: spot.id,
+                              lat: spot.lat,
+                              lng: spot.lng,
+                              label: spot.title,
+                              type: spot.type,
+                            ),
+                          ],
+                          connected: false,
+                          onSelect: (_) {},
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(

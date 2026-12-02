@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
-import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
@@ -24,7 +23,6 @@ class ExploreData {
     required this.countries,
     required this.stories,
     required this.glimpses,
-    required this.deals,
     required this.creators,
     this.me,
   });
@@ -32,7 +30,6 @@ class ExploreData {
   final List<CountryItem> countries;
   final List<Story> stories;
   final List<Glimpse> glimpses;
-  final List<FlightDeal> deals;
   final List<CreatorListItem> creators;
   final Person? me;
 }
@@ -49,13 +46,6 @@ final exploreProvider = FutureProvider.family<ExploreData, String>((
   final stories = await repo.loadStories();
   final glimpses = await repo.loadGlimpses(limit: 12);
   final me = guest ? null : await repo.loadMe();
-  final homeAirport = me?.homeAirport.toUpperCase() ?? '';
-  final deals = guest
-      ? <FlightDeal>[]
-      : await repo.loadFlightDeals(
-          origin: homeAirport.isEmpty ? null : homeAirport,
-          limit: 4,
-        );
   final creators = await repo.loadCreators(
     country: countryCode.isEmpty ? null : countryCode,
     limit: guest ? _guestCreatorLimit : 12,
@@ -65,7 +55,6 @@ final exploreProvider = FutureProvider.family<ExploreData, String>((
     countries: countries,
     stories: stories,
     glimpses: glimpses,
-    deals: deals,
     creators: creators,
     me: me,
   );
@@ -251,30 +240,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       ),
                     ),
                   ),
-                  if (!guest && data.deals.isNotEmpty) ...[
-                    _SectionHeader(
-                      title: (data.me?.homeAirport.isNotEmpty ?? false)
-                          ? 'Flights from ${data.me!.homeAirport.toUpperCase()}'
-                          : 'Flight deals',
-                      onViewAll: () => context.push('/deals'),
-                    ),
-                    SizedBox(
-                      height: 140,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        scrollDirection: Axis.horizontal,
-                        itemCount: data.deals.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 12),
-                        itemBuilder: (context, index) {
-                          final deal = data.deals[index];
-                          return _DealCard(
-                            deal: deal,
-                            onTap: () => context.push('/deals/${deal.id}'),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
                   _SectionHeader(
                     title: 'Hues',
                     onViewAll: guest ? null : () => context.go('/hues'),
@@ -852,48 +817,3 @@ class _CreatorCard extends StatelessWidget {
   }
 }
 
-class _DealCard extends StatelessWidget {
-  const _DealCard({required this.deal, required this.onTap});
-
-  final FlightDeal deal;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        width: 220,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: ThColors.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ThColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${deal.originIata} → ${deal.destinationIata}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              deal.destinationCity,
-              style: const TextStyle(color: ThColors.muted, fontSize: 13),
-            ),
-            const Spacer(),
-            Text(
-              formatInr(deal.priceInr),
-              style: const TextStyle(
-                color: ThColors.primary,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

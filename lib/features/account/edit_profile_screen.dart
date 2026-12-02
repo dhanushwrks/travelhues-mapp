@@ -31,9 +31,17 @@ class EditProfileScreen extends ConsumerWidget {
           message: apiErrorMessage(e),
         ),
         data: (person) => person == null
-            ? const ThEmptyState(
+            ? ThEmptyState(
                 icon: Icons.lock_outline_rounded,
                 title: 'Sign in to edit your profile',
+                message: 'The saved sign-in expired, so your profile could not be loaded.',
+                action: FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(180, 48)),
+                  onPressed: () => context.push(
+                    '/login/user?next=${Uri.encodeComponent('/account/edit')}',
+                  ),
+                  child: const Text('Sign in'),
+                ),
               )
             : _EditForm(person: person),
       ),
@@ -139,8 +147,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
   @override
   Widget build(BuildContext context) {
     final countries = ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         FadeSlideIn(
@@ -254,13 +265,26 @@ class _EditFormState extends ConsumerState<_EditForm> {
             onPlatformChanged: (v) => setState(() => _platform = v),
           ),
         ],
-        AnimatedMessage(message: _error),
-        const SizedBox(height: 24),
-        PendingButton(
-          label: 'Save changes',
-          pendingLabel: 'Saving',
-          pending: _pending,
-          onPressed: _save,
+      ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedMessage(message: _error),
+                PendingButton(
+              label: 'Update',
+              pendingLabel: 'Updating',
+              pending: _pending,
+              onPressed: _save,
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

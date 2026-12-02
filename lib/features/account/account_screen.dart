@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +11,9 @@ import '../../core/theme.dart';
 import '../../features/auth/auth_repository.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/person.dart';
+import '../../shared/people_repository.dart';
 import '../../shared/widgets/motion.dart';
+import '../onboarding/onboarding_kit.dart';
 
 final meProvider = FutureProvider<Person?>((ref) async {
   final session = ref.watch(sessionProvider).value;
@@ -85,6 +88,26 @@ class AccountScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
                 children: [
                   stagger(
+                    Row(
+                      children: [
+                        Text(
+                          'Profile',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () => context.push(
+                            person == null
+                                ? '/login/user?next=${Uri.encodeComponent('/account/edit')}'
+                                : '/account/edit',
+                          ),
+                          child: Text(person == null ? 'Sign in' : 'Update'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  stagger(
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
@@ -139,7 +162,24 @@ class AccountScreen extends ConsumerWidget {
                   ],
                   if (session.role == SessionRole.traveler) ...[
                     const SizedBox(height: 16),
-                    stagger(_AirportCard(airport: person?.homeAirport ?? '')),
+                    stagger(
+                      _AirportCard(
+                        airport: person?.homeAirport ?? '',
+                        loaded: person != null,
+                        onTap: () {
+                          if (person == null) {
+                            context.push(
+                              '/login/user?next=${Uri.encodeComponent('/account')}',
+                            );
+                            return;
+                          }
+                          showHomeLocationSheet(
+                            context,
+                            current: person.homeAirport,
+                          );
+                        },
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 24),
                   if (session.role == SessionRole.tcc)
@@ -174,7 +214,11 @@ class AccountScreen extends ConsumerWidget {
                         icon: Icons.edit_outlined,
                         title: 'Edit profile',
                         subtitle: 'Photo, bio, interests',
-                        onTap: () => context.push('/account/edit'),
+                        onTap: () => context.push(
+                          person == null
+                              ? '/login/user?next=${Uri.encodeComponent('/account/edit')}'
+                              : '/account/edit',
+                        ),
                       ),
                     ),
                   ],
@@ -257,15 +301,33 @@ class _RolePill extends StatelessWidget {
 }
 
 class _AirportCard extends StatelessWidget {
-  const _AirportCard({required this.airport});
+  const _AirportCard({
+    required this.airport,
+    required this.loaded,
+    required this.onTap,
+  });
 
   final String airport;
+  final bool loaded;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final set = airport.isNotEmpty;
+    final code = airport.trim().toUpperCase();
+    final set = code.isNotEmpty;
+    final city = set ? _homeCity(code) : '';
+    final title = !loaded
+        ? 'Sign in again to update your home location'
+        : set
+            ? city
+            : 'Add your home location';
+    final subtitle = !loaded
+        ? 'Sign in again, then choose your city'
+        : set
+            ? 'Home location · $code'
+            : 'Choose the city you fly from';
     return Pressable(
-      onTap: () => context.push('/account/edit'),
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -278,11 +340,13 @@ class _AirportCard extends StatelessWidget {
             const Icon(Icons.flight_takeoff_rounded, color: ThColors.primary),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                set
-                    ? 'Home airport: ${airport.toUpperCase()}'
-                    : 'Set your home airport to see fares from your city',
-                style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
+                ],
               ),
             ),
             const Icon(Icons.chevron_right_rounded, color: ThColors.muted),
@@ -291,6 +355,174 @@ class _AirportCard extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> showHomeLocationSheet(
+  BuildContext context, {
+  required String current,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => _HomeLocationSheet(current: current.trim().toUpperCase()),
+  );
+}
+
+class _HomeLocationSheet extends ConsumerStatefulWidget {
+  const _HomeLocationSheet({required this.current});
+
+  final String current;
+
+  @override
+  ConsumerState<_HomeLocationSheet> createState() => _HomeLocationSheetState();
+}
+
+class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
+  var _pending = '';
+  var _error = '';
+  var _needsSignIn = false;
+
+  Future<void> _choose(String code) async {
+    if (_pending.isNotEmpty) return;
+    setState(() {
+      _pending = code;
+      _error = '';
+    });
+    try {
+      await ref.read(peopleRepositoryProvider).updateMe({'homeAirport': code});
+      ref.invalidate(meProvider);
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${_homeCity(code)} saved as your home location')));
+    } catch (e) {
+      if (!mounted) return;
+      final expired = e is DioException && e.response?.statusCode == 401;
+      setState(() {
+        _needsSignIn = expired;
+        _error = expired
+            ? 'Sign in again to save your home location'
+            : apiErrorMessage(e, 'Could not save your home location');
+      });
+    } finally {
+      if (mounted) setState(() => _pending = '');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Home location',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'This is the city your trips start from.',
+            style: TextStyle(color: ThColors.muted),
+          ),
+          const SizedBox(height: 16),
+          for (final airport in homeAirports)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _CityRow(
+                city: airport.$2,
+                code: airport.$1,
+                selected: widget.current == airport.$1,
+                pending: _pending == airport.$1,
+                onTap: () => _choose(airport.$1),
+              ),
+            ),
+          if (_error.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(_error, style: const TextStyle(color: ThColors.primary)),
+            if (_needsSignIn)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () {
+                    final router = GoRouter.of(context);
+                    Navigator.pop(context);
+                    router.push('/login/user?next=${Uri.encodeComponent('/account')}');
+                  },
+                  child: const Text('Sign in'),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CityRow extends StatelessWidget {
+  const _CityRow({
+    required this.city,
+    required this.code,
+    required this.selected,
+    required this.pending,
+    required this.onTap,
+  });
+
+  final String city;
+  final String code;
+  final bool selected;
+  final bool pending;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: pending ? null : onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected ? ThColors.primary.withValues(alpha: 0.08) : ThColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? ThColors.primary : ThColors.border,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                city,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            Text(code, style: const TextStyle(color: ThColors.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 10),
+            if (pending)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(
+                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                color: selected ? ThColors.primary : ThColors.muted,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _homeCity(String code) {
+  for (final airport in homeAirports) {
+    if (airport.$1 == code) return airport.$2;
+  }
+  return code;
 }
 
 class _ActionTile extends StatelessWidget {

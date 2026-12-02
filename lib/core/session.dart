@@ -22,6 +22,17 @@ String sessionRoleToString(SessionRole role) {
   }
 }
 
+/// In-app path to open after sign-in. Anything else is ignored.
+String? safeReturnPath(String? raw) {
+  if (raw == null) return null;
+  final path = raw.trim();
+  if (path.length > 180 || !path.startsWith('/') || path.startsWith('//')) {
+    return null;
+  }
+  if (path.contains('://') || path.contains('\\')) return null;
+  return path;
+}
+
 String homeForRole(SessionRole role) {
   switch (role) {
     case SessionRole.admin:
@@ -39,9 +50,11 @@ class Session {
     required this.role,
     required this.username,
     required this.displayName,
+    this.refreshToken = '',
   });
 
   final String token;
+  final String refreshToken;
   final SessionRole role;
   final String username;
   final String displayName;
@@ -54,12 +67,14 @@ class Session {
 
   Session copyWith({
     String? token,
+    String? refreshToken,
     SessionRole? role,
     String? username,
     String? displayName,
   }) {
     return Session(
       token: token ?? this.token,
+      refreshToken: refreshToken ?? this.refreshToken,
       role: role ?? this.role,
       username: username ?? this.username,
       displayName: displayName ?? this.displayName,

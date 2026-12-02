@@ -39,7 +39,10 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
     if (state.event != AuthChangeEvent.signedIn || token == null) return;
     if (ref.read(sessionProvider).value != null) return;
     try {
-      await ref.read(authRepositoryProvider).exchangeSupabaseSession(token);
+      await ref.read(authRepositoryProvider).exchangeSupabaseSession(
+            token,
+            refreshToken: state.session?.refreshToken ?? '',
+          );
     } catch (_) {
       await Supabase.instance.client.auth.signOut();
     }

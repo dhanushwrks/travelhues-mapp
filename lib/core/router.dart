@@ -23,6 +23,11 @@ import '../features/search/search_screen.dart';
 import '../features/stories/story_detail_screen.dart';
 import '../shared/widgets/pill_nav.dart';
 import '../features/studio/blog_form_screen.dart';
+import '../features/trips/expense_form_screen.dart';
+import '../features/trips/expenses_screen.dart';
+import '../features/trips/reservation_form_screen.dart';
+import '../features/trips/reservations_screen.dart';
+import '../features/trips/travellers_screen.dart';
 import '../features/studio/plan_form_screen.dart';
 import '../features/studio/short_form_screen.dart';
 import '../features/studio/spot_form_screen.dart';
@@ -36,14 +41,18 @@ import 'session_controller.dart';
 final _rootKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final sessionAsync = ref.watch(sessionProvider);
   final start = AppEnv.initialRoute.trim();
+  // Keep one router. Reading the session here, instead of watching it,
+  // stops a new account from being thrown back to the sign-in screen
+  // when the session is saved.
+  final refresh = _SessionRefresh(ref);
 
   return GoRouter(
     navigatorKey: _rootKey,
     initialLocation: start.isEmpty ? '/' : start,
-    refreshListenable: _SessionRefresh(ref),
+    refreshListenable: refresh,
     redirect: (context, state) {
+      final sessionAsync = ref.read(sessionProvider);
       final session = sessionAsync.asData?.value;
       final path = state.uri.path;
       final loggingIn = path.startsWith('/login') || path == '/signup';
@@ -56,14 +65,16 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (sessionAsync.isLoading) return null;
       if (session == null && needsSession) {
-        return path.startsWith('/storefront') || path.startsWith('/studio')
+        final login = path.startsWith('/storefront') || path.startsWith('/studio')
             ? '/login/tcc'
             : path.startsWith('/admin')
                 ? '/login/admin'
                 : '/login/user';
+        return '$login?next=${Uri.encodeComponent(state.uri.path)}';
       }
       if (session != null && loggingIn) {
-        return homeForRole(session.role);
+        return safeReturnPath(state.uri.queryParameters['next']) ??
+            homeForRole(session.role);
       }
       if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
@@ -88,17 +99,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'user',
-            builder: (_, _) =>
-                const AuthFormScreen(mode: 'login', intent: 'traveler'),
+            builder: (_, state) => AuthFormScreen(
+              mode: 'login',
+              intent: 'traveler',
+              next: state.uri.queryParameters['next'],
+            ),
           ),
           GoRoute(
             path: 'tcc',
-            builder: (_, _) => const AuthFormScreen(mode: 'login', intent: 'tcc'),
+            builder: (_, state) => AuthFormScreen(
+              mode: 'login',
+              intent: 'tcc',
+              next: state.uri.queryParameters['next'],
+            ),
           ),
           GoRoute(
             path: 'admin',
-            builder: (_, _) =>
-                const AuthFormScreen(mode: 'login', intent: 'admin'),
+            builder: (_, state) => AuthFormScreen(
+              mode: 'login',
+              intent: 'admin',
+              next: state.uri.queryParameters['next'],
+            ),
           ),
         ],
       ),
@@ -183,6 +204,52 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
         routes: [
           ..._deskRoutes(trip: true),
+          // Planning together: travellers, reservations and shared expenses.
+          GoRoute(
+            path: 'travellers',
+            parentNavigatorKey: _rootKey,
+            builder: (_, state) => TravellersScreen(slug: state.pathParameters['slug']!),
+          ),
+          GoRoute(
+            path: 'reservations',
+            parentNavigatorKey: _rootKey,
+            builder: (_, state) => ReservationsScreen(slug: state.pathParameters['slug']!),
+            routes: [
+              GoRoute(
+                path: 'new',
+                parentNavigatorKey: _rootKey,
+                builder: (_, state) => ReservationFormScreen(slug: state.pathParameters['slug']!),
+              ),
+              GoRoute(
+                path: ':id',
+                parentNavigatorKey: _rootKey,
+                builder: (_, state) => ReservationFormScreen(
+                  slug: state.pathParameters['slug']!,
+                  reservationId: state.pathParameters['id'],
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'expenses',
+            parentNavigatorKey: _rootKey,
+            builder: (_, state) => ExpensesScreen(slug: state.pathParameters['slug']!),
+            routes: [
+              GoRoute(
+                path: 'new',
+                parentNavigatorKey: _rootKey,
+                builder: (_, state) => ExpenseFormScreen(slug: state.pathParameters['slug']!),
+              ),
+              GoRoute(
+                path: ':id',
+                parentNavigatorKey: _rootKey,
+                builder: (_, state) => ExpenseFormScreen(
+                  slug: state.pathParameters['slug']!,
+                  expenseId: state.pathParameters['id'],
+                ),
+              ),
+            ],
+          ),
           GoRoute(
             path: 'itineraries/:itinerarySlug',
             parentNavigatorKey: _rootKey,
@@ -346,30 +413,49 @@ class _OwnStorefront extends ConsumerWidget {
 }
 
 /// Cross-fades between tab branches while keeping each branch alive.
+///
+/// The fade has to keep ticking after a tab is left. Disabling tickers on
+/// the opacity itself freezes the old page at full strength, so the bar
+/// moves and the screen does not.
 Widget _fadeBranches(BuildContext context, StatefulNavigationShell shell, List<Widget> children) {
   return Stack(
     fit: StackFit.expand,
     children: [
       for (var i = 0; i < children.length; i++)
-        IgnorePointer(
-          ignoring: i != shell.currentIndex,
-          child: TickerMode(
-            enabled: i == shell.currentIndex,
-            child: AnimatedOpacity(
-              opacity: i == shell.currentIndex ? 1 : 0,
-              duration: ThMotion.medium,
-              curve: ThMotion.out,
-              child: AnimatedSlide(
-                offset: i == shell.currentIndex ? Offset.zero : const Offset(0, 0.012),
-                duration: ThMotion.medium,
-                curve: ThMotion.out,
-                child: children[i],
-              ),
-            ),
-          ),
+        _BranchLayer(
+          visible: i == shell.currentIndex,
+          child: children[i],
         ),
     ],
   );
+}
+
+class _BranchLayer extends StatelessWidget {
+  const _BranchLayer({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !visible,
+      child: AnimatedOpacity(
+        opacity: visible ? 1 : 0,
+        duration: ThMotion.medium,
+        curve: ThMotion.out,
+        child: AnimatedSlide(
+          offset: visible ? Offset.zero : const Offset(0, 0.012),
+          duration: ThMotion.medium,
+          curve: ThMotion.out,
+          child: TickerMode(
+            enabled: visible,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class RoleNavShell extends ConsumerWidget {

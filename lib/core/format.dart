@@ -55,3 +55,15 @@ String formatDuration(int minutes, {String type = 'activity'}) {
   final rest = minutes % 60;
   return rest == 0 ? '$hours h' : '$hours h $rest min';
 }
+
+/// Like [formatInr] but keeps the paise when there are any: `₹1,250.50`.
+/// Used for shared expenses, where rounding would hide real money.
+String formatInrExact(num amount) {
+  final paise = (amount * 100).round();
+  final whole = formatInr((paise.abs() ~/ 100) * (paise < 0 ? -1 : 1));
+  final cents = paise.abs() % 100;
+  if (cents == 0) return whole;
+  final fraction = cents.toString().padLeft(2, '0');
+  // `-₹0` would drop the sign on amounts under one rupee.
+  return paise < 0 && !whole.startsWith('-') ? '-$whole.$fraction' : '$whole.$fraction';
+}

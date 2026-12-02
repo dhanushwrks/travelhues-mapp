@@ -38,10 +38,17 @@ class Destination {
     return Destination(
       name: json['name'] as String? ?? '',
       country: json['country'] as String? ?? '',
-      lat: (json['lat'] as num?)?.toDouble() ?? 0,
-      lng: (json['lng'] as num?)?.toDouble() ?? 0,
+      lat: readCoord(json['lat'] ?? json['latitude']),
+      lng: readCoord(json['lng'] ?? json['longitude']),
     );
   }
+}
+
+/// A stored latitude or longitude. Accepts a number or a numeric string.
+double readCoord(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim()) ?? 0;
+  return 0;
 }
 
 class Spot {
@@ -86,8 +93,8 @@ class Spot {
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
       images: (json['images'] as List?)?.map((e) => '$e').toList() ?? const [],
-      lat: (json['lat'] as num?)?.toDouble() ?? 0,
-      lng: (json['lng'] as num?)?.toDouble() ?? 0,
+      lat: readCoord(json['lat'] ?? json['latitude']),
+      lng: readCoord(json['lng'] ?? json['longitude']),
       address: json['address'] as String? ?? '',
       avgMinutes: (json['avgMinutes'] as num?)?.toInt() ?? 0,
       avgCostThb: (json['avgCostThb'] as num?)?.toInt() ?? 0,
@@ -180,6 +187,22 @@ class StoryBlog {
   }
 }
 
+/// A shared trip as seen from the signed-in traveller's side.
+class StoryCollab {
+  const StoryCollab({required this.role, required this.members, required this.ownerName});
+
+  /// `owner`, `editor` or `viewer`.
+  final String role;
+  final int members;
+  final String ownerName;
+
+  factory StoryCollab.fromJson(Map<String, dynamic> json) => StoryCollab(
+        role: json['role'] as String? ?? 'owner',
+        members: (json['members'] as num?)?.toInt() ?? 1,
+        ownerName: json['ownerName'] as String? ?? '',
+      );
+}
+
 class Story {
   const Story({
     required this.slug,
@@ -195,6 +218,7 @@ class Story {
     this.highlightVideoUrl = '',
     this.highlightStreamUrl = '',
     this.archived = false,
+    this.collab,
   });
 
   final String slug;
@@ -210,6 +234,14 @@ class Story {
   final String highlightVideoUrl;
   final String highlightStreamUrl;
   final bool archived;
+
+  /// Set on personal trips: the viewer's role and how many travellers share it.
+  final StoryCollab? collab;
+
+  /// Trips you were invited to are not yours to archive or hand out.
+  bool get isOwner => collab == null || collab!.role == 'owner';
+  bool get isViewer => collab?.role == 'viewer';
+  bool get isShared => (collab?.members ?? 1) > 1;
 
   factory Story.fromJson(Map<String, dynamic> json) {
     return Story(
@@ -242,6 +274,9 @@ class Story {
       highlightVideoUrl: json['highlightVideoUrl'] as String? ?? '',
       highlightStreamUrl: json['highlightStreamUrl'] as String? ?? '',
       archived: json['archived'] as bool? ?? false,
+      collab: json['collab'] is Map
+          ? StoryCollab.fromJson((json['collab'] as Map).cast<String, dynamic>())
+          : null,
     );
   }
 }

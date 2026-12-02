@@ -70,6 +70,8 @@
 	<string>Choose a profile photo or cover for your Travelhues page.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for your Travelhues page.</string>
+	<key>GMSApiKey</key>
+	<string>AIzaSyAcsD2M_WrBW_ep7k4gGdxABgcAvRvRYT0</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

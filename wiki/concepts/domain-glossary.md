@@ -11,4 +11,7 @@ Aligned with **travelhues-app** / **travelhues-api**.
 | **Studio** | Creator workspace (TCC). |
 | **Storefront** | Creator commerce / home shell. |
 | **Trip / plans** | Traveler planning desk under `/plans`. |
+| **Travellers** | Up to 2 friends on a personal trip as editor or viewer (`lib/features/trips`); owner adds by @username. |
+| **Reservations** | Flight, stay and event bookings with attached files, per trip. |
+| **Trip expenses** | Shared costs with payer and split by equal, quantity, percent or amount; balances and settle-up. |
 | **TCC** | Travel creator console role. |

@@ -52,10 +52,13 @@ class AuthRepository {
     return persistAuthPayload(response.data);
   }
 
-  Future<Session> exchangeSupabaseSession(String accessToken) async {
+  Future<Session> exchangeSupabaseSession(String accessToken, {String refreshToken = ''}) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/auth/session',
-      data: {'accessToken': accessToken},
+      data: {
+        'accessToken': accessToken,
+        if (refreshToken.isNotEmpty) 'refreshToken': refreshToken,
+      },
     );
     return persistAuthPayload(response.data);
   }
@@ -64,9 +67,14 @@ class AuthRepository {
     if (!AppEnv.supabaseReady) {
       throw StateError('Supabase is not configured');
     }
+    // Supabase only allows the website as a return address, so Google lands
+    // there with the token in the hash. The site hands that straight back to
+    // the app. Implicit flow is required: the phone holds no PKCE verifier
+    // the website could use.
     await Supabase.instance.client.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: 'io.supabase.travelhues://login-callback/',
+      redirectTo: 'https://travelhues-app.vercel.app',
+      authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
 
@@ -89,14 +97,17 @@ class AuthRepository {
     final role = sessionRoleFromString(user['role'] as String?);
     final username = user['username'] as String? ?? '';
     final displayName = user['displayName'] as String? ?? '';
+    final refreshToken = data['refreshToken'] as String? ?? '';
     await _session.save(
       accessToken: accessToken,
+      refreshToken: refreshToken,
       role: role,
       username: username,
       displayName: displayName,
     );
     return Session(
       token: accessToken,
+      refreshToken: refreshToken,
       role: role,
       username: username,
       displayName: displayName,

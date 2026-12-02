@@ -11,6 +11,7 @@ import '../../shared/models/story.dart';
 import '../../shared/spot_copy.dart';
 import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/spot_sheet.dart';
+import '../trips/trip_hub.dart';
 import 'studio_kit.dart';
 import 'studio_providers.dart';
 import 'studio_repository.dart';
@@ -101,8 +102,10 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
     final tab = _tabs.contains(_tab) ? _tab : _Tab.finds;
     final categories = <String>{for (final s in story.spots) s.type}.toList()..sort();
 
+    final viewing = widget.trip && story.isViewer;
     final cards = <Widget>[
-      _AddCard(
+      if (!viewing)
+        _AddCard(
         label: switch (tab) {
           _Tab.finds => 'Add a find',
           _Tab.plans => widget.trip ? 'Add an itinerary' : 'Add a plan',
@@ -135,8 +138,8 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
             archived: spot.archived,
             locked: spot.purchaseOnly,
             onTap: () => showSpotSheet(context, spot),
-            onEdit: () => context.push('$_home/${story.slug}/spots/${spot.id}'),
-            onArchive: () => _archive(story, 'spots', spot.id, 'find', spot.archived),
+            onEdit: viewing ? null : () => context.push('$_home/${story.slug}/spots/${spot.id}'),
+            onArchive: viewing ? null : () => _archive(story, 'spots', spot.id, 'find', spot.archived),
           ),
       if (tab == _Tab.plans)
         for (final plan in story.itineraries)
@@ -151,8 +154,8 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
                   ? '/plans/${story.slug}/itineraries/${plan.slug}'
                   : '/stories/${username.isEmpty ? story.creator.username : username}/${story.slug}/itineraries/${plan.slug}',
             ),
-            onEdit: () => context.push('$_home/${story.slug}/plans/${plan.slug}'),
-            onArchive: () => _archive(story, 'itineraries', plan.slug, 'plan', plan.archived),
+            onEdit: viewing ? null : () => context.push('$_home/${story.slug}/plans/${plan.slug}'),
+            onArchive: viewing ? null : () => _archive(story, 'itineraries', plan.slug, 'plan', plan.archived),
           ),
       if (tab == _Tab.blogs)
         for (final blog in story.blogs)
@@ -185,22 +188,24 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
             ),
           ),
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: _GlassIcon(
-                icon: Icons.edit_outlined,
-                tooltip: 'Edit',
-                onTap: () => context.push('$_home/${story.slug}/edit'),
+            if (!viewing)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: _GlassIcon(
+                  icon: Icons.edit_outlined,
+                  tooltip: 'Edit',
+                  onTap: () => context.push('$_home/${story.slug}/edit'),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: _GlassIcon(
-                icon: story.archived ? Icons.unarchive_outlined : Icons.archive_outlined,
-                tooltip: story.archived ? 'Restore' : 'Archive',
-                onTap: () => _archive(story, 'story', story.slug, widget.trip ? 'trip' : 'story', story.archived),
+            if (story.isOwner)
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: _GlassIcon(
+                  icon: story.archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+                  tooltip: story.archived ? 'Restore' : 'Archive',
+                  onTap: () => _archive(story, 'story', story.slug, widget.trip ? 'trip' : 'story', story.archived),
+                ),
               ),
-            ),
           ],
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(
@@ -273,6 +278,10 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
                       ],
                     ],
                   ),
+                  if (widget.trip) ...[
+                    const SizedBox(height: 20),
+                    TripHub(story: story),
+                  ],
                 ],
               ),
             ),
@@ -532,8 +541,8 @@ class _PieceCard extends StatelessWidget {
   final bool archived;
   final bool locked;
   final VoidCallback onTap;
-  final VoidCallback onEdit;
-  final VoidCallback onArchive;
+  final VoidCallback? onEdit;
+  final VoidCallback? onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -571,7 +580,8 @@ class _PieceCard extends StatelessWidget {
                         left: 8,
                         child: _Badge(label: 'Archived', dark: true),
                       ),
-                    Positioned(
+                    if (onEdit != null && onArchive != null)
+                      Positioned(
                       top: 4,
                       right: 4,
                       child: PopupMenuButton<String>(
@@ -585,7 +595,7 @@ class _PieceCard extends StatelessWidget {
                           ),
                           child: const Icon(Icons.more_horiz_rounded, size: 18, color: Colors.white),
                         ),
-                        onSelected: (v) => v == 'edit' ? onEdit() : onArchive(),
+                        onSelected: (v) => v == 'edit' ? onEdit!() : onArchive!(),
                         itemBuilder: (_) => [
                           const PopupMenuItem(value: 'edit', child: Text('Edit')),
                           PopupMenuItem(value: 'archive', child: Text(archived ? 'Restore' : 'Archive')),

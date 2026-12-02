@@ -20,6 +20,7 @@ API base defaults to the same host as the web app (`API_BASE_URL` dart-define).
 | Env / theme / session / router | `lib/core/` |
 | Features | `lib/features/` |
 | Models + API repo | `lib/shared/` |
+| Trip collaboration (travellers, reservations, expenses) | `lib/features/trips/`, routes under `/plans/:slug/*` |
 
 ## Related
 

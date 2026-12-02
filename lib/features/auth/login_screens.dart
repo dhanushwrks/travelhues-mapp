@@ -171,10 +171,12 @@ class AuthFormScreen extends ConsumerStatefulWidget {
     super.key,
     required this.mode,
     required this.intent,
+    this.next,
   });
 
   final String mode; // login | signup
   final String intent; // traveler | tcc | admin
+  final String? next;
 
   @override
   ConsumerState<AuthFormScreen> createState() => _AuthFormScreenState();
@@ -243,8 +245,10 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
         );
       }
       if (!mounted) return;
-      // New travelers get a short welcome; everyone else goes straight home.
-      context.go(_isSignup ? '/welcome' : homeForRole(session.role));
+      final back = safeReturnPath(widget.next);
+      context.go(
+        _isSignup ? '/welcome' : (back ?? homeForRole(session.role)),
+      );
     } catch (e) {
       if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not sign in'));
     } finally {

@@ -17,7 +17,7 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 
 ## Next
 
-1. **Plan reservations editing** — reservations/commute fields are preserved on save but not editable in the app.
+1. **Plan reservations editing** — itinerary-level reservations/commute fields are preserved on save but not editable. Trip-level reservations (flight, stay, event with files), travellers and shared expenses are done in `lib/features/trips`; the web app does not have them yet.
 2. **Post** — omitted: the web Post flow is a local-only mock with no API.
 3. **Admin analytics / settings / manage** against `/admin/*` (waitlist + invites are done).
 4. **Guest hues limits** — persist guest shorts count like web cookie.
