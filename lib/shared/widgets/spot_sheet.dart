@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../features/listings/nearby_listings.dart';
 import '../models/story.dart';
 import '../spot_copy.dart';
 import 'route_map.dart';
@@ -217,6 +218,7 @@ class SpotSheet extends StatelessWidget {
                       ),
                     ),
                   ],
+                  NearbyListingsSection(key: ValueKey('nearby-${spot.id}'), spot: spot),
                 ],
               ),
             ),

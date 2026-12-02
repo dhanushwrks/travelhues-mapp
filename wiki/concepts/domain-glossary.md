@@ -14,4 +14,5 @@ Aligned with **travelhues-app** / **travelhues-api**.
 | **Travellers** | Up to 2 friends on a personal trip as editor or viewer (`lib/features/trips`); owner adds by @username. |
 | **Reservations** | Flight, stay and event bookings with attached files, per trip. |
 | **Trip expenses** | Shared costs with payer and split by equal, quantity, percent or amount; balances and settle-up. |
+| **Listing** | Affiliate stay or activity from `GET /listings/nearby`, shown as "Similar stays nearby" / "Things to do nearby" cards at the bottom of the spot sheet (`lib/features/listings`). Taps open `GET /r/listings/:id/book` externally. Marked "Partner" with a commission note. |
 | **TCC** | Travel creator console role. |

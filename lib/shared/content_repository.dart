@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api_client.dart';
 import 'models/glimpse.dart';
 import 'models/itinerary.dart';
+import 'models/listing.dart';
 import 'models/person.dart';
 import 'models/search.dart';
 import 'models/short_ad.dart';
@@ -17,6 +18,50 @@ class ContentRepository {
   ContentRepository(this._dio);
 
   final Dio _dio;
+
+  /// Published affiliate stays and activities close to a point. Failures return
+  /// an empty set so a spot sheet never breaks because of recommendations.
+  Future<NearbyListings> loadNearbyListings({
+    required double lat,
+    required double lng,
+    List<String> tags = const [],
+    int limit = 6,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/listings/nearby',
+        queryParameters: {
+          'lat': lat,
+          'lng': lng,
+          'limit': limit,
+          if (tags.isNotEmpty) 'tags': tags.take(8).join(','),
+        },
+      );
+      final data = response.data;
+      return data == null ? const NearbyListings() : NearbyListings.fromJson(data);
+    } catch (_) {
+      return const NearbyListings();
+    }
+  }
+
+  Future<void> trackListingImpressions({
+    required List<String> listingIds,
+    required String spotId,
+    required String surface,
+  }) async {
+    if (listingIds.isEmpty) return;
+    try {
+      await _dio.post<void>(
+        '/listings/events',
+        data: {
+          'type': 'impression',
+          'listingIds': listingIds,
+          'spotId': spotId,
+          'surface': surface,
+        },
+      );
+    } catch (_) {}
+  }
 
   Future<List<Story>> loadStories() async {
     final response = await _dio.get<List<dynamic>>('/stories');
