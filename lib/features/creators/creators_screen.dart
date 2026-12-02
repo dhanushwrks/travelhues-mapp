@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
+import '../../shared/widgets/motion.dart';
 
 final creatorsListProvider = FutureProvider.autoDispose((ref) {
   return ref.watch(contentRepositoryProvider).loadCreators(limit: 40);
@@ -20,7 +21,7 @@ class CreatorsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Creators')),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ThLoading(),
         error: (e, _) => Center(child: Text(apiErrorMessage(e))),
         data: (creators) {
           if (creators.isEmpty) {

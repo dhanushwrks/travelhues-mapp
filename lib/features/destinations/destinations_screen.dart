@@ -7,6 +7,7 @@ import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/story.dart';
+import '../../shared/widgets/motion.dart';
 
 final destinationsProvider =
     FutureProvider.autoDispose.family<List<Story>, String>((ref, country) {
@@ -31,7 +32,7 @@ class DestinationsScreen extends ConsumerWidget {
         ),
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ThLoading(),
         error: (e, _) => Center(child: Text(apiErrorMessage(e))),
         data: (stories) {
           if (stories.isEmpty) {
@@ -53,11 +54,10 @@ class DestinationsScreen extends ConsumerWidget {
             itemCount: stories.length,
             itemBuilder: (context, index) {
               final story = stories[index];
-              return InkWell(
+              return Pressable(
                 onTap: () => context.push(
                   '/stories/${story.creator.username}/${story.slug}',
                 ),
-                borderRadius: BorderRadius.circular(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

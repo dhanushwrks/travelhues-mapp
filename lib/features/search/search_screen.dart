@@ -9,6 +9,7 @@ import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/search.dart';
+import '../../shared/widgets/motion.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key, this.initialQuery = ''});
@@ -151,7 +152,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const ThLoading()
                 : _error.isNotEmpty
                     ? Center(child: Text(_error))
                     : _items.isEmpty

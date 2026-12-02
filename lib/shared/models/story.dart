@@ -59,6 +59,8 @@ class Spot {
     required this.tags,
     this.locked = false,
     this.purchaseOnly = false,
+    this.archived = false,
+    this.priceInr = 99,
   });
 
   final String id;
@@ -74,6 +76,8 @@ class Spot {
   final List<String> tags;
   final bool locked;
   final bool purchaseOnly;
+  final bool archived;
+  final int priceInr;
 
   factory Spot.fromJson(Map<String, dynamic> json) {
     return Spot(
@@ -90,6 +94,8 @@ class Spot {
       tags: (json['tags'] as List?)?.map((e) => '$e').toList() ?? const [],
       locked: json['locked'] as bool? ?? false,
       purchaseOnly: json['purchaseOnly'] as bool? ?? false,
+      archived: json['archived'] as bool? ?? false,
+      priceInr: (json['priceInr'] as num?)?.toInt() ?? 99,
     );
   }
 }
@@ -100,28 +106,41 @@ class Itinerary {
     required this.title,
     required this.summary,
     required this.coverUrl,
-    required this.days,
+    required this.dayCount,
     this.locked = false,
     this.purchaseOnly = false,
+    this.archived = false,
+    this.priceInr = 99,
+    this.raw = const {},
   });
 
   final String slug;
   final String title;
   final String summary;
   final String coverUrl;
-  final List<dynamic> days;
+  final int dayCount;
   final bool locked;
   final bool purchaseOnly;
+  final bool archived;
+  final int priceInr;
+
+  /// The full server JSON (days, blocks, reservations) so the studio can edit
+  /// a plan without dropping fields this screen does not show.
+  final Map<String, dynamic> raw;
 
   factory Itinerary.fromJson(Map<String, dynamic> json) {
+    final days = json['days'] as List? ?? const [];
     return Itinerary(
       slug: json['slug'] as String? ?? '',
       title: json['title'] as String? ?? '',
       summary: json['summary'] as String? ?? '',
       coverUrl: json['coverUrl'] as String? ?? '',
-      days: json['days'] as List? ?? const [],
+      dayCount: days.length,
       locked: json['locked'] as bool? ?? false,
       purchaseOnly: json['purchaseOnly'] as bool? ?? false,
+      archived: json['archived'] as bool? ?? false,
+      priceInr: (json['priceInr'] as num?)?.toInt() ?? 99,
+      raw: json,
     );
   }
 }
@@ -133,6 +152,9 @@ class StoryBlog {
     required this.body,
     this.coverUrl = '',
     this.locked = false,
+    this.archived = false,
+    this.purchaseOnly = false,
+    this.priceInr = 99,
   });
 
   final String slug;
@@ -140,6 +162,9 @@ class StoryBlog {
   final String body;
   final String coverUrl;
   final bool locked;
+  final bool archived;
+  final bool purchaseOnly;
+  final int priceInr;
 
   factory StoryBlog.fromJson(Map<String, dynamic> json) {
     return StoryBlog(
@@ -148,6 +173,9 @@ class StoryBlog {
       body: json['body'] as String? ?? '',
       coverUrl: json['coverUrl'] as String? ?? '',
       locked: json['locked'] as bool? ?? false,
+      archived: json['archived'] as bool? ?? false,
+      purchaseOnly: json['purchaseOnly'] as bool? ?? false,
+      priceInr: (json['priceInr'] as num?)?.toInt() ?? 99,
     );
   }
 }
@@ -166,6 +194,7 @@ class Story {
     this.blogs = const [],
     this.highlightVideoUrl = '',
     this.highlightStreamUrl = '',
+    this.archived = false,
   });
 
   final String slug;
@@ -180,6 +209,7 @@ class Story {
   final List<StoryBlog> blogs;
   final String highlightVideoUrl;
   final String highlightStreamUrl;
+  final bool archived;
 
   factory Story.fromJson(Map<String, dynamic> json) {
     return Story(
@@ -211,6 +241,7 @@ class Story {
           const [],
       highlightVideoUrl: json['highlightVideoUrl'] as String? ?? '',
       highlightStreamUrl: json['highlightStreamUrl'] as String? ?? '',
+      archived: json['archived'] as bool? ?? false,
     );
   }
 }

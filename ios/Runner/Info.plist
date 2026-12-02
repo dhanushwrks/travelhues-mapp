@@ -66,5 +66,19 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a profile photo or cover for your Travelhues page.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a profile photo for your Travelhues page.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.supabase.travelhues</string>
+				<string>travelhues</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

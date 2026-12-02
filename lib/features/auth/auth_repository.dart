@@ -32,7 +32,7 @@ class AuthRepository {
         'intent': intent,
       },
     );
-    return _persistAuthPayload(response.data);
+    return persistAuthPayload(response.data);
   }
 
   Future<Session> signup({
@@ -49,7 +49,7 @@ class AuthRepository {
         'role': 'traveler',
       },
     );
-    return _persistAuthPayload(response.data);
+    return persistAuthPayload(response.data);
   }
 
   Future<Session> exchangeSupabaseSession(String accessToken) async {
@@ -57,7 +57,7 @@ class AuthRepository {
       '/auth/session',
       data: {'accessToken': accessToken},
     );
-    return _persistAuthPayload(response.data);
+    return persistAuthPayload(response.data);
   }
 
   Future<void> signInWithGoogle() async {
@@ -79,7 +79,7 @@ class AuthRepository {
     await _session.clear();
   }
 
-  Future<Session> _persistAuthPayload(Map<String, dynamic>? data) async {
+  Future<Session> persistAuthPayload(Map<String, dynamic>? data) async {
     if (data == null) throw StateError('Empty auth response');
     final accessToken = data['accessToken'] as String?;
     final user = data['user'] as Map?;

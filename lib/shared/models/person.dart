@@ -1,5 +1,19 @@
 import 'story.dart';
 
+class SocialLink {
+  const SocialLink({required this.platform, required this.url});
+
+  final String platform;
+  final String url;
+
+  Map<String, dynamic> toJson() => {'platform': platform, 'url': url};
+
+  factory SocialLink.fromJson(Map<String, dynamic> json) => SocialLink(
+        platform: json['platform'] as String? ?? 'website',
+        url: json['url'] as String? ?? '',
+      );
+}
+
 class Person {
   const Person({
     required this.username,
@@ -11,6 +25,15 @@ class Person {
     required this.role,
     this.homeAirport = '',
     this.email = '',
+    this.country = '',
+    this.hobbies = const [],
+    this.countriesTraveled = const [],
+    this.socials = const [],
+    this.hidden = false,
+    this.introVideoUrl = '',
+    this.storyCount = 0,
+    this.spotCount = 0,
+    this.itineraryCount = 0,
     this.stories = const [],
   });
 
@@ -23,9 +46,23 @@ class Person {
   final String role;
   final String homeAirport;
   final String email;
+  final String country;
+  final List<String> hobbies;
+  final List<String> countriesTraveled;
+  final List<SocialLink> socials;
+  final bool hidden;
+  final String introVideoUrl;
+  final int storyCount;
+  final int spotCount;
+  final int itineraryCount;
   final List<Story> stories;
 
+  bool get isCreator => role == 'tcc';
+
   factory Person.fromJson(Map<String, dynamic> json) {
+    final counts = (json['counts'] as Map?)?.cast<String, dynamic>() ?? const {};
+    List<String> strings(Object? value) =>
+        (value as List?)?.map((e) => '$e').toList() ?? const [];
     return Person(
       username: json['username'] as String? ?? '',
       displayName: json['displayName'] as String? ?? '',
@@ -36,6 +73,19 @@ class Person {
       role: json['role'] as String? ?? 'traveler',
       homeAirport: json['homeAirport'] as String? ?? '',
       email: json['email'] as String? ?? '',
+      country: json['country'] as String? ?? '',
+      hobbies: strings(json['hobbies']),
+      countriesTraveled: strings(json['countriesTraveled']),
+      socials: (json['socials'] as List?)
+              ?.whereType<Map>()
+              .map((e) => SocialLink.fromJson(e.cast<String, dynamic>()))
+              .toList() ??
+          const [],
+      hidden: json['hidden'] as bool? ?? false,
+      introVideoUrl: json['introVideoUrl'] as String? ?? '',
+      storyCount: (counts['stories'] as num?)?.toInt() ?? 0,
+      spotCount: (counts['spots'] as num?)?.toInt() ?? 0,
+      itineraryCount: (counts['itineraries'] as num?)?.toInt() ?? 0,
       stories: (json['stories'] as List?)
               ?.whereType<Map>()
               .map((e) => Story.fromJson(e.cast<String, dynamic>()))

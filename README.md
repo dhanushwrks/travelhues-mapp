@@ -28,7 +28,7 @@ Optional defines (defaults match travelhues-app):
 
 ```bash
 flutter run \
-  --dart-define=API_BASE_URL=https://65.2.235.120.sslip.io \
+  --dart-define=API_BASE_URL=https://13.235.93.245.sslip.io \
   --dart-define=SUPABASE_URL=https://qiwhjjeaidwxhlnsmiug.supabase.co \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=your_key
 ```

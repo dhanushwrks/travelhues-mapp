@@ -9,6 +9,7 @@ import '../../core/session_controller.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/glimpse.dart';
+import '../../shared/widgets/motion.dart';
 
 const guestShortsLimit = 3;
 
@@ -28,7 +29,7 @@ class HuesScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Colors.black,
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ThLoading(),
         error: (e, _) => Center(
           child: Text(apiErrorMessage(e), style: const TextStyle(color: Colors.white)),
         ),

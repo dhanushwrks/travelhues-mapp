@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api_client.dart';
 import 'models/glimpse.dart';
+import 'models/itinerary.dart';
 import 'models/person.dart';
 import 'models/search.dart';
 import 'models/story.dart';
@@ -175,5 +176,36 @@ class ContentRepository {
         data: {'type': type},
       );
     } catch (_) {}
+  }
+
+  Future<List<Story>> loadMyStories() async {
+    final response = await _dio.get<List<dynamic>>('/me/stories');
+    return (response.data ?? const [])
+        .whereType<Map>()
+        .map((e) => Story.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<({Story story, ItineraryDetail itinerary})?> loadItinerary(
+    String storySlug,
+    String itinerarySlug,
+  ) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/stories/$storySlug/itineraries/$itinerarySlug',
+      );
+      final data = response.data;
+      if (data == null) return null;
+      final storyJson = data['story'];
+      final itineraryJson = data['itinerary'];
+      if (storyJson is! Map || itineraryJson is! Map) return null;
+      return (
+        story: Story.fromJson(storyJson.cast<String, dynamic>()),
+        itinerary: ItineraryDetail.fromJson(itineraryJson.cast<String, dynamic>()),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
   }
 }

@@ -1,14 +1,25 @@
-# Parity backlog (Phase 4+)
+# Parity backlog (Phase 5+)
 
-Shipped: Flutter scaffold, role shells, email auth + secure session, Explore, story detail, Hues feed, Account, Search, Deals list/detail + book, Destinations, Creators list. Stubbed: Plans, TCC storefront/studio, Admin, creator profile detail.
+Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons), auth (email + Google), Explore, story detail, Hues, Account, Search, Deals, Destinations, Creators, **My plans** list/desk, **itinerary planner** (Timeline/Map), and — added in this pass:
+
+- **Creator onboarding** — `/join` waitlist (8 steps, last two optional) → request received → admin accepts → `/join/:token` invite redemption (11 steps incl. photos) → creator welcome. Paste-an-invite dialog on creator login; `travelhues://open/join/<token>` deep link.
+- **Traveler onboarding** — signup → `/welcome` (interests + home airport).
+- **Public creator profile** `/u/:username`, creator **Storefront** tab (own profile), **Saved** (`/account/saved`), **Edit profile** (`/account/edit`).
+- **Creator shell** — Home (stats + "get your page ready" checklist), Stories (studio), Create hub, **New story** form.
+- **Admin desk** `/admin` — waitlist (pending/accepted/declined), accept → creates invite and shows copyable link, invites list with revoke.
+- **Google OAuth** — `onAuthStateChange` → `POST /auth/session` (needs `io.supabase.travelhues://login-callback/` in Supabase redirect URLs).
+- **Rupees everywhere** — `lib/core/format.dart` (`formatInr`, Indian digit grouping). The API field `avgCostThb` actually holds rupees.
+- **Motion system** — `lib/shared/widgets/motion.dart` (staggered `FadeSlideIn`, `Pressable`, shimmer skeletons, shake-on-error, success badge, confetti, ambient backdrop).
+
+- **Studio (creator) and trips (traveler)** — shared `StoryDeskScreen` / forms (`lib/features/studio`): create/edit story (cover upload, map pin), add/edit finds (photos, packed tips/booking/reference, ₹ price, archive), plan builder (days, reorderable blocks, stop picker), blogs, archive/restore. Traveler trips reuse the same screens at `/plans/:slug`.
+- **Shorts** — `/studio/short`: ≤8 MB upload or direct link, tied to a story / plan / find.
+- **Purchases** — public story detail shows locked finds/plans/blogs with ₹ price; `showPurchaseSheet` records the purchase (no payment, same as web); blog reader and itinerary lock gate.
 
 ## Next
 
-1. **`/u/:username` profile** — public creator page.
-2. **My plans** — traveler CRUD desk parity with web `/plans`.
-3. **TCC** — Storefront home data, Studio story list/edit, Create hub, hue publish.
-4. **Admin** — settings/manage/analytics against `/admin/*`.
-5. **Marks / purchases** — saved library and purchase flows.
-6. **Guest hues limits** — persist guest shorts count like web cookie.
-7. **Google OAuth** — deep link callback → `POST /auth/session`.
-8. **Polish** — branding assets, splash, deep links, HLS-tuned playback.
+1. **Plan reservations editing** — reservations/commute fields are preserved on save but not editable in the app.
+2. **Post** — omitted: the web Post flow is a local-only mock with no API.
+3. **Admin analytics / settings / manage** against `/admin/*` (waitlist + invites are done).
+4. **Guest hues limits** — persist guest shorts count like web cookie.
+5. **Handle availability pre-signup** — `/usernames/:u/available` currently requires auth.
+6. **Polish** — splash, HLS-tuned playback, Directions API polylines, place search in the pin picker.

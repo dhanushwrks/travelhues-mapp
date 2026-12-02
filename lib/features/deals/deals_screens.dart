@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/format.dart';
 import '../../core/env.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/person.dart';
+import '../../shared/widgets/motion.dart';
 
 final dealsProvider = FutureProvider.autoDispose<List<FlightDeal>>((ref) {
   return ref.watch(contentRepositoryProvider).loadFlightDeals(limit: 40);
@@ -27,7 +29,7 @@ class DealsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Flight deals')),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ThLoading(),
         error: (e, _) => Center(child: Text(apiErrorMessage(e))),
         data: (deals) {
           if (deals.isEmpty) {
@@ -46,9 +48,8 @@ class DealsScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final deal = deals[index];
-                return InkWell(
+                return Pressable(
                   onTap: () => context.push('/deals/${deal.id}'),
-                  borderRadius: BorderRadius.circular(16),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -77,7 +78,7 @@ class DealsScreen extends ConsumerWidget {
                         Row(
                           children: [
                             Text(
-                              '₹${deal.priceInr}',
+                              formatInr(deal.priceInr),
                               style: const TextStyle(
                                 color: ThColors.primary,
                                 fontWeight: FontWeight.w700,
@@ -128,7 +129,7 @@ class DealDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Deal')),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ThLoading(),
         error: (e, _) => Center(child: Text(apiErrorMessage(e))),
         data: (deal) {
           if (deal == null) {
@@ -159,7 +160,7 @@ class DealDetailScreen extends ConsumerWidget {
               if (deal.returnDate.isNotEmpty) _row('Return', deal.returnDate),
               const SizedBox(height: 8),
               Text(
-                '₹${deal.priceInr}',
+                formatInr(deal.priceInr),
                 style: const TextStyle(
                   color: ThColors.primary,
                   fontWeight: FontWeight.w700,
@@ -168,7 +169,7 @@ class DealDetailScreen extends ConsumerWidget {
               ),
               if (deal.listPriceInr > deal.priceInr)
                 Text(
-                  '₹${deal.listPriceInr}',
+                  formatInr(deal.listPriceInr),
                   style: const TextStyle(
                     decoration: TextDecoration.lineThrough,
                     color: ThColors.muted,

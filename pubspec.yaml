@@ -19,6 +19,8 @@ dependencies:
   video_player: ^2.14.1
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.3
+  google_maps_flutter: ^2.20.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -27,3 +29,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/
