@@ -46,6 +46,10 @@ class AccountScreen extends ConsumerWidget {
                   onPressed: () => context.push('/signup'),
                   child: const Text('Create an account'),
                 ),
+                TextButton(
+                  onPressed: () => context.push('/intro'),
+                  child: const Text('How Travelhues works'),
+                ),
               ],
             ),
           ),
@@ -230,6 +234,15 @@ class AccountScreen extends ConsumerWidget {
                       onTap: () => context.push('/deals'),
                     ),
                   ),
+                  if (session.role != SessionRole.admin)
+                    stagger(
+                      _ActionTile(
+                        icon: Icons.explore_outlined,
+                        title: 'How Travelhues works',
+                        subtitle: 'Replay the quick tour',
+                        onTap: () => context.push('/intro'),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   stagger(
                     _ActionTile(

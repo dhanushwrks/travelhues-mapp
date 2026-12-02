@@ -7,6 +7,7 @@ import '../../core/env.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../shared/widgets/motion.dart';
+import '../intro/intro_store.dart';
 import '../onboarding/onboarding_kit.dart';
 import 'auth_repository.dart';
 
@@ -246,8 +247,15 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
       }
       if (!mounted) return;
       final back = safeReturnPath(widget.next);
+      final destination = _isSignup ? '/welcome' : (back ?? homeForRole(session.role));
+      // The walkthrough comes first, then on to where they were going.
       context.go(
-        _isSignup ? '/welcome' : (back ?? homeForRole(session.role)),
+        introRouteAfterLogin(
+              seen: ref.read(introSeenProvider).asData?.value,
+              role: session.role,
+              destination: destination,
+            ) ??
+            destination,
       );
     } catch (e) {
       if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not sign in'));

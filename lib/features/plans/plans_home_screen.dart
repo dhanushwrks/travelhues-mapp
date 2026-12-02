@@ -251,6 +251,10 @@ class _EmptyPlans extends StatelessWidget {
             icon: const Icon(Icons.add_rounded),
             label: const Text('New trip'),
           ),
+          TextButton(
+            onPressed: () => context.push('/intro'),
+            child: const Text('See how trips work'),
+          ),
         ],
       ),
     );

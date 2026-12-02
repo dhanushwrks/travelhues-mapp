@@ -847,7 +847,7 @@ class ThLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/brand/travelhues-logo.png',
+      'assets/brand/travelhues-logo-transparent.png',
       height: height,
       fit: BoxFit.contain,
       semanticLabel: 'Travelhues',

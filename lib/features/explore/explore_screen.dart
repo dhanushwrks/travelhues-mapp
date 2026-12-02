@@ -163,24 +163,36 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     0,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const ThLogo(height: 30),
+                              _ProfileOrb(
+                                name: first,
+                                guest: guest,
+                                avatarUrl: data.me?.avatarUrl ?? '',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          // One line on every phone: shrink a little on narrow
+                          // screens instead of wrapping.
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
                             child: Text(
-                              'Let\'s plan your\ntrip \u{1F9F3}',
+                              'Let\'s plan your trip \u{1F9F3}',
+                              maxLines: 1,
                               style: Theme.of(context).textTheme.headlineLarge
                                   ?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     height: 1.1,
                                   ),
                             ),
-                          ),
-                          _ProfileOrb(
-                            name: first,
-                            guest: guest,
-                            avatarUrl: data.me?.avatarUrl ?? '',
                           ),
                         ],
                       ),

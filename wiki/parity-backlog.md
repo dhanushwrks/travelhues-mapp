@@ -15,7 +15,11 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 - **Shorts** — `/studio/short`: ≤8 MB upload or direct link, tied to a story / plan / find.
 - **Purchases** — public story detail shows locked finds/plans/blogs with ₹ price; `showPurchaseSheet` records the purchase (no payment, same as web); blog reader and itinerary lock gate.
 
+- **Intro tour** — `/intro` (`lib/features/intro/`): five slides (plan with creators, everything in one place, travel together and split costs, trip assistant, step-by-step day). One dashed route line runs under the pager and acts as the progress indicator. Shown once, only to signed-out first-timers landing on `/` (`shouldShowIntro`); deep links, sign-in and creator invites are never interrupted. Replay from Profile and My plans. Slide 4 (assistant) and slide 5 (reminders) carry a "Coming soon" tag controlled by `IntroFlags` in `intro_content.dart` — flip the flag when the feature ships.
+
 ## Next
+
+0. **Intro follow-ups** — local reminders from itinerary commute times (then drop the slide 5 tag), AI booking import / trip assistant (needs an LLM endpoint), copy a creator plan into your own trip (slide 1 currently shows "save itinerary"), per-trip packing list, offline reservations, an invite link with Editor / View-only role.
 
 1. **Plan reservations editing** — itinerary-level reservations/commute fields are preserved on save but not editable. Trip-level reservations (flight, stay, event with files), travellers and shared expenses are done in `lib/features/trips`; the web app does not have them yet.
 2. **Post** — omitted: the web Post flow is a local-only mock with no API.

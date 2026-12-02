@@ -14,6 +14,8 @@ import '../features/deals/deals_screens.dart';
 import '../features/destinations/destinations_screen.dart';
 import '../features/explore/explore_screen.dart';
 import '../features/hues/hues_screen.dart';
+import '../features/intro/intro_screen.dart';
+import '../features/intro/intro_store.dart';
 import '../features/onboarding/invite_screen.dart';
 import '../features/onboarding/traveler_welcome_screen.dart';
 import '../features/onboarding/waitlist_screen.dart';
@@ -64,6 +66,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           path.startsWith('/account/');
 
       if (sessionAsync.isLoading) return null;
+      if (shouldShowIntro(
+        seen: ref.read(introSeenProvider).asData?.value,
+        signedIn: session != null,
+        path: path,
+      )) {
+        return '/intro';
+      }
       if (session == null && needsSession) {
         final login = path.startsWith('/storefront') || path.startsWith('/studio')
             ? '/login/tcc'
@@ -73,8 +82,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '$login?next=${Uri.encodeComponent(state.uri.path)}';
       }
       if (session != null && loggingIn) {
-        return safeReturnPath(state.uri.queryParameters['next']) ??
-            homeForRole(session.role);
+        final destination = safeReturnPath(state.uri.queryParameters['next']) ??
+            (path == '/signup' ? '/welcome' : homeForRole(session.role));
+        return introRouteAfterLogin(
+              seen: ref.read(introSeenProvider).asData?.value,
+              role: session.role,
+              destination: destination,
+            ) ??
+            (path == '/signup' ? homeForRole(session.role) : destination);
       }
       if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
@@ -93,6 +108,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/intro',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => IntroScreen(
+          next: safeReturnPath(state.uri.queryParameters['next']),
+        ),
+      ),
       GoRoute(
         path: '/login',
         builder: (_, _) => const LoginChooserScreen(),
@@ -525,6 +547,7 @@ class RoleNavShell extends ConsumerWidget {
 class _SessionRefresh extends ChangeNotifier {
   _SessionRefresh(this._ref) {
     _ref.listen(sessionProvider, (_, _) => notifyListeners());
+    _ref.listen(introSeenProvider, (_, _) => notifyListeners());
   }
 
   final Ref _ref;
