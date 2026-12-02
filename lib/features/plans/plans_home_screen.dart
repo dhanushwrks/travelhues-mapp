@@ -103,13 +103,6 @@ class PlansHomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/plans/new'),
-        backgroundColor: ThColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New trip'),
-      ),
     );
   }
 }
@@ -251,6 +244,12 @@ class _EmptyPlans extends StatelessWidget {
             'Create a place, drop finds, then weave them into a day-by-day itinerary.',
             textAlign: TextAlign.center,
             style: TextStyle(color: ThColors.muted, height: 1.45),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: () => context.push('/plans/new'),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('New trip'),
           ),
         ],
       ),

@@ -28,6 +28,42 @@ final openCountriesProvider = FutureProvider.autoDispose((ref) {
   return ref.watch(contentRepositoryProvider).loadEnabledCountries();
 });
 
+/// Places that already have coordinates, one row per name and country.
+final tripPlacesProvider = FutureProvider.autoDispose<List<TripPlace>>((ref) async {
+  final stories = await ref.watch(contentRepositoryProvider).loadStories();
+  final byKey = <String, TripPlace>{};
+  for (final story in stories) {
+    final place = story.destination;
+    if (place.name.trim().isEmpty) continue;
+    if (place.lat.abs() < 0.0001 && place.lng.abs() < 0.0001) continue;
+    final country = place.country.toUpperCase();
+    byKey['${place.name.trim().toLowerCase()}|$country'] = TripPlace(
+      name: place.name.trim(),
+      country: country,
+      lat: place.lat,
+      lng: place.lng,
+    );
+  }
+  final places = byKey.values.toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return places;
+});
+
+/// A destination the traveler can pick, with the coordinates stored for it.
+class TripPlace {
+  const TripPlace({
+    required this.name,
+    required this.country,
+    required this.lat,
+    required this.lng,
+  });
+
+  final String name;
+  final String country;
+  final double lat;
+  final double lng;
+}
+
 /// Call after any write so every screen showing the story refreshes.
 void refreshStudio(WidgetRef ref) {
   ref.invalidate(myStoriesProvider);

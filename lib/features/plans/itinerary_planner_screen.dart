@@ -269,7 +269,7 @@ class _ItineraryPlannerScreenState
                                       'map-$dayIndex-${mapPoints.map((p) => p.id).join('-')}',
                                     ),
                                     points: mapPoints,
-                                    connected: dayIndex >= 0,
+                                    connected: mapPoints.length > 1,
                                     onSelect: (id) => _openSpot(
                                       context,
                                       _spotById(story, id),

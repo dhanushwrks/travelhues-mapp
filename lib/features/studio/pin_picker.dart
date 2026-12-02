@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/theme.dart';
 import '../../shared/widgets/motion.dart';
@@ -73,16 +74,37 @@ class _PinPickerScreenState extends State<PinPickerScreen> {
       appBar: AppBar(title: Text(widget.title)),
       body: Stack(
         children: [
-          GoogleMap(
-            initialCameraPosition: CameraPosition(target: widget.start, zoom: widget.zoom),
-            onTap: (point) => setState(() => _pin = point),
-            markers: {
-              if (_pin != null) Marker(markerId: const MarkerId('pin'), position: _pin!),
-            },
-            myLocationButtonEnabled: false,
-            mapToolbarEnabled: false,
-            zoomControlsEnabled: false,
-            compassEnabled: false,
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: widget.start,
+              initialZoom: widget.zoom,
+              onTap: (_, point) => setState(() => _pin = point),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.travelhues.travelhues_mapp',
+              ),
+              if (_pin != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _pin!,
+                      width: 28,
+                      height: 28,
+                      child: const DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xFFE23D3D),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(color: Color(0x44000000), blurRadius: 4),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
           ),
           Positioned(
             left: 20,

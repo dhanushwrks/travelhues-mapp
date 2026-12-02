@@ -161,28 +161,33 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 children: [
                   FadeSlideIn.index(
                     0,
-                    child: _Greeting(
-                      name: first,
-                      guest: guest,
-                      avatarUrl: data.me?.avatarUrl ?? '',
-                    ),
-                  ),
-                  FadeSlideIn.index(
-                    1,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                      child: Text(
-                        'Let\'s plan your\ntrip \u{1F9F3}',
-                        style: Theme.of(context).textTheme.headlineLarge
-                            ?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              height: 1.1,
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Let\'s plan your\ntrip \u{1F9F3}',
+                              style: Theme.of(context).textTheme.headlineLarge
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.1,
+                                  ),
                             ),
+                          ),
+                          _ProfileOrb(
+                            name: first,
+                            guest: guest,
+                            avatarUrl: data.me?.avatarUrl ?? '',
+                          ),
+                        ],
                       ),
                     ),
                   ),
                   FadeSlideIn.index(
-                    2,
+                    1,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                       child: _SearchPill(
@@ -194,7 +199,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     ),
                   ),
                   FadeSlideIn.index(
-                    3,
+                    2,
                     child: Padding(
                       padding: const EdgeInsets.only(top: 18),
                       child: SizedBox(
@@ -501,8 +506,8 @@ class _StoryCard extends StatelessWidget {
   }
 }
 
-class _Greeting extends StatelessWidget {
-  const _Greeting({
+class _ProfileOrb extends StatelessWidget {
+  const _ProfileOrb({
     required this.name,
     required this.guest,
     required this.avatarUrl,
@@ -514,59 +519,30 @@ class _Greeting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: const BoxDecoration(
-              color: ThColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: CircleAvatar(
-              radius: 22,
-              backgroundColor: ThColors.card,
-              backgroundImage: avatarUrl.isEmpty
-                  ? null
-                  : CachedNetworkImageProvider(mediaUrl(avatarUrl)),
-              child: avatarUrl.isEmpty
-                  ? Text(
-                      name.isEmpty ? '?' : name[0].toUpperCase(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: ThColors.foreground,
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
+    return Pressable(
+      onTap: () => context.go(guest ? '/login' : '/account'),
+      child: Container(
+        padding: const EdgeInsets.all(2),
+        decoration: const BoxDecoration(
+          color: ThColors.primary,
+          shape: BoxShape.circle,
+        ),
+        child: CircleAvatar(
+          radius: 22,
+          backgroundColor: ThColors.card,
+          backgroundImage: avatarUrl.isEmpty
+              ? null
+              : CachedNetworkImageProvider(mediaUrl(avatarUrl)),
+          child: avatarUrl.isEmpty
+              ? Text(
+                  name.isEmpty ? '?' : name[0].toUpperCase(),
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 16,
+                    color: ThColors.foreground,
                   ),
-                ),
-                Text(
-                  guest ? 'Guest explorer' : 'Traveler',
-                  style: const TextStyle(color: ThColors.muted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          if (guest)
-            FilledButton(
-              onPressed: () => context.push('/login'),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-              child: const Text('Sign in'),
-            ),
-        ],
+                )
+              : null,
+        ),
       ),
     );
   }
