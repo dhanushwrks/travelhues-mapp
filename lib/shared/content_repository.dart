@@ -6,6 +6,7 @@ import 'models/glimpse.dart';
 import 'models/itinerary.dart';
 import 'models/person.dart';
 import 'models/search.dart';
+import 'models/short_ad.dart';
 import 'models/story.dart';
 
 final contentRepositoryProvider = Provider<ContentRepository>((ref) {
@@ -54,6 +55,21 @@ class ContentRepository {
         .whereType<Map>()
         .map((e) => Glimpse.fromJson(e.cast<String, dynamic>()))
         .toList();
+  }
+
+  /// Sponsored slides for the Hues feed, managed from the admin desk.
+  /// An empty list means "no ads". The built-in set is only used when the
+  /// endpoint cannot be reached (e.g. an API that predates `/ads/hues`).
+  Future<List<ShortAd>> loadHuesAds() async {
+    try {
+      final response = await _dio.get<List<dynamic>>('/ads/hues');
+      return (response.data ?? const [])
+          .map(ShortAd.tryParse)
+          .whereType<ShortAd>()
+          .toList();
+    } catch (_) {
+      return defaultShortAds;
+    }
   }
 
   Future<List<CountryItem>> loadEnabledCountries() async {
