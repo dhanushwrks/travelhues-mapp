@@ -25,6 +25,18 @@ class PlansHomeScreen extends ConsumerWidget {
     final async = ref.watch(myPlansProvider);
 
     return Scaffold(
+      floatingActionButton: async.maybeWhen(
+        data: (plans) => plans.isEmpty
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: () => context.push('/plans/new'),
+                backgroundColor: ThColors.primary,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('New trip'),
+              ),
+        orElse: () => null,
+      ),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(

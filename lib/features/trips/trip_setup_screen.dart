@@ -12,9 +12,9 @@ import '../../shared/content_repository.dart';
 import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/purchase.dart';
 import '../onboarding/onboarding_kit.dart';
-import '../studio/studio_kit.dart';
 import '../studio/studio_providers.dart';
 import '../studio/studio_repository.dart';
+import 'place_search.dart';
 import 'trip_models.dart';
 import 'trip_repository.dart';
 
@@ -48,10 +48,21 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   var _error = '';
   var _loadingPlans = false;
   var _plans = const <ReadyItinerary>[];
+  var _applied = false;
   var _friendRole = TripRole.editor;
   List<TripMember> _members = const [];
 
-  static const _labels = ['Where', 'Start', 'When', 'Getting there', 'Friends'];
+  static const _questions = [
+    'Where are you going?',
+    'What should we call this trip?',
+    'Where are you leaving from?',
+    'How do you want to start?',
+    'When do you leave?',
+    'How many days?',
+    'Have you booked the way there?',
+    'How are you getting there?',
+    'Want to invite a friend?',
+  ];
 
   @override
   void initState() {
@@ -73,13 +84,13 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
         creatorName: '',
         match: 'exact',
       );
-      _step = 2;
+      _step = 4;
       Future.microtask(_prefillPlan);
     }
     final resume = widget.resumeSlug;
     if (resume != null && resume.isNotEmpty) {
       _slug = resume;
-      _step = 3;
+      _step = 6;
       Future.microtask(_resume);
     }
   }
@@ -157,7 +168,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
           _start = DateTime.tryParse(details.startDate);
           _days = details.days;
           _origin.text = details.origin;
-          _step = details.setupStep == 'invite' ? 4 : 3;
+          _step = details.setupStep == 'invite' ? 8 : 6;
         }
       });
     } catch (e) {
@@ -230,7 +241,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
       setState(() => _error = 'Give the trip a title');
       return;
     }
-    final slug = _slugify(title);
+    final slug = StudioRepository.slugify(title, 'trip');
     final story = await ref.read(studioRepositoryProvider).createStory({
       'slug': slug,
       'title': title,
@@ -263,70 +274,160 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
     });
   }
 
+  Future<bool> _commit(String setupStep) async {
+    setState(() {
+      _pending = true;
+      _error = '';
+    });
+    try {
+      await _ensureTrip();
+      if (_slug.isEmpty || !mounted) return false;
+      if (_start != null) {
+        await _saveDates(setupStep);
+        if (_error.isNotEmpty) return false;
+      }
+      final plan = _plan;
+      if (plan != null && !_scratch && !_applied) {
+        await ref.read(tripRepositoryProvider).applyItinerary(
+              _slug,
+              sourceStorySlug: plan.storySlug,
+              itinerarySlug: plan.itinerarySlug,
+              days: _days,
+            );
+        _applied = true;
+      }
+      refreshStudio(ref);
+      return true;
+    } catch (e) {
+      if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not save the trip'));
+      return false;
+    } finally {
+      if (mounted) setState(() => _pending = false);
+    }
+  }
+
   Future<void> _next() async {
     setState(() => _error = '');
-    if (_step == 0) {
-      if (_place == null) {
-        setState(() => _error = 'Choose a destination');
-        return;
-      }
-      if (_title.text.trim().isEmpty) _title.text = '${_place!.name} trip';
-      _move(1);
-      await _loadPlans();
-      return;
-    }
-    if (_step == 1) {
-      if (!_scratch && _plan == null) {
-        setState(() => _error = 'Pick a plan, or build this trip from scratch');
-        return;
-      }
-      if (_plan != null && _plan!.dayCount > 0) _days = _plan!.dayCount.clamp(1, 30);
-      _move(2);
-      return;
-    }
-    if (_step == 2) {
-      if (_start == null) {
-        setState(() => _error = 'Choose a start date');
-        return;
-      }
-      if (_plan != null && _plan!.dayCount > 0 && _days != _plan!.dayCount) {
-        final keep = await _confirmDays();
-        if (keep != true || !mounted) return;
-      }
-      setState(() => _pending = true);
-      try {
-        await _ensureTrip();
-        if (_slug.isEmpty) return;
-        await _saveDates('getting-there');
-        final plan = _plan;
-        if (plan != null && !_scratch) {
-          await ref.read(tripRepositoryProvider).applyItinerary(
-                _slug,
-                sourceStorySlug: plan.storySlug,
-                itinerarySlug: plan.itinerarySlug,
-                days: _days,
-              );
+    switch (_step) {
+      case 0:
+        if (_place == null) {
+          setState(() => _error = 'Search and pick a destination');
+          return;
         }
-        refreshStudio(ref);
-        if (mounted) _move(3);
-      } catch (e) {
-        if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not save the trip'));
-      } finally {
-        if (mounted) setState(() => _pending = false);
-      }
+        if (_title.text.trim().isEmpty) _title.text = '${_place!.name} trip';
+        _move(1);
+        await _loadPlans();
+        break;
+      case 1:
+        if (_title.text.trim().isEmpty && _place != null) _title.text = '${_place!.name} trip';
+        if (_title.text.trim().length < 3) {
+          setState(() => _error = 'Give the trip a title');
+          return;
+        }
+        _move(2);
+        break;
+      case 2:
+        _move(3);
+        break;
+      case 3:
+        if (!_scratch && _plan == null) _scratch = true;
+        if (_plan != null && _plan!.dayCount > 0) _days = _plan!.dayCount.clamp(1, 30);
+        _move(4);
+        break;
+      case 4:
+        if (_start == null) {
+          setState(() => _error = 'Pick a date, or skip this');
+          return;
+        }
+        _move(5);
+        break;
+      case 5:
+        await _leaveDays(confirm: true);
+        break;
+      case 6:
+        setState(() => _error = 'Choose one, or skip');
+        break;
+      case 8:
+        await _finish();
+        break;
+    }
+  }
+
+  Future<void> _skip() async {
+    setState(() => _error = '');
+    switch (_step) {
+      case 1:
+        if (_place != null) _title.text = '${_place!.name} trip';
+        _move(2);
+        break;
+      case 2:
+        _origin.clear();
+        _move(3);
+        break;
+      case 3:
+        setState(() {
+          _scratch = true;
+          _plan = null;
+        });
+        _move(4);
+        break;
+      case 4:
+        setState(() => _start = null);
+        _move(5);
+        break;
+      case 5:
+        await _leaveDays(confirm: false);
+        break;
+      case 6:
+      case 7:
+        final ok = await _commit('invite');
+        if (ok && mounted) _move(8);
+        break;
+      case 8:
+        await _finish();
+        break;
+    }
+  }
+
+  Future<void> _leaveDays({required bool confirm}) async {
+    if (confirm && _plan != null && !_scratch && _plan!.dayCount > 0 && _days != _plan!.dayCount) {
+      final keep = await _confirmDays();
+      if (keep != true || !mounted) return;
+    }
+    final ok = await _commit('getting-there');
+    if (ok && mounted) _move(6);
+  }
+
+  Future<void> _bookedTravel() async {
+    final ok = await _commit('getting-there');
+    if (ok && mounted) _move(7);
+  }
+
+  Future<void> _notYet() async {
+    final ok = await _commit('getting-there');
+    if (!ok || !mounted) return;
+    try {
+      await ref.read(tripRepositoryProvider).saveReservation(_slug, {
+        'kind': 'other',
+        'title': 'Book your travel',
+        'status': 'to_book',
+        'notes': 'Getting there is not booked yet.',
+        'direction': 'outbound',
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not save that'));
       return;
     }
-    if (_step == 3) {
-      setState(() => _pending = true);
+    if (mounted) _move(8);
+  }
+
+  Future<void> _afterCommute() async {
+    if (_start != null && _slug.isNotEmpty) {
       try {
         await _saveDates('invite');
-        if (mounted) _move(4);
-      } catch (e) {
-        if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not save that'));
-      } finally {
-        if (mounted) setState(() => _pending = false);
-      }
+      } catch (_) {}
     }
+    if (mounted) _move(8);
   }
 
   void _move(int step, {bool forward = true}) {
@@ -385,6 +486,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
       _scratch = false;
       if (plan.dayCount > 0) _days = plan.dayCount.clamp(1, 30);
     });
+    _move(4);
   }
 
   Future<void> _addFriend() async {
@@ -426,17 +528,9 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   }
 
   Future<void> _finish() async {
-    setState(() => _pending = true);
-    try {
-      await _saveDates('done');
-      refreshStudio(ref);
-      if (!mounted) return;
-      context.go('/plans/$_slug');
-    } catch (e) {
-      if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not finish setup'));
-    } finally {
-      if (mounted) setState(() => _pending = false);
-    }
+    final ok = await _commit('done');
+    if (!ok || !mounted) return;
+    context.go('/plans/$_slug');
   }
 
   @override
@@ -452,14 +546,15 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
         ),
       );
     }
-    final places = ref.watch(tripPlacesProvider).value ?? const <TripPlace>[];
+    final last = _step == _questions.length - 1;
+    final formStep = _step == 7;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_slug.isEmpty ? 'New trip' : 'Finish setup'),
+        title: Text('${_step + 1} of ${_questions.length}'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () {
-            if (_step > 0 && _slug.isEmpty) {
+            if (_step > 0) {
               _move(_step - 1, forward: false);
             } else if (context.canPop()) {
               context.pop();
@@ -471,40 +566,15 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-            child: Row(
-              children: [
-                for (var i = 0; i < _labels.length; i++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: Column(
-                        children: [
-                          AnimatedContainer(
-                            duration: ThMotion.medium,
-                            curve: ThMotion.outExpo,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: i <= _step ? ThColors.primary : ThColors.border,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          AnimatedDefaultTextStyle(
-                            duration: ThMotion.medium,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: i == _step ? FontWeight.w700 : FontWeight.w500,
-                              color: i == _step ? ThColors.foreground : ThColors.muted,
-                            ),
-                            child: Text(_labels[i], maxLines: 1, overflow: TextOverflow.ellipsis),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: (_step + 1) / _questions.length),
+            duration: ThMotion.medium,
+            curve: ThMotion.outExpo,
+            builder: (context, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 3,
+              color: ThColors.primary,
+              backgroundColor: ThColors.border,
             ),
           ),
           Expanded(
@@ -514,11 +584,14 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
               switchOutCurve: Curves.easeIn,
               layoutBuilder: (current, previous) => Stack(
                 alignment: Alignment.topCenter,
-                children: [...previous, ?current],
+                children: [
+                  for (final old in previous) IgnorePointer(child: old),
+                  ?current,
+                ],
               ),
               transitionBuilder: (child, animation) {
                 final slide = Tween<Offset>(
-                  begin: Offset(_forward ? 0.16 : -0.16, 0),
+                  begin: Offset(0, _forward ? 0.08 : -0.08),
                   end: Offset.zero,
                 ).animate(animation);
                 return FadeTransition(
@@ -528,85 +601,147 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
               },
               child: ListView(
                 key: ValueKey(_step),
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
                 children: [
-                  Text(_labels[_step], style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Text(_blurb, style: const TextStyle(color: ThColors.muted, height: 1.4)),
-                  const SizedBox(height: 18),
-                  if (_step == 0) ..._where(places),
-                  if (_step == 1) ..._startChoices(),
-                  if (_step == 2) ..._when(),
-                  if (_step == 3)
-                    _GettingThere(
-                      slug: _slug,
-                      start: _start,
-                      onSaved: () => _next(),
-                    ),
-                  if (_step == 4) ..._friends(),
+                  Text(
+                    _questions[_step],
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.15,
+                          letterSpacing: -0.4,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(_hint, style: const TextStyle(color: ThColors.muted, height: 1.4, fontSize: 16)),
+                  const SizedBox(height: 28),
+                  ..._page(),
                 ],
               ),
             ),
           ),
-          if (_step != 3)
-            SaveBar(
-              label: _step == 4 ? 'Open the trip' : 'Continue',
-              pendingLabel: 'Saving',
-              pending: _pending,
-              onPressed: _step == 4 ? _finish : _next,
-              error: _error,
+          if (!formStep)
+            Padding(
+              padding: EdgeInsets.fromLTRB(24, 8, 24, 12 + MediaQuery.paddingOf(context).bottom),
+              child: Column(
+                children: [
+                  if (_error.isNotEmpty) ...[
+                    Text(_error, style: const TextStyle(color: ThColors.primary)),
+                    const SizedBox(height: 8),
+                  ],
+                  PendingButton(
+                    label: last ? 'Open the trip' : 'OK',
+                    pendingLabel: 'Saving',
+                    pending: _pending,
+                    onPressed: _next,
+                  ),
+                  if (_step != 0)
+                    TextButton(onPressed: _pending ? null : _skip, child: const Text('Skip')),
+                ],
+              ),
             ),
         ],
       ),
     );
   }
 
-  String get _blurb => switch (_step) {
-        0 => 'A trip is your private space. The destination decides which ready-made plans we can offer.',
-        1 => 'Use a plan you already unlocked, buy one for this place, or start with an empty trip.',
-        2 => 'The start date and the number of days set the trip. You can log a trip that already happened.',
-        3 => 'Tell the trip how you are getting there. You can skip this and add it later.',
-        _ => 'Invite up to two friends. They can edit the plan or just follow along.',
+  String get _hint => switch (_step) {
+        0 => 'Search a city or region. This is the one answer the trip needs.',
+        1 => _place == null ? 'A short name is enough.' : 'Suggested from ${_place!.name}. Change it, or skip.',
+        2 => 'The city you are leaving from. Skip if you are not sure.',
+        3 => 'Use a plan you unlocked, or start with an empty trip.',
+        4 => 'You can log a trip that already happened.',
+        5 => 'From 1 to 30. Skip keeps what you see.',
+        6 => 'Yes opens the ticket. Not yet leaves a reminder.',
+        7 => 'Add what you know. Skip if you would rather do this later.',
+        _ => 'Up to two friends. They can edit, or only follow along.',
       };
 
-  List<Widget> _where(List<TripPlace> places) {
-    return [
-      StepField(
-        controller: _title,
-        label: 'Title',
-        hint: _place == null ? 'Goa with the cousins' : '${_place!.name} trip',
-        autofocus: false,
-        textCapitalization: TextCapitalization.sentences,
-      ),
-      const SizedBox(height: 12),
-      _PlacePicker(
-        place: _place,
-        places: places,
-        onChanged: (place) => setState(() {
-          _place = place;
-          if (_title.text.trim().isEmpty) _title.text = '${place.name} trip';
-        }),
-      ),
-      const SizedBox(height: 12),
-      StepField(
-        controller: _origin,
-        label: 'Starting from (optional)',
-        hint: 'Bengaluru',
-        autofocus: false,
-        textCapitalization: TextCapitalization.words,
-      ),
-    ];
+  List<Widget> _page() => switch (_step) {
+        0 => [
+            PlaceSearchField(
+              initialText: _place?.name ?? '',
+              onText: (_) {
+                if (_place != null) setState(() => _place = null);
+              },
+              onPlace: (place) => setState(() {
+                _place = place;
+                if (_title.text.trim().isEmpty) _title.text = '${place.name} trip';
+              }),
+            ),
+            if (_place != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Text('${_place!.name} · ${_place!.country}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+          ],
+        1 => [
+            StepField(
+              controller: _title,
+              label: 'Title',
+              hint: _place == null ? 'Goa with the cousins' : '${_place!.name} trip',
+              textCapitalization: TextCapitalization.sentences,
+              onSubmitted: _next,
+            ),
+          ],
+        2 => [
+            PlaceSearchField(
+              initialText: _origin.text,
+              hint: 'Search a city',
+              onText: (value) => _origin.text = value,
+              onPlace: (place) {
+                _origin.text = place.name;
+                setState(() {});
+              },
+            ),
+          ],
+        3 => _startChoices(),
+        4 => _when(),
+        5 => _daysPage(),
+        6 => _commuteAsk(),
+        7 => [
+            _GettingThere(slug: _slug, start: _start, onSaved: _afterCommute),
+          ],
+        _ => _friends(),
+      };
+
+  void _chooseScratch() {
+    setState(() {
+      _scratch = true;
+      _plan = null;
+    });
+    _move(4);
+  }
+
+  void _choosePlan(ReadyItinerary plan) {
+    setState(() {
+      _plan = plan;
+      _scratch = false;
+      if (plan.dayCount > 0) _days = plan.dayCount.clamp(1, 30);
+    });
+    _move(4);
   }
 
   List<Widget> _startChoices() {
-    if (_loadingPlans) return [const ThLoading(rows: 3)];
     final owned = _plans.where((item) => item.owned && !item.free).toList();
     final ready = _plans.where((item) => !item.owned || item.free).toList();
     return [
-      if (_plan != null && !_scratch)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text('Using ${_plan!.title}', style: const TextStyle(fontWeight: FontWeight.w700)),
+      _ChoiceCard(
+        selected: _scratch,
+        icon: Icons.edit_outlined,
+        title: 'Build from scratch',
+        subtitle: 'An empty trip. Add days and finds as you go.',
+        action: _scratch ? 'Selected' : 'Start blank',
+        onTap: _chooseScratch,
+      ),
+      if (_loadingPlans)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text('Looking for plans for this place…', style: TextStyle(color: ThColors.muted)),
+        )
+      else if (_plans.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text('No ready-made plans for this destination yet.', style: TextStyle(color: ThColors.muted)),
         ),
       if (owned.isNotEmpty) ...[
         const Text('Yours', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -619,22 +754,6 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
         const SizedBox(height: 8),
         for (final plan in ready) _planTile(plan),
       ],
-      if (_plans.isEmpty)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: Text('No ready-made plans for this destination yet.', style: TextStyle(color: ThColors.muted)),
-        ),
-      _ChoiceCard(
-        selected: _scratch,
-        icon: Icons.edit_outlined,
-        title: 'Build from scratch',
-        subtitle: 'An empty trip. Add days and finds as you go.',
-        action: _scratch ? 'Selected' : 'Start blank',
-        onTap: () => setState(() {
-          _scratch = true;
-          _plan = null;
-        }),
-      ),
     ];
   }
 
@@ -659,21 +778,14 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
           _buy(plan);
           return;
         }
-        setState(() {
-          _plan = plan;
-          _scratch = false;
-          if (plan.dayCount > 0) _days = plan.dayCount.clamp(1, 30);
-        });
+        _choosePlan(plan);
       },
     );
   }
 
   List<Widget> _when() {
     final start = _start;
-    final end = start?.add(Duration(days: _days - 1));
-    final range = start == null || end == null
-        ? 'Pick a start date'
-        : '${_short(start)} to ${_short(end)} · $_days days · ${_days - 1} nights';
+    final range = start == null ? 'Pick a date' : _short(start);
     return [
       _ChoiceCard(
         selected: start != null,
@@ -693,6 +805,18 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
           setState(() => _past = value);
         },
       ),
+    ];
+  }
+
+  List<Widget> _daysPage() {
+    final start = _start;
+    final end = start?.add(Duration(days: _days - 1));
+    return [
+      if (start != null && end != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text('${_short(start)} to ${_short(end)} · ${_days - 1} nights', style: const TextStyle(color: ThColors.muted)),
+        ),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
@@ -734,6 +858,27 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
             ),
           ],
         ),
+      ),
+    ];
+  }
+
+  List<Widget> _commuteAsk() {
+    return [
+      _ChoiceCard(
+        selected: false,
+        icon: Icons.confirmation_number_outlined,
+        title: 'Yes',
+        subtitle: 'I have a ticket or a plan for the road.',
+        action: 'Add it',
+        onTap: _bookedTravel,
+      ),
+      _ChoiceCard(
+        selected: false,
+        icon: Icons.hourglass_empty_rounded,
+        title: 'Not yet',
+        subtitle: 'Leave a reminder to book it.',
+        action: 'Remind me',
+        onTap: _notYet,
       ),
     ];
   }
@@ -782,95 +927,6 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   String _short(DateTime day) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${day.day} ${months[day.month - 1]}';
-  }
-}
-
-String _slugify(String title) => title
-    .toLowerCase()
-    .trim()
-    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-    .replaceAll(RegExp(r'^-+|-+$'), '');
-
-class _PlacePicker extends StatelessWidget {
-  const _PlacePicker({required this.place, required this.places, required this.onChanged});
-
-  final TripPlace? place;
-  final List<TripPlace> places;
-  final ValueChanged<TripPlace> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: ThColors.border),
-      ),
-      title: const Text('Destination', style: TextStyle(fontSize: 12, color: ThColors.muted)),
-      subtitle: Text(place == null ? 'Search a destination' : '${place!.name} · ${place!.country}', style: const TextStyle(fontSize: 16, color: ThColors.foreground)),
-      trailing: const Icon(Icons.expand_more_rounded),
-      onTap: () async {
-        final picked = await showModalBottomSheet<TripPlace>(
-          context: context,
-          isScrollControlled: true,
-          builder: (context) => _PlaceSheet(places: places),
-        );
-        if (picked != null) onChanged(picked);
-      },
-    );
-  }
-}
-
-class _PlaceSheet extends StatefulWidget {
-  const _PlaceSheet({required this.places});
-
-  final List<TripPlace> places;
-
-  @override
-  State<_PlaceSheet> createState() => _PlaceSheetState();
-}
-
-class _PlaceSheetState extends State<_PlaceSheet> {
-  var _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final q = _query.trim().toLowerCase();
-    final matches = widget.places.where((place) {
-      if (q.isEmpty) return true;
-      return place.name.toLowerCase().contains(q) || place.country.toLowerCase().contains(q);
-    }).toList();
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.7,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: TextField(
-                autofocus: true,
-                decoration: const InputDecoration(hintText: 'Search destinations', prefixIcon: Icon(Icons.search_rounded)),
-                onChanged: (value) => setState(() => _query = value),
-              ),
-            ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: matches.length,
-                itemBuilder: (context, index) {
-                  final place = matches[index];
-                  return ListTile(
-                    title: Text(place.name),
-                    subtitle: Text(place.country),
-                    onTap: () => Navigator.pop(context, place),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
