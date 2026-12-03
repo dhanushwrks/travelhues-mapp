@@ -186,22 +186,22 @@ class ContentRepository {
     }
   }
 
-  Future<List<CreatorListItem>> loadCreators({
+  Future<CreatorsPage> loadCreators({
+    String q = '',
     String? country,
+    int page = 1,
     int limit = 12,
   }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/creators',
       queryParameters: {
+        if (q.trim().isNotEmpty) 'q': q.trim(),
         if (country != null && country.isNotEmpty) 'country': country,
-        'limit': limit,
+        'page': page,
+        'limit': limit.clamp(1, 24),
       },
     );
-    final items = response.data?['items'] as List? ?? const [];
-    return items
-        .whereType<Map>()
-        .map((e) => CreatorListItem.fromJson(e.cast<String, dynamic>()))
-        .toList();
+    return CreatorsPage.fromJson(response.data ?? const {});
   }
 
   Future<SearchPage> search({

@@ -46,7 +46,7 @@ final exploreProvider = FutureProvider.family<ExploreData, String>((
   final stories = await repo.loadStories();
   final glimpses = await repo.loadGlimpses(limit: 12);
   final me = guest ? null : await repo.loadMe();
-  final creators = await repo.loadCreators(
+  final creatorsPage = await repo.loadCreators(
     country: countryCode.isEmpty ? null : countryCode,
     limit: guest ? _guestCreatorLimit : 12,
   );
@@ -55,7 +55,7 @@ final exploreProvider = FutureProvider.family<ExploreData, String>((
     countries: countries,
     stories: stories,
     glimpses: glimpses,
-    creators: creators,
+    creators: creatorsPage.items,
     me: me,
   );
 });
@@ -329,7 +329,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     title: 'Top creators',
                     onViewAll: guest
                         ? () => context.push('/login')
-                        : () => context.push('/creators'),
+                        : () => context.push(
+                            _country.isEmpty
+                                ? '/creators'
+                                : '/creators?country=$_country',
+                          ),
                   ),
                   SizedBox(
                     height: 160,

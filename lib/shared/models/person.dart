@@ -190,6 +190,11 @@ class CreatorListItem {
     required this.coverUrl,
     required this.blurb,
     required this.stories,
+    this.introVideoUrl = '',
+    this.countries = 0,
+    this.spots = 0,
+    this.itineraries = 0,
+    this.blogs = 0,
   });
 
   final String username;
@@ -197,7 +202,14 @@ class CreatorListItem {
   final String avatarUrl;
   final String coverUrl;
   final String blurb;
+  final String introVideoUrl;
   final int stories;
+  final int countries;
+  final int spots;
+  final int itineraries;
+  final int blogs;
+
+  bool get hasIntro => introVideoUrl.trim().isNotEmpty;
 
   factory CreatorListItem.fromJson(Map<String, dynamic> json) {
     return CreatorListItem(
@@ -206,7 +218,42 @@ class CreatorListItem {
       avatarUrl: json['avatarUrl'] as String? ?? '',
       coverUrl: json['coverUrl'] as String? ?? '',
       blurb: json['blurb'] as String? ?? '',
+      introVideoUrl: json['introVideoUrl'] as String? ?? '',
       stories: (json['stories'] as num?)?.toInt() ?? 0,
+      countries: (json['countries'] as num?)?.toInt() ?? 0,
+      spots: (json['spots'] as num?)?.toInt() ?? 0,
+      itineraries: (json['itineraries'] as num?)?.toInt() ?? 0,
+      blogs: (json['blogs'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class CreatorsPage {
+  const CreatorsPage({
+    required this.page,
+    required this.limit,
+    required this.total,
+    required this.hasMore,
+    required this.items,
+  });
+
+  final int page;
+  final int limit;
+  final int total;
+  final bool hasMore;
+  final List<CreatorListItem> items;
+
+  factory CreatorsPage.fromJson(Map<String, dynamic> json) {
+    return CreatorsPage(
+      page: (json['page'] as num?)?.toInt() ?? 1,
+      limit: (json['limit'] as num?)?.toInt() ?? 8,
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      hasMore: json['hasMore'] as bool? ?? false,
+      items: (json['items'] as List?)
+              ?.whereType<Map>()
+              .map((e) => CreatorListItem.fromJson(e.cast<String, dynamic>()))
+              .toList() ??
+          const [],
     );
   }
 }

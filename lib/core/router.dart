@@ -354,7 +354,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/creators',
         parentNavigatorKey: _rootKey,
-        builder: (_, _) => const CreatorsScreen(),
+        builder: (context, state) => CreatorsScreen(
+          initialCountry: state.uri.queryParameters['country'] ?? '',
+          initialQuery: state.uri.queryParameters['q'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/account/saved',
