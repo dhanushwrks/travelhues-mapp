@@ -17,7 +17,11 @@ import '../features/hues/hues_screen.dart';
 import '../features/intro/intro_screen.dart';
 import '../features/intro/intro_store.dart';
 import '../features/onboarding/invite_screen.dart';
-import '../features/onboarding/traveler_welcome_screen.dart';
+import '../features/onboarding/quiz/draft_screen.dart';
+import '../features/onboarding/quiz/onboarding_models.dart';
+import '../features/onboarding/quiz/onboarding_routing.dart';
+import '../features/onboarding/quiz/onboarding_store.dart';
+import '../features/onboarding/quiz/quiz_screen.dart';
 import '../features/onboarding/waitlist_screen.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
@@ -43,6 +47,7 @@ import '../features/studio/story_desk_screen.dart';
 import '../features/studio/story_form_screen.dart';
 import '../shared/widgets/motion.dart';
 import 'env.dart';
+import 'fresh_account.dart';
 import 'session.dart';
 import 'session_controller.dart';
 
@@ -63,11 +68,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       final sessionAsync = ref.read(sessionProvider);
       final session = sessionAsync.asData?.value;
       final path = state.uri.path;
+      if (path == '/welcome') return '/onboarding';
       final loggingIn = path.startsWith('/login') || path == '/signup';
       final needsSession = path.startsWith('/storefront') ||
           path.startsWith('/studio') ||
           path.startsWith('/admin') ||
-          path == '/welcome' ||
           path == '/creator-account' ||
           path.startsWith('/account/');
 
@@ -88,14 +93,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '$login?next=${Uri.encodeComponent(state.uri.path)}';
       }
       if (session != null && loggingIn) {
+        final record = ref.read(onboardingControllerProvider).asData?.value;
         final back = safeReturnPath(state.uri.queryParameters['next']);
-        final destination = back ?? (path == '/signup' ? '/welcome' : homeForRole(session.role));
+        final destination = postAuthDestination(
+          role: session.role,
+          signupRoute: path == '/signup',
+          purpose: record?.purpose ?? AuthPurpose.signIn,
+          status: record?.status,
+          freshAccount: ref.read(freshAccountProvider),
+          reachedDraft: record?.answers.reachedDraft ?? false,
+          returnPath: back,
+        );
         return introRouteAfterLogin(
               seen: ref.read(introSeenProvider).asData?.value,
               role: session.role,
               destination: destination,
             ) ??
-            (path == '/signup' && back == null ? homeForRole(session.role) : destination);
+            destination;
       }
       if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
@@ -160,8 +174,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/welcome',
-        builder: (_, _) => const TravelerWelcomeScreen(),
+        path: '/onboarding',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => QuizScreen(tweak: state.uri.queryParameters['tweak'] == '1'),
+        routes: [
+          GoRoute(
+            path: 'plan',
+            parentNavigatorKey: _rootKey,
+            builder: (_, _) => const DraftPlanScreen(),
+          ),
+        ],
       ),
       GoRoute(
         path: '/join',
@@ -594,6 +616,8 @@ class _SessionRefresh extends ChangeNotifier {
   _SessionRefresh(this._ref) {
     _ref.listen(sessionProvider, (_, _) => notifyListeners());
     _ref.listen(introSeenProvider, (_, _) => notifyListeners());
+    _ref.listen(onboardingControllerProvider, (_, _) => notifyListeners());
+    _ref.listen(freshAccountProvider, (_, _) => notifyListeners());
   }
 
   final Ref _ref;
