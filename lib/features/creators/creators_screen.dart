@@ -9,6 +9,7 @@ import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/person.dart';
+import '../../shared/stock_covers.dart';
 import '../../shared/widgets/motion.dart';
 
 /// Dedicated creators catalog: search, country filter, and infinite scroll.
@@ -508,137 +509,205 @@ class _CreatorBrowseCard extends StatelessWidget {
   final CreatorListItem creator;
   final VoidCallback onTap;
 
+  static const _coverAspect = 16 / 9;
+  static const _avatarOverlap = 28.0;
+
   @override
   Widget build(BuildContext context) {
+    final seed =
+        creator.username.isEmpty ? creator.displayName : creator.username;
+    final coverUrl = resolveCoverUrl(creator.coverUrl, seed: seed);
+    final stockFallback = stockCoverUrl(seed);
+
     return Pressable(
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: ThColors.card,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: ThColors.border),
-          boxShadow: ThShadows.soft,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (creator.coverUrl.isEmpty)
-                    Container(color: ThColors.border)
-                  else
-                    CachedNetworkImage(
-                      imageUrl: mediaUrl(creator.coverUrl),
-                      fit: BoxFit.cover,
-                      errorWidget: (_, _, _) =>
-                          Container(color: ThColors.border),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final coverHeight = constraints.maxWidth / _coverAspect;
+          return Container(
+            decoration: BoxDecoration(
+              color: ThColors.card,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: ThColors.border),
+              boxShadow: ThShadows.soft,
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(23),
+                      ),
+                      child: AspectRatio(
+                        aspectRatio: _coverAspect,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _CoverPhoto(
+                              url: coverUrl,
+                              fallbackUrl: stockFallback,
+                            ),
+                            if (creator.hasIntro)
+                              Positioned(
+                                right: 12,
+                                top: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: ThColors.foreground
+                                        .withValues(alpha: 0.72),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 14,
+                                        color: Colors.white,
+                                      ),
+                                      SizedBox(width: 2),
+                                      Text(
+                                        'Intro',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                  Positioned(
-                    left: 14,
-                    bottom: 14,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            creator.displayName.isEmpty
+                                ? '@${creator.username}'
+                                : creator.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '@${creator.username} · ${creator.stories} ${creator.stories == 1 ? 'story' : 'stories'}',
+                            style: const TextStyle(
+                              color: ThColors.muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (creator.blurb.trim().isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              creator.blurb.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: ThColors.muted,
+                                fontSize: 13,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              _Stat(
+                                icon: Icons.public_rounded,
+                                value: creator.countries,
+                                label: creator.countries == 1
+                                    ? 'country'
+                                    : 'countries',
+                              ),
+                              const Spacer(),
+                              _MiniStat(label: 'Finds', value: creator.spots),
+                              _Dot(),
+                              _MiniStat(
+                                label: 'Plans',
+                                value: creator.itineraries,
+                              ),
+                              _Dot(),
+                              _MiniStat(label: 'Reads', value: creator.blogs),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                // Drawn after the column so the avatar sits above cover + body.
+                Positioned(
+                  left: 14,
+                  top: coverHeight - _avatarOverlap,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              ThColors.foreground.withValues(alpha: 0.28),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
                     child: _AvatarRing(
                       url: creator.avatarUrl,
                       name: creator.displayName,
                       hasIntro: creator.hasIntro,
                     ),
                   ),
-                  if (creator.hasIntro)
-                    Positioned(
-                      right: 12,
-                      top: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: ThColors.foreground.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.play_arrow_rounded,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                            SizedBox(width: 2),
-                            Text(
-                              'Intro',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    creator.displayName.isEmpty
-                        ? '@${creator.username}'
-                        : creator.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '@${creator.username} · ${creator.stories} ${creator.stories == 1 ? 'story' : 'stories'}',
-                    style: const TextStyle(color: ThColors.muted, fontSize: 13),
-                  ),
-                  if (creator.blurb.trim().isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      creator.blurb.trim(),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: ThColors.muted,
-                        fontSize: 13,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _Stat(
-                        icon: Icons.public_rounded,
-                        value: creator.countries,
-                        label: creator.countries == 1 ? 'country' : 'countries',
-                      ),
-                      const Spacer(),
-                      _MiniStat(label: 'Finds', value: creator.spots),
-                      _Dot(),
-                      _MiniStat(label: 'Plans', value: creator.itineraries),
-                      _Dot(),
-                      _MiniStat(label: 'Reads', value: creator.blogs),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
+    );
+  }
+}
+
+class _CoverPhoto extends StatelessWidget {
+  const _CoverPhoto({required this.url, required this.fallbackUrl});
+
+  final String url;
+  final String fallbackUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      fadeInDuration: const Duration(milliseconds: 180),
+      placeholder: (_, _) => Container(color: ThColors.border),
+      errorWidget: (_, _, _) {
+        if (url == fallbackUrl) {
+          return Container(color: ThColors.border);
+        }
+        return CachedNetworkImage(
+          imageUrl: fallbackUrl,
+          fit: BoxFit.cover,
+          placeholder: (_, _) => Container(color: ThColors.border),
+          errorWidget: (_, _, _) => Container(color: ThColors.border),
+        );
+      },
     );
   }
 }

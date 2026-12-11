@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../shared/models/person.dart';
 import '../../shared/models/story.dart';
 import '../../shared/people_repository.dart';
+import '../../shared/stock_covers.dart';
 import '../../shared/widgets/motion.dart';
 import '../onboarding/waitlist_screen.dart';
 
@@ -126,127 +127,150 @@ class _ProfileBody extends ConsumerWidget {
       return code.toUpperCase();
     }
 
-    final cover = mediaUrl(person.coverUrl);
+    final seed =
+        person.username.isEmpty ? person.displayName : person.username;
+    final cover = resolveCoverUrl(person.coverUrl, seed: seed);
+    final stockFallback = stockCoverUrl(seed);
     final avatar = mediaUrl(person.avatarUrl);
     final stories = person.stories;
+    final hasIntro = person.introVideoUrl.trim().isNotEmpty;
+
+    const coverHeight = 220.0;
+    const avatarRadius = 44.0;
+    const avatarOverlap = 48.0;
+    final avatarSize = (avatarRadius + 3 + 4) * 2;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       edgeOffset: 120,
       child: CustomScrollView(
+        clipBehavior: Clip.none,
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            stretch: true,
-            expandedHeight: 220,
-            automaticallyImplyLeading: false,
-            backgroundColor: ThColors.background,
-            leading: embedded
-                ? null
-                : Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: _GlassButton(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => context.canPop() ? context.pop() : context.go('/'),
-                    ),
-                  ),
-            actions: [
-              if (isOwn)
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: _GlassButton(
-                    icon: Icons.edit_outlined,
-                    onTap: () => context.push('/account/edit'),
+          // Cover, avatar, and intro copy stay in one sliver so the avatar is
+          // never clipped at a sliver boundary above or below.
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: coverHeight + avatarSize - avatarOverlap,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: coverHeight,
+                        child: _ProfileCover(
+                          url: cover,
+                          fallbackUrl: stockFallback,
+                        ),
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: coverHeight,
+                        child: const IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x66000000),
+                                  Colors.transparent,
+                                  Color(0x55000000),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (!embedded)
+                        Positioned(
+                          top: MediaQuery.paddingOf(context).top + 8,
+                          left: 8,
+                          child: _GlassButton(
+                            icon: Icons.arrow_back_rounded,
+                            onTap: () => context.canPop()
+                                ? context.pop()
+                                : context.go('/'),
+                          ),
+                        ),
+                      if (isOwn)
+                        Positioned(
+                          top: MediaQuery.paddingOf(context).top + 8,
+                          right: 8,
+                          child: _GlassButton(
+                            icon: Icons.edit_outlined,
+                            onTap: () => context.push('/account/edit'),
+                          ),
+                        ),
+                      Positioned(
+                        left: 20,
+                        top: coverHeight - avatarOverlap,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color:
+                                hasIntro ? ThColors.primary : ThColors.background,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: ThColors.background,
+                              width: 4,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: ThColors.foreground
+                                    .withValues(alpha: 0.28),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: CircleAvatar(
+                            radius: avatarRadius,
+                            backgroundColor: ThColors.card,
+                            backgroundImage: avatar.isEmpty
+                                ? null
+                                : CachedNetworkImageProvider(avatar),
+                            child: avatar.isEmpty
+                                ? Text(
+                                    person.displayName.isEmpty
+                                        ? '?'
+                                        : person.displayName[0].toUpperCase(),
+                                    style: const TextStyle(
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                      if (isOwn)
+                        Positioned(
+                          right: 20,
+                          top: coverHeight + 8,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(120, 44),
+                            ),
+                            onPressed: () => context.push('/account/edit'),
+                            child: const Text('Edit profile'),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              stretchModes: const [StretchMode.zoomBackground],
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  cover.isEmpty
-                      ? Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFFE12E2F), Color(0xFF7B1B28)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                        )
-                      : CachedNetworkImage(
-                          imageUrl: cover,
-                          fit: BoxFit.cover,
-                          fadeInDuration: ThMotion.slow,
-                          errorWidget: (_, _, _) => Container(color: ThColors.border),
-                        ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x66000000), Colors.transparent, Color(0x55000000)],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Transform.translate(
-                    offset: const Offset(0, -36),
-                    child: FadeSlideIn(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Hero(
-                            tag: 'avatar-${person.username}',
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: ThColors.background,
-                                shape: BoxShape.circle,
-                              ),
-                              child: CircleAvatar(
-                                radius: 44,
-                                backgroundColor: ThColors.card,
-                                backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar),
-                                child: avatar.isEmpty
-                                    ? Text(
-                                        person.displayName.isEmpty ? '?' : person.displayName[0].toUpperCase(),
-                                        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700),
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          if (isOwn)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(minimumSize: const Size(120, 44)),
-                                onPressed: () => context.push('/account/edit'),
-                                child: const Text('Edit profile'),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Transform.translate(
-                    offset: const Offset(0, -24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                         FadeSlideIn(
                           delay: const Duration(milliseconds: 80),
                           child: Text(
@@ -344,19 +368,18 @@ class _ProfileBody extends ConsumerWidget {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 28),
-                        Text(
-                          'Stories',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                    ),
+                      const SizedBox(height: 28),
+                      Text(
+                        'Stories',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           if (stories.isEmpty)
@@ -392,6 +415,41 @@ class _ProfileBody extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileCover extends StatelessWidget {
+  const _ProfileCover({required this.url, required this.fallbackUrl});
+
+  final String url;
+  final String fallbackUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      fadeInDuration: ThMotion.slow,
+      placeholder: (_, _) => Container(color: ThColors.border),
+      errorWidget: (_, _, _) => CachedNetworkImage(
+        imageUrl: fallbackUrl == url ? stockCoverFallbackUrl(url) : fallbackUrl,
+        fit: BoxFit.cover,
+        placeholder: (_, _) => Container(color: ThColors.border),
+        errorWidget: (_, _, _) => CachedNetworkImage(
+          imageUrl: stockCoverFallbackUrl(url),
+          fit: BoxFit.cover,
+          errorWidget: (_, _, _) => Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFE12E2F), Color(0xFF7B1B28)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
