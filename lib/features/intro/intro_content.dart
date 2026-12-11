@@ -8,10 +8,14 @@ class IntroFlags {
   static const assistantLive = false;
   static const remindersLive = false;
 
-  /// TEMPORARY while the tour is being reviewed: show it after every login.
-  /// Set to false to go back to showing it only on the first login.
-  static const showAfterEveryLogin = true;
+  /// The first-run screen is a single welcome, shown once. Login does not
+  /// replay it.
+  static const showAfterEveryLogin = false;
 }
+
+/// The five-slide tour is no longer shown. The first open is the one-screen
+/// welcome in intro_screen.dart. The slide copy stays here so it can be
+/// brought back as a replay without rewriting it.
 
 class IntroSlide {
   const IntroSlide({

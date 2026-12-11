@@ -30,6 +30,10 @@ class AppEnv {
   /// Optional cold-start path for device debugging, e.g. an itinerary URL.
   static const initialRoute = String.fromEnvironment('INITIAL_ROUTE');
 
+  /// Local prototype data, and skip the first-run welcome so a phone can open
+  /// the five tabs without a session. `--dart-define=MOCK_MODE=true`.
+  static const mockMode = bool.fromEnvironment('MOCK_MODE');
+
   static bool get supabaseReady =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
