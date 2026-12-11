@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../features/account/account_screen.dart';
 import '../features/account/edit_profile_screen.dart';
-import '../features/account/saved_screen.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/auth/login_screens.dart';
 import '../features/creator/creator_screens.dart';
@@ -12,8 +11,7 @@ import '../features/creators/creator_profile_screen.dart';
 import '../features/creators/creators_screen.dart';
 import '../features/deals/deals_screens.dart';
 import '../features/destinations/destinations_screen.dart';
-import '../features/explore/explore_screen.dart';
-import '../features/hues/hues_screen.dart';
+import '../features/prototype/trip_detail_screen.dart';
 import '../features/intro/intro_screen.dart';
 import '../features/intro/intro_store.dart';
 import '../features/onboarding/invite_screen.dart';
@@ -25,6 +23,11 @@ import '../features/onboarding/quiz/quiz_screen.dart';
 import '../features/onboarding/waitlist_screen.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
+import '../features/prototype/hues_screen.dart';
+import '../features/prototype/profile_screen.dart';
+import '../features/prototype/saved_screen.dart';
+import '../features/prototype/trips_screen.dart';
+import '../features/prototype/explore_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stories/story_detail_screen.dart';
 import '../shared/widgets/pill_nav.dart';
@@ -69,6 +72,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final session = sessionAsync.asData?.value;
       final path = state.uri.path;
       if (path == '/welcome') return '/onboarding';
+      if (path == '/account/saved') return '/saved';
       final loggingIn = path.startsWith('/login') || path == '/signup';
       final needsSession = path.startsWith('/storefront') ||
           path.startsWith('/studio') ||
@@ -77,7 +81,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           path.startsWith('/account/');
 
       if (sessionAsync.isLoading) return null;
-      if (shouldShowIntro(
+      if (AppEnv.mockMode && path == '/intro') return '/';
+      if (!AppEnv.mockMode && shouldShowIntro(
         seen: ref.read(introSeenProvider).asData?.value,
         signedIn: session != null,
         path: path,
@@ -245,6 +250,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/my-plans',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const PlansHomeScreen(),
+      ),
+      GoRoute(
+        path: '/trip-demo',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const PrototypeTripDetailScreen(),
+      ),
+      GoRoute(
         path: '/plans/new',
         parentNavigatorKey: _rootKey,
         builder: (_, state) => TripSetupScreen(
@@ -382,9 +397,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/account/saved',
+        path: '/search',
         parentNavigatorKey: _rootKey,
-        builder: (_, _) => const SavedScreen(),
+        builder: (context, state) => SearchScreen(
+          initialQuery: state.uri.queryParameters['q'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/account/home',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AccountScreen(),
       ),
       GoRoute(
         path: '/account/edit',
@@ -396,43 +418,34 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AdminScreen(),
       ),
-      StatefulShellRoute(
-        navigatorContainerBuilder: _fadeBranches,
+      StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return RoleNavShell(navigationShell: navigationShell);
         },
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/', builder: (_, _) => const ExploreScreen()),
+              GoRoute(path: '/', builder: (_, _) => const PrototypeExploreScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/search',
-                builder: (context, state) => SearchScreen(
-                  initialQuery: state.uri.queryParameters['q'] ?? '',
-                ),
-              ),
+              GoRoute(path: '/saved', builder: (_, _) => const PrototypeSavedScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/hues', builder: (_, _) => const HuesScreen()),
+              GoRoute(path: '/plans', builder: (_, _) => const PrototypeTripsScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/plans',
-                builder: (_, _) => const PlansHomeScreen(),
-              ),
+              GoRoute(path: '/hues', builder: (_, _) => const PrototypeHuesScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
+              GoRoute(path: '/account', builder: (_, _) => const PrototypeProfileScreen()),
             ],
           ),
         ],
@@ -572,9 +585,9 @@ class RoleNavShell extends ConsumerWidget {
     ];
     const travelerItems = [
       (label: 'Explore', icon: Icons.explore_outlined, selected: Icons.explore_rounded),
-      (label: 'Search', icon: Icons.search_rounded, selected: Icons.manage_search_rounded),
+      (label: 'Saved', icon: Icons.bookmark_border_rounded, selected: Icons.bookmark_rounded),
+      (label: 'Trips', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
       (label: 'Hues', icon: Icons.play_circle_outline_rounded, selected: Icons.play_circle_rounded),
-      (label: 'My plans', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
       (label: 'Profile', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
     ];
     final items = isTcc ? creatorItems : travelerItems;
@@ -587,7 +600,7 @@ class RoleNavShell extends ConsumerWidget {
             '/storefront/profile',
             '/creator-account',
           ]
-        : const ['/', '/search', '/hues', '/plans', '/account'];
+        : const ['/', '/saved', '/plans', '/hues', '/account'];
 
     return Scaffold(
       body: navigationShell,

@@ -15,8 +15,8 @@ class PillNavItem {
   final IconData selected;
 }
 
-/// Floating dark pill navigation. The active destination expands into a
-/// brand-coloured capsule with its label; the rest stay as quiet icons.
+/// Traveller tab bar from the prototype: every label stays visible, the
+/// selected tab uses the red text colour, and each target is at least 44 dp.
 class PillNav extends StatelessWidget {
   const PillNav({
     super.key,
@@ -31,31 +31,28 @@ class PillNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: ThColors.background,
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: 8),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Container(
-            height: 64,
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: ThColors.foreground,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: ThShadows.lifted,
-            ),
+    return Material(
+      color: ThColors.card,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: ThColors.hair)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 66),
             child: Row(
               children: [
                 for (var i = 0; i < items.length; i++)
-                  _PillItem(
-                    item: items[i],
-                    active: i == index,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onSelected(i);
-                    },
+                  Expanded(
+                    child: _Tab(
+                      item: items[i],
+                      active: i == index,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onSelected(i);
+                      },
+                    ),
                   ),
               ],
             ),
@@ -66,12 +63,8 @@ class PillNav extends StatelessWidget {
   }
 }
 
-class _PillItem extends StatelessWidget {
-  const _PillItem({
-    required this.item,
-    required this.active,
-    required this.onTap,
-  });
+class _Tab extends StatelessWidget {
+  const _Tab({required this.item, required this.active, required this.onTap});
 
   final PillNavItem item;
   final bool active;
@@ -79,64 +72,31 @@ class _PillItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      flex: active ? 3 : 1,
-      child: Semantics(
-        button: true,
-        selected: active,
-        label: item.label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeOutCubic,
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              color: active ? ThColors.primary : Colors.transparent,
-              borderRadius: BorderRadius.circular(26),
-            ),
-            alignment: Alignment.center,
-            child: ClipRect(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    child: Icon(
-                      active ? item.selected : item.icon,
-                      key: ValueKey(active),
-                      size: 22,
-                      color: active
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.62),
-                    ),
-                  ),
-                  Flexible(
-                    child: AnimatedSize(
-                      duration: const Duration(milliseconds: 320),
-                      curve: Curves.easeOutCubic,
-                      child: active
-                          ? Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                item.label,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.fade,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
+    final color = active ? ThColors.primaryText : ThColors.muted;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: item.label,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: ThSpace.minTarget),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(active ? item.selected : item.icon, size: 22, color: color),
+              const SizedBox(height: 2),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
