@@ -27,6 +27,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Maps SDK key: -PGOOGLE_MAPS_ANDROID_KEY, gradle.properties or the
+        // environment. Falls back to the key shared with the web app.
+        manifestPlaceholders["googleMapsKey"] =
+            (project.findProperty("GOOGLE_MAPS_ANDROID_KEY") as String?)
+                ?: System.getenv("GOOGLE_MAPS_ANDROID_KEY")
+                ?: "AIzaSyAcsD2M_WrBW_ep7k4gGdxABgcAvRvRYT0"
     }
 
     buildTypes {

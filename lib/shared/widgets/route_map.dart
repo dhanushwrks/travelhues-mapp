@@ -1,7 +1,13 @@
-import 'package:dio/dio.dart';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import '../maps_repository.dart';
+import 'map_support.dart';
 
 const _routeBlue = Color(0xFF4285F4);
 
@@ -27,25 +33,30 @@ class RouteMapPoint {
 
 /// Map of the coordinates stored on each place. When [connected], the line
 /// follows roads between those places, in visit order.
-class RouteMap extends StatefulWidget {
+class RouteMap extends ConsumerStatefulWidget {
   const RouteMap({
     super.key,
     required this.points,
     required this.onSelect,
     this.connected = true,
+    this.padding = EdgeInsets.zero,
   });
 
   final List<RouteMapPoint> points;
   final ValueChanged<String> onSelect;
   final bool connected;
 
+  /// Edges covered by other controls, so the Google logo and the pins stay clear.
+  final EdgeInsets padding;
+
   @override
-  State<RouteMap> createState() => _RouteMapState();
+  ConsumerState<RouteMap> createState() => _RouteMapState();
 }
 
-class _RouteMapState extends State<RouteMap> {
-  final _controller = MapController();
+class _RouteMapState extends ConsumerState<RouteMap> {
+  GoogleMapController? _controller;
   List<LatLng> _road = const [];
+  List<BitmapDescriptor> _pins = const [];
   var _routeToken = 0;
   var _routeSettled = false;
 
@@ -56,6 +67,7 @@ class _RouteMapState extends State<RouteMap> {
   void initState() {
     super.initState();
     _loadRoad();
+    _loadPins();
   }
 
   @override
@@ -64,13 +76,13 @@ class _RouteMapState extends State<RouteMap> {
     if (!_samePoints(oldWidget.points, widget.points) ||
         oldWidget.connected != widget.connected) {
       _loadRoad();
+      _loadPins();
     }
   }
 
   @override
   void dispose() {
     _routeToken++;
-    _controller.dispose();
     super.dispose();
   }
 
@@ -88,16 +100,15 @@ class _RouteMapState extends State<RouteMap> {
     final token = ++_routeToken;
     final points = _valid;
     if (!widget.connected || points.length < 2) {
-      if (mounted && token == _routeToken) {
-        setState(() {
-          _road = const [];
-          _routeSettled = true;
-        });
-      }
+      _road = const [];
+      _routeSettled = true;
+      _fit();
       return;
     }
-    if (mounted && _routeSettled) setState(() => _routeSettled = false);
-    final road = await drivingPath(points);
+    _routeSettled = false;
+    final road = await ref
+        .read(mapsRepositoryProvider)
+        .roadLine([for (final p in _withoutDuplicateStops(points)) p.latLng]);
     if (!mounted || token != _routeToken) return;
     setState(() {
       _road = road;
@@ -106,41 +117,42 @@ class _RouteMapState extends State<RouteMap> {
     _fit();
   }
 
-  void _fit() {
+  /// Numbered pins, drawn once for as many stops as the map shows.
+  Future<void> _loadPins() async {
+    final count = _valid.length;
+    if (!mapsSupported || _pins.length >= count) return;
+    final pins = [for (var i = 0; i < count; i++) await _numberedPin(i + 1)];
+    if (mounted) setState(() => _pins = pins);
+  }
+
+  Future<void> _fit() async {
+    final controller = _controller;
     final points = _valid;
-    if (points.isEmpty) return;
+    if (controller == null || points.isEmpty) return;
     final coords = _road.isNotEmpty ? _road : [for (final p in points) p.latLng];
-    if (coords.length == 1) {
-      _controller.move(coords.first, 14);
-      return;
+    final lats = coords.map((c) => c.latitude);
+    final lngs = coords.map((c) => c.longitude);
+    final south = lats.reduce(math.min), north = lats.reduce(math.max);
+    final west = lngs.reduce(math.min), east = lngs.reduce(math.max);
+    // Bounds this tight would zoom in past street level.
+    final update = north - south < 0.005 && east - west < 0.005
+        ? CameraUpdate.newLatLngZoom(LatLng((north + south) / 2, (east + west) / 2), 15)
+        : CameraUpdate.newLatLngBounds(
+            LatLngBounds(southwest: LatLng(south, west), northeast: LatLng(north, east)),
+            48,
+          );
+    try {
+      await controller.moveCamera(update);
+    } catch (_) {
+      // The map is not laid out yet; it stays on its starting position.
     }
-    _controller.fitCamera(
-      CameraFit.bounds(
-        bounds: LatLngBounds.fromPoints(coords),
-        padding: const EdgeInsets.all(48),
-        maxZoom: 15,
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final points = _valid;
-    if (points.isEmpty) {
-      return const ColoredBox(
-        color: Color(0xFFEFECE6),
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'No mapped stops for this view yet.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF5C6570)),
-            ),
-          ),
-        ),
-      );
-    }
+    if (points.isEmpty) return const MapMessage('No mapped stops for this view yet.');
+    if (!mapsSupported) return const MapMessage('Maps are available on phones and the web.');
 
     // Follow the road when the router returns one. A straight join is only
     // the last resort, after routing has finished without a path.
@@ -150,162 +162,85 @@ class _RouteMapState extends State<RouteMap> {
             ? [for (final p in points) p.latLng]
             : const <LatLng>[]);
 
-    return FlutterMap(
-      mapController: _controller,
-      options: MapOptions(
-        initialCenter: points.first.latLng,
-        initialZoom: points.length == 1 ? 14 : 12,
-        initialCameraFit: points.length < 2
-            ? null
-            : CameraFit.bounds(
-                bounds: LatLngBounds.fromPoints([for (final p in points) p.latLng]),
-                padding: const EdgeInsets.all(48),
-                maxZoom: 15,
-              ),
-        backgroundColor: const Color(0xFFEFECE6),
-        onMapReady: _fit,
+    return GoogleMap(
+      initialCameraPosition: CameraPosition(
+        target: points.first.latLng,
+        zoom: points.length == 1 ? 14 : 12,
       ),
-      children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.travelhues.travelhues_mapp',
-        ),
+      onMapCreated: (controller) {
+        _controller = controller;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
+      },
+      padding: widget.padding,
+      mapToolbarEnabled: false,
+      zoomControlsEnabled: false,
+      myLocationButtonEnabled: false,
+      polylines: {
         if (line.length > 1)
-          PolylineLayer(
-            simplificationTolerance: 0,
-            polylines: [
-              Polyline(
-                points: line,
-                color: _routeBlue.withValues(alpha: 0.9),
-                strokeWidth: 5,
-              ),
-            ],
+          Polyline(
+            polylineId: const PolylineId('route'),
+            points: line,
+            color: _routeBlue.withValues(alpha: 0.9),
+            width: 5,
           ),
-        MarkerLayer(
-          markers: [
-            for (var i = 0; i < points.length; i++)
-              Marker(
-                point: points[i].latLng,
-                width: 32,
-                height: 32,
-                child: GestureDetector(
-                  onTap: () => widget.onSelect(points[i].id),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFCCCCCC)),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1)),
-                      ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        '${i + 1}',
-                        style: const TextStyle(
-                          color: _routeBlue,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const Align(
-          alignment: Alignment.bottomLeft,
-          child: ColoredBox(
-            color: Color(0xCCFFFFFF),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Text('© OpenStreetMap', style: TextStyle(fontSize: 10)),
-            ),
+      },
+      markers: {
+        for (var i = 0; i < points.length; i++)
+          Marker(
+            markerId: MarkerId(points[i].id),
+            position: points[i].latLng,
+            icon: i < _pins.length ? _pins[i] : BitmapDescriptor.defaultMarker,
+            anchor: i < _pins.length ? const Offset(0.5, 0.5) : const Offset(0.5, 1),
+            consumeTapEvents: true,
+            onTap: () => widget.onSelect(points[i].id),
           ),
-        ),
-      ],
+      },
     );
   }
 }
 
-/// Driving path through the places in visit order. Each leg follows roads.
-/// An empty list means the router could not return a path.
-Future<List<LatLng>> drivingPath(List<RouteMapPoint> points) async {
-  final stops = _withoutDuplicateStops(points);
-  if (stops.length < 2) return const [];
-  final whole = await _osrm(stops);
-  if (whole.length > 2) return whole;
-  final stitched = <LatLng>[];
-  for (var i = 0; i < stops.length - 1; i++) {
-    final leg = await _osrm([stops[i], stops[i + 1]]);
-    if (leg.length < 2) continue;
-    if (stitched.isEmpty) {
-      stitched.addAll(leg);
-    } else {
-      stitched.addAll(leg.skip(1));
-    }
-  }
-  return stitched;
+/// A white disc with the visit number, at three pixels to the point.
+Future<BitmapDescriptor> _numberedPin(int number) async {
+  const size = 32.0, scale = 3.0;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(scale);
+  const center = Offset(size / 2, size / 2);
+  canvas.drawCircle(center, size / 2 - 1, Paint()..color = Colors.white);
+  canvas.drawCircle(
+    center,
+    size / 2 - 1,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..color = const Color(0xFFBBBBBB),
+  );
+  final label = TextPainter(
+    text: TextSpan(
+      text: '$number',
+      style: TextStyle(
+        fontFamily: GoogleFonts.averageSans().fontFamily,
+        color: _routeBlue,
+        fontWeight: FontWeight.w700,
+        fontSize: 13,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  label.paint(canvas, center - Offset(label.width / 2, label.height / 2));
+  final image = await recorder.endRecording().toImage((size * scale).round(), (size * scale).round());
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  return BitmapDescriptor.bytes(bytes!.buffer.asUint8List(), width: size, height: size);
 }
 
 List<RouteMapPoint> _withoutDuplicateStops(List<RouteMapPoint> points) {
   final kept = <RouteMapPoint>[];
   for (final point in points) {
-    if (kept.isEmpty) {
-      kept.add(point);
-      continue;
-    }
-    final last = kept.last;
-    if ((last.lat - point.lat).abs() < 0.00001 &&
+    final last = kept.isEmpty ? null : kept.last;
+    if (last != null &&
+        (last.lat - point.lat).abs() < 0.00001 &&
         (last.lng - point.lng).abs() < 0.00001) {
       continue;
     }
     kept.add(point);
   }
   return kept;
-}
-
-Future<List<LatLng>> _osrm(List<RouteMapPoint> points) async {
-  if (points.length < 2) return const [];
-  try {
-    final coords = points.map((p) => '${p.lng},${p.lat}').join(';');
-    final response = await Dio(
-      BaseOptions(
-        headers: const {
-          'User-Agent': 'Travelhues/1.0 (com.travelhues.travelhues_mapp)',
-          'Accept': 'application/json',
-        },
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 12),
-        responseType: ResponseType.json,
-      ),
-    ).get<dynamic>(
-      'https://router.project-osrm.org/route/v1/driving/$coords',
-      queryParameters: const {
-        'overview': 'full',
-        'geometries': 'geojson',
-        'steps': 'false',
-      },
-    );
-    final data = response.data;
-    if (data is! Map || data['code'] != 'Ok') return const [];
-    final routes = data['routes'];
-    if (routes is! List || routes.isEmpty || routes.first is! Map) return const [];
-    final geometry = (routes.first as Map)['geometry'];
-    if (geometry is! Map) return const [];
-    final coordinates = geometry['coordinates'];
-    if (coordinates is! List) return const [];
-    final line = <LatLng>[];
-    for (final pair in coordinates) {
-      if (pair is! List || pair.length < 2) continue;
-      final lng = pair[0];
-      final lat = pair[1];
-      if (lng is! num || lat is! num) continue;
-      line.add(LatLng(lat.toDouble(), lng.toDouble()));
-    }
-    return line;
-  } catch (_) {
-    return const [];
-  }
 }

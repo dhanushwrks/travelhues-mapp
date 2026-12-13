@@ -43,7 +43,7 @@ class ThShadows {
 }
 
 ThemeData buildTravelhuesTheme() {
-  final fontFamily = GoogleFonts.sora().fontFamily;
+  final fontFamily = GoogleFonts.averageSans().fontFamily;
   const stadium = StadiumBorder();
 
   OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
@@ -96,7 +96,7 @@ ThemeData buildTravelhuesTheme() {
         shape: stadium,
         minimumSize: const Size.fromHeight(52),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, fontSize: 15),
         animationDuration: const Duration(milliseconds: 200),
       ),
     ),
@@ -107,14 +107,14 @@ ThemeData buildTravelhuesTheme() {
         shape: stadium,
         minimumSize: const Size.fromHeight(52),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, fontSize: 15),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: ThColors.foreground,
         shape: stadium,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        textStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -125,12 +125,12 @@ ThemeData buildTravelhuesTheme() {
       focusedBorder: inputBorder(ThColors.primary, 1.6),
       errorBorder: inputBorder(ThColors.primary),
       focusedErrorBorder: inputBorder(ThColors.primary, 1.6),
-      labelStyle: const TextStyle(color: ThColors.muted),
-      floatingLabelStyle: const TextStyle(
+      labelStyle: TextStyle(fontFamily: fontFamily, color: ThColors.muted),
+      floatingLabelStyle: TextStyle(fontFamily: fontFamily, 
         color: ThColors.primary,
         fontWeight: FontWeight.w600,
       ),
-      hintStyle: TextStyle(color: ThColors.muted.withValues(alpha: 0.7)),
+      hintStyle: TextStyle(fontFamily: fontFamily, color: ThColors.muted.withValues(alpha: 0.7)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     ),
     textSelectionTheme: TextSelectionThemeData(
@@ -150,12 +150,12 @@ ThemeData buildTravelhuesTheme() {
       side: const BorderSide(color: ThColors.border),
       shape: stadium,
       showCheckmark: false,
-      labelStyle: const TextStyle(
+      labelStyle: TextStyle(fontFamily: fontFamily, 
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: ThColors.foreground,
       ),
-      secondaryLabelStyle: const TextStyle(
+      secondaryLabelStyle: TextStyle(fontFamily: fontFamily, 
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: Colors.white,
@@ -190,7 +190,7 @@ ThemeData buildTravelhuesTheme() {
       unselectedLabelColor: ThColors.muted,
       indicatorColor: ThColors.primary,
       dividerColor: ThColors.border,
-      labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+      labelStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: ThColors.card,
@@ -200,7 +200,7 @@ ThemeData buildTravelhuesTheme() {
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
-        return TextStyle(
+        return TextStyle(fontFamily: fontFamily, 
           fontSize: 11,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           color: selected ? ThColors.primary : ThColors.muted,
@@ -214,7 +214,9 @@ ThemeData buildTravelhuesTheme() {
         );
       }),
     ),
-    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      selectedLabelStyle: TextStyle(fontFamily: fontFamily),
+      unselectedLabelStyle: TextStyle(fontFamily: fontFamily),
       backgroundColor: ThColors.card,
       selectedItemColor: ThColors.primary,
       unselectedItemColor: ThColors.muted,

@@ -71,7 +71,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for your Travelhues page.</string>
 	<key>GMSApiKey</key>
-	<string>AIzaSyAcsD2M_WrBW_ep7k4gGdxABgcAvRvRYT0</string>
+	<string>$(GOOGLE_MAPS_IOS_KEY)</string>
 	<key>AppGroupId</key>
 	<string>$(CUSTOM_GROUP_ID)</string>
 	<key>CFBundleURLTypes</key>

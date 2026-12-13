@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+// Maps SDK key. MapsKeys.xcconfig (not in git) overrides the shared one.
+GOOGLE_MAPS_IOS_KEY=AIzaSyAcsD2M_WrBW_ep7k4gGdxABgcAvRvRYT0
+#include? "MapsKeys.xcconfig"

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../core/theme.dart';
+import '../../shared/widgets/map_support.dart';
 import '../../shared/widgets/motion.dart';
 
 /// Rough map centre per country, used to open the pin picker near the story.
@@ -74,38 +74,19 @@ class _PinPickerScreenState extends State<PinPickerScreen> {
       appBar: AppBar(title: Text(widget.title)),
       body: Stack(
         children: [
-          FlutterMap(
-            options: MapOptions(
-              initialCenter: widget.start,
-              initialZoom: widget.zoom,
-              onTap: (_, point) => setState(() => _pin = point),
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.travelhues.travelhues_mapp',
-              ),
-              if (_pin != null)
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: _pin!,
-                      width: 28,
-                      height: 28,
-                      child: const DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Color(0xFFE23D3D),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: Color(0x44000000), blurRadius: 4),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
+          if (mapsSupported)
+            GoogleMap(
+              initialCameraPosition: CameraPosition(target: widget.start, zoom: widget.zoom),
+              onTap: (point) => setState(() => _pin = point),
+              mapToolbarEnabled: false,
+              zoomControlsEnabled: false,
+              myLocationButtonEnabled: false,
+              markers: {
+                if (_pin != null) Marker(markerId: const MarkerId('pin'), position: _pin!),
+              },
+            )
+          else
+            const MapMessage('Maps are available on phones and the web.'),
           Positioned(
             left: 20,
             right: 20,

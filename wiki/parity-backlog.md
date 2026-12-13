@@ -22,6 +22,8 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 - **Story highlight** — story desk card backed by the newest hue linked to the story (same rule as API `highlightForStory`); replace posts a short with the story preselected, remove deletes that hue. The web form's highlight input is a mock.
 - **Plan reservations and commute details** — the plan builder edits itinerary-level reservation suggestions (`plan_reservations.dart`) and per-stop commute cost and notes. Trip plans still pass their cloned reservations through untouched.
 
+- **Google Maps** — maps and the pin picker use `google_maps_flutter`; place search and routing go through the API (`/maps/places`, `/maps/route`), which must be deployed first. The plan builder has "Estimate from Maps" (from the previous stop on the same day; unlike web it does not re-estimate after reordering). Maps SDK keys: `GOOGLE_MAPS_ANDROID_KEY` (Gradle property or env), `GOOGLE_MAPS_IOS_KEY` in the untracked `ios/Flutter/MapsKeys.xcconfig`, and the script tag in `web/index.html`; all fall back to the key shared with web. No map on macOS.
+
 ## Next
 
 0. **Intro follow-ups** — local reminders from itinerary commute times (then drop the slide 5 tag), AI booking import / trip assistant (needs an LLM endpoint), per-trip packing list, offline reservations. Copying a creator plan into a trip, and an invite link with an editor or viewer role, shipped on the Flutter app.
@@ -31,4 +33,4 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 3. **Admin analytics / settings / manage** against `/admin/*` (waitlist + invites are done).
 4. **Guest hues limits** — persist guest shorts count like web cookie.
 5. **Handle availability pre-signup** — `/usernames/:u/available` currently requires auth.
-6. **Polish** — splash, HLS-tuned playback, Directions API polylines, place search in the pin picker.
+6. **Polish** — splash, HLS-tuned playback, place search in the pin picker.

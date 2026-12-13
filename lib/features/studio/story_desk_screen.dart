@@ -467,6 +467,7 @@ class _TabSwitcher extends StatelessWidget {
                             child: AnimatedDefaultTextStyle(
                               duration: ThMotion.fast,
                               style: TextStyle(
+                                fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
                                 fontWeight: FontWeight.w600,
                                 color: i == index ? ThColors.foreground : ThColors.muted,
                               ),

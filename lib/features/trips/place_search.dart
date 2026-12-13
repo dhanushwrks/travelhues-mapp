@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/env.dart';
+import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../studio/studio_providers.dart';
 
@@ -16,83 +16,48 @@ class PlaceSuggestion {
   final String detail;
 }
 
-/// Google Places (New): region autocomplete, then coordinates and country.
+/// Google place search through the Travelhues API: region suggestions, then
+/// coordinates and country.
 class PlaceSearch {
-  PlaceSearch({Dio? dio}) : _dio = dio ?? Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 12),
-          receiveTimeout: const Duration(seconds: 12),
-        ));
+  PlaceSearch(this._dio);
 
   final Dio _dio;
 
   Future<List<PlaceSuggestion>> suggest(String input, List<String> countries) async {
     final text = input.trim();
-    if (text.length < 2 || AppEnv.googleMapsApiKey.isEmpty) return const [];
-    final response = await _dio.post<Map<String, dynamic>>(
-      'https://places.googleapis.com/v1/places:autocomplete',
-      data: {
+    if (text.length < 2) return const [];
+    final response = await _dio.get<List<dynamic>>(
+      '/maps/places',
+      queryParameters: {
         'input': text,
-        'includedPrimaryTypes': ['(regions)'],
-        if (countries.isNotEmpty) 'includedRegionCodes': countries.take(15).toList(),
+        if (countries.isNotEmpty) 'countries': countries.take(15).join(','),
       },
-      options: Options(headers: {
-        'X-Goog-Api-Key': AppEnv.googleMapsApiKey,
-        'X-Goog-FieldMask':
-            'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat',
-      }),
     );
-    final suggestions = response.data?['suggestions'];
-    if (suggestions is! List) return const [];
     return [
-      for (final item in suggestions)
-        if (item is Map && item['placePrediction'] is Map)
-          _suggestion(item['placePrediction'] as Map),
-    ].whereType<PlaceSuggestion>().toList();
+      for (final item in (response.data ?? const []).whereType<Map>())
+        PlaceSuggestion(
+          id: item['id'] as String,
+          name: item['name'] as String,
+          detail: item['detail'] as String? ?? '',
+        ),
+    ];
   }
 
   Future<TripPlace> details(String placeId) async {
     final response = await _dio.get<Map<String, dynamic>>(
-      'https://places.googleapis.com/v1/places/$placeId',
-      options: Options(headers: {
-        'X-Goog-Api-Key': AppEnv.googleMapsApiKey,
-        'X-Goog-FieldMask': 'displayName,location,addressComponents',
-      }),
+      '/maps/places/${Uri.encodeComponent(placeId)}',
     );
-    final data = response.data ?? const {};
-    final name = ((data['displayName'] as Map?)?['text'] as String? ?? '').trim();
-    final location = data['location'] as Map?;
-    final lat = (location?['latitude'] as num?)?.toDouble();
-    final lng = (location?['longitude'] as num?)?.toDouble();
-    final country = _country(data['addressComponents']);
-    if (name.isEmpty || lat == null || lng == null || country.length != 2) {
-      throw StateError('That place has no city and country yet');
-    }
-    return TripPlace(name: name, country: country, lat: lat, lng: lng);
-  }
-
-  PlaceSuggestion? _suggestion(Map prediction) {
-    final id = prediction['placeId'] as String? ?? '';
-    final format = prediction['structuredFormat'] as Map?;
-    final name = ((format?['mainText'] as Map?)?['text'] as String? ?? '').trim();
-    final detail = ((format?['secondaryText'] as Map?)?['text'] as String? ?? '').trim();
-    if (id.isEmpty || name.isEmpty) return null;
-    return PlaceSuggestion(id: id, name: name, detail: detail);
-  }
-
-  String _country(Object? components) {
-    if (components is! List) return '';
-    for (final item in components) {
-      if (item is! Map) continue;
-      final types = item['types'];
-      if (types is List && types.contains('country')) {
-        return (item['shortText'] as String? ?? '').trim().toUpperCase();
-      }
-    }
-    return '';
+    final data = response.data!;
+    return TripPlace(
+      name: data['name'] as String,
+      country: data['country'] as String,
+      lat: (data['lat'] as num).toDouble(),
+      lng: (data['lng'] as num).toDouble(),
+    );
   }
 }
 
-final placeSearchProvider = Provider<PlaceSearch>((ref) => PlaceSearch());
+final placeSearchProvider = Provider<PlaceSearch>((ref) => PlaceSearch(ref.watch(dioProvider)));
 
 /// One search box. Picking a row returns a place with coordinates.
 class PlaceSearchField extends ConsumerStatefulWidget {

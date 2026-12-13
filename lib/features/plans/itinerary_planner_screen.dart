@@ -288,6 +288,8 @@ class _ItineraryPlannerScreenState
                                     ),
                                     points: mapPoints,
                                     connected: mapPoints.length > 1,
+                                    // Room for the adopt button laid over the map.
+                                    padding: EdgeInsets.only(bottom: widget.adopt ? 64 : 0),
                                     onSelect: (id) => _openSpot(
                                       context,
                                       _spotById(story, id),

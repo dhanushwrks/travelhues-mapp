@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 
 import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
 import '../onboarding/onboarding_kit.dart';
+import 'commute_estimate.dart';
 import 'plan_reservations.dart';
 import 'studio_kit.dart';
 import 'studio_providers.dart';
@@ -22,6 +24,9 @@ const _modes = <String, String>{
   'self_drive': 'Drive',
   'flight': 'Flight',
 };
+
+/// A find with no pin is stored at 0, 0.
+bool _pinned(double lat, double lng) => lat.abs() > 0.0001 || lng.abs() > 0.0001;
 
 var _nextId = 0;
 
@@ -58,6 +63,18 @@ class _Block {
   Map<String, dynamic>? commute;
 
   bool get isNote => note != null;
+
+  /// Takes a Maps estimate as this leg's time.
+  void applyEstimate(int estimate, int distanceM) {
+    commute = {
+      ...?commute,
+      'minutes': estimate,
+      'mapsMinutes': estimate,
+      'mapsDistanceM': distanceM,
+      'minutesSource': 'maps',
+    };
+    minutes.text = '$estimate';
+  }
 
   void dispose() {
     note?.dispose();
@@ -497,6 +514,7 @@ class _DayCard extends StatelessWidget {
                     block: block,
                     index: i,
                     story: story,
+                    fromSpotId: day.blocks.take(i).where((b) => !b.isNote).lastOrNull?.spotId,
                     onRemove: () {
                       day.blocks.removeAt(i).dispose();
                       onChanged();
@@ -538,10 +556,13 @@ class _BlockTile extends StatelessWidget {
     required this.block,
     required this.index,
     required this.story,
+    required this.fromSpotId,
     required this.onRemove,
     required this.onChanged,
   });
 
+  /// The stop before this one on the same day, where the leg starts.
+  final String? fromSpotId;
   final _Block block;
   final int index;
   final Story story;
@@ -595,6 +616,13 @@ class _BlockTile extends StatelessWidget {
 
     final spot = story.spots.where((s) => s.id == block.spotId).firstOrNull;
     final mode = block.commute?['mode'] as String?;
+    final from = story.spots.where((s) => s.id == fromSpotId).firstOrNull;
+    final canEstimate = mode != null &&
+        mode != 'flight' &&
+        spot != null &&
+        _pinned(spot.lat, spot.lng) &&
+        from != null &&
+        _pinned(from.lat, from.lng);
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
       decoration: BoxDecoration(
@@ -690,6 +718,16 @@ class _BlockTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (canEstimate)
+                    CommuteEstimateButton(
+                      from: LatLng(from.lat, from.lng),
+                      to: LatLng(spot.lat, spot.lng),
+                      mode: mode,
+                      onEstimate: (minutes, distanceM) {
+                        block.applyEstimate(minutes, distanceM);
+                        onChanged();
+                      },
+                    ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: block.commuteNotes,
