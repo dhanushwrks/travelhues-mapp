@@ -44,7 +44,11 @@ class StudioRepository {
 
   final Dio _dio;
 
+  static var _lastStamp = 0;
+
   /// Same id format as the web desk: a readable slug plus a time suffix.
+  /// The suffix only moves forward, so two slugs made in the same
+  /// millisecond still differ.
   static String slugify(String title, String prefix) {
     var base = title
         .toLowerCase()
@@ -52,7 +56,9 @@ class StudioRepository {
         .replaceAll(RegExp(r'^-+|-+$'), '');
     if (base.length > 40) base = base.substring(0, 40).replaceAll(RegExp(r'-+$'), '');
     if (base.isEmpty) base = prefix;
-    return '$base-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastStamp = now > _lastStamp ? now : _lastStamp + 1;
+    return '$base-${_lastStamp.toRadixString(36)}';
   }
 
   /// Uploads a `data:` URL and returns an absolute URL. Web addresses pass
@@ -152,6 +158,11 @@ class StudioRepository {
 
   Future<void> createGlimpse(Map<String, dynamic> body) async {
     await _dio.post<dynamic>('/glimpses', data: body);
+  }
+
+  /// Removes a short the signed-in creator posted.
+  Future<void> deleteGlimpse(String id) async {
+    await _dio.delete<dynamic>('/glimpses/${Uri.encodeComponent(id)}');
   }
 
   // ── Purchases ───────────────────────────────────────────────────────────

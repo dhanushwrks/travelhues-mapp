@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/account/account_screen.dart';
+import '../features/account/account_settings_screen.dart';
 import '../features/account/edit_profile_screen.dart';
 import '../features/account/saved_screen.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/auth/login_screens.dart';
+import '../features/creator/creator_account_screen.dart';
 import '../features/creator/creator_screens.dart';
 import '../features/creators/creator_profile_screen.dart';
 import '../features/creators/creators_screen.dart';
@@ -187,7 +189,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/studio/short',
         parentNavigatorKey: _rootKey,
-        builder: (_, _) => const ShortFormScreen(),
+        builder: (_, state) => ShortFormScreen(
+          initialStorySlug: state.uri.queryParameters['story'],
+        ),
       ),
       GoRoute(
         path: '/studio/:slug',
@@ -370,6 +374,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const EditProfileScreen(),
       ),
       GoRoute(
+        path: '/account/settings',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AccountSettingsScreen(),
+      ),
+      GoRoute(
         path: '/admin',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AdminScreen(),
@@ -458,7 +467,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/creator-account',
-                builder: (_, _) => const AccountScreen(),
+                builder: (_, _) => const CreatorAccountScreen(),
               ),
             ],
           ),

@@ -39,6 +39,29 @@ class PeopleRepository {
     return Person.fromJson(response.data ?? const {});
   }
 
+  /// Sets a first password (Google-only accounts) or changes the current one.
+  Future<void> changePassword({
+    required String password,
+    required String confirmPassword,
+    String? currentPassword,
+  }) async {
+    await _dio.post<dynamic>('/me/password', data: {
+      'password': password,
+      'confirmPassword': confirmPassword,
+      'currentPassword': ?currentPassword,
+    });
+  }
+
+  /// Hides the account and everything it published until the next sign-in.
+  Future<void> disableMe() async {
+    await _dio.post<dynamic>('/me/disable');
+  }
+
+  /// Marks the account and its content deleted. Sign-in stops working.
+  Future<void> deleteMe() async {
+    await _dio.delete<dynamic>('/me');
+  }
+
   /// `true` when the handle is free. Needs a signed-in session.
   Future<bool> usernameAvailable(String username) async {
     final response = await _dio.get<Map<String, dynamic>>(

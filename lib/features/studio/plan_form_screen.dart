@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
 import '../onboarding/onboarding_kit.dart';
+import 'plan_reservations.dart';
 import 'studio_kit.dart';
 import 'studio_providers.dart';
 import 'studio_repository.dart';
@@ -29,7 +30,9 @@ class _Block {
       : id = _nextId++,
         spotId = null,
         note = TextEditingController(text: text),
-        minutes = TextEditingController();
+        minutes = TextEditingController(),
+        cost = TextEditingController(),
+        commuteNotes = TextEditingController();
 
   _Block.stop(this.spotId, {Map<String, dynamic>? commute})
       : id = _nextId++,
@@ -37,12 +40,18 @@ class _Block {
         commute = commute == null ? null : {...commute},
         minutes = TextEditingController(
           text: (commute?['minutes'] as num?)?.toInt().toString() ?? '',
-        );
+        ),
+        cost = TextEditingController(
+          text: (commute?['costThb'] as num?)?.toInt().toString() ?? '',
+        ),
+        commuteNotes = TextEditingController(text: commute?['notes'] as String? ?? '');
 
   final int id;
   final String? spotId;
   final TextEditingController? note;
   final TextEditingController minutes;
+  final TextEditingController cost;
+  final TextEditingController commuteNotes;
 
   /// Kept whole so fields this form does not edit (cost, notes, maps data)
   /// survive a save.
@@ -53,6 +62,32 @@ class _Block {
   void dispose() {
     note?.dispose();
     minutes.dispose();
+    cost.dispose();
+    commuteNotes.dispose();
+  }
+
+  /// The leg to save: this form's fields over the stored one, so maps data
+  /// survives. Editing minutes over a maps estimate marks it overridden.
+  Map<String, dynamic>? commuteForSave() {
+    final leg = commute;
+    if (leg == null || leg['mode'] == null) return null;
+    final minutesValue = int.tryParse(minutes.text.trim());
+    final stored = (leg['minutes'] as num?)?.toInt();
+    final hasMaps = leg['mapsMinutes'] is num;
+    var source = leg['minutesSource'] as String?;
+    if (minutesValue != stored) {
+      source = minutesValue == null
+          ? (hasMaps ? 'maps' : null)
+          : (hasMaps ? 'maps_overridden' : 'manual');
+    }
+    final notesText = commuteNotes.text.trim();
+    return {
+      ...leg,
+      'minutes': minutesValue,
+      'costThb': int.tryParse(cost.text.trim()),
+      'notes': notesText.isEmpty ? null : notesText,
+      'minutesSource': source,
+    }..removeWhere((_, v) => v == null);
   }
 }
 
@@ -94,7 +129,7 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
   final _days = <_Day>[];
   String _cover = '';
   var _purchaseOnly = false;
-  List<dynamic> _reservations = const [];
+  var _reservations = <Map<String, dynamic>>[];
   var _filled = false;
   var _pending = false;
   var _error = '';
@@ -118,7 +153,10 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
     _cover = plan.coverUrl;
     _purchaseOnly = plan.purchaseOnly;
     _price.text = '${plan.priceInr}';
-    _reservations = (plan.raw['reservations'] as List?) ?? const [];
+    _reservations = [
+      for (final r in (plan.raw['reservations'] as List? ?? const []).whereType<Map>())
+        r.cast<String, dynamic>(),
+    ];
     for (final raw in (plan.raw['days'] as List? ?? const []).whereType<Map>()) {
       final day = raw.cast<String, dynamic>();
       final blocks = <_Block>[];
@@ -172,17 +210,12 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
         } else {
           final spot = story.spots.where((s) => s.id == block.spotId).firstOrNull;
           if (spot == null) return _fail('Day ${i + 1} uses a find that no longer exists');
-          final commute = block.commute;
-          final minutes = int.tryParse(block.minutes.text.trim());
+          final commute = block.commuteForSave();
           blocks.add({
             'kind': 'spot',
             'spotId': spot.id,
             'body': spot.title,
-            if (commute != null && commute['mode'] != null)
-              'commute': {
-                ...commute,
-                'minutes': minutes,
-              }..removeWhere((_, v) => v == null),
+            'commute': ?commute,
           });
         }
       }
@@ -207,7 +240,11 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
         'summary': _summary.text.trim(),
         'coverUrl': uploaded.isEmpty ? mediaUrl(story.coverUrl) : uploaded,
         'days': days,
-        'reservations': _reservations,
+        // Trip plans keep the suggestions they were cloned with; trip-level
+        // bookings live under /plans/:slug/reservations instead.
+        'reservations': widget.trip
+            ? _reservations
+            : [for (final r in _reservations) normalizeReservation(r, _days.length, story.spots)],
         'purchaseOnly': !widget.trip && _purchaseOnly,
         'priceInr': _purchaseOnly ? (parsePositive(_price.text) ?? 99).clamp(1, 1000000) : 99,
       };
@@ -330,6 +367,16 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
                   label: const Text('Add a day'),
                 ),
                 if (!widget.trip) ...[
+                  const FormSection(
+                    'Reservations',
+                    hint: 'Suggest stays, rentals, flights and experiences. Viewers see them on the days you pick.',
+                  ),
+                  ReservationsEditor(
+                    reservations: _reservations,
+                    dayCount: _days.length,
+                    spots: story.spots,
+                    onChanged: (next) => setState(() => _reservations = next),
+                  ),
                   const FormSection('Access'),
                   PurchaseAccessFields(
                     purchaseOnly: _purchaseOnly,
@@ -601,7 +648,11 @@ class _BlockTile extends StatelessWidget {
                     selected: mode == entry.key,
                     onSelected: (on) {
                       block.commute = on ? {...?block.commute, 'mode': entry.key} : null;
-                      if (!on) block.minutes.clear();
+                      if (!on) {
+                        block.minutes.clear();
+                        block.cost.clear();
+                        block.commuteNotes.clear();
+                      }
                       onChanged();
                     },
                   ),
@@ -611,14 +662,58 @@ class _BlockTile extends StatelessWidget {
           if (mode != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: SizedBox(
-                width: 150,
-                child: TextField(
-                  controller: block.minutes,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'Minutes', isDense: true),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: block.minutes,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          decoration: const InputDecoration(labelText: 'Minutes', hintText: '25', isDense: true),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: block.cost,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          decoration: const InputDecoration(
+                            labelText: 'Est. cost (₹)',
+                            hintText: 'Amount',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: block.commuteNotes,
+                    maxLines: 2,
+                    minLines: 1,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'How to get there (optional)',
+                      hintText: 'Meet at the bus stand, buy tickets at the counter',
+                      isDense: true,
+                    ),
+                  ),
+                  if (block.commute?['minutesSource'] == 'maps' ||
+                      block.commute?['minutesSource'] == 'maps_overridden')
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        block.commute?['minutesSource'] == 'maps'
+                            ? 'Time from Maps'
+                            : 'Maps estimate · you edited the time',
+                        style: const TextStyle(color: ThColors.muted, fontSize: 11),
+                      ),
+                    ),
+                ],
               ),
             ),
         ],

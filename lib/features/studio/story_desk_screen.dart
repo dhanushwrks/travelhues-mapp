@@ -14,6 +14,7 @@ import '../../shared/widgets/spot_sheet.dart';
 import '../trips/trip_hub.dart';
 import 'studio_kit.dart';
 import 'studio_providers.dart';
+import 'story_highlight.dart';
 import 'studio_repository.dart';
 
 enum _Tab { finds, plans, blogs }
@@ -278,6 +279,10 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
                       ],
                     ],
                   ),
+                  if (!widget.trip && story.isOwner) ...[
+                    const SizedBox(height: 18),
+                    StoryHighlightCard(storySlug: story.slug),
+                  ],
                   if (widget.trip) ...[
                     const SizedBox(height: 20),
                     TripHub(story: story),

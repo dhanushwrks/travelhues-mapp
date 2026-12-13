@@ -21,7 +21,10 @@ const _maxVideoBytes = 8000000;
 
 /// Posts a short (a vertical clip) to Hues.
 class ShortFormScreen extends ConsumerStatefulWidget {
-  const ShortFormScreen({super.key});
+  const ShortFormScreen({super.key, this.initialStorySlug});
+
+  /// Preselects a story, e.g. when adding a story's highlight from its desk.
+  final String? initialStorySlug;
 
   @override
   ConsumerState<ShortFormScreen> createState() => _ShortFormScreenState();
@@ -38,6 +41,21 @@ class _ShortFormScreenState extends ConsumerState<ShortFormScreen> {
   String _videoName = '';
   var _pending = false;
   var _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final slug = widget.initialStorySlug;
+    if (slug != null && slug.isNotEmpty) {
+      _storySlug = slug;
+      ref.listenManual(myStoriesProvider, (_, next) {
+        final story = next.value?.where((s) => s.slug == slug).firstOrNull;
+        if (story != null && _country == null && story.destination.country.isNotEmpty) {
+          setState(() => _country = story.destination.country.toUpperCase());
+        }
+      }, fireImmediately: true);
+    }
+  }
 
   @override
   void dispose() {
@@ -113,6 +131,7 @@ class _ShortFormScreenState extends ConsumerState<ShortFormScreen> {
               },
       });
       ref.invalidate(huesProvider);
+      if (_storySlug != null) ref.invalidate(storyHighlightProvider(_storySlug!));
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       context.pop();
@@ -227,6 +246,10 @@ class _ShortFormScreenState extends ConsumerState<ShortFormScreen> {
                     _storySlug = v;
                     _attach = 'story';
                     _itemId = null;
+                    final picked = stories.where((s) => s.slug == v).firstOrNull;
+                    if (_country == null && picked != null && picked.destination.country.isNotEmpty) {
+                      _country = picked.destination.country.toUpperCase();
+                    }
                   }),
                 ),
                 if (story != null) ...[

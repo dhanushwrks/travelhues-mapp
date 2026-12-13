@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/session_controller.dart';
 import '../../shared/content_repository.dart';
+import '../../shared/models/glimpse.dart';
 import '../../shared/models/story.dart';
 import '../creators/creator_profile_screen.dart';
 import '../explore/explore_screen.dart';
@@ -21,6 +22,26 @@ final myStoryProvider = Provider.autoDispose.family<AsyncValue<Story?>, String>(
   return ref.watch(myStoriesProvider).whenData(
         (list) => list.where((s) => s.slug == slug).firstOrNull,
       );
+});
+
+/// The hue the API shows as a story's highlight: the newest short linked to
+/// the story itself or to one of its finds (not to a plan). Same rule as
+/// `highlightForStory` in travelhues-api.
+Glimpse? pickStoryHighlight(List<Glimpse> hues, String storySlug) {
+  for (final hue in hues) {
+    final link = hue.link;
+    if (link == null || link.storySlug != storySlug) continue;
+    if (hue.videoUrl.isEmpty && hue.streamUrl.isEmpty) continue;
+    if (link.kind == 'story' || (link.itinerarySlug ?? '').isEmpty) return hue;
+  }
+  return null;
+}
+
+/// Highlight hue for one story, or null when it has none.
+final storyHighlightProvider =
+    FutureProvider.autoDispose.family<Glimpse?, String>((ref, slug) async {
+  final hues = await ref.watch(contentRepositoryProvider).loadGlimpses(storySlug: slug, limit: 50);
+  return pickStoryHighlight(hues, slug);
 });
 
 /// Countries open for stories.

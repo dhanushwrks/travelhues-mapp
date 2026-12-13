@@ -31,6 +31,9 @@ class Person {
     this.socials = const [],
     this.hidden = false,
     this.introVideoUrl = '',
+    this.dateOfBirth = '',
+    this.hasPassword = true,
+    this.canChangeUsername = false,
     this.storyCount = 0,
     this.spotCount = 0,
     this.itineraryCount = 0,
@@ -52,6 +55,15 @@ class Person {
   final List<SocialLink> socials;
   final bool hidden;
   final String introVideoUrl;
+
+  /// `YYYY-MM-DD`; only present on your own profile.
+  final String dateOfBirth;
+
+  /// False for Google-only accounts until they set a password.
+  final bool hasPassword;
+
+  /// Creators can always change it; travelers once.
+  final bool canChangeUsername;
   final int storyCount;
   final int spotCount;
   final int itineraryCount;
@@ -83,6 +95,10 @@ class Person {
           const [],
       hidden: json['hidden'] as bool? ?? false,
       introVideoUrl: json['introVideoUrl'] as String? ?? '',
+      dateOfBirth: json['dateOfBirth'] as String? ?? '',
+      hasPassword: json['hasPassword'] as bool? ?? true,
+      canChangeUsername:
+          json['canChangeUsername'] as bool? ?? (json['role'] == 'tcc'),
       storyCount: (counts['stories'] as num?)?.toInt() ?? 0,
       spotCount: (counts['spots'] as num?)?.toInt() ?? 0,
       itineraryCount: (counts['itineraries'] as num?)?.toInt() ?? 0,

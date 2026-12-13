@@ -226,6 +226,15 @@ class AccountScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                  if (session.role != SessionRole.admin && person != null)
+                    stagger(
+                      _ActionTile(
+                        icon: Icons.manage_accounts_outlined,
+                        title: 'Account settings',
+                        subtitle: 'Password, disable or delete',
+                        onTap: () => context.push('/account/settings'),
+                      ),
+                    ),
                   stagger(
                     _ActionTile(
                       icon: Icons.flight_takeoff_rounded,
