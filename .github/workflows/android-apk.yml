@@ -1,0 +1,72 @@
+# Builds an Android APK on each push and pull request, and on demand from the
+# Actions tab. Download it from the run's Artifacts section.
+#
+# Test-account buttons are optional: add the repository secrets
+# TEST_TRAVELER_EMAIL, TEST_TRAVELER_PASSWORD, TEST_CREATOR_EMAIL and
+# TEST_CREATOR_PASSWORD to include them. Without them the APK has no test buttons.
+name: Android APK
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze and test
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Test accounts from secrets
+        env:
+          TEST_TRAVELER_EMAIL: ${{ secrets.TEST_TRAVELER_EMAIL }}
+          TEST_TRAVELER_PASSWORD: ${{ secrets.TEST_TRAVELER_PASSWORD }}
+          TEST_CREATOR_EMAIL: ${{ secrets.TEST_CREATOR_EMAIL }}
+          TEST_CREATOR_PASSWORD: ${{ secrets.TEST_CREATOR_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          keys = ["TEST_TRAVELER_EMAIL", "TEST_TRAVELER_PASSWORD", "TEST_CREATOR_EMAIL", "TEST_CREATOR_PASSWORD"]
+          json.dump({k: os.environ.get(k, "") for k in keys}, open("test_logins.json", "w"))
+          PY
+
+      - name: Build APK
+        run: flutter build apk --release --dart-define-from-file=test_logins.json
+
+      - name: Remove test accounts file
+        if: always()
+        run: rm -f test_logins.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: travelhues-mapp-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
