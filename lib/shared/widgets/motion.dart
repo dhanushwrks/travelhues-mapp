@@ -778,7 +778,17 @@ class _AmbientBackdropState extends State<AmbientBackdrop>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 9),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ThMotion.reduced(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {

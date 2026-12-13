@@ -210,7 +210,7 @@ class AccountScreen extends ConsumerWidget {
                         icon: Icons.bookmark_outline_rounded,
                         title: 'Saved',
                         subtitle: 'Finds and itineraries you kept',
-                        onTap: () => context.push('/account/saved'),
+                        onTap: () => context.go('/saved'),
                       ),
                     ),
                     stagger(

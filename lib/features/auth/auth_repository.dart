@@ -4,8 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import '../../core/api_client.dart';
 import '../../core/env.dart';
+import '../../core/fresh_account.dart';
 import '../../core/session.dart';
 import '../../core/session_controller.dart';
+import '../onboarding/quiz/onboarding_routing.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(ref);
@@ -84,6 +86,7 @@ class AuthRepository {
         await Supabase.instance.client.auth.signOut();
       }
     } catch (_) {}
+    _ref.read(freshAccountProvider.notifier).set(false);
     await _session.clear();
   }
 
@@ -98,6 +101,7 @@ class AuthRepository {
     final username = user['username'] as String? ?? '';
     final displayName = user['displayName'] as String? ?? '';
     final refreshToken = data['refreshToken'] as String? ?? '';
+    _ref.read(freshAccountProvider.notifier).set(looksLikeNewAccount(data));
     await _session.save(
       accessToken: accessToken,
       refreshToken: refreshToken,

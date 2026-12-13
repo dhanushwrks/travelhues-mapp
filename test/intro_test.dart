@@ -77,8 +77,6 @@ void main() {
   });
 
   group('IntroScreen', () {
-    late GoRouter router;
-
     Future<void> pumpIntro(
       WidgetTester tester, {
       Size size = const Size(390, 844),
@@ -90,7 +88,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      router = GoRouter(
+      final router = GoRouter(
         initialLocation: '/intro',
         routes: [
           GoRoute(
@@ -106,12 +104,8 @@ void main() {
             builder: (_, _) => const Scaffold(body: Text('plans')),
           ),
           GoRoute(
-            path: '/signup',
-            builder: (_, _) => const Scaffold(body: Text('signup')),
-          ),
-          GoRoute(
-            path: '/login/user',
-            builder: (_, _) => const Scaffold(body: Text('login')),
+            path: '/onboarding',
+            builder: (_, _) => const Scaffold(body: Text('quiz')),
           ),
         ],
       );
@@ -120,8 +114,10 @@ void main() {
           child: MaterialApp.router(
             routerConfig: router,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(textScale),
+                disableAnimations: true,
+              ),
               child: child!,
             ),
           ),
@@ -130,93 +126,43 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> next(WidgetTester tester) async {
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('walks the five slides and ends on the account actions', (
-      tester,
-    ) async {
+    testWidgets('shows one welcome with Plan my next trip', (tester) async {
       await pumpIntro(tester);
-      expect(find.text(introSlides[0].title), findsOneWidget);
-      expect(find.text('Skip'), findsOneWidget);
-
-      for (var i = 1; i < introSlides.length; i++) {
-        await next(tester);
-        expect(find.text(introSlides[i].title), findsOneWidget);
-      }
-
-      expect(find.text('Create account'), findsOneWidget);
+      expect(find.text('Turn the trips you save into a plan.'), findsOneWidget);
+      expect(find.text('Answer a few quick questions, or share a reel to start.'), findsOneWidget);
+      expect(find.text('Plan my next trip'), findsOneWidget);
       expect(find.text('Browse first'), findsOneWidget);
-      expect(find.text('I have an account'), findsOneWidget);
+      expect(find.text('Create account'), findsNothing);
       expect(find.text('Next'), findsNothing);
     });
 
-    testWidgets('slides that are not live yet say so', (tester) async {
+    testWidgets('Plan my next trip opens the quiz and remembers the welcome', (tester) async {
       await pumpIntro(tester);
-      for (var i = 0; i < 3; i++) {
-        await next(tester);
-      }
-      expect(find.text('Coming soon'), findsOneWidget);
-      await next(tester);
-      expect(find.text('Reminders coming soon'), findsOneWidget);
-    });
-
-    testWidgets('Skip leaves for Home and remembers the tour was seen', (
-      tester,
-    ) async {
-      await pumpIntro(tester);
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Plan my next trip'));
       await tester.pumpAndSettle();
-
-      expect(find.text('home'), findsOneWidget);
-      expect(
-        await const FlutterSecureStorage().read(key: 'th_intro_seen'),
-        '1',
-      );
-    });
-
-    testWidgets('Create account opens sign-up with Home behind it', (
-      tester,
-    ) async {
-      await pumpIntro(tester);
-      for (var i = 1; i < introSlides.length; i++) {
-        await next(tester);
-      }
-      await tester.tap(find.text('Create account'));
-      await tester.pumpAndSettle();
-      expect(find.text('signup'), findsOneWidget);
-
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(find.text('home'), findsOneWidget);
+      expect(find.text('quiz'), findsOneWidget);
+      expect(await const FlutterSecureStorage().read(key: 'th_intro_seen'), '1');
     });
 
     testWidgets('Browse first goes straight to Home', (tester) async {
       await pumpIntro(tester);
-      for (var i = 1; i < introSlides.length; i++) {
-        await next(tester);
-      }
       await tester.tap(find.text('Browse first'));
       await tester.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
+      expect(await const FlutterSecureStorage().read(key: 'th_intro_seen'), '1');
     });
 
-    testWidgets('after sign-in, Skip continues to where the person was going', (
+    testWidgets('after sign-in, Browse first continues to where the person was going', (
       tester,
     ) async {
       await pumpIntro(tester, next: '/plans');
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Browse first'));
       await tester.pumpAndSettle();
       expect(find.text('plans'), findsOneWidget);
     });
 
     testWidgets('fits a small phone with very large text', (tester) async {
       await pumpIntro(tester, size: const Size(320, 568), textScale: 2);
-      for (var i = 1; i < introSlides.length; i++) {
-        await next(tester);
-      }
       expect(tester.takeException(), isNull);
     });
   });

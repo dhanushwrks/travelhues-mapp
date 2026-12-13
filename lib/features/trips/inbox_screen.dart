@@ -54,15 +54,27 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
   }
 
   Future<void> _place(TripInboxItem item) async {
+    final known = ref.read(tripInfoProvider(widget.slug)).asData?.value.details?.days ?? 0;
+    final count = inboxDayCount(known);
     final day = await showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add to which day?'),
-        content: const Text('Day 1 is the first day of the trip. A plan is created if you do not have one yet.'),
-        actions: [
-          for (var i = 0; i < 7; i++)
-            TextButton(onPressed: () => Navigator.pop(context, i), child: Text('Day ${i + 1}')),
-        ],
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Text('Day 1 is the first day of the trip. A plan is created if you do not have one yet.'),
+              const SizedBox(height: 8),
+              for (var i = 0; i < count; i++)
+                ListTile(
+                  title: Text('Day ${i + 1}'),
+                  onTap: () => Navigator.pop(context, i),
+                ),
+            ],
+          ),
+        ),
       ),
     );
     if (day == null) return;
@@ -158,3 +170,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     );
   }
 }
+
+/// Day buttons for "Add to a day". Uses the trip length, with no week cap.
+/// A trip that has not stored a length yet still offers two weeks.
+int inboxDayCount(int tripDays) => tripDays < 1 ? 14 : tripDays;

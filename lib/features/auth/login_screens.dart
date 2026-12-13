@@ -4,11 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
 import '../../core/env.dart';
+import '../../core/fresh_account.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../shared/widgets/motion.dart';
 import '../intro/intro_store.dart';
 import '../onboarding/onboarding_kit.dart';
+import '../onboarding/quiz/onboarding_models.dart';
+import '../onboarding/quiz/onboarding_routing.dart';
+import '../onboarding/quiz/onboarding_store.dart';
 import 'auth_repository.dart';
 
 class LoginChooserScreen extends StatelessWidget {
@@ -193,6 +197,22 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   var _consent = false;
 
   @override
+  void initState() {
+    super.initState();
+    Future.microtask(_rememberPurpose);
+  }
+
+  Future<void> _rememberPurpose() async {
+    if (_isCreator || _isAdmin) return;
+    final record = await ref.read(onboardingControllerProvider.future);
+    if (!mounted) return;
+    if (record.purpose == AuthPurpose.saveTrip) return;
+    await ref.read(onboardingControllerProvider.notifier).setPurpose(
+          _isSignup ? AuthPurpose.newTraveler : AuthPurpose.signIn,
+        );
+  }
+
+  @override
   void dispose() {
     _email.dispose();
     _password.dispose();
@@ -246,9 +266,23 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
         );
       }
       if (!mounted) return;
+      final record = ref.read(onboardingControllerProvider).asData?.value;
+      var purpose = record?.purpose ?? AuthPurpose.signIn;
+      if (purpose != AuthPurpose.saveTrip) {
+        purpose = _isSignup ? AuthPurpose.newTraveler : AuthPurpose.signIn;
+        await ref.read(onboardingControllerProvider.notifier).setPurpose(purpose);
+      }
+      if (!mounted) return;
       final back = safeReturnPath(widget.next);
-      final destination = back ?? (_isSignup ? '/welcome' : homeForRole(session.role));
-      // The walkthrough comes first, then on to where they were going.
+      final destination = postAuthDestination(
+        role: session.role,
+        signupRoute: _isSignup,
+        purpose: purpose,
+        status: record?.status,
+        freshAccount: ref.read(freshAccountProvider),
+        reachedDraft: record?.answers.reachedDraft ?? false,
+        returnPath: back,
+      );
       context.go(
         introRouteAfterLogin(
               seen: ref.read(introSeenProvider).asData?.value,
@@ -268,6 +302,14 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
     if (_needsConsent && !_consent) {
       setState(() => _error = consentMessage);
       return;
+    }
+    if (!_isCreator && !_isAdmin) {
+      final record = ref.read(onboardingControllerProvider).asData?.value;
+      if (record?.purpose != AuthPurpose.saveTrip) {
+        await ref.read(onboardingControllerProvider.notifier).setPurpose(
+              _isSignup ? AuthPurpose.newTraveler : AuthPurpose.signIn,
+            );
+      }
     }
     setState(() {
       _googlePending = true;

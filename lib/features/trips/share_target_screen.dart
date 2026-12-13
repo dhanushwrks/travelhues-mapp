@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
+import '../../core/session_controller.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
+import '../onboarding/quiz/onboarding_routing.dart';
+import '../onboarding/quiz/share_fast_path.dart';
 import '../studio/studio_kit.dart';
 import '../studio/studio_providers.dart';
 import 'trip_repository.dart';
@@ -47,7 +50,27 @@ class _ShareTargetScreenState extends ConsumerState<ShareTargetScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider).value;
     final trips = ref.watch(myStoriesProvider);
+    if (session != null && trips.isLoading) {
+      return const Scaffold(body: ThLoading(rows: 3));
+    }
+    if (session != null && trips.hasError) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Save to a trip')),
+        body: ThEmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: 'Could not load trips',
+          message: apiErrorMessage(trips.error!),
+        ),
+      );
+    }
+    final open = (trips.asData?.value ?? const <Story>[])
+        .where((story) => story.collab != null || story.creator.username.isNotEmpty)
+        .toList();
+    if (shareTargetMode(text: widget.text, tripCount: open.length) == ShareTargetMode.fastPath) {
+      return ShareFastPath(text: widget.text);
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Save to a trip')),
       body: Column(
@@ -60,32 +83,27 @@ class _ShareTargetScreenState extends ConsumerState<ShareTargetScreen> {
             ),
           ),
           Expanded(
-            child: trips.when(
-              loading: () => const ThLoading(rows: 3),
-              error: (e, _) => ThEmptyState(icon: Icons.cloud_off_rounded, title: 'Could not load trips', message: apiErrorMessage(e)),
-              data: (list) {
-                final open = list.where((story) => story.collab != null || story.creator.username.isNotEmpty).toList();
-                if (open.isEmpty) {
-                  return ThEmptyState(
+            child: open.isEmpty
+                ? ThEmptyState(
                     icon: Icons.luggage_outlined,
                     title: 'No trips yet',
-                    action: FilledButton(onPressed: () => context.go('/plans/new'), child: const Text('New trip')),
-                  );
-                }
-                return ListView.builder(
-                  itemCount: open.length,
-                  itemBuilder: (context, index) {
-                    final story = open[index];
-                    return ListTile(
-                      title: Text(story.title),
-                      subtitle: Text(story.destination.name),
-                      enabled: !_pending,
-                      onTap: () => _save(story),
-                    );
-                  },
-                );
-              },
-            ),
+                    action: FilledButton(
+                      onPressed: () => context.go('/plans/new'),
+                      child: const Text('New trip'),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: open.length,
+                    itemBuilder: (context, index) {
+                      final story = open[index];
+                      return ListTile(
+                        title: Text(story.title),
+                        subtitle: Text(story.destination.name),
+                        enabled: !_pending,
+                        onTap: () => _save(story),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
