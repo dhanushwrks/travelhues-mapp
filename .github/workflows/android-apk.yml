@@ -1,4 +1,4 @@
-# Builds an Android APK on each push and pull request, and on demand from the
+# Builds an Android APK on each push to main or a claude/ branch, and on demand from the
 # Actions tab. Download it from the run's Artifacts section.
 #
 # Test-account buttons are optional: add the repository secrets
@@ -9,7 +9,6 @@ name: Android APK
 on:
   push:
     branches: [main, "claude/**"]
-  pull_request:
   workflow_dispatch:
 
 permissions:

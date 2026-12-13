@@ -49,8 +49,8 @@ on the traveler sign-in page.
 ### Android APK from GitHub
 
 The **Android APK** workflow (`.github/workflows/android-apk.yml`) analyzes,
-tests and builds a release APK on each push to `main` or a `claude/` branch, on
-pull requests, and from **Run workflow** in the Actions tab. Download it from
+tests and builds a release APK on each push to `main` or a `claude/` branch, and
+from **Run workflow** in the Actions tab. Download it from
 the run's **Artifacts** section. To include the test-account buttons, add the
 repository secrets `TEST_TRAVELER_EMAIL`, `TEST_TRAVELER_PASSWORD`,
 `TEST_CREATOR_EMAIL` and `TEST_CREATOR_PASSWORD`. The APK is signed with debug
