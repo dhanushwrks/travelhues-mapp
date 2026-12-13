@@ -9,23 +9,36 @@ import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
+import '../../shared/models/person.dart' show CountryItem;
 import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/purchase.dart';
 import '../onboarding/onboarding_kit.dart';
 import '../studio/studio_providers.dart';
 import '../studio/studio_repository.dart';
 import 'place_search.dart';
+import 'trip_destination.dart';
 import 'trip_models.dart';
 import 'trip_repository.dart';
 
 /// Guided trip setup: destination, a ready plan or a blank one, dates,
 /// getting there, then friends. Saved as a draft once the dates are set.
 class TripSetupScreen extends ConsumerStatefulWidget {
-  const TripSetupScreen({super.key, this.sourceStory, this.sourceItinerary, this.resumeSlug});
+  const TripSetupScreen({
+    super.key,
+    this.sourceStory,
+    this.sourceItinerary,
+    this.resumeSlug,
+    this.country,
+  });
 
+  /// A story whose destination is picked for the first question. With
+  /// [sourceItinerary], that plan is used too and setup starts at the dates.
   final String? sourceStory;
   final String? sourceItinerary;
   final String? resumeSlug;
+
+  /// Two-letter code: the first question asks where in this country.
+  final String? country;
 
   @override
   ConsumerState<TripSetupScreen> createState() => _TripSetupScreenState();
@@ -52,6 +65,12 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   var _friendRole = TripRole.editor;
   List<TripMember> _members = const [];
 
+  /// The country the first question asks about, as a two-letter code.
+  var _countryCode = '';
+
+  /// Bumped when a place arrives from a story, so the search box shows it.
+  var _prefilled = 0;
+
   static const _questions = [
     'Where are you going?',
     'What should we call this trip?',
@@ -67,8 +86,13 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   @override
   void initState() {
     super.initState();
+    _countryCode = (widget.country ?? '').trim().toUpperCase();
     final story = widget.sourceStory;
     final plan = widget.sourceItinerary;
+    if (story != null && story.isNotEmpty && (plan == null || plan.isEmpty)) {
+      // Started from a destination: pick it on the first question.
+      Future.microtask(_prefillPlace);
+    }
     if (story != null && story.isNotEmpty && plan != null && plan.isNotEmpty) {
       _plan = ReadyItinerary(
         storySlug: story,
@@ -101,6 +125,45 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
     _origin.dispose();
     _friend.dispose();
     super.dispose();
+  }
+
+  Future<void> _prefillPlace() async {
+    final slug = widget.sourceStory;
+    if (slug == null || slug.isEmpty) return;
+    try {
+      final story = await ref.read(contentRepositoryProvider).loadStory(slug);
+      if (story == null || !mounted || story.destination.name.trim().isEmpty) return;
+      final countries = await ref.read(openCountriesProvider.future).catchError((_) => const <CountryItem>[]);
+      if (!mounted || _place != null) return;
+      final country = findCountry(story.destination.country, countries);
+      final code = country?.code.toUpperCase() ?? story.destination.country.toUpperCase();
+      setState(() {
+        _place = TripPlace(
+          name: story.destination.name,
+          country: code,
+          lat: story.destination.lat,
+          lng: story.destination.lng,
+        );
+        if (code.length == 2) _countryCode = code;
+        _prefilled++;
+        if (_title.text.trim().isEmpty) _title.text = '${story.destination.name} trip';
+      });
+    } catch (_) {
+      // The search box still works; the person can pick the place themselves.
+    }
+  }
+
+  /// "Where in Indonesia?" once the country is known.
+  String _question(int step) {
+    if (step != 0) return _questions[step];
+    final countries = ref.watch(openCountriesProvider).value ?? const <CountryItem>[];
+    final country = findCountry(_countryCode, countries);
+    return whereQuestion(country?.name ?? '');
+  }
+
+  String _countryLabel(String raw) {
+    final countries = ref.read(openCountriesProvider).value ?? const <CountryItem>[];
+    return findCountry(raw, countries)?.name ?? raw;
   }
 
   Future<void> _prefillPlan() async {
@@ -530,7 +593,13 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   Future<void> _finish() async {
     final ok = await _commit('done');
     if (!ok || !mounted) return;
-    context.go('/plans/$_slug');
+    final router = GoRouter.of(context);
+    router.go('/plans/$_slug');
+    if (_scratch) {
+      // Planning it themselves: straight into the itinerary builder, with the
+      // trip behind it.
+      router.push('/plans/$_slug/plans/new?days=$_days');
+    }
   }
 
   @override
@@ -542,7 +611,10 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
         body: ThEmptyState(
           icon: Icons.luggage_outlined,
           title: 'Sign in to plan a trip',
-          action: FilledButton(onPressed: () => context.push('/login/user'), child: const Text('Sign in')),
+          action: FilledButton(
+            onPressed: () => context.push(signInThen(GoRouterState.of(context).uri.toString())),
+            child: const Text('Sign in'),
+          ),
         ),
       );
     }
@@ -604,7 +676,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
                 padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
                 children: [
                   Text(
-                    _questions[_step],
+                    _question(_step),
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           height: 1.15,
@@ -645,7 +717,9 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   }
 
   String get _hint => switch (_step) {
-        0 => 'Search a city or region. This is the one answer the trip needs.',
+        0 => _place != null
+            ? 'Picked for you. Search to choose somewhere else.'
+            : 'Search a city or region. This is the one answer the trip needs.',
         1 => _place == null ? 'A short name is enough.' : 'Suggested from ${_place!.name}. Change it, or skip.',
         2 => 'The city you are leaving from. Skip if you are not sure.',
         3 => 'Use a plan you unlocked, or start with an empty trip.',
@@ -659,7 +733,11 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   List<Widget> _page() => switch (_step) {
         0 => [
             PlaceSearchField(
+              key: ValueKey('where-$_prefilled'),
               initialText: _place?.name ?? '',
+              autofocus: _place == null,
+              onlyCountry: _countryCode,
+              hint: _countryCode.isEmpty ? 'Search a city or region' : 'Search a place in ${_countryLabel(_countryCode)}',
               onText: (_) {
                 if (_place != null) setState(() => _place = null);
               },
@@ -671,7 +749,14 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
             if (_place != null)
               Padding(
                 padding: const EdgeInsets.only(top: 14),
-                child: Text('${_place!.name} · ${_place!.country}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: _ChoiceCard(
+                  selected: true,
+                  icon: Icons.place_rounded,
+                  title: _place!.name,
+                  subtitle: _countryLabel(_place!.country),
+                  action: 'Selected',
+                  onTap: _next,
+                ),
               ),
           ],
         1 => [
@@ -728,9 +813,9 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
       _ChoiceCard(
         selected: _scratch,
         icon: Icons.edit_outlined,
-        title: 'Build from scratch',
-        subtitle: 'An empty trip. Add days and finds as you go.',
-        action: _scratch ? 'Selected' : 'Start blank',
+        title: 'Plan it myself',
+        subtitle: 'Build your own day-by-day itinerary once the trip is set up.',
+        action: _scratch ? 'Selected' : 'Plan myself',
         onTap: _chooseScratch,
       ),
       if (_loadingPlans)

@@ -69,6 +69,13 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
     }
   }
 
+  /// Skip on a first run (signed out, nothing to return to) goes on to
+  /// sign-in, the same as finishing the tour.
+  Future<void> _skip({required bool signedIn}) {
+    final firstRun = !signedIn && widget.next == null && !GoRouter.of(context).canPop();
+    return _finish(then: firstRun ? '/login/user' : null);
+  }
+
   Future<void> _finish({String? then}) async {
     final router = GoRouter.of(context);
     final canPop = router.canPop();
@@ -123,7 +130,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                     constraints: const BoxConstraints(maxWidth: 480),
                     child: Column(
                       children: [
-                        _TopBar(showSkip: !last, onSkip: () => _finish()),
+                        _TopBar(showSkip: !last, onSkip: () => _skip(signedIn: signedIn)),
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, box) {
@@ -174,9 +181,9 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                           last: last,
                           signedIn: signedIn,
                           onNext: () => _go(index + 1),
-                          onCreate: () => _finish(then: '/signup'),
-                          onSignIn: () => _finish(then: '/login/user'),
-                          onBrowse: () => _finish(),
+                          onStart: () => _finish(then: '/login/user'),
+                          onCreator: () => _finish(then: '/login/tcc'),
+                          onGuest: () => _finish(),
                           onDone: () => _finish(),
                         ),
                       ],
@@ -379,18 +386,20 @@ class _Actions extends StatelessWidget {
     required this.last,
     required this.signedIn,
     required this.onNext,
-    required this.onCreate,
-    required this.onSignIn,
-    required this.onBrowse,
+    required this.onStart,
+    required this.onCreator,
+    required this.onGuest,
     required this.onDone,
   });
 
   final bool last;
   final bool signedIn;
   final VoidCallback onNext;
-  final VoidCallback onCreate;
-  final VoidCallback onSignIn;
-  final VoidCallback onBrowse;
+
+  /// Signed out: on to the traveler sign-in page.
+  final VoidCallback onStart;
+  final VoidCallback onCreator;
+  final VoidCallback onGuest;
   final VoidCallback onDone;
 
   @override
@@ -404,8 +413,8 @@ class _Actions extends StatelessWidget {
       label = 'Done';
       onPressed = onDone;
     } else {
-      label = 'Create account';
-      onPressed = onCreate;
+      label = 'Get started';
+      onPressed = onStart;
     }
 
     return Padding(
@@ -433,12 +442,12 @@ class _Actions extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         TextButton(
-                          onPressed: onSignIn,
-                          child: const Text('I have an account'),
+                          onPressed: onCreator,
+                          child: const Text("I'm a creator"),
                         ),
                         TextButton(
-                          onPressed: onBrowse,
-                          child: const Text('Browse first'),
+                          onPressed: onGuest,
+                          child: const Text('Browse as guest'),
                         ),
                       ],
                     ),

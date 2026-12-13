@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
+import '../../core/session.dart';
 import '../../core/session_controller.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
@@ -11,6 +12,7 @@ import '../../shared/models/glimpse.dart';
 import '../../shared/models/person.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
+import '../trips/trip_destination.dart';
 
 const _guestDestinationLimit = 3;
 const _guestCreatorLimit = 3;
@@ -257,6 +259,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       ),
                     ),
                   ),
+                  if (selected != null && session?.role != SessionRole.tcc)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final target = planTripInCountry(selected.code);
+                          context.push(guest ? signInThen(target) : target);
+                        },
+                        icon: const Icon(Icons.luggage_outlined),
+                        label: Text('Plan a trip in ${selected.name}'),
+                      ),
+                    ),
                   _SectionHeader(
                     title: 'Hues',
                     onViewAll: guest ? null : () => context.go('/hues'),

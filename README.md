@@ -33,6 +33,19 @@ flutter run \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=your_key
 ```
 
+### Test accounts
+
+Sign-in pages can show one-tap test accounts (a traveler and/or a creator).
+Nothing is committed: copy `test_logins.example.json` to `test_logins.json`
+(git-ignored), fill in the accounts, and run:
+
+```bash
+flutter run --dart-define-from-file=test_logins.json
+```
+
+Builds without those values show no test buttons. "Continue as guest" is always
+on the traveler sign-in page.
+
 ## Roles
 
 | Role | Home | Bottom nav |

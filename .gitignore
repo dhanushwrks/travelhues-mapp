@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local test-account credentials (see test_logins.example.json)
+test_logins.json

@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../core/env.dart';
 import '../../core/format.dart';
+import '../../core/session.dart';
+import '../../core/session_controller.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/story.dart';
@@ -14,6 +16,7 @@ import '../../shared/spot_copy.dart';
 import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/purchase.dart';
 import '../../shared/widgets/spot_sheet.dart';
+import '../trips/trip_destination.dart';
 
 final storyProvider = FutureProvider.family<Story?, String>((ref, slug) {
   return ref.watch(contentRepositoryProvider).loadStory(slug);
@@ -297,6 +300,32 @@ class _ArchPainter extends CustomPainter {
   bool shouldRepaint(covariant _ArchPainter old) => old.color != color;
 }
 
+/// Starts trip setup with this story's destination already picked.
+class _PlanTripButton extends ConsumerWidget {
+  const _PlanTripButton({required this.story});
+
+  final Story story;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final place = story.destination.name.trim();
+    final session = ref.watch(sessionProvider).value;
+    // Trips are for travelers; guests are asked to sign in first.
+    if (place.isEmpty || (session != null && session.role != SessionRole.traveler)) {
+      return const SizedBox.shrink();
+    }
+    final target = planTripFromStory(story.slug);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: FilledButton.icon(
+        onPressed: () => context.push(session == null ? signInThen(target) : target),
+        icon: const Icon(Icons.luggage_rounded),
+        label: Text('Plan a trip to $place'),
+      ),
+    );
+  }
+}
+
 class _StoryInfo extends StatelessWidget {
   const _StoryInfo({required this.story});
 
@@ -509,6 +538,7 @@ class _StoryInfo extends StatelessWidget {
             ],
           ),
         ],
+        _PlanTripButton(story: story),
         const SizedBox(height: 20),
         const Text(
           'About this story',

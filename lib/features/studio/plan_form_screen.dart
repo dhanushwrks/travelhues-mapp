@@ -129,11 +129,20 @@ class _Day {
 
 /// Builds or edits a day-by-day plan from a story's finds.
 class PlanFormScreen extends ConsumerStatefulWidget {
-  const PlanFormScreen({super.key, required this.storySlug, this.planSlug, this.trip = false});
+  const PlanFormScreen({
+    super.key,
+    required this.storySlug,
+    this.planSlug,
+    this.trip = false,
+    this.initialDays = 1,
+  });
 
   final String storySlug;
   final String? planSlug;
   final bool trip;
+
+  /// Days a new plan starts with, such as the length of a trip just set up.
+  final int initialDays;
 
   @override
   ConsumerState<PlanFormScreen> createState() => _PlanFormScreenState();
@@ -199,15 +208,20 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
   }
 
   Future<void> _addStop(_Day day, Story story) async {
-    final spot = await showModalBottomSheet<Spot>(
+    final picked = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _SpotPicker(spots: story.spots.where((s) => !s.archived).toList()),
     );
-    if (spot != null && mounted) {
+    if (!mounted) return;
+    if (picked is Spot) {
       HapticFeedback.selectionClick();
-      setState(() => day.blocks.add(_Block.stop(spot.id)));
+      setState(() => day.blocks.add(_Block.stop(picked.id)));
+    } else if (picked == _SpotPicker.newFind) {
+      // Same as the web builder: add a find without leaving the plan. It is
+      // in the list the next time a stop is added.
+      await context.push('${widget.trip ? '/plans' : '/studio'}/${widget.storySlug}/spots/new');
     }
   }
 
@@ -322,7 +336,10 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
         }
         _prefill(plan);
       } else {
-        _days.add(_Day());
+        for (var i = 0; i < widget.initialDays.clamp(1, 30); i++) {
+          _days.add(_Day());
+        }
+        if (widget.trip && story.title.isNotEmpty) _title.text = story.title;
       }
       _filled = true;
     }
@@ -763,21 +780,45 @@ class _BlockTile extends StatelessWidget {
 class _SpotPicker extends StatelessWidget {
   const _SpotPicker({required this.spots});
 
+  /// Returned when the person wants to add a new find.
+  static const newFind = 'new-find';
+
   final List<Spot> spots;
 
   @override
   Widget build(BuildContext context) {
+    final addNew = Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).pop(newFind),
+        icon: const Icon(Icons.add_location_alt_outlined),
+        label: const Text('Add a new find'),
+      ),
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
       child: spots.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.all(32),
-              child: Text('No finds yet. Add one to this story first.', textAlign: TextAlign.center),
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'No finds yet. Add a place, then put it on a day.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  addNew,
+                ],
+              ),
             )
           : ListView.builder(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.paddingOf(context).bottom),
-              itemCount: spots.length,
-              itemBuilder: (context, i) {
+              itemCount: spots.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) return addNew;
+                final i = index - 1;
                 final spot = spots[i];
                 return ListTile(
                   onTap: () => Navigator.of(context).pop(spot),

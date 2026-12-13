@@ -233,6 +233,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           sourceStory: state.uri.queryParameters['story'],
           sourceItinerary: state.uri.queryParameters['itinerary'],
           resumeSlug: state.uri.queryParameters['resume'],
+          country: state.uri.queryParameters['country'],
         ),
       ),
       GoRoute(
@@ -633,7 +634,11 @@ List<RouteBase> _deskRoutes({required bool trip}) => [
       GoRoute(
         path: 'plans/new',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => PlanFormScreen(storySlug: state.pathParameters['slug']!, trip: trip),
+        builder: (_, state) => PlanFormScreen(
+          storySlug: state.pathParameters['slug']!,
+          trip: trip,
+          initialDays: int.tryParse(state.uri.queryParameters['days'] ?? '') ?? 1,
+        ),
       ),
       GoRoute(
         path: 'plans/:id',

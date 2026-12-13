@@ -113,6 +113,10 @@ void main() {
             path: '/login/user',
             builder: (_, _) => const Scaffold(body: Text('login')),
           ),
+          GoRoute(
+            path: '/login/tcc',
+            builder: (_, _) => const Scaffold(body: Text('creator login')),
+          ),
         ],
       );
       await tester.pumpWidget(
@@ -147,9 +151,9 @@ void main() {
         expect(find.text(introSlides[i].title), findsOneWidget);
       }
 
-      expect(find.text('Create account'), findsOneWidget);
-      expect(find.text('Browse first'), findsOneWidget);
-      expect(find.text('I have an account'), findsOneWidget);
+      expect(find.text('Get started'), findsOneWidget);
+      expect(find.text('Browse as guest'), findsOneWidget);
+      expect(find.text("I'm a creator"), findsOneWidget);
       expect(find.text('Next'), findsNothing);
     });
 
@@ -163,13 +167,16 @@ void main() {
       expect(find.text('Reminders coming soon'), findsOneWidget);
     });
 
-    testWidgets('Skip leaves for Home and remembers the tour was seen', (
+    testWidgets('Skip on a first run opens sign-in and remembers the tour was seen', (
       tester,
     ) async {
       await pumpIntro(tester);
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
+      expect(find.text('login'), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
       expect(
         await const FlutterSecureStorage().read(key: 'th_intro_seen'),
@@ -177,28 +184,38 @@ void main() {
       );
     });
 
-    testWidgets('Create account opens sign-up with Home behind it', (
+    testWidgets('Get started opens sign-in with Home behind it', (
       tester,
     ) async {
       await pumpIntro(tester);
       for (var i = 1; i < introSlides.length; i++) {
         await next(tester);
       }
-      await tester.tap(find.text('Create account'));
+      await tester.tap(find.text('Get started'));
       await tester.pumpAndSettle();
-      expect(find.text('signup'), findsOneWidget);
+      expect(find.text('login'), findsOneWidget);
 
       router.pop();
       await tester.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
     });
 
-    testWidgets('Browse first goes straight to Home', (tester) async {
+    testWidgets("I'm a creator opens creator sign-in", (tester) async {
       await pumpIntro(tester);
       for (var i = 1; i < introSlides.length; i++) {
         await next(tester);
       }
-      await tester.tap(find.text('Browse first'));
+      await tester.tap(find.text("I'm a creator"));
+      await tester.pumpAndSettle();
+      expect(find.text('creator login'), findsOneWidget);
+    });
+
+    testWidgets('Browse as guest goes straight to Home', (tester) async {
+      await pumpIntro(tester);
+      for (var i = 1; i < introSlides.length; i++) {
+        await next(tester);
+      }
+      await tester.tap(find.text('Browse as guest'));
       await tester.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
     });
