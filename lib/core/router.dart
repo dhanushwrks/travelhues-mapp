@@ -234,6 +234,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           sourceItinerary: state.uri.queryParameters['itinerary'],
           resumeSlug: state.uri.queryParameters['resume'],
           country: state.uri.queryParameters['country'],
+          place: state.uri.queryParameters['place'],
+          lat: double.tryParse(state.uri.queryParameters['lat'] ?? ''),
+          lng: double.tryParse(state.uri.queryParameters['lng'] ?? ''),
         ),
       ),
       GoRoute(

@@ -15,6 +15,7 @@ import '../../shared/widgets/purchase.dart';
 import '../onboarding/onboarding_kit.dart';
 import '../studio/studio_providers.dart';
 import '../studio/studio_repository.dart';
+import 'country_places.dart';
 import 'place_search.dart';
 import 'trip_destination.dart';
 import 'trip_models.dart';
@@ -29,6 +30,9 @@ class TripSetupScreen extends ConsumerStatefulWidget {
     this.sourceItinerary,
     this.resumeSlug,
     this.country,
+    this.place,
+    this.lat,
+    this.lng,
   });
 
   /// A story whose destination is picked for the first question. With
@@ -39,6 +43,11 @@ class TripSetupScreen extends ConsumerStatefulWidget {
 
   /// Two-letter code: the first question asks where in this country.
   final String? country;
+
+  /// A place in [country] picked on the first question, such as Bali.
+  final String? place;
+  final double? lat;
+  final double? lng;
 
   @override
   ConsumerState<TripSetupScreen> createState() => _TripSetupScreenState();
@@ -87,6 +96,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
   void initState() {
     super.initState();
     _countryCode = (widget.country ?? '').trim().toUpperCase();
+    _pickGivenPlace();
     final story = widget.sourceStory;
     final plan = widget.sourceItinerary;
     if (story != null && story.isNotEmpty && (plan == null || plan.isEmpty)) {
@@ -125,6 +135,19 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
     _origin.dispose();
     _friend.dispose();
     super.dispose();
+  }
+
+  /// Started from a place in a country's list: pick it on the first question.
+  void _pickGivenPlace() {
+    final name = (widget.place ?? '').trim();
+    if (name.isEmpty || _countryCode.isEmpty) return;
+    final known = findKnownPlace(name, _countryCode);
+    final lat = widget.lat ?? known?.lat;
+    final lng = widget.lng ?? known?.lng;
+    if (lat == null || lng == null) return;
+    _place = TripPlace(name: name, country: _countryCode, lat: lat, lng: lng);
+    _prefilled++;
+    _title.text = '$name trip';
   }
 
   Future<void> _prefillPlace() async {

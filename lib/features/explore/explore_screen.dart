@@ -12,6 +12,7 @@ import '../../shared/models/glimpse.dart';
 import '../../shared/models/person.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
+import '../trips/country_places.dart';
 import '../trips/trip_destination.dart';
 
 const _guestDestinationLimit = 3;
@@ -152,6 +153,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             final shortPreview = data.glimpses
                 .take(guest ? _guestShortsLimit : 6)
                 .toList();
+            final planner = session?.role != SessionRole.tcc;
+            final places = planner
+                ? placesInCountries(
+                    data.countries,
+                    data.stories,
+                    onlyCountry: code,
+                  )
+                : const <CountryPlace>[];
             final creatorPreview = data.creators
                 .take(guest ? _guestCreatorLimit : _creatorPreviewLimit)
                 .toList();
@@ -259,7 +268,42 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       ),
                     ),
                   ),
-                  if (selected != null && session?.role != SessionRole.tcc)
+                  if (places.isNotEmpty)
+                    FadeSlideIn.index(
+                      3,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: SizedBox(
+                          height: 104,
+                          child: ListView.separated(
+                            key: ValueKey('places-$code'),
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            scrollDirection: Axis.horizontal,
+                            itemCount: places.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 14),
+                            itemBuilder: (context, index) {
+                              final item = places[index];
+                              return _CountryBubble(
+                                label: item.place.name,
+                                emoji: item.country.flag,
+                                imageUrl: item.coverUrl,
+                                selected: false,
+                                tooltip:
+                                    'Plan a trip to ${item.place.name}, ${item.country.name}',
+                                onTap: () {
+                                  final target = planTripToPlace(item.place);
+                                  context.push(
+                                    guest ? signInThen(target) : target,
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (selected != null && planner)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       child: OutlinedButton.icon(
@@ -669,6 +713,7 @@ class _CountryBubble extends StatelessWidget {
     required this.imageUrl,
     required this.selected,
     required this.onTap,
+    this.tooltip,
   });
 
   final String label;
@@ -676,60 +721,65 @@ class _CountryBubble extends StatelessWidget {
   final String imageUrl;
   final bool selected;
   final VoidCallback onTap;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     return Pressable(
       onTap: onTap,
-      child: SizedBox(
-        width: 72,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? ThColors.primary : Colors.transparent,
-                  width: 2,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: SizedBox(
+          width: 72,
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? ThColors.primary : Colors.transparent,
+                    width: 2,
+                  ),
                 ),
-              ),
-              child: ClipOval(
-                child: SizedBox(
-                  width: 60,
-                  height: 60,
-                  child: imageUrl.isEmpty
-                      ? Container(
-                          color: ThColors.card,
-                          alignment: Alignment.center,
-                          child: Text(
-                            emoji.isEmpty ? '\u{1F4CD}' : emoji,
-                            style: const TextStyle(fontSize: 28),
+                child: ClipOval(
+                  child: SizedBox(
+                    width: 60,
+                    height: 60,
+                    child: imageUrl.isEmpty
+                        ? Container(
+                            color: ThColors.card,
+                            alignment: Alignment.center,
+                            child: Text(
+                              emoji.isEmpty ? '\u{1F4CD}' : emoji,
+                              style: const TextStyle(fontSize: 28),
+                            ),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: mediaUrl(imageUrl),
+                            fit: BoxFit.cover,
+                            errorWidget: (_, _, _) =>
+                                Container(color: ThColors.border),
                           ),
-                        )
-                      : CachedNetworkImage(
-                          imageUrl: mediaUrl(imageUrl),
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) =>
-                              Container(color: ThColors.border),
-                        ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? ThColors.primary : ThColors.foreground,
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? ThColors.primary : ThColors.foreground,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -822,4 +872,3 @@ class _CreatorCard extends StatelessWidget {
     );
   }
 }
-
