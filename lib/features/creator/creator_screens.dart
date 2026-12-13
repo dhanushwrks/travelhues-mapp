@@ -557,6 +557,17 @@ class CreateHubScreen extends StatelessWidget {
                 onTap: () => context.push('/studio/short'),
               ),
             ),
+            const SizedBox(height: 14),
+            FadeSlideIn.index(
+              4,
+              child: _CreateCard(
+                icon: Icons.dashboard_customize_rounded,
+                title: 'Finds, plans & reads',
+                body:
+                    'Open a story desk to add finds, day-by-day plans, and long reads.',
+                onTap: () => context.go('/studio'),
+              ),
+            ),
           ],
         ),
       ),

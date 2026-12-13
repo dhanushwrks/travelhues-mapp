@@ -14,11 +14,14 @@ import 'studio_kit.dart';
 import 'studio_providers.dart';
 import 'studio_repository.dart';
 
-String _slugifyTitle(String title) => title
-    .toLowerCase()
-    .trim()
-    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-    .replaceAll(RegExp(r'^-+|-+$'), '');
+String _previewSlug(String title) {
+  final base = title
+      .toLowerCase()
+      .trim()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return base.isEmpty ? '…' : base;
+}
 
 /// Creates or edits a story (creators) or a trip (travelers).
 class StoryFormScreen extends ConsumerStatefulWidget {
@@ -78,9 +81,11 @@ class _StoryFormScreenState extends ConsumerState<StoryFormScreen> {
   }
 
   Future<void> _save() async {
-    final slug = widget.slug ?? _slugifyTitle(_title.text);
+    final slug = widget.slug ??
+        StudioRepository.slugify(_title.text, widget.trip ? 'trip' : 'story');
     String? problem;
-    if (_title.text.trim().length < 3 || slug.isEmpty) {
+    if (_title.text.trim().length < 3 ||
+        (widget.slug == null && slug.isEmpty)) {
       problem = 'Give the $_noun a title';
     } else if (widget.trip) {
       if (_place == null) problem = 'Choose a destination';
@@ -285,7 +290,7 @@ class _StoryFormScreenState extends ConsumerState<StoryFormScreen> {
                 if (!_editing && !widget.trip && username.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
-                    'It will live at travelhues.com/stories/$username/${_slugifyTitle(_title.text).isEmpty ? '…' : _slugifyTitle(_title.text)}',
+                    'It will live at travelhues.com/stories/$username/${_previewSlug(_title.text)}',
                     style: const TextStyle(color: ThColors.muted, fontSize: 12),
                   ),
                 ],
