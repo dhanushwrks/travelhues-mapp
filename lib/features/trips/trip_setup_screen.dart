@@ -241,6 +241,8 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
       setState(() {
         _title.text = info.title;
         _members = info.members;
+        // A trip left without an itinerary is planned by hand at the end.
+        if (story != null && story.itineraries.where((p) => !p.archived).isEmpty) _scratch = true;
         if (story != null) {
           _place = TripPlace(
             name: story.destination.name,
