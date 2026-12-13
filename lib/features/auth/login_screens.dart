@@ -283,30 +283,10 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   }
 
   Future<void> _pasteInvite() async {
-    final controller = TextEditingController();
     final value = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Open your invite'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Invite link',
-            hintText: 'Paste the link you were sent',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 44)),
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Open'),
-          ),
-        ],
-      ),
+      builder: (_) => const _InviteLinkDialog(),
     );
-    controller.dispose();
     final token = _inviteToken(value ?? '');
     if (token.isNotEmpty && mounted) context.push('/join/$token');
   }
@@ -492,6 +472,52 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Asks for an invite link. The dialog owns its controller so the field is
+/// never left holding a disposed controller while the dialog animates out.
+class _InviteLinkDialog extends StatefulWidget {
+  const _InviteLinkDialog();
+
+  @override
+  State<_InviteLinkDialog> createState() => _InviteLinkDialogState();
+}
+
+class _InviteLinkDialogState extends State<_InviteLinkDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _open() => Navigator.pop(context, _controller.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Open your invite'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textInputAction: TextInputAction.go,
+        onSubmitted: (_) => _open(),
+        decoration: const InputDecoration(
+          labelText: 'Invite link',
+          hintText: 'Paste the link you were sent',
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(96, 44)),
+          onPressed: _open,
+          child: const Text('Open'),
+        ),
+      ],
     );
   }
 }
