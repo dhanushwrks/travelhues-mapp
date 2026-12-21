@@ -479,6 +479,18 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
 
 // ───────────────────────────── Entry rules ─────────────────────────────
 
+const _passportNames = {
+  'IN': 'an Indian',
+  'AE': 'a UAE',
+  'GB': 'a British',
+  'US': 'a US',
+  'SG': 'a Singapore',
+  'AU': 'an Australian',
+  'CA': 'a Canadian',
+};
+
+String _passportName(String code) => _passportNames[code] ?? 'a $code';
+
 /// Headline, summary, passport and sources for a destination's entry rules.
 class EntryHeader extends StatelessWidget {
   const EntryHeader({super.key, required this.entry});
@@ -504,7 +516,7 @@ class EntryHeader extends StatelessWidget {
           Text(
             entry.passportAssumed
                 ? 'Shown for an Indian passport. Set your passport country in Me if yours is different.'
-                : 'For a ${entry.passport} passport.',
+                : 'For ${_passportName(entry.passport)} passport.',
             style: Hue.body(12, color: Hue.muted),
           ),
           Text(

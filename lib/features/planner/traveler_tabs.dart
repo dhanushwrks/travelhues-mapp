@@ -321,7 +321,7 @@ class _QuickActions extends StatelessWidget {
       ),
       (
         icon: Icons.badge_outlined,
-        label: 'e-Visa',
+        label: 'Visa & entry',
         go: () => showVisaSheet(context, next?.destination ?? ''),
       ),
       (
