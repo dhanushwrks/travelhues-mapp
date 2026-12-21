@@ -21,6 +21,14 @@ import '../features/intro/intro_store.dart';
 import '../features/onboarding/invite_screen.dart';
 import '../features/onboarding/traveler_welcome_screen.dart';
 import '../features/onboarding/waitlist_screen.dart';
+import '../features/creator_studio/build_trip_screen.dart';
+import '../features/creator_studio/studio_home.dart';
+import '../features/creator_studio/studio_shop.dart';
+import '../features/creator_studio/studio_trips.dart';
+import '../features/planner/new_trip_screen.dart';
+import '../features/planner/plan_screen.dart';
+import '../features/planner/template_screen.dart';
+import '../features/planner/traveler_tabs.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
 import '../features/search/search_screen.dart';
@@ -66,8 +74,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final session = sessionAsync.asData?.value;
       final path = state.uri.path;
       final loggingIn = path.startsWith('/login') || path == '/signup';
-      final needsSession = path.startsWith('/storefront') ||
-          path.startsWith('/studio') ||
+      final creatorPath = path.startsWith('/storefront') || path.startsWith('/studio') || path.startsWith('/creator/');
+      final needsSession = creatorPath ||
           path.startsWith('/admin') ||
           path == '/welcome' ||
           path == '/creator-account' ||
@@ -82,12 +90,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/intro';
       }
       if (session == null && needsSession) {
-        final login = path.startsWith('/storefront') || path.startsWith('/studio')
+        final login = creatorPath
             ? '/login/tcc'
             : path.startsWith('/admin')
                 ? '/login/admin'
                 : '/login/user';
-        return '$login?next=${Uri.encodeComponent(state.uri.path)}';
+        return '$login?next=${Uri.encodeComponent(state.uri.toString())}';
       }
       if (session != null && loggingIn) {
         final back = safeReturnPath(state.uri.queryParameters['next']);
@@ -102,9 +110,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
       }
-      if (session != null &&
-          (path.startsWith('/storefront') || path.startsWith('/studio')) &&
-          session.role == SessionRole.traveler) {
+      if (session != null && creatorPath && session.role == SessionRole.traveler) {
         return '/';
       }
       if (session?.role == SessionRole.tcc && path == '/') {
@@ -378,6 +384,52 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AccountSettingsScreen(),
       ),
+      // Trip planner (traveler).
+      GoRoute(
+        path: '/trips/new',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => NewTripScreen(destination: state.uri.queryParameters['to'] ?? ''),
+        routes: [
+          GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
+          GoRoute(path: 'ai', parentNavigatorKey: _rootKey, builder: (_, _) => const AiDraftScreen()),
+          GoRoute(path: 'self', parentNavigatorKey: _rootKey, builder: (_, _) => const SelfPlanScreen()),
+        ],
+      ),
+      GoRoute(
+        path: '/trips/plan/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => PlanScreen(
+          id: state.pathParameters['id']!,
+          tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
+        ),
+      ),
+      GoRoute(
+        path: '/t/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => TemplateScreen(id: state.pathParameters['id']!),
+      ),
+      // Creator studio screens outside the tabs.
+      GoRoute(path: '/creator/build', parentNavigatorKey: _rootKey, builder: (_, _) => const BuildTripScreen()),
+      GoRoute(
+        path: '/creator/group',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => GroupFormScreen(tripId: state.uri.queryParameters['trip'] ?? ''),
+      ),
+      GoRoute(
+        path: '/creator/groups/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => GroupManageScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/creator/trips/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => StudioTripScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/creator/inbox',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => StudioInboxScreen(tab: state.uri.queryParameters['tab'] ?? 'DMs'),
+      ),
       GoRoute(
         path: '/admin',
         parentNavigatorKey: _rootKey,
@@ -391,34 +443,43 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/', builder: (_, _) => const ExploreScreen()),
+              GoRoute(path: '/', builder: (_, _) => const PlannerHomeScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
+              GoRoute(
+                path: '/discover',
+                builder: (_, state) => DiscoverScreen(
+                  source: state.uri.queryParameters['source'] ?? 'All',
+                  country: state.uri.queryParameters['country'] ?? '',
+                ),
+              ),
+              // Earlier tabs, kept reachable inside Discover.
+              GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
               GoRoute(
                 path: '/search',
                 builder: (context, state) => SearchScreen(
                   initialQuery: state.uri.queryParameters['q'] ?? '',
                 ),
               ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
               GoRoute(path: '/hues', builder: (_, _) => const HuesScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/plans',
-                builder: (_, _) => const PlansHomeScreen(),
-              ),
+              GoRoute(path: '/trips', builder: (_, _) => const TripsTabScreen()),
+              GoRoute(path: '/plans', builder: (_, _) => const PlansHomeScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
+              GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/me', builder: (_, _) => const MeScreen()),
               GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
             ],
           ),
@@ -433,42 +494,37 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/storefront',
-                builder: (_, _) => const StorefrontHomeScreen(),
-              ),
+              GoRoute(path: '/storefront', builder: (_, _) => const StudioHomeScreen()),
+              GoRoute(path: '/creator-account', builder: (_, _) => const CreatorAccountScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/creator/trips', builder: (_, _) => const StudioTripsScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/creator/create', builder: (_, _) => const StudioCreateScreen()),
+              GoRoute(path: '/studio', builder: (_, _) => const StudioScreen()),
+              GoRoute(path: '/storefront/new', builder: (_, _) => const CreateHubScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/studio',
-                builder: (_, _) => const StudioScreen(),
+                path: '/creator/shop',
+                builder: (_, state) => StudioShopScreen(
+                  tab: state.uri.queryParameters['tab'] ?? 'Storefront',
+                  add: state.uri.queryParameters['add'] == '1',
+                ),
               ),
+              GoRoute(path: '/storefront/profile', builder: (_, _) => const _OwnStorefront()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/storefront/new',
-                builder: (_, _) => const CreateHubScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/storefront/profile',
-                builder: (_, _) => const _OwnStorefront(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/creator-account',
-                builder: (_, _) => const CreatorAccountScreen(),
-              ),
+              GoRoute(path: '/creator/earn', builder: (_, _) => const StudioEarnScreen()),
             ],
           ),
         ],
@@ -552,29 +608,23 @@ class RoleNavShell extends ConsumerWidget {
 
     const creatorItems = [
       (label: 'Home', icon: Icons.grid_view_outlined, selected: Icons.grid_view_rounded),
-      (label: 'Stories', icon: Icons.edit_note_outlined, selected: Icons.edit_note_rounded),
+      (label: 'Trips', icon: Icons.route_outlined, selected: Icons.route_rounded),
       (label: 'Create', icon: Icons.add_circle_outline, selected: Icons.add_circle_rounded),
-      (label: 'Storefront', icon: Icons.storefront_outlined, selected: Icons.storefront_rounded),
-      (label: 'Profile', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
+      (label: 'Shop', icon: Icons.storefront_outlined, selected: Icons.storefront_rounded),
+      (label: 'Earn', icon: Icons.account_balance_wallet_outlined, selected: Icons.account_balance_wallet_rounded),
     ];
     const travelerItems = [
-      (label: 'Explore', icon: Icons.explore_outlined, selected: Icons.explore_rounded),
-      (label: 'Search', icon: Icons.search_rounded, selected: Icons.manage_search_rounded),
-      (label: 'Hues', icon: Icons.play_circle_outline_rounded, selected: Icons.play_circle_rounded),
-      (label: 'My plans', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
-      (label: 'Profile', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
+      (label: 'Home', icon: Icons.home_outlined, selected: Icons.home_rounded),
+      (label: 'Discover', icon: Icons.explore_outlined, selected: Icons.explore_rounded),
+      (label: 'Trips', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
+      (label: 'Help', icon: Icons.support_agent_outlined, selected: Icons.support_agent_rounded),
+      (label: 'Me', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
     ];
     final items = isTcc ? creatorItems : travelerItems;
 
     final paths = isTcc
-        ? const [
-            '/storefront',
-            '/studio',
-            '/storefront/new',
-            '/storefront/profile',
-            '/creator-account',
-          ]
-        : const ['/', '/search', '/hues', '/plans', '/account'];
+        ? const ['/storefront', '/creator/trips', '/creator/create', '/creator/shop', '/creator/earn']
+        : const ['/', '/discover', '/trips', '/help', '/me'];
 
     return Scaffold(
       body: navigationShell,

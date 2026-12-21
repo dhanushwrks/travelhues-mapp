@@ -21,6 +21,9 @@ API base defaults to the same host as the web app (`API_BASE_URL` dart-define).
 | Features | `lib/features/` |
 | Models + API repo | `lib/shared/` |
 | Trip collaboration (travellers, reservations, expenses) | `lib/features/trips/`, routes under `/plans/:slug/*` |
+| Trip planner (traveler tabs, plans, templates) | `lib/features/planner/`, see [concepts/planner-screens.md](concepts/planner-screens.md) |
+| Creator studio (home, trips, build, group trips, shop, earn) | `lib/features/creator_studio/` |
+| Design kit and stock art | `lib/shared/hue/`, `assets/stock/` |
 
 ## Related
 

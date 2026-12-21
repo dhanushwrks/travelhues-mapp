@@ -1,0 +1,1083 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../../core/api_client.dart';
+
+/// The planner-first look from the TravelHues mock (Design canvas, rounds 5
+/// and 6): a warm cream ground, ink text, Fraunces for display, Plus Jakarta
+/// Sans for everything else, white rounded cards, and green / peach accents.
+class Hue {
+  static const ground = Color(0xFFF6F3EE);
+  static const ink = Color(0xFF191613);
+  static const ink2 = Color(0xFF4A443D);
+  static const muted = Color(0xFF6B635A);
+  static const faint = Color(0xFFA89F93);
+  static const line = Color(0xFFE6E0D6);
+  static const hair = Color(0xFFF1ECE4);
+  static const sand = Color(0xFFEDE6DC);
+  static const green = Color(0xFF1F3D35);
+  static const mint = Color(0xFFDCEFE6);
+  static const peach = Color(0xFFF4B183);
+  static const blush = Color(0xFFFBEDE4);
+  static const rust = Color(0xFF6B300A);
+  static const orange = Color(0xFFC2410C);
+  static const warn = Color(0xFF9A3412);
+  static const clay = Color(0xFFA63D17);
+  static const white = Colors.white;
+
+  static TextStyle display(
+    double size, {
+    Color color = ink,
+    double height = 1.12,
+  }) => GoogleFonts.fraunces(
+    fontSize: size,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.02 * size,
+    height: height,
+    color: color,
+  );
+
+  static TextStyle body(
+    double size, {
+    FontWeight weight = FontWeight.w500,
+    Color color = ink,
+    double? height,
+  }) => GoogleFonts.plusJakartaSans(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    height: height,
+  );
+
+  static TextStyle label({Color color = muted}) => GoogleFonts.plusJakartaSans(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.9,
+    color: color,
+  );
+
+  static const cardShadow = [
+    BoxShadow(color: Color(0x0A191613), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0D191613), blurRadius: 20, offset: Offset(0, 6)),
+  ];
+
+  /// Colours for an item kind: [background, ink, short mark].
+  static (Color, Color, String) kind(String kind) {
+    switch (kind) {
+      case 'Train':
+        return (mint, green, 'RAIL');
+      case 'Flight':
+        return (mint, green, 'FLY');
+      case 'Ferry':
+        return (mint, green, 'BOAT');
+      case 'Stay':
+        return (green, white, 'STAY');
+      case 'Activity':
+        return (blush, rust, 'DO');
+      case 'Food':
+        return (blush, clay, 'EAT');
+      case 'Commute':
+        return (hair, ink, 'GO');
+      case 'Note':
+        return (hair, ink, 'NOTE');
+      case 'Place':
+        return (hair, ink, 'SEE');
+      case 'Buy':
+        return (sand, ink2, 'BUY');
+      case 'Reel':
+        return (ink, peach, 'REEL');
+      case 'Tip':
+        return (white, muted, 'TIP');
+      default:
+        return (hair, ink, 'SEE');
+    }
+  }
+}
+
+/// A bundled stock illustration (`assets/stock/<key>.svg`) or a remote image.
+class StockArt extends StatelessWidget {
+  const StockArt(this.source, {super.key, this.fit = BoxFit.cover});
+
+  final String source;
+  final BoxFit fit;
+
+  static const keys = {
+    'krabi',
+    'bangkok',
+    'bali',
+    'japan',
+    'halong',
+    'lagoon',
+    'georgia',
+    'dunes',
+    'tea',
+    'korea',
+    'p1',
+    'p2',
+    'p3',
+  };
+
+  /// Picks a stock key for a place name when nothing else is known.
+  static String forPlace(String place) {
+    final p = place.toLowerCase();
+    if (p.contains('viet') || p.contains('hanoi') || p.contains('ha long')) {
+      return 'halong';
+    }
+    if (p.contains('japan') || p.contains('kyoto') || p.contains('tokyo')) {
+      return 'japan';
+    }
+    if (p.contains('bali')) return 'bali';
+    if (p.contains('thai') || p.contains('bangkok')) return 'bangkok';
+    if (p.contains('krabi') || p.contains('phuket')) return 'krabi';
+    if (p.contains('andaman') || p.contains('maldiv')) return 'lagoon';
+    if (p.contains('kerala') || p.contains('munnar')) return 'tea';
+    if (p.contains('georgia')) return 'georgia';
+    if (p.contains('korea') || p.contains('seoul')) return 'korea';
+    return 'dunes';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final key = source.trim();
+    if (keys.contains(key)) {
+      return SvgPicture.asset(
+        'assets/stock/$key.svg',
+        fit: fit,
+        width: double.infinity,
+        height: double.infinity,
+      );
+    }
+    final url = mediaUrl(key);
+    if (url.isEmpty) {
+      return SvgPicture.asset(
+        'assets/stock/dunes.svg',
+        fit: fit,
+        width: double.infinity,
+        height: double.infinity,
+      );
+    }
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: fit,
+      width: double.infinity,
+      height: double.infinity,
+      errorWidget: (_, _, _) =>
+          SvgPicture.asset('assets/stock/dunes.svg', fit: fit),
+    );
+  }
+}
+
+class HueAvatar extends StatelessWidget {
+  const HueAvatar({
+    super.key,
+    required this.name,
+    this.image = '',
+    this.size = 44,
+    this.color = Hue.green,
+  });
+
+  final String name;
+  final String image;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    return ClipOval(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: image.trim().isNotEmpty
+            ? StockArt(image)
+            : ColoredBox(
+                color: color,
+                child: Center(
+                  child: Text(
+                    initial,
+                    style: Hue.body(
+                      size * 0.36,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class HueLogo extends StatelessWidget {
+  const HueLogo({super.key, this.size = 28});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: Hue.ink,
+      borderRadius: BorderRadius.circular(size / 3),
+    ),
+    alignment: Alignment.center,
+    child: Text(
+      't',
+      style: Hue.display(size * 0.58, color: Hue.peach, height: 1),
+    ),
+  );
+}
+
+/// White rounded card.
+class HueCard extends StatelessWidget {
+  const HueCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+    this.color = Hue.white,
+    this.radius = 22,
+    this.border,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final Color color;
+  final double radius;
+  final Color? border;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: border == null
+          ? BorderSide.none
+          : BorderSide(color: border!, width: 2),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: color == Hue.white ? Hue.cardShadow : null,
+      ),
+      child: Material(
+        color: color,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? Padding(padding: padding, child: child)
+            : InkWell(
+                onTap: onTap,
+                child: Padding(padding: padding, child: child),
+              ),
+      ),
+    );
+  }
+}
+
+class HueButton extends StatelessWidget {
+  const HueButton(
+    this.label, {
+    super.key,
+    required this.onPressed,
+    this.secondary = false,
+    this.expand = true,
+    this.icon,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool secondary;
+  final bool expand;
+  final IconData? icon;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(
+        Size(expand ? double.infinity : 0, secondary ? 44 : 50),
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 18),
+      ),
+      shape: WidgetStatePropertyAll(
+        StadiumBorder(
+          side: secondary ? const BorderSide(color: Hue.line) : BorderSide.none,
+        ),
+      ),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return secondary ? Hue.white : Hue.ink.withValues(alpha: 0.35);
+        }
+        return secondary ? Hue.white : Hue.ink;
+      }),
+      foregroundColor: WidgetStatePropertyAll(
+        secondary ? Hue.ink : Colors.white,
+      ),
+      textStyle: WidgetStatePropertyAll(
+        Hue.body(secondary ? 13 : 15, weight: FontWeight.w700),
+      ),
+      elevation: const WidgetStatePropertyAll(0),
+    );
+    final child = busy
+        ? SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: secondary ? Hue.ink : Colors.white,
+            ),
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 18),
+                const SizedBox(width: 6),
+              ],
+              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+            ],
+          );
+    return FilledButton(
+      style: style,
+      onPressed: busy || onPressed == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onPressed!();
+            },
+      child: child,
+    );
+  }
+}
+
+/// Small pill: selected chips are ink, others white with a hairline.
+class HueChip extends StatelessWidget {
+  const HueChip(
+    this.label, {
+    super.key,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? Hue.ink : Hue.white,
+        shape: StadiumBorder(
+          side: BorderSide(color: selected ? Hue.ink : Hue.line),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                label,
+                style: Hue.body(
+                  13,
+                  weight: FontWeight.w600,
+                  color: selected ? Colors.white : Hue.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class HueChipWrap extends StatelessWidget {
+  const HueChipWrap({
+    super.key,
+    required this.options,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final List<String> options;
+  final bool Function(String) isSelected;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final o in options)
+        HueChip(o, selected: isSelected(o), onTap: () => onTap(o)),
+    ],
+  );
+}
+
+/// Sand track with a white thumb on the current option.
+class HueSegment extends StatelessWidget {
+  const HueSegment({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+    this.dark = false,
+  });
+
+  final List<String> options;
+  final String value;
+  final ValueChanged<String> onChanged;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Hue.sand,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          for (final o in options)
+            Expanded(
+              child: Semantics(
+                selected: o == value,
+                button: true,
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onChanged(o);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: o == value
+                          ? (dark ? Hue.ink : Hue.white)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      o,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Hue.body(
+                        13,
+                        weight: FontWeight.w700,
+                        color: o == value
+                            ? (dark ? Colors.white : Hue.ink)
+                            : Hue.ink2,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class HueBadge extends StatelessWidget {
+  const HueBadge(
+    this.text, {
+    super.key,
+    this.bg = Hue.white,
+    this.fg = Hue.ink,
+  });
+  final String text;
+  final Color bg;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 22,
+    padding: const EdgeInsets.symmetric(horizontal: 9),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Center(
+      widthFactor: 1,
+      child: Text(
+        text,
+        style: Hue.body(11, weight: FontWeight.w700, color: fg),
+      ),
+    ),
+  );
+}
+
+class KindMark extends StatelessWidget {
+  const KindMark(this.kind, {super.key, this.size = 40, this.text});
+  final String kind;
+  final double size;
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg, mark) = Hue.kind(kind);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+        border: bg == Hue.white ? Border.all(color: Hue.line) : null,
+      ),
+      child: Text(
+        text ?? mark,
+        style: Hue.body(10, weight: FontWeight.w800, color: fg),
+      ),
+    );
+  }
+}
+
+class HueSectionHeader extends StatelessWidget {
+  const HueSectionHeader(
+    this.title, {
+    super.key,
+    this.action,
+    this.onAction,
+    this.note,
+  });
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Expanded(child: Text(title, style: Hue.display(19))),
+      if (note != null) Text(note!, style: Hue.body(11, color: Hue.muted)),
+      if (action != null)
+        TextButton(
+          onPressed: onAction,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(44, 44),
+            foregroundColor: Hue.ink,
+          ),
+          child: Text(
+            action!,
+            style: Hue.body(
+              13,
+              weight: FontWeight.w700,
+            ).copyWith(decoration: TextDecoration.underline),
+          ),
+        ),
+    ],
+  );
+}
+
+class HueProgress extends StatelessWidget {
+  const HueProgress(
+    this.value, {
+    super.key,
+    this.track = Hue.sand,
+    this.fill = Hue.green,
+    this.height = 6,
+  });
+  final double value;
+  final Color track;
+  final Color fill;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(999),
+    child: LinearProgressIndicator(
+      value: value.clamp(0, 1),
+      minHeight: height,
+      backgroundColor: track,
+      color: fill,
+    ),
+  );
+}
+
+class HueStepper extends StatelessWidget {
+  const HueStepper({super.key, required this.steps, required this.current});
+  final List<String> steps;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (var i = 0; i < steps.length; i++) ...[
+        if (i > 0) const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: i <= current ? Hue.green : Hue.sand,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                steps[i],
+                style: Hue.body(
+                  12,
+                  weight: FontWeight.w700,
+                  color: i <= current ? Hue.ink : Hue.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+class HueSwitchRow extends StatelessWidget {
+  const HueSwitchRow({
+    super.key,
+    required this.title,
+    this.sub = '',
+    required this.value,
+    required this.onChanged,
+    this.divider = false,
+  });
+  final String title;
+  final String sub;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      border: divider ? const Border(top: BorderSide(color: Hue.hair)) : null,
+    ),
+    child: SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      value: value,
+      activeTrackColor: Hue.green,
+      onChanged: onChanged,
+      title: Text(title, style: Hue.body(14, weight: FontWeight.w600)),
+      subtitle: sub.isEmpty
+          ? null
+          : Text(sub, style: Hue.body(12, color: Hue.muted)),
+    ),
+  );
+}
+
+/// Counter with − and + buttons.
+class HueCounter extends StatelessWidget {
+  const HueCounter({
+    super.key,
+    required this.text,
+    required this.onLess,
+    required this.onMore,
+    this.lessLabel = 'Less',
+    this.moreLabel = 'More',
+  });
+  final String text;
+  final VoidCallback? onLess;
+  final VoidCallback? onMore;
+  final String lessLabel;
+  final String moreLabel;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _round(Icons.remove, onLess, lessLabel),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 76),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Hue.body(14, weight: FontWeight.w700),
+        ),
+      ),
+      _round(Icons.add, onMore, moreLabel),
+    ],
+  );
+
+  Widget _round(IconData icon, VoidCallback? onTap, String label) => SizedBox(
+    width: 44,
+    height: 44,
+    child: IconButton.outlined(
+      tooltip: label,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+        side: const BorderSide(color: Hue.line),
+        backgroundColor: Hue.white,
+      ),
+      icon: Icon(icon, size: 18, color: Hue.ink),
+    ),
+  );
+}
+
+/// Page frame matching the mock: header with a back or brand row, a
+/// Fraunces title, an optional sub line, and a scrolling body.
+class HuePage extends StatelessWidget {
+  const HuePage({
+    super.key,
+    required this.title,
+    this.sub,
+    required this.children,
+    this.back = false,
+    this.onBack,
+    this.actions = const [],
+    this.footer,
+    this.padding = const EdgeInsets.fromLTRB(20, 6, 20, 120),
+    this.onRefresh,
+  });
+
+  final String title;
+  final String? sub;
+  final List<Widget> children;
+  final bool back;
+  final VoidCallback? onBack;
+  final List<Widget> actions;
+  final Widget? footer;
+  final EdgeInsets padding;
+  final Future<void> Function()? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget list = ListView(
+      padding: footer == null ? padding : padding.copyWith(bottom: 24),
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(height: 18),
+          children[i],
+        ],
+      ],
+    );
+    if (onRefresh != null) {
+      list = RefreshIndicator(
+        color: Hue.green,
+        onRefresh: onRefresh!,
+        child: list,
+      );
+    }
+    return Scaffold(
+      backgroundColor: Hue.ground,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: 44,
+                    child: Row(
+                      children: [
+                        if (back)
+                          HueRoundButton(
+                            icon: Icons.arrow_back_ios_new_rounded,
+                            label: 'Back',
+                            onTap:
+                                onBack ??
+                                () => context.canPop()
+                                    ? context.pop()
+                                    : context.go('/'),
+                          )
+                        else ...[
+                          const HueLogo(),
+                          const SizedBox(width: 8),
+                          Text(
+                            'TravelHues',
+                            style: Hue.body(
+                              13,
+                              weight: FontWeight.w700,
+                              color: Hue.ink2,
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        ...actions,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(title, style: Hue.display(27)),
+                  if (sub != null && sub!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(sub!, style: Hue.body(13, color: Hue.muted)),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(child: list),
+            if (footer != null)
+              Container(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  12,
+                  20,
+                  12 + MediaQuery.paddingOf(context).bottom,
+                ),
+                decoration: const BoxDecoration(
+                  color: Hue.ground,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x33191613),
+                      blurRadius: 18,
+                      offset: Offset(0, -10),
+                      spreadRadius: -14,
+                    ),
+                  ],
+                ),
+                child: footer,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class HueRoundButton extends StatelessWidget {
+  const HueRoundButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.badge,
+    this.dark = false,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final int? badge;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: dark ? Hue.green : Hue.white,
+          shape: const CircleBorder(),
+          elevation: 0.5,
+          shadowColor: const Color(0x22191613),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(icon, size: 20, color: dark ? Colors.white : Hue.ink),
+            ),
+          ),
+        ),
+        if (badge != null && badge! > 0)
+          Positioned(
+            top: -3,
+            right: -3,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 18),
+              height: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Hue.orange,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$badge',
+                style: Hue.body(
+                  10,
+                  weight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Bottom sheet in the mock's style: title, sub line, scrolling body.
+Future<T?> showHueSheet<T>(
+  BuildContext context, {
+  required String title,
+  String sub = '',
+  required Widget Function(BuildContext context, StateSetter setState) builder,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Hue.ground,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (context, setState) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: 10, bottom: 6),
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Hue.line,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 8, 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: Hue.display(21)),
+                          if (sub.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                sub,
+                                style: Hue.body(13, color: Hue.muted),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Hue.ink),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  child: builder(context, setState),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+void hueToast(BuildContext context, String message) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: Hue.ink,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      content: Text(
+        message,
+        style: Hue.body(13, weight: FontWeight.w600, color: Colors.white),
+      ),
+    ),
+  );
+}
+
+/// A dio error as one readable line.
+String hueError(Object error) {
+  final text = error.toString();
+  final match = RegExp(r'"message"\s*:\s*"([^"]+)"').firstMatch(text);
+  if (match != null) return match.group(1)!;
+  try {
+    final dynamic e = error;
+    final data = e.response?.data;
+    if (data is Map && data['message'] is String) {
+      return data['message'] as String;
+    }
+    if (data is Map && data['message'] is List) {
+      return (data['message'] as List).join(', ');
+    }
+  } catch (_) {}
+  return 'Something went wrong. Try again.';
+}
+
+class HueError extends StatelessWidget {
+  const HueError({super.key, required this.error, required this.onRetry});
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('This did not load', style: Hue.body(15, weight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text(hueError(error), style: Hue.body(13, color: Hue.muted)),
+        const SizedBox(height: 12),
+        HueButton(
+          'Try again',
+          secondary: true,
+          expand: false,
+          onPressed: onRetry,
+        ),
+      ],
+    ),
+  );
+}
+
+class HueLoading extends StatelessWidget {
+  const HueLoading({super.key, this.height = 160});
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    decoration: BoxDecoration(
+      color: Hue.sand.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(22),
+    ),
+  );
+}
