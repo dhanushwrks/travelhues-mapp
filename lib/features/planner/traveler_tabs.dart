@@ -8,6 +8,7 @@ import '../../core/session_controller.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
+import 'plan_extras.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -365,87 +366,9 @@ class _QuickActions extends StatelessWidget {
   }
 }
 
-/// What the traveller needs for a visa. General guidance only: the sheet
-/// says to confirm on the official site.
-Future<void> showVisaSheet(BuildContext context, String destination) {
-  final place = destination.isEmpty ? 'your trip' : destination;
-  const docs = [
-    'Passport valid for 6 months after you return',
-    'Recent passport-size photo',
-    'Return flight booking',
-    'First stay booking',
-    'Bank statement for the last 3 months',
-  ];
-  return showHueSheet<void>(
-    context,
-    title: 'e-Visa for $place',
-    sub: 'What you usually need. Rules change, so check the official site before you apply.',
-    builder: (context, setState) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        HueCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('DOCUMENTS', style: Hue.label()),
-              const SizedBox(height: 8),
-              for (final d in docs)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.check_circle_outline_rounded,
-                        color: Hue.green,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(d, style: Hue.body(14))),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text('TWO WAYS TO APPLY', style: Hue.label()),
-        const SizedBox(height: 8),
-        HueCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Apply yourself',
-                style: Hue.body(15, weight: FontWeight.w700),
-              ),
-              Text(
-                'On the government e-Visa site. Usually 3 to 5 working days.',
-                style: Hue.body(13, color: Hue.muted),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        HueCard(
-          color: Hue.blush,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Let a visa partner do it',
-                style: Hue.body(15, weight: FontWeight.w700, color: Hue.rust),
-              ),
-              Text(
-                'They check your documents and file for you, for a fee. Partner sign-up opens soon.',
-                style: Hue.body(13, color: Hue.rust),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
+/// Visa and entry for a destination, from the API's entry rules.
+Future<void> showVisaSheet(BuildContext context, String destination) =>
+    showEntrySheet(context, destination);
 
 // ───────────────────────────── Discover ─────────────────────────────
 

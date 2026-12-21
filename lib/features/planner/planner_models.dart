@@ -416,6 +416,9 @@ class PlanItem {
     required this.partner,
     required this.confirmation,
     required this.source,
+    this.note = '',
+    this.place,
+    this.files = const [],
   });
 
   final String id;
@@ -429,6 +432,15 @@ class PlanItem {
   final String partner;
   final String confirmation;
   final String source;
+
+  /// The traveler's own booking notes (seat, room, pickup time).
+  final String note;
+
+  /// The Google place, when the item came from a place search.
+  final PlacePin? place;
+
+  /// Tickets, vouchers and confirmations attached to this item.
+  final List<PlanFile> files;
 
   bool get bookable => booking != 'none';
   bool get done => booking == 'booked' || booking == 'attached';
@@ -445,6 +457,181 @@ class PlanItem {
     partner: _s(m['partner']),
     confirmation: _s(m['confirmation']),
     source: _s(m['source']),
+    note: _s(m['note']),
+    place: m['place'] is Map
+        ? PlacePin.fromJson((m['place'] as Map).cast<String, dynamic>())
+        : null,
+    files: _maps(m['files']).map(PlanFile.fromJson).toList(),
+  );
+}
+
+/// A Google place pinned to a plan item.
+class PlacePin {
+  const PlacePin({
+    required this.placeId,
+    required this.lat,
+    required this.lng,
+    required this.address,
+    required this.mapsUrl,
+    required this.photoName,
+  });
+  final String placeId;
+  final double? lat;
+  final double? lng;
+  final String address;
+  final String mapsUrl;
+  final String photoName;
+
+  bool get hasPoint => lat != null && lng != null;
+
+  /// Opens the place in Google Maps: its own link, or a search by place id.
+  String get openUrl => mapsUrl.isNotEmpty
+      ? mapsUrl
+      : 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}&query_place_id=$placeId';
+
+  factory PlacePin.fromJson(Map<String, dynamic> m) => PlacePin(
+    placeId: _s(m['placeId']),
+    lat: m['lat'] is num ? (m['lat'] as num).toDouble() : null,
+    lng: m['lng'] is num ? (m['lng'] as num).toDouble() : null,
+    address: _s(m['address']),
+    mapsUrl: _s(m['mapsUrl']),
+    photoName: _s(m['photoName']),
+  );
+}
+
+class PlanFile {
+  const PlanFile({
+    required this.id,
+    required this.fileName,
+    required this.mimeType,
+    required this.sizeBytes,
+  });
+  final String id;
+  final String fileName;
+  final String mimeType;
+  final int sizeBytes;
+
+  bool get isPdf => mimeType == 'application/pdf';
+
+  factory PlanFile.fromJson(Map<String, dynamic> m) => PlanFile(
+    id: _s(m['id']),
+    fileName: _s(m['fileName']),
+    mimeType: _s(m['mimeType']),
+    sizeBytes: _i(m['sizeBytes']),
+  );
+}
+
+/// One result of a place search for a day of the plan.
+class PlaceResult {
+  const PlaceResult({
+    required this.placeId,
+    required this.name,
+    required this.address,
+    required this.lat,
+    required this.lng,
+    required this.rating,
+    required this.ratingCount,
+    required this.mapsUrl,
+    required this.photoName,
+    required this.kind,
+  });
+  final String placeId;
+  final String name;
+  final String address;
+  final double? lat;
+  final double? lng;
+  final double? rating;
+  final int? ratingCount;
+  final String mapsUrl;
+  final String photoName;
+  final String kind;
+
+  bool get fromGoogle => placeId.isNotEmpty && lat != null && lng != null;
+
+  Map<String, dynamic> toPlace() => {
+    'placeId': placeId,
+    'lat': lat,
+    'lng': lng,
+    'address': address,
+    'mapsUrl': mapsUrl,
+    'photoName': photoName,
+  };
+
+  factory PlaceResult.fromJson(Map<String, dynamic> m) => PlaceResult(
+    placeId: _s(m['placeId']),
+    name: _s(m['name']),
+    address: _s(m['address']),
+    lat: m['lat'] is num ? (m['lat'] as num).toDouble() : null,
+    lng: m['lng'] is num ? (m['lng'] as num).toDouble() : null,
+    rating: m['rating'] is num ? (m['rating'] as num).toDouble() : null,
+    ratingCount: m['ratingCount'] is num
+        ? (m['ratingCount'] as num).toInt()
+        : null,
+    mapsUrl: _s(m['mapsUrl']),
+    photoName: _s(m['photoName']),
+    kind: _s(m['kind']).isEmpty ? 'Sight' : _s(m['kind']),
+  );
+}
+
+class PlaceSearchResult {
+  const PlaceSearchResult({
+    required this.place,
+    required this.fromGoogle,
+    required this.results,
+  });
+  final String place;
+  final bool fromGoogle;
+  final List<PlaceResult> results;
+
+  factory PlaceSearchResult.fromJson(Map<String, dynamic> m) =>
+      PlaceSearchResult(
+        place: _s(m['place']),
+        fromGoogle: _s(m['source']) == 'google',
+        results: _maps(m['results']).map(PlaceResult.fromJson).toList(),
+      );
+}
+
+class EntryLink {
+  const EntryLink(this.label, this.url);
+  final String label;
+  final String url;
+  static List<EntryLink> list(Object? v) =>
+      _maps(v).map((m) => EntryLink(_s(m['label']), _s(m['url']))).toList();
+}
+
+/// Visa and entry rules for a destination and passport.
+class EntryInfo {
+  const EntryInfo({
+    required this.countryName,
+    required this.passport,
+    required this.passportAssumed,
+    required this.headline,
+    required this.summary,
+    required this.specific,
+    required this.checkedOn,
+    required this.sources,
+    this.rules = const [],
+  });
+  final String countryName;
+  final String passport;
+  final bool passportAssumed;
+  final String headline;
+  final String summary;
+  final bool specific;
+  final String checkedOn;
+  final List<EntryLink> sources;
+  final List<PlanCheck> rules;
+
+  factory EntryInfo.fromJson(Map<String, dynamic> m) => EntryInfo(
+    countryName: _s(m['countryName']),
+    passport: _s(m['passport']),
+    passportAssumed: _b(m['passportAssumed']),
+    headline: _s(m['headline']),
+    summary: _s(m['summary']),
+    specific: _b(m['specific']),
+    checkedOn: _s(m['checkedOn']),
+    sources: EntryLink.list(m['sources']),
+    rules: _maps(m['rules']).map(PlanCheck.fromJson).toList(),
   );
 }
 
@@ -522,12 +709,37 @@ class PlanCheck {
     required this.sub,
     required this.urgent,
     required this.done,
+    this.steps = const [],
+    this.links = const [],
+    this.optional = false,
+    this.opensOn = '',
+    this.dueOn = '',
   });
   final String id;
   final String title;
   final String sub;
   final bool urgent;
   final bool done;
+  final List<String> steps;
+  final List<EntryLink> links;
+  final bool optional;
+
+  /// yyyy-mm-dd, or empty.
+  final String opensOn;
+  final String dueOn;
+
+  factory PlanCheck.fromJson(Map<String, dynamic> c) => PlanCheck(
+    id: _s(c['key']).isNotEmpty ? _s(c['key']) : _s(c['id']),
+    title: _s(c['title']),
+    sub: _s(c['sub']),
+    urgent: _b(c['urgent']),
+    done: _b(c['done']),
+    steps: _strings(c['steps']),
+    links: EntryLink.list(c['links']),
+    optional: _b(c['optional']),
+    opensOn: _s(c['opensOn']),
+    dueOn: _s(c['dueOn']),
+  );
 }
 
 class PlanView {
@@ -537,12 +749,14 @@ class PlanView {
     required this.days,
     required this.checks,
     required this.who,
+    this.entry,
   });
   final PlanSummary summary;
   final List<PlanStop> stops;
   final List<PlanDay> days;
   final List<PlanCheck> checks;
   final String who;
+  final EntryInfo? entry;
 
   List<PlanItem> get bookable => [
     for (final d in days) ...d.items.where((i) => i.bookable),
@@ -553,17 +767,10 @@ class PlanView {
     who: _s((m['answers'] as Map?)?['who']),
     stops: _maps(m['stops']).map(PlanStop.fromJson).toList(),
     days: _maps(m['days']).map(PlanDay.fromJson).toList(),
-    checks: _maps(m['checks'])
-        .map(
-          (c) => PlanCheck(
-            id: _s(c['id']),
-            title: _s(c['title']),
-            sub: _s(c['sub']),
-            urgent: _b(c['urgent']),
-            done: _b(c['done']),
-          ),
-        )
-        .toList(),
+    checks: _maps(m['checks']).map(PlanCheck.fromJson).toList(),
+    entry: m['entry'] is Map
+        ? EntryInfo.fromJson((m['entry'] as Map).cast<String, dynamic>())
+        : null,
   );
 }
 

@@ -73,7 +73,18 @@ class PlanController extends AsyncNotifier<PlanView> {
       _apply(() => _repo.removeItem(id, itemId));
   Future<void> setCheck(String checkId, bool done) =>
       _apply(() => _repo.setCheck(id, checkId, done));
+  Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
+      _apply(() => _repo.patchItem(id, itemId, body));
+  Future<void> addFile(String itemId, String fileName, String dataUrl) =>
+      _apply(() => _repo.addFile(id, itemId, fileName, dataUrl));
+  Future<void> removeFile(String itemId, String fileId) =>
+      _apply(() => _repo.removeFile(id, itemId, fileId));
 }
+
+/// Visa and entry rules; passport defaults to the signed-in traveler's country.
+final entryProvider = FutureProvider.autoDispose.family<EntryInfo, String>(
+  (ref, destination) => ref.watch(plannerRepositoryProvider).entry(destination),
+);
 
 class PlannerRepository {
   PlannerRepository(this._dio);
@@ -211,4 +222,58 @@ class PlannerRepository {
           ),
         ),
       );
+
+  Future<EntryInfo> entry(String destination, {String? passport}) async =>
+      EntryInfo.fromJson(
+        _map(
+          await _dio.get<dynamic>(
+            '/planner/entry',
+            queryParameters: {
+              'destination': destination,
+              'passport': ?passport,
+            },
+          ),
+        ),
+      );
+
+  Future<PlaceSearchResult> searchPlaces(String id, int day, String q) async =>
+      PlaceSearchResult.fromJson(
+        _map(
+          await _dio.get<dynamic>(
+            '/plans/$id/places',
+            queryParameters: {'day': day, 'q': q},
+          ),
+        ),
+      );
+
+  Future<PlanView> addFile(
+    String id,
+    String itemId,
+    String fileName,
+    String dataUrl,
+  ) async => PlanView.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/items/$itemId/files',
+        data: {'fileName': fileName, 'dataUrl': dataUrl},
+        options: Options(
+          sendTimeout: const Duration(minutes: 2),
+          receiveTimeout: const Duration(minutes: 2),
+        ),
+      ),
+    ),
+  );
+
+  Future<PlanView> removeFile(String id, String itemId, String fileId) async =>
+      PlanView.fromJson(
+        _map(
+          await _dio.delete<dynamic>('/plans/$id/items/$itemId/files/$fileId'),
+        ),
+      );
+
+  /// A short-lived link that opens without a token; relative to the API base.
+  Future<String> fileLink(String id, String fileId) async =>
+      _s(_map(await _dio.get<dynamic>('/plans/$id/files/$fileId/link'))['url']);
 }
+
+String _s(Object? v) => v is String ? v : '';

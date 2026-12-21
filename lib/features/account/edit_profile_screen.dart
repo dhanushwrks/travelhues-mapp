@@ -369,7 +369,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 CountryPickerField(
                   countries: countries,
                   value: _country,
-                  label: 'Country',
+                  label: 'Passport country',
                   onChanged: (v) => setState(() => _country = v),
                 ),
               ),

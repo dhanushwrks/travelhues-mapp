@@ -6,10 +6,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/widgets/route_map.dart';
+import 'plan_extras.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
-import 'traveler_tabs.dart';
 
 const _itemKinds = {
   'Flight',
@@ -152,6 +153,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         day: d,
         whole: wholeTrip,
         onToggle: (v) => setState(() => wholeTrip = v),
+        onSelect: (itemId) => showItemSheet(context, ref, widget.id, itemId),
       ),
       SizedBox(
         height: 64,
@@ -270,6 +272,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       mark: '${i + 1}',
                       divider: i > 0,
                       onBook: () => _bookSheet(d.items[i]),
+                      onTap: () =>
+                          showItemSheet(context, ref, widget.id, d.items[i].id),
                       onRemove:
                           const {
                             'search',
@@ -317,7 +321,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
 
   Future<void> _addSheet(PlanDay d) async {
     var tab = 'Search';
-    var query = '';
     final note = TextEditingController();
     await showHueSheet<void>(
       context,
@@ -380,92 +383,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            if (tab == 'Search') ...[
-              TextField(
-                autofocus: false,
-                onChanged: (v) =>
-                    setSheet(() => query = v.trim().toLowerCase()),
-                style: Hue.body(14),
-                decoration: InputDecoration(
-                  hintText: 'Search places in ${d.place}',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  filled: true,
-                  fillColor: Hue.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: const BorderSide(color: Hue.line),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: const BorderSide(color: Hue.line),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              offers.when(
-                loading: () => const HueLoading(height: 120),
-                error: (e, _) => HueError(
-                  error: e,
-                  onRetry: () => ref.invalidate(dayOffersProvider),
-                ),
-                data: (o) {
-                  final list = o.places
-                      .where(
-                        (p) =>
-                            query.isEmpty ||
-                            p.name.toLowerCase().contains(query),
-                      )
-                      .toList();
-                  return Column(
-                    children: [
-                      if (list.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            'No places match.',
-                            style: Hue.body(13, color: Hue.muted),
-                          ),
-                        ),
-                      for (final p in list)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: KindMark(
-                            _itemKinds.contains(p.kind) ? p.kind : 'Sight',
-                            size: 36,
-                          ),
-                          title: Text(
-                            p.name,
-                            style: Hue.body(14, weight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            p.sub,
-                            style: Hue.body(12, color: Hue.muted),
-                          ),
-                          trailing: const Icon(
-                            Icons.add_circle_outline_rounded,
-                            color: Hue.green,
-                          ),
-                          onTap: () async {
-                            Navigator.of(sheetContext).pop();
-                            await _run(
-                              () => _plan.addItem({
-                                'day': d.n,
-                                'kind': _itemKinds.contains(p.kind)
-                                    ? p.kind
-                                    : 'Sight',
-                                'title': p.name,
-                                'sub': p.sub,
-                                'source': 'search',
-                              }),
-                              'Added ${p.name}',
-                            );
-                          },
-                        ),
-                    ],
+            if (tab == 'Search')
+              PlaceSearchPanel(
+                planId: widget.id,
+                day: d.n,
+                place: d.place,
+                onPick: (p) async {
+                  Navigator.of(sheetContext).pop();
+                  await _run(
+                    () => _plan.addItem(placeItemBody(d.n, p)),
+                    'Added ${p.name}',
                   );
                 },
               ),
-            ],
             if (tab == 'Saved reels')
               HueCard(
                 child: Column(
@@ -539,7 +469,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 
   Future<void> _bookSheet(PlanItem item) async {
-    final quotes = item.done ? <Quote>[] : await _safeQuotes(item);
+    if (item.done) return showItemSheet(context, ref, widget.id, item.id);
+    final quotes = await _safeQuotes(item);
     if (!mounted) return;
     var pick = 0;
     final code = TextEditingController(text: item.confirmation);
@@ -671,7 +602,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             ),
             const SizedBox(height: 10),
             HueButton(
-              'I already booked it',
+              'I already booked it: add my ticket',
               secondary: true,
               onPressed: () async {
                 Navigator.of(sheetContext).pop();
@@ -681,8 +612,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     'attached',
                     confirmation: code.text.trim(),
                   ),
-                  'Booking attached',
                 );
+                if (mounted) {
+                  await showItemSheet(context, ref, widget.id, item.id);
+                }
               },
             ),
           ],
@@ -725,6 +658,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   mark: '${list[i].day}',
                   divider: i > 0,
                   onBook: () => _bookSheet(list[i]),
+                  onTap: () =>
+                      showItemSheet(context, ref, widget.id, list[i].id),
                 ),
             ],
           ),
@@ -773,40 +708,20 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   // ── Before you go ──
 
   List<Widget> _checksTab(PlanView plan) => [
-    HueCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Column(
-        children: [
-          for (var i = 0; i < plan.checks.length; i++)
-            CheckboxListTile(
-              shape: i == 0
-                  ? null
-                  : const Border(top: BorderSide(color: Hue.hair)),
-              value: plan.checks[i].done,
-              activeColor: Hue.green,
-              onChanged: (v) =>
-                  _run(() => _plan.setCheck(plan.checks[i].id, v ?? false)),
-              title: Text(
-                plan.checks[i].title,
-                style: Hue.body(14, weight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                plan.checks[i].sub,
-                style: Hue.body(
-                  12,
-                  color: plan.checks[i].urgent && !plan.checks[i].done
-                      ? Hue.orange
-                      : Hue.muted,
-                ),
-              ),
-            ),
-        ],
+    if (plan.entry != null) EntryHeader(entry: plan.entry!),
+    if (plan.checks.isEmpty)
+      Text(
+        'Nothing to prepare for this trip.',
+        style: Hue.body(13, color: Hue.muted),
+      )
+    else
+      EntryChecklist(
+        checks: plan.checks,
+        onToggle: (c, done) => _run(() => _plan.setCheck(c.id, done)),
       ),
-    ),
-    HueButton(
-      'Visa checklist for ${plan.summary.destination}',
-      secondary: true,
-      onPressed: () => showVisaSheet(context, plan.summary.destination),
+    Text(
+      'Tap a line for the steps and official links.',
+      style: Hue.body(11, color: Hue.muted),
     ),
   ];
 }
@@ -903,14 +818,29 @@ class _MapCard extends StatelessWidget {
     required this.day,
     required this.whole,
     required this.onToggle,
+    required this.onSelect,
   });
   final PlanView plan;
   final PlanDay day;
   final bool whole;
   final ValueChanged<bool> onToggle;
+  final ValueChanged<String> onSelect;
+
+  /// Items with a Google place, in visit order: the day, or the whole trip.
+  List<RouteMapPoint> get _points => [
+    for (final i in (whole ? plan.days.expand((d) => d.items) : day.items))
+      if (i.place?.hasPoint ?? false)
+        RouteMapPoint(
+          id: i.id,
+          lat: i.place!.lat!,
+          lng: i.place!.lng!,
+          label: i.title,
+        ),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final points = _points;
     final labels = whole
         ? [for (final s in plan.stops) s.place]
         : [for (final i in day.items.where((i) => i.kind != 'Note')) i.title];
@@ -921,13 +851,20 @@ class _MapCard extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: CustomPaint(
-                painter: _MapPainter(
-                  count: labels.length,
-                  seed: whole ? 7 : day.n,
-                  route: whole,
-                ),
-              ),
+              child: points.isNotEmpty
+                  ? RouteMap(
+                      points: points,
+                      onSelect: onSelect,
+                      connected: !whole && points.length > 1,
+                      padding: const EdgeInsets.only(top: 48),
+                    )
+                  : CustomPaint(
+                      painter: _MapPainter(
+                        count: labels.length,
+                        seed: whole ? 7 : day.n,
+                        route: whole,
+                      ),
+                    ),
             ),
             Positioned(
               left: 10,

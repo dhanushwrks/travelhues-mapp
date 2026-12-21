@@ -135,6 +135,78 @@ Map<String, dynamic> _planJson({String flightBooking = 'to_book'}) => {
   ],
 };
 
+/// The Hanoi fixture with entry rules, a Google place and an attached ticket.
+Map<String, dynamic> _thaiPlanJson() {
+  final m = _planJson();
+  final items = ((m['days'] as List).first as Map)['items'] as List;
+  final stay = items[1] as Map<String, dynamic>;
+  stay['booking'] = 'attached';
+  stay['confirmation'] = 'HB-2041';
+  stay['place'] = {
+    'placeId': 'ChIJstay',
+    'lat': 13.74,
+    'lng': 100.49,
+    'address': 'Charoen Krung Rd, Bangkok',
+    'mapsUrl': '',
+    'photoName': '',
+  };
+  stay['files'] = [
+    {
+      'id': 'f1',
+      'fileName': 'hotel-voucher.pdf',
+      'mimeType': 'application/pdf',
+      'sizeBytes': 20480,
+    },
+  ];
+  m['entry'] = {
+    'countryName': 'Thailand',
+    'passport': 'IN',
+    'passportAssumed': false,
+    'headline': 'No visa for up to 30 days',
+    'summary': 'Indian passport holders can visit for up to 30 days.',
+    'specific': true,
+    'checkedOn': '2026-12-21',
+    'sources': [
+      {
+        'label': 'Thailand Digital Arrival Card (official, free)',
+        'url': 'https://tdac.immigration.go.th',
+      },
+    ],
+  };
+  m['checks'] = [
+    {
+      'id': 'tdac',
+      'key': 'tdac',
+      'title': 'Thailand Digital Arrival Card',
+      'sub': 'Free, one per traveller',
+      'steps': [
+        'Open tdac.immigration.go.th up to 3 days before your arrival date.',
+        'Fill one card for every traveller.',
+      ],
+      'links': [],
+      'urgent': true,
+      'optional': false,
+      'opensOn': '2027-03-03',
+      'dueOn': '2027-03-06',
+      'done': false,
+    },
+  ];
+  return m;
+}
+
+class _FakeThaiPlanner extends _FakePlanner {
+  final ticked = <String, bool>{};
+
+  @override
+  Future<PlanView> plan(String id) async => PlanView.fromJson(_thaiPlanJson());
+
+  @override
+  Future<PlanView> setCheck(String id, String checkId, bool done) async {
+    ticked[checkId] = done;
+    return plan(id);
+  }
+}
+
 class _FakePlanner extends PlannerRepository {
   _FakePlanner() : super(Dio());
   String flight = 'to_book';
@@ -445,6 +517,44 @@ void main() {
     await _settle(tester);
     expect(find.text('Vietnam e-Visa'), findsOneWidget);
   });
+
+  testWidgets(
+    'before you go shows entry rules with steps; bookings keep tickets',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final planner = _FakeThaiPlanner();
+      await tester.pumpWidget(
+        _app(
+          const PlanScreen(id: 'p1', tab: 'Before you go'),
+          planner: planner,
+        ),
+      );
+      await _settle(tester);
+
+      expect(find.text('No visa for up to 30 days'), findsOneWidget);
+      expect(find.textContaining('Do it 3 Mar to 6 Mar'), findsOneWidget);
+      await tester.tap(find.text('Thailand Digital Arrival Card'));
+      await _settle(tester);
+      expect(
+        find.textContaining('up to 3 days before your arrival'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(Checkbox).first);
+      await _settle(tester);
+      expect(planner.ticked['tdac'], isTrue);
+
+      await tester.tap(find.text('Bookings'));
+      await _settle(tester);
+      expect(find.textContaining('1 file'), findsOneWidget);
+      await tester.tap(find.text('Old quarter boutique hotel').last);
+      await _settle(tester);
+      expect(find.text('hotel-voucher.pdf'), findsOneWidget);
+      expect(find.text('Booked by you'), findsOneWidget);
+      expect(find.text('Open in Google Maps'), findsOneWidget);
+    },
+  );
 
   testWidgets('locked creator trip offers the unlock', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

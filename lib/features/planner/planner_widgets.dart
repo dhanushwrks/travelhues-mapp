@@ -264,11 +264,15 @@ class PlanItemRow extends StatelessWidget {
     required this.mark,
     required this.onBook,
     this.onRemove,
+    this.onTap,
     this.divider = false,
   });
   final PlanItem item;
   final String mark;
   final VoidCallback onBook;
+
+  /// Opens the item's details, place and booking files.
+  final VoidCallback? onTap;
   final VoidCallback? onRemove;
   final bool divider;
 
@@ -284,6 +288,8 @@ class PlanItemRow extends StatelessWidget {
       if (item.price > 0) formatInr(item.price),
     ].where((e) => e.isNotEmpty).join(' · ');
     return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       onLongPress: item.bookable ? onRemove : null,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -328,9 +334,12 @@ class PlanItemRow extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
                         meta +
-                            (item.booking == 'attached'
+                            (item.files.isNotEmpty
+                                ? ' · ${item.files.length} ${item.files.length == 1 ? 'file' : 'files'}'
+                                : item.booking == 'attached'
                                 ? ' · booking attached'
-                                : ''),
+                                : '') +
+                            (item.place != null ? ' · on the map' : ''),
                         style: Hue.body(12, color: Hue.muted, height: 1.4),
                       ),
                     ),
