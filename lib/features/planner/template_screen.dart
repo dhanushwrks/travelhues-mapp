@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import 'new_trip_screen.dart';
+import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -292,6 +293,19 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                   ],
                 ),
               ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                HueSectionHeader('Book parts of it now'),
+                const SizedBox(height: 10),
+                PlacesToBook(
+                  destination: t.card.country,
+                  places: t.card.places,
+                  surface: 'ready-made',
+                  stays: true,
+                ),
+              ],
+            ),
           ],
         );
       },

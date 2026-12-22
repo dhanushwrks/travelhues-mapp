@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import 'plan_extras.dart';
+import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart';
@@ -428,6 +429,12 @@ Future<TripBooking?> showStaySheet(
           'I booked it: add my stay',
           icon: Icons.hotel_rounded,
           onPressed: () => Navigator.of(sheetContext).pop(true),
+        ),
+        NearbyRail(
+          ask: NearbyAsk.of(plan, 'stay', place, day: day, nights: nights),
+          surface: 'find-stay-nearby',
+          title: 'Popular stays in $place',
+          tripId: plan.summary.id,
         ),
       ],
     ),

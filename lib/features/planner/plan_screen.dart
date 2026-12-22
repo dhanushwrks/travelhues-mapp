@@ -12,6 +12,7 @@ import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
 import 'ask_sheet.dart';
 import 'book_with.dart';
+import 'nearby_rail.dart';
 import 'new_trip_screen.dart' show areasProvider;
 import 'plan_extras.dart';
 import 'plan_map.dart';
@@ -528,8 +529,24 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         onExpand: () =>
             openPlanMap(context, widget.id, day: 0, onSelect: _details),
       ),
+      toBook: PlacesToBook(
+        destination: plan.answers.destination,
+        places: [for (final s in plan.stops) s.place],
+        surface: 'overview',
+        tripId: widget.id,
+        addLabel: (place) => 'Add to day ${_firstDay(plan, place)}',
+        onAdd: !plan.canEdit
+            ? null
+            : (place, p) => _addNearby(_firstDay(plan, place), p),
+      ),
     ),
   ];
+
+  int _firstDay(PlanView plan, String place) =>
+      plan.days.where((d) => d.place == place).firstOrNull?.n ?? 1;
+
+  Future<void> _addNearby(int day, NearbyPlace p) =>
+      _run(() => _plan.addItem(nearbyItemBody(day, p)), 'Added to day $day');
 
   // ── Plan tab ──
 
@@ -811,6 +828,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   );
 
   Future<void> _addSheet(PlanDay d, [String start = 'Search']) async {
+    final country =
+        ref.read(planProvider(widget.id)).asData?.value.answers.destination ??
+        '';
     var tab = start;
     var time = '';
     final note = TextEditingController();
@@ -860,6 +880,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     'Tap one to see tours and live prices.',
                     style: Hue.body(12, color: Hue.muted),
                   ),
+                ),
+              if (t == 'Activities')
+                NearbyRail(
+                  ask: NearbyAsk(
+                    want: 'do',
+                    destination: country,
+                    place: d.place,
+                  ),
+                  surface: 'add-to-day-nearby',
+                  title: 'Popular in ${d.place}',
+                  tripId: widget.id,
+                  addLabel: 'Add to day ${d.n}',
+                  onAdd: (p) async {
+                    Navigator.of(sheetContext).pop();
+                    await _addNearby(d.n, p);
+                  },
                 ),
             ],
           ),
@@ -977,6 +1013,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   Future<void> _bookSheet(PlanItem item) async {
     if (item.done) return showItemSheet(context, ref, widget.id, item.id);
     final code = TextEditingController(text: item.confirmation);
+    final plan = ref.read(planProvider(widget.id)).asData?.value;
     await showHueSheet<void>(
       context,
       title: 'Book ${item.title}',
@@ -999,6 +1036,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 icon: Icons.open_in_new_rounded,
                 onPressed: () => openExternal(sheetContext, item.url),
               ),
+            if (plan != null && item.kind == 'Stay')
+              StaysNear(plan: plan, item: item, surface: 'bookings-nearby'),
             const SizedBox(height: 16),
             Text('ALREADY BOOKED?', style: Hue.label()),
             const SizedBox(height: 8),
@@ -1033,6 +1072,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 }
               },
             ),
+            if (plan != null)
+              NearbyItem(
+                plan: plan,
+                item: item,
+                surface: 'bookings-nearby',
+                onAdd: (p) async {
+                  Navigator.of(sheetContext).pop();
+                  await _addNearby(item.day, p);
+                },
+              ),
           ],
         );
       },
@@ -1047,6 +1096,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final open = items.where((i) => !i.done).toList();
     final done = items.where((i) => i.done).toList();
     final b = plan.summary.bookings;
+    final bed = plan.todo.where((t) => t.kind == 'Stay').firstOrNull;
     // The count includes flights and nights with nothing added yet.
     final total = b.total;
     Widget group(String label, List<PlanItem> list) => Column(
@@ -1161,6 +1211,20 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         ),
       if (items.isEmpty && plan.todo.isEmpty)
         Text('Nothing booked yet.', style: Hue.body(13, color: Hue.muted)),
+      if (bed != null)
+        NearbyRail(
+          ask: NearbyAsk.of(
+            plan,
+            'stay',
+            bed.place,
+            day: bed.day,
+            nights: bed.nights,
+          ),
+          surface: 'bookings-stay',
+          title:
+              'Stays for your ${bed.nights == 1 ? 'night' : '${bed.nights} nights'} in ${bed.place}',
+          tripId: widget.id,
+        ),
     ];
   }
 

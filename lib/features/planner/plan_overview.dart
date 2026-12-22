@@ -15,6 +15,7 @@ class TripOverview extends StatelessWidget {
     required this.map,
     this.onRoute,
     this.nextStep,
+    this.toBook,
   });
   final PlanView plan;
   final ValueChanged<int> onDay;
@@ -24,6 +25,9 @@ class TripOverview extends StatelessWidget {
   /// Null: only looking.
   final VoidCallback? onRoute;
   final Widget? nextStep;
+
+  /// Things to do at each stop.
+  final Widget? toBook;
 
   static String _count(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
@@ -101,6 +105,12 @@ class TripOverview extends StatelessWidget {
           icon: Icons.arrow_forward_rounded,
           onPressed: () => onDay(1),
         ),
+        if (toBook != null) ...[
+          const SizedBox(height: 22),
+          _head('Worth booking'),
+          const SizedBox(height: 10),
+          toBook!,
+        ],
       ],
     );
   }

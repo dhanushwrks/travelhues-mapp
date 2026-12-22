@@ -333,6 +333,43 @@ class _FakePlanner extends PlannerRepository {
 
   final opened = <(String, String, String)>[];
 
+  final asked = <NearbyAsk>[];
+
+  @override
+  Future<NearbyPlaces> nearby(NearbyAsk ask) async {
+    asked.add(ask);
+    return NearbyPlaces.fromJson({
+      'source': 'google',
+      'similar': ask.stays && ask.name.isNotEmpty,
+      'items': [
+        for (final name
+            in ask.stays
+                ? ['Lakeside Boutique', 'Silk Street Hotel']
+                : ['Temple of Literature', 'Water Puppet Theatre'])
+          {
+            'placeId': 'g-$name',
+            'name': name,
+            'address': '${ask.place} centre',
+            'lat': 21.03,
+            'lng': 105.85,
+            'rating': 4.6,
+            'ratingCount': 1240,
+            'distanceM': ask.around ? 820 : null,
+            'mapsUrl': 'https://maps.google.com/?cid=1',
+            'photoName': '',
+            'bookAt': [
+              {
+                'partner': ask.stays ? 'Booking.com' : 'GetYourGuide',
+                'note': 'Search for $name',
+                'affiliate': !ask.stays,
+                'go': {'partner': ask.stays ? 'booking' : 'getyourguide'},
+              },
+            ],
+          },
+      ],
+    });
+  }
+
   @override
   Future<String> partnerUrl(
     BookingLink link, {
@@ -889,6 +926,101 @@ void main() {
     await tester.tap(find.text('Skip for now'));
     await _settle(tester);
     expect(find.text('Plan it with the others'), findsOneWidget);
+  });
+
+  testWidgets('a stay to book shows similar stays; a booked one does not', (
+    tester,
+  ) async {
+    _phone(tester);
+    final open = _FakePlanner();
+    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: open));
+    await _settle(tester);
+    showItemSheet(
+      tester.element(find.byType(PlanScreen)),
+      tester.state<ConsumerState>(find.byType(PlanScreen)).ref,
+      'p1',
+      'i2',
+    );
+    await _settle(tester);
+    final stay = open.asked.firstWhere((a) => a.stays);
+    expect(stay.name, 'Old quarter boutique hotel');
+    expect(stay.adults, greaterThan(0));
+    expect(find.text('Lakeside Boutique', skipOffstage: false), findsOneWidget);
+    await tester.ensureVisible(
+      find.text('Lakeside Boutique', skipOffstage: false),
+    );
+    await _settle(tester);
+    expect(find.text('Photos and ratings: Google Maps'), findsWidgets);
+    expect(find.text('4.6 (1.2k)'), findsWidgets);
+    await tester.tap(find.text('Lakeside Boutique'));
+    await _settle(tester);
+    // Its own page first: nothing opens a partner without a tap there.
+    expect(open.opened, isEmpty);
+    expect(find.text('CHECK ROOMS AND PRICES ON'), findsOneWidget);
+    await tester.tap(find.text('Booking.com'));
+    await _settle(tester);
+    expect(open.opened, [('Booking.com', 'item-nearby-stay', 'p1')]);
+
+    await tester.pumpWidget(const SizedBox());
+    final booked = _FakeThaiPlanner();
+    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: booked));
+    await _settle(tester);
+    booked.asked.clear();
+    showItemSheet(
+      tester.element(find.byType(PlanScreen)),
+      tester.state<ConsumerState>(find.byType(PlanScreen)).ref,
+      'p1',
+      'i2',
+    );
+    await _settle(tester);
+    expect(booked.asked.single.stays, isFalse);
+    expect(booked.asked.single.lat, 13.74);
+    expect(
+      find.text('Things to do near your stay', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.text('820 m away', skipOffstage: false), findsNothing);
+    expect(
+      find.text('4.6 (1.2k) · 850 m away', skipOffstage: false),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('the overview offers things to do at each stop', (tester) async {
+    _phone(tester);
+    final repo = _FakePlanner();
+    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: repo));
+    await _settle(tester);
+    final card = find.text('Temple of Literature');
+    await tester.scrollUntilVisible(
+      card,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(card);
+    await _settle(tester);
+    await tester.tap(card);
+    await _settle(tester);
+    expect(find.textContaining('may earn a commission'), findsOneWidget);
+    final add = find.text('Add to day 1');
+    await tester.ensureVisible(add);
+    await _settle(tester);
+    await tester.tap(add);
+    await _settle(tester);
+    expect(repo.added.single, {
+      'day': 1,
+      'kind': 'Activity',
+      'title': 'Temple of Literature',
+      'source': 'partner',
+      'place': {
+        'placeId': 'g-Temple of Literature',
+        'lat': 21.03,
+        'lng': 105.85,
+        'address': 'Hanoi centre',
+        'mapsUrl': 'https://maps.google.com/?cid=1',
+        'photoName': '',
+      },
+    });
   });
 
   testWidgets('swipe removes with undo; long press drags', (tester) async {

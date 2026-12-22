@@ -193,6 +193,7 @@ class PartnerMark extends StatelessWidget {
         'GetYourGuide' => const Color(0xFF1A2B49),
         'Viator' => const Color(0xFF1F6B4A),
         'Booking.com' => const Color(0xFF003B95),
+        'Trip.com' => const Color(0xFF2B4FD0),
         'Skyscanner' => const Color(0xFF0B5FBF),
         'Aviasales' => const Color(0xFF1F5FD6),
         'Airalo' => const Color(0xFF9A4B00),
@@ -223,6 +224,7 @@ Future<void> showThingSheet(
   required String action,
   required VoidCallback onAction,
   String tripId = '',
+  List<Widget> more = const [],
 }) => showHueSheet<void>(
   context,
   title: title,
@@ -240,6 +242,7 @@ Future<void> showThingSheet(
           onAction();
         },
       ),
+      ...more,
     ],
   ),
 );

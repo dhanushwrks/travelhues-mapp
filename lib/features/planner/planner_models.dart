@@ -2,6 +2,8 @@
 /// Money arrives in rupees.
 library;
 
+import 'package:flutter/foundation.dart' show immutable, mapEquals;
+
 String _s(Object? v) => v is String ? v : (v?.toString() ?? '');
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 double _d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -874,6 +876,179 @@ class ThingToDo {
     place: _s(m['place']),
     title: _s(m['title']),
     bookAt: BookingLink.list(m['bookAt']),
+  );
+}
+
+/// What to look for around what is on screen.
+@immutable
+class NearbyAsk {
+  const NearbyAsk({
+    required this.want,
+    required this.destination,
+    required this.place,
+    this.name = '',
+    this.placeId = '',
+    this.lat,
+    this.lng,
+    this.start = '',
+    this.end = '',
+    this.adults = 0,
+    this.children = 0,
+    this.infants = 0,
+  });
+
+  /// `stay` or `do`.
+  final String want;
+  final String destination;
+  final String place;
+
+  /// The one thing they are looking at, with its spot on the map if we know it.
+  final String name;
+  final String placeId;
+  final double? lat;
+  final double? lng;
+  final String start;
+  final String end;
+  final int adults;
+  final int children;
+  final int infants;
+
+  bool get stays => want == 'stay';
+  bool get around => lat != null && lng != null;
+
+  /// For a trip: its people and, for a stay, the nights.
+  factory NearbyAsk.of(
+    PlanView plan,
+    String want,
+    String place, {
+    PlanItem? item,
+    int? day,
+    int nights = 0,
+  }) {
+    final from = day == null || nights < 1 ? null : plan.answers.dateOf(day);
+    final to = from == null ? null : plan.answers.dateOf(day! + nights);
+    return NearbyAsk(
+      want: want,
+      destination: plan.answers.destination,
+      place: place,
+      name: item?.title ?? '',
+      placeId: item?.place?.placeId ?? '',
+      lat: item?.place?.lat,
+      lng: item?.place?.lng,
+      start: from == null ? '' : ymd(from),
+      end: to == null ? '' : ymd(to),
+      adults: want == 'stay' ? plan.answers.adults : 0,
+      children: want == 'stay' ? plan.answers.children : 0,
+      infants: want == 'stay' ? plan.answers.infants : 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'want': want,
+    'destination': destination,
+    'place': place,
+    if (name.isNotEmpty) 'name': name,
+    if (placeId.isNotEmpty) 'placeId': placeId,
+    if (around) ...{'lat': lat, 'lng': lng},
+    if (start.isNotEmpty) ...{'start': start, 'end': end},
+    if (adults > 0) ...{
+      'adults': adults,
+      'children': children,
+      'infants': infants,
+    },
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is NearbyAsk && mapEquals(other.toJson(), toJson());
+
+  @override
+  int get hashCode => Object.hash(want, destination, place, name, start, end);
+}
+
+/// A real place to book, from Google, with the partners that sell it.
+class NearbyPlace {
+  const NearbyPlace({
+    required this.name,
+    required this.bookAt,
+    this.placeId = '',
+    this.address = '',
+    this.lat,
+    this.lng,
+    this.rating,
+    this.ratingCount = 0,
+    this.mapsUrl = '',
+    this.photoName = '',
+    this.photoBy = '',
+    this.photoByUrl = '',
+    this.distanceM,
+  });
+  final String placeId;
+  final String name;
+  final String address;
+  final double? lat;
+  final double? lng;
+  final double? rating;
+  final int ratingCount;
+  final String mapsUrl;
+  final String photoName;
+  final String photoBy;
+  final String photoByUrl;
+
+  /// From what they are looking at. Null when we only know the town.
+  final int? distanceM;
+  final List<BookingLink> bookAt;
+
+  String photo(int width) => photoName.isEmpty
+      ? ''
+      : '/places/photo?name=${Uri.encodeQueryComponent(photoName)}&w=$width';
+
+  /// "4.6 (1.2k) · 800 m away"
+  String get facts => [
+    if (rating != null)
+      '${rating!.toStringAsFixed(1)} (${ratingCount < 1000 ? ratingCount : '${(ratingCount / 1000).toStringAsFixed(ratingCount < 10000 ? 1 : 0)}k'})',
+    if (distanceM != null)
+      distanceM! < 1000
+          ? '${(distanceM! / 50).ceil() * 50} m away'
+          : '${(distanceM! / 1000).toStringAsFixed(1)} km away',
+  ].join(' · ');
+
+  factory NearbyPlace.fromJson(Map<String, dynamic> m) => NearbyPlace(
+    placeId: _s(m['placeId']),
+    name: _s(m['name']),
+    address: _s(m['address']),
+    lat: (m['lat'] as num?)?.toDouble(),
+    lng: (m['lng'] as num?)?.toDouble(),
+    rating: (m['rating'] as num?)?.toDouble(),
+    ratingCount: _i(m['ratingCount']),
+    mapsUrl: _s(m['mapsUrl']),
+    photoName: _s(m['photoName']),
+    photoBy: _s(m['photoBy']),
+    photoByUrl: _s(m['photoByUrl']),
+    distanceM: (m['distanceM'] as num?)?.toInt(),
+    bookAt: BookingLink.list(m['bookAt']),
+  );
+}
+
+class NearbyPlaces {
+  const NearbyPlaces({
+    this.items = const [],
+    this.similar = false,
+    this.fromGoogle = false,
+  });
+  final List<NearbyPlace> items;
+
+  /// The same kind of stay as the one on screen.
+  final bool similar;
+  final bool fromGoogle;
+
+  factory NearbyPlaces.fromJson(Map<String, dynamic> m) => NearbyPlaces(
+    similar: m['similar'] == true,
+    fromGoogle: m['source'] == 'google',
+    items: [
+      for (final row in _maps(m['items']))
+        if (_s(row['name']).isNotEmpty) NearbyPlace.fromJson(row),
+    ].where((p) => p.bookAt.isNotEmpty).toList(),
   );
 }
 

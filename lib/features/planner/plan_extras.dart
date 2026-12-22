@@ -9,6 +9,7 @@ import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../trips/attachment_picker.dart';
 import 'book_with.dart';
+import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show TimeField;
@@ -497,6 +498,8 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           const SizedBox(height: 16),
           _bookWith(item),
         ],
+        if (item.kind == 'Stay')
+          StaysNear(plan: plan, item: item, surface: 'item-nearby'),
         if (item.kind != 'Note') ...[
           const SizedBox(height: 14),
           HueCard(
@@ -620,6 +623,15 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             style: Hue.body(13, weight: FontWeight.w600, color: Hue.warn),
           ),
         ),
+        NearbyItem(
+          plan: plan,
+          item: item,
+          surface: 'item-nearby',
+          onAdd: (p) => _run(
+            () => _plan.addItem(nearbyItemBody(item.day, p)),
+            'Added to day ${item.day}',
+          ),
+        ),
       ],
     );
   }
@@ -667,6 +679,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           onPressed: () => openExternal(context, item.place!.openUrl),
         ),
       ],
+      NearbyItem(plan: plan, item: item, surface: 'item-nearby'),
     ],
   );
 

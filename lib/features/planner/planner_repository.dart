@@ -176,6 +176,12 @@ class PlanController extends AsyncNotifier<PlanView> {
       _apply(() => _repo.removeFile(id, itemId, fileId));
 }
 
+/// Kept for the session: the same places are asked for from several screens.
+final nearbyProvider = FutureProvider.family<NearbyPlaces, NearbyAsk>(
+  (ref, ask) => ref.watch(plannerRepositoryProvider).nearby(ask),
+  retry: (_, _) => null,
+);
+
 /// Visa and entry rules; passport defaults to the signed-in traveler's country.
 final entryProvider = FutureProvider.autoDispose.family<EntryInfo, String>(
   (ref, destination) => ref.watch(plannerRepositoryProvider).entry(destination),
@@ -599,6 +605,11 @@ class PlannerRepository {
       PlanView.fromJson(
         _map(await _dio.delete<dynamic>('/plans/$id/items/$itemId')),
       );
+
+  /// Similar stays or more to do around what is on screen.
+  Future<NearbyPlaces> nearby(NearbyAsk ask) async => NearbyPlaces.fromJson(
+    _map(await _dio.post<dynamic>('/planner/nearby', data: ask.toJson())),
+  );
 
   /// The address of a partner's page for this search. The API counts the tap.
   Future<String> partnerUrl(
