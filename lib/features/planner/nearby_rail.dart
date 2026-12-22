@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,7 +67,17 @@ class NearbyRail extends ConsumerWidget {
                       height: _cardHeight(context, found.fromGoogle),
                       children: [
                         for (final p in found.items)
-                          _NearbyCard(place: p, onTap: () => _open(context, p)),
+                          _NearbyCard(
+                            place: p,
+                            stays: ask.stays,
+                            // Our own idea among Google's places: a drawing, not a photo.
+                            art: found.fromGoogle
+                                ? StockArt.forPlace(
+                                    '${ask.place} ${ask.destination}',
+                                  )
+                                : '',
+                            onTap: () => _open(context, p),
+                          ),
                       ],
                     ),
                     if (found.fromGoogle)
@@ -151,8 +163,17 @@ class NearbyRail extends ConsumerWidget {
 }
 
 class _NearbyCard extends StatelessWidget {
-  const _NearbyCard({required this.place, required this.onTap});
+  const _NearbyCard({
+    required this.place,
+    required this.stays,
+    required this.art,
+    required this.onTap,
+  });
   final NearbyPlace place;
+  final bool stays;
+
+  /// Shown when there is no photo. Empty: words only.
+  final String art;
   final VoidCallback onTap;
 
   @override
@@ -164,12 +185,17 @@ class _NearbyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (place.photo(400).isNotEmpty)
+          if (place.photo(400).isNotEmpty || art.isNotEmpty)
             ClipRRect(
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(22),
               ),
-              child: SizedBox(height: 112, child: StockArt(place.photo(400))),
+              child: SizedBox(
+                height: 112,
+                child: StockArt(
+                  place.photo(400).isEmpty ? art : place.photo(400),
+                ),
+              ),
             ),
           Expanded(
             child: Padding(
@@ -192,7 +218,7 @@ class _NearbyCard extends StatelessWidget {
                   _Facts(place: place, size: 13),
                   const SizedBox(height: 4),
                   Text(
-                    'See prices',
+                    stays ? 'See prices' : 'Tours and tickets',
                     style: Hue.body(
                       14,
                       weight: FontWeight.w700,
@@ -339,7 +365,8 @@ class StaysNear extends StatelessWidget {
         day.place,
         item: item,
         day: isStay ? item.day : gap!.day,
-        nights: isStay ? item.nights : gap!.nights,
+        // Older saved stays do not say how many nights.
+        nights: isStay ? math.max(1, item.nights) : gap!.nights,
       ),
       surface: '$surface-stay',
       title: isStay ? '' : 'You still need a stay in ${day.place}',

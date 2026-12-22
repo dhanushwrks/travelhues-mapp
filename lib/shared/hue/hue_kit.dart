@@ -146,8 +146,9 @@ class StockArt extends StatelessWidget {
       return 'japan';
     }
     if (p.contains('bali')) return 'bali';
+    // Before the country: "Krabi Thailand" is a beach, not Bangkok.
+    if (p.contains(RegExp(r'krabi|phuket|\bphi phi\b|\bkoh '))) return 'krabi';
     if (p.contains('thai') || p.contains('bangkok')) return 'bangkok';
-    if (p.contains('krabi') || p.contains('phuket')) return 'krabi';
     if (p.contains('andaman') || p.contains('maldiv')) return 'lagoon';
     if (p.contains('kerala') || p.contains('munnar')) return 'tea';
     if (p.contains('georgia')) return 'georgia';

@@ -945,6 +945,7 @@ void main() {
     final stay = open.asked.firstWhere((a) => a.stays);
     expect(stay.name, 'Old quarter boutique hotel');
     expect(stay.adults, greaterThan(0));
+    expect((stay.start, stay.end), ('2027-03-06', '2027-03-07'));
     expect(find.text('Lakeside Boutique', skipOffstage: false), findsOneWidget);
     await tester.ensureVisible(
       find.text('Lakeside Boutique', skipOffstage: false),
