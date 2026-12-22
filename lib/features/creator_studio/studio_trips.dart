@@ -537,7 +537,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
             },
             child: Row(
               children: [
-                const Icon(Icons.event_rounded, color: Hue.green),
+                const Icon(Icons.event_rounded, color: Hue.link),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -677,7 +677,7 @@ class GroupManageScreen extends ConsumerWidget {
           onRefresh: () async => ref.invalidate(studioGroupProvider(id)),
           children: [
             HueCard(
-              color: Hue.green,
+              color: Hue.link,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

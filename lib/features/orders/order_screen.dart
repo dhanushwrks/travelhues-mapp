@@ -188,7 +188,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                 : creator
                 ? 'Add a Google Meet or Zoom link so they can join.'
                 : 'The creator adds the meeting link before the call.',
-            style: Hue.body(13, color: Hue.green),
+            style: Hue.body(13, color: Hue.link),
           ),
           if (booked && link.isNotEmpty) ...[
             const SizedBox(height: 12),

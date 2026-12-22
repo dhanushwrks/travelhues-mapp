@@ -395,10 +395,10 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
             TextButton.icon(
               onPressed: () => context.push('/trips/new/browse'),
               icon: const Icon(Icons.auto_stories_outlined, size: 18),
-              style: TextButton.styleFrom(foregroundColor: Hue.green),
+              style: TextButton.styleFrom(foregroundColor: Hue.link),
               label: Text(
                 'Or start from a ready-made trip for ${a.destination}',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+                style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
               ),
             ),
         ],
@@ -452,7 +452,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
             decoration: tripInput('Or type a country or a city').copyWith(
               suffixIcon: IconButton(
                 tooltip: 'Use this place',
-                icon: const Icon(Icons.arrow_forward_rounded, color: Hue.green),
+                icon: const Icon(Icons.arrow_forward_rounded, color: Hue.link),
                 onPressed: type,
               ),
             ),
@@ -478,7 +478,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
               },
               child: Text(
                 'Change',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+                style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
               ),
             ),
           ],
@@ -705,7 +705,7 @@ class _WishBox extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Filled in below. Change anything that is off.',
-                    style: Hue.body(13, color: Hue.green),
+                    style: Hue.body(13, color: Hue.link),
                   ),
                 ),
               ],
@@ -760,7 +760,7 @@ class _Section extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 15, 12, 15),
               child: Row(
                 children: [
-                  Icon(icon, size: 22, color: Hue.green),
+                  Icon(icon, size: 22, color: Hue.link),
                   const SizedBox(width: 12),
                   Text(title, style: Hue.body(15, weight: FontWeight.w700)),
                   const SizedBox(width: 12),
@@ -899,7 +899,7 @@ class _AreaPickerState extends ConsumerState<_AreaPicker> {
               ).copyWith(
                 suffixIcon: IconButton(
                   tooltip: 'Add this place',
-                  icon: const Icon(Icons.add_rounded, color: Hue.green),
+                  icon: const Icon(Icons.add_rounded, color: Hue.link),
                   onPressed: _addOwn,
                 ),
               ),
@@ -975,7 +975,7 @@ class _DestTile extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.center,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xAA191613)],
+                    colors: [Colors.transparent, Color(0xAA12232A)],
                   ),
                 ),
               ),

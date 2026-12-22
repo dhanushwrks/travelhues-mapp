@@ -307,7 +307,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                             ),
                             Switch.adaptive(
                               value: !hidden.contains(list[i]),
-                              activeTrackColor: Hue.green,
+                              activeTrackColor: Hue.brand,
                               onChanged: (v) => setState(() {
                                 v
                                     ? hidden.remove(list[i])

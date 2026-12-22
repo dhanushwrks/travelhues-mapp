@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -181,6 +183,18 @@ final nearbyProvider = FutureProvider.family<NearbyPlaces, NearbyAsk>(
   (ref, ask) => ref.watch(plannerRepositoryProvider).nearby(ask),
   retry: (_, _) => null,
 );
+
+/// Not kept for long: these are today's prices.
+final dealsProvider = FutureProvider.autoDispose.family<Deals, NearbyAsk>((
+  ref,
+  ask,
+) async {
+  final found = await ref.watch(plannerRepositoryProvider).deals(ask);
+  final keep = ref.keepAlive();
+  final timer = Timer(const Duration(minutes: 10), keep.close);
+  ref.onDispose(timer.cancel);
+  return found;
+}, retry: (_, _) => null);
 
 /// Visa and entry rules; passport defaults to the signed-in traveler's country.
 final entryProvider = FutureProvider.autoDispose.family<EntryInfo, String>(
@@ -609,6 +623,10 @@ class PlannerRepository {
   /// Similar stays or more to do around what is on screen.
   Future<NearbyPlaces> nearby(NearbyAsk ask) async => NearbyPlaces.fromJson(
     _map(await _dio.post<dynamic>('/planner/nearby', data: ask.toJson())),
+  );
+
+  Future<Deals> deals(NearbyAsk ask) async => Deals.fromJson(
+    _map(await _dio.post<dynamic>('/planner/deals', data: ask.toJson())),
   );
 
   /// The address of a partner's page for this search. The API counts the tap.

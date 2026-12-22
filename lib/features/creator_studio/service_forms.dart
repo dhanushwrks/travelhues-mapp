@@ -185,7 +185,7 @@ class ServicesForm extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(info.icon, color: Hue.green),
+              Icon(info.icon, color: Hue.link),
               const SizedBox(width: 12),
               Expanded(
                 child: HueSwitchRow(
@@ -561,7 +561,7 @@ class HoursForm extends StatelessWidget {
             label: '$name calls',
             child: Switch.adaptive(
               value: list.isNotEmpty,
-              activeTrackColor: Hue.green,
+              activeTrackColor: Hue.brand,
               onChanged: (v) => draft.edit(
                 () => draft.weekly[key] = v
                     ? [(start: '18:00', end: '21:00')]
@@ -584,12 +584,12 @@ class HoursForm extends StatelessWidget {
     style: TextButton.styleFrom(
       minimumSize: const Size(44, 44),
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      foregroundColor: Hue.green,
+      foregroundColor: Hue.link,
     ),
     onPressed: () => _pick(context, day, i, start),
     child: Text(
       clockLabel(value),
-      style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+      style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
     ),
   );
 }

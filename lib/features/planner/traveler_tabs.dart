@@ -234,14 +234,10 @@ class TripsTabScreen extends ConsumerWidget {
       actions: [
         TextButton.icon(
           onPressed: () => showJoinTrip(context),
-          icon: const Icon(
-            Icons.group_add_outlined,
-            size: 20,
-            color: Hue.green,
-          ),
+          icon: const Icon(Icons.group_add_outlined, size: 20, color: Hue.link),
           label: Text(
             'Join with a code',
-            style: Hue.body(14, weight: FontWeight.w700, color: Hue.green),
+            style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
           ),
         ),
       ],
@@ -618,7 +614,7 @@ class MeScreen extends ConsumerWidget {
                   shape: i == 0
                       ? null
                       : const Border(top: BorderSide(color: Hue.hair)),
-                  leading: Icon(rows[i].icon, color: Hue.green),
+                  leading: Icon(rows[i].icon, color: Hue.link),
                   title: Text(
                     rows[i].label,
                     style: Hue.body(14, weight: FontWeight.w600),
@@ -656,8 +652,8 @@ class MeScreen extends ConsumerWidget {
                 FilledButton(
                   onPressed: () => context.push('/join'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Hue.peach,
-                    foregroundColor: Hue.ink,
+                    backgroundColor: Hue.brand,
+                    foregroundColor: Colors.white,
                     textStyle: Hue.body(14, weight: FontWeight.w700),
                   ),
                   child: const Text('Apply to join'),

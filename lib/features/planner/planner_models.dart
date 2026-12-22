@@ -841,10 +841,15 @@ class BookingLink {
     required this.note,
     required this.go,
     this.affiliate = false,
+    this.card = '',
   });
   final String partner;
   final String note;
   final Map<String, dynamic> go;
+
+  /// Our page with the partner's own card for this: today's price and dates.
+  /// Empty when there is none.
+  final String card;
 
   /// Travelhues earns when someone books through it, so it has to say so.
   final bool affiliate;
@@ -857,9 +862,87 @@ class BookingLink {
           note: _s(m['note']),
           go: (m['go'] as Map).cast<String, dynamic>(),
           affiliate: m['affiliate'] == true,
+          card: _s(m['card']),
         ),
   ];
 }
+
+/// A tour with the partner's own price for it.
+class Deal {
+  const Deal({
+    required this.title,
+    required this.price,
+    required this.link,
+    this.photo = '',
+    this.priceBefore = 0,
+    this.currency = 'INR',
+    this.rating,
+    this.ratingCount = 0,
+    this.duration = '',
+  });
+  final String title;
+  final String photo;
+
+  /// The lowest, for one person.
+  final double price;
+
+  /// Before a discount. 0 when there is none.
+  final double priceBefore;
+  final String currency;
+  final double? rating;
+  final int ratingCount;
+  final String duration;
+  final BookingLink link;
+
+  int get percentOff =>
+      priceBefore > price ? ((1 - price / priceBefore) * 100).floor() : 0;
+
+  /// "4.6 (606) · 7 hours"
+  String get facts => [
+    if (rating != null) ratingWords(rating!, ratingCount),
+    if (duration.isNotEmpty) duration,
+  ].join(' · ');
+}
+
+/// Priced tours for what is on screen, all from one partner.
+class Deals {
+  const Deals({this.items = const [], this.partner = ''});
+  final String partner;
+  final List<Deal> items;
+
+  factory Deals.fromJson(Map<String, dynamic> m) {
+    final partner = _s(m['partner']);
+    return Deals(
+      partner: partner,
+      items: [
+        for (final row in _maps(m['items']))
+          if (_s(row['title']).isNotEmpty &&
+              _d(row['price']) > 0 &&
+              row['go'] is Map)
+            Deal(
+              title: _s(row['title']),
+              photo: _s(row['photo']),
+              price: _d(row['price']),
+              priceBefore: _d(row['priceBefore']),
+              currency: _s(row['currency']),
+              rating: row['rating'] is num ? _d(row['rating']) : null,
+              ratingCount: _i(row['ratingCount']),
+              duration: _s(row['duration']),
+              link: BookingLink(
+                partner: partner,
+                note: 'Dates, details and booking',
+                go: (row['go'] as Map).cast<String, dynamic>(),
+                affiliate: m['affiliate'] == true,
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// "4.6 (1.2k)"
+String ratingWords(double rating, int count) =>
+    '${rating.toStringAsFixed(1)} (${count < 1000 ? count : '${(count / 1000).toStringAsFixed(count < 10000 ? 1 : 0)}k'})';
 
 /// Something to do in a place, before there is a trip.
 class ThingToDo {
@@ -1005,8 +1088,7 @@ class NearbyPlace {
 
   /// "4.6 (1.2k) · 800 m away"
   String get facts => [
-    if (rating != null)
-      '${rating!.toStringAsFixed(1)} (${ratingCount < 1000 ? ratingCount : '${(ratingCount / 1000).toStringAsFixed(ratingCount < 10000 ? 1 : 0)}k'})',
+    if (rating != null) ratingWords(rating!, ratingCount),
     if (distanceM != null)
       distanceM! < 1000
           ? '${(distanceM! / 50).ceil() * 50} m away'

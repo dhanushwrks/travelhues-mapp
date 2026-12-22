@@ -11,6 +11,8 @@ import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_shop.dart';
 import 'package:travelhues_mapp/features/planner/plan_extras.dart';
+import 'package:travelhues_mapp/features/planner/deal_cards.dart';
+import 'package:travelhues_mapp/features/planner/nearby_rail.dart';
 import 'package:travelhues_mapp/features/planner/plan_screen.dart';
 import 'package:travelhues_mapp/features/planner/plan_sheets.dart';
 import 'package:travelhues_mapp/features/planner/plan_steps.dart';
@@ -369,6 +371,40 @@ class _FakePlanner extends PlannerRepository {
       ],
     });
   }
+
+  /// Off unless a test turns it on, like the server without a price partner.
+  bool priced = false;
+
+  @override
+  Future<Deals> deals(NearbyAsk ask) async => Deals.fromJson({
+    'partner': 'Viator',
+    'affiliate': true,
+    'items': [
+      if (priced) ...[
+        {
+          'title': 'Ha Long Bay in a day',
+          'price': 2100,
+          'priceBefore': 2800,
+          'currency': 'INR',
+          'rating': 4.62,
+          'ratingCount': 606,
+          'duration': '7 hours',
+          'go': {'partner': 'viator', 'product': 'A1'},
+        },
+        {
+          'title': 'Street food walk',
+          'price': 1450,
+          'currency': 'INR',
+          'go': {'partner': 'viator', 'product': 'A2'},
+        },
+        // No price: left out, never guessed.
+        {
+          'title': 'Mystery tour',
+          'go': {'partner': 'viator', 'product': 'A3'},
+        },
+      ],
+    ],
+  });
 
   @override
   Future<String> partnerUrl(
@@ -926,6 +962,64 @@ void main() {
     await tester.tap(find.text('Skip for now'));
     await _settle(tester);
     expect(find.text('Plan it with the others'), findsOneWidget);
+  });
+
+  testWidgets('priced tours show the real price and open on a second tap', (
+    tester,
+  ) async {
+    _phone(tester);
+    final planner = _FakePlanner()..priced = true;
+    await tester.pumpWidget(
+      _app(
+        const Scaffold(
+          body: SingleChildScrollView(
+            child: NearbyRail(
+              ask: NearbyAsk(
+                want: 'do',
+                destination: 'Vietnam',
+                place: 'Hanoi',
+              ),
+              surface: 'test',
+            ),
+          ),
+        ),
+        planner: planner,
+      ),
+    );
+    await _settle(tester);
+    expect(find.text('Tours and prices in Hanoi'), findsOneWidget);
+    expect(find.text('25% off'), findsOneWidget);
+    expect(find.textContaining('From ₹2,100'), findsOneWidget);
+    expect(find.textContaining('₹2,800'), findsOneWidget);
+    expect(find.text('4.6 (606) · 7 hours'), findsOneWidget);
+    expect(find.text('Mystery tour', skipOffstage: false), findsNothing);
+    expect(find.textContaining('may earn a commission'), findsOneWidget);
+    await tester.tap(find.text('Ha Long Bay in a day'));
+    await _settle(tester);
+    expect(planner.opened, isEmpty);
+    await tester.tap(find.text('Viator'));
+    await _settle(tester);
+    expect(planner.opened, [('Viator', 'test-deal', '')]);
+  });
+
+  test('a tap on the price card keeps their page and adds our click', () {
+    final page = Uri.parse(
+      'https://www.getyourguide.com/krabi-l2174/x-t843710/?partner_id=P&cmp=th-price-card&date_from=2026-12-24',
+    );
+    final counted = Uri.parse(
+      'https://www.getyourguide.com/krabi-l2174/?partner_id=P&cmp=th123',
+    );
+    expect(withClick(page, counted).queryParameters, {
+      'partner_id': 'P',
+      'cmp': 'th123',
+      'date_from': '2026-12-24',
+    });
+    expect(isPartnerPage(page), isTrue);
+    expect(
+      isPartnerPage(Uri.parse('https://getyourguide.com.evil.test/')),
+      isFalse,
+    );
+    expect(isPartnerPage(Uri.parse('http://www.getyourguide.com/')), isFalse);
   });
 
   testWidgets('a stay to book shows similar stays; a booked one does not', (

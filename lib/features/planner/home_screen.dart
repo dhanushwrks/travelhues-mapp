@@ -191,7 +191,7 @@ class _IdeaBoxState extends State<_IdeaBox> {
 
   @override
   Widget build(BuildContext context) => HueCard(
-    color: Hue.green,
+    color: Hue.ink,
     padding: const EdgeInsets.all(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,7 +230,7 @@ class _IdeaBoxState extends State<_IdeaBox> {
               icon: const Icon(
                 Icons.arrow_circle_right_rounded,
                 size: 32,
-                color: Hue.green,
+                color: Hue.link,
               ),
             ),
           ),
@@ -397,7 +397,7 @@ class _ReadyRow extends StatelessWidget {
               icon: const Icon(
                 Icons.circle_outlined,
                 size: 26,
-                color: Hue.green,
+                color: Hue.link,
               ),
             )
           else
@@ -499,8 +499,11 @@ class _MoodDeckState extends State<_MoodDeck> {
                       duration: const Duration(milliseconds: 180),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: _mood == m ? Hue.ink : Hue.white,
+                        color: _mood == m ? Hue.brand : Hue.white,
                         borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: _mood == m ? Hue.brand : Hue.line,
+                        ),
                         boxShadow: Hue.cardShadow,
                       ),
                       child: Column(
@@ -508,7 +511,7 @@ class _MoodDeckState extends State<_MoodDeck> {
                           Icon(
                             _icons[m],
                             size: 24,
-                            color: _mood == m ? Hue.peach : Hue.green,
+                            color: _mood == m ? Hue.white : Hue.brand,
                           ),
                           const SizedBox(height: 4),
                           FittedBox(
@@ -563,7 +566,7 @@ class _MoodDeckState extends State<_MoodDeck> {
                     width: i == _at ? 20 : 6,
                     height: 6,
                     decoration: BoxDecoration(
-                      color: i == _at ? Hue.green : Hue.faint,
+                      color: i == _at ? Hue.brand : Hue.faint,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -619,7 +622,7 @@ class _DeckCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xD9191613)],
+                  colors: [Colors.transparent, Color(0xD912232A)],
                   stops: [0.35, 1],
                 ),
               ),
@@ -866,7 +869,7 @@ class _WhereTo extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCC191613)],
+                            colors: [Colors.transparent, Color(0xCC12232A)],
                             stops: [0.4, 1],
                           ),
                         ),
@@ -979,8 +982,9 @@ class _FlipCardState extends State<_FlipCard> {
                 padding: const EdgeInsets.all(12),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: back ? Hue.green : Hue.white,
+                  color: back ? Hue.ink : Hue.white,
                   borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: back ? Hue.ink : Hue.line),
                   boxShadow: Hue.cardShadow,
                 ),
                 child: back
@@ -1042,7 +1046,7 @@ class _NextTripHero extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Color(0xB3191613)],
+                      colors: [Colors.transparent, Color(0xB312232A)],
                     ),
                   ),
                 ),
@@ -1159,7 +1163,7 @@ class _QuickActions extends StatelessWidget {
               onTap: items[i].go,
               child: Column(
                 children: [
-                  Icon(items[i].icon, color: Hue.green, size: 22),
+                  Icon(items[i].icon, color: Hue.link, size: 22),
                   const SizedBox(height: 6),
                   Text(
                     items[i].label,

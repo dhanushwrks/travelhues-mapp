@@ -43,7 +43,7 @@ class ThShadows {
 }
 
 ThemeData buildTravelhuesTheme() {
-  final fontFamily = GoogleFonts.averageSans().fontFamily;
+  final fontFamily = GoogleFonts.sora().fontFamily;
   const stadium = StadiumBorder();
 
   OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
@@ -67,31 +67,30 @@ ThemeData buildTravelhuesTheme() {
     ),
     scaffoldBackgroundColor: ThColors.background,
     splashFactory: InkSparkle.splashFactory,
-    // Same warm palette as the Hue screens; the default range band was dark on
-    // dark.
+    // Same colours as the Hue screens; the default range band was dark on dark.
     datePickerTheme: const DatePickerThemeData(
-      backgroundColor: Color(0xFFF6F3EE),
-      headerForegroundColor: Color(0xFF191613),
-      rangePickerBackgroundColor: Color(0xFFF6F3EE),
-      rangePickerHeaderForegroundColor: Color(0xFF191613),
-      rangeSelectionBackgroundColor: Color(0xFFDCEFE6),
+      backgroundColor: Color(0xFFF4F7F6),
+      headerForegroundColor: Color(0xFF12232A),
+      rangePickerBackgroundColor: Color(0xFFF4F7F6),
+      rangePickerHeaderForegroundColor: Color(0xFF12232A),
+      rangeSelectionBackgroundColor: Color(0xFFFBE4E3),
       dayForegroundColor: WidgetStateProperty.fromMap({
         WidgetState.selected: Colors.white,
-        WidgetState.disabled: Color(0xFFA89F93),
-        WidgetState.any: Color(0xFF191613),
+        WidgetState.disabled: Color(0xFF8CA1A7),
+        WidgetState.any: Color(0xFF12232A),
       }),
       dayBackgroundColor: WidgetStateProperty.fromMap({
-        WidgetState.selected: Color(0xFF1F3D35),
+        WidgetState.selected: Color(0xFFE12E2F),
       }),
       todayForegroundColor: WidgetStateProperty.fromMap({
         WidgetState.selected: Colors.white,
-        WidgetState.disabled: Color(0xFFA89F93),
-        WidgetState.any: Color(0xFF1F3D35),
+        WidgetState.disabled: Color(0xFF8CA1A7),
+        WidgetState.any: Color(0xFFE12E2F),
       }),
       todayBackgroundColor: WidgetStateProperty.fromMap({
-        WidgetState.selected: Color(0xFF1F3D35),
+        WidgetState.selected: Color(0xFFE12E2F),
       }),
-      todayBorder: BorderSide(color: Color(0xFF1F3D35)),
+      todayBorder: BorderSide(color: Color(0xFFE12E2F)),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {

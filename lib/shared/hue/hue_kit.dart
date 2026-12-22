@@ -7,35 +7,43 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/api_client.dart';
 
-/// The planner-first look from the TravelHues mock (Design canvas, rounds 5
-/// and 6): a warm cream ground, ink text, Fraunces for display, Plus Jakarta
-/// Sans for everything else, white rounded cards, and green / peach accents.
+/// The look of the website's landing page (`globals.css` in travelhues-app): a
+/// cool light ground, deep teal ink, Sora for everything, outlined cards, and
+/// the Travelhues red for what can be tapped. Green only says "done" or "good".
 class Hue {
-  static const ground = Color(0xFFF6F3EE);
-  static const ink = Color(0xFF191613);
-  static const ink2 = Color(0xFF4A443D);
-  static const muted = Color(0xFF6B635A);
-  static const faint = Color(0xFFA89F93);
-  static const line = Color(0xFFE6E0D6);
-  static const hair = Color(0xFFF1ECE4);
-  static const sand = Color(0xFFEDE6DC);
-  static const green = Color(0xFF1F3D35);
-  static const mint = Color(0xFFDCEFE6);
+  static const ground = Color(0xFFF4F7F6);
+  static const ink = Color(0xFF12232A);
+  static const ink2 = Color(0xFF2E444C);
+  static const muted = Color(0xFF4A6168);
+  static const faint = Color(0xFF8CA1A7);
+  static const line = Color(0xFFC9D8DB);
+  static const hair = Color(0xFFE5EEEF);
+  static const sand = Color(0xFFDDE8EA);
+  static const green = Color(0xFF1F5A4B);
+  static const mint = Color(0xFFD8EEE7);
   static const peach = Color(0xFFF4B183);
-  static const blush = Color(0xFFFBEDE4);
+  static const blush = Color(0xFFFCEDE3);
   static const rust = Color(0xFF6B300A);
-  static const orange = Color(0xFFC2410C);
-  static const warn = Color(0xFF9A3412);
+  static const orange = Color(0xFFB45309);
+  static const warn = Color(0xFF8F4700);
   static const clay = Color(0xFFA63D17);
   static const white = Colors.white;
+
+  /// The website's red, for buttons and what is chosen.
+  static const brand = Color(0xFFE12E2F);
+
+  /// The same red, a touch deeper so small words stay easy to read.
+  static const link = Color(0xFFD4292A);
+  static const brandSoft = Color(0xFFFBE4E3);
 
   static TextStyle display(
     double size, {
     Color color = ink,
     double height = 1.12,
-  }) => GoogleFonts.fraunces(
-    fontSize: size,
-    fontWeight: FontWeight.w600,
+  }) => GoogleFonts.sora(
+    // Sora runs wider than most, so titles are set a little smaller.
+    fontSize: size * 0.94,
+    fontWeight: FontWeight.w500,
     letterSpacing: -0.02 * size,
     height: height,
     color: color,
@@ -46,23 +54,30 @@ class Hue {
     FontWeight weight = FontWeight.w500,
     Color color = ink,
     double? height,
-  }) => GoogleFonts.plusJakartaSans(
-    fontSize: size,
-    fontWeight: weight,
+  }) => GoogleFonts.sora(
+    fontSize: size * 0.96,
+    // The website reads light: regular text, and medium for what stands out.
+    fontWeight: switch (weight) {
+      FontWeight.w500 => FontWeight.w400,
+      FontWeight.w600 => FontWeight.w500,
+      FontWeight.w700 || FontWeight.w800 => FontWeight.w600,
+      _ => weight,
+    },
+    // Not the app theme's wider spacing.
+    letterSpacing: 0,
     color: color,
     height: height,
   );
 
-  static TextStyle label({Color color = muted}) => GoogleFonts.plusJakartaSans(
+  static TextStyle label({Color color = muted}) => GoogleFonts.sora(
     fontSize: 11,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.9,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.6,
     color: color,
   );
 
   static const cardShadow = [
-    BoxShadow(color: Color(0x0A191613), blurRadius: 2, offset: Offset(0, 1)),
-    BoxShadow(color: Color(0x0D191613), blurRadius: 20, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x0A12232A), blurRadius: 2, offset: Offset(0, 1)),
   ];
 
   /// Colours for an item kind: [background, ink, short mark].
@@ -348,7 +363,9 @@ class HueCard extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
       side: border == null
-          ? BorderSide.none
+          ? (color == Hue.white
+                ? const BorderSide(color: Hue.line)
+                : BorderSide.none)
           : BorderSide(color: border!, width: 2),
     );
     return Container(
@@ -405,9 +422,9 @@ class HueButton extends StatelessWidget {
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          return secondary ? Hue.white : Hue.ink.withValues(alpha: 0.35);
+          return secondary ? Hue.white : Hue.brand.withValues(alpha: 0.45);
         }
-        return secondary ? Hue.white : Hue.ink;
+        return secondary ? Hue.white : Hue.brand;
       }),
       foregroundColor: WidgetStatePropertyAll(
         secondary ? Hue.ink : Colors.white,
@@ -449,7 +466,7 @@ class HueButton extends StatelessWidget {
   }
 }
 
-/// Small pill: selected chips are ink, others white with a hairline.
+/// Small pill: the chosen one is red, others white with a hairline.
 class HueChip extends StatelessWidget {
   const HueChip(
     this.label, {
@@ -468,9 +485,9 @@ class HueChip extends StatelessWidget {
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? Hue.ink : Hue.white,
+        color: selected ? Hue.brand : Hue.white,
         shape: StadiumBorder(
-          side: BorderSide(color: selected ? Hue.ink : Hue.line),
+          side: BorderSide(color: selected ? Hue.brand : Hue.line),
         ),
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -676,14 +693,11 @@ class HueSectionHeader extends StatelessWidget {
           onPressed: onAction,
           style: TextButton.styleFrom(
             minimumSize: const Size(44, 44),
-            foregroundColor: Hue.ink,
+            foregroundColor: Hue.link,
           ),
           child: Text(
             action!,
-            style: Hue.body(
-              13,
-              weight: FontWeight.w700,
-            ).copyWith(decoration: TextDecoration.underline),
+            style: Hue.body(14, weight: FontWeight.w600, color: Hue.link),
           ),
         ),
     ],
@@ -695,7 +709,7 @@ class HueProgress extends StatelessWidget {
     this.value, {
     super.key,
     this.track = Hue.sand,
-    this.fill = Hue.green,
+    this.fill = Hue.brand,
     this.height = 6,
   });
   final double value;
@@ -732,7 +746,7 @@ class HueStepper extends StatelessWidget {
               Container(
                 height: 4,
                 decoration: BoxDecoration(
-                  color: i <= current ? Hue.green : Hue.sand,
+                  color: i <= current ? Hue.brand : Hue.sand,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -776,7 +790,7 @@ class HueSwitchRow extends StatelessWidget {
     child: SwitchListTile.adaptive(
       contentPadding: EdgeInsets.zero,
       value: value,
-      activeTrackColor: Hue.green,
+      activeTrackColor: Hue.brand,
       onChanged: onChanged,
       title: Text(title, style: Hue.body(14, weight: FontWeight.w600)),
       subtitle: sub.isEmpty
@@ -834,8 +848,8 @@ class HueCounter extends StatelessWidget {
   );
 }
 
-/// Page frame matching the mock: header with a back or brand row, a
-/// Fraunces title, an optional sub line, and a scrolling body.
+/// Page frame: header with a back or brand row, a
+/// title, an optional sub line, and a scrolling body.
 class HuePage extends StatelessWidget {
   const HuePage({
     super.key,
@@ -886,7 +900,7 @@ class HuePage extends StatelessWidget {
     );
     if (onRefresh != null) {
       list = RefreshIndicator(
-        color: Hue.green,
+        color: Hue.brand,
         onRefresh: onRefresh!,
         child: list,
       );
@@ -941,7 +955,7 @@ class HuePage extends StatelessWidget {
                   color: Hue.ground,
                   boxShadow: [
                     BoxShadow(
-                      color: Color(0x33191613),
+                      color: Color(0x3312232A),
                       blurRadius: 18,
                       offset: Offset(0, -10),
                       spreadRadius: -14,
@@ -980,10 +994,10 @@ class HueRoundButton extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Material(
-          color: dark ? Hue.green : Hue.white,
+          color: dark ? Hue.ink : Hue.white,
           shape: const CircleBorder(),
           elevation: 0.5,
-          shadowColor: const Color(0x22191613),
+          shadowColor: const Color(0x2212232A),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,

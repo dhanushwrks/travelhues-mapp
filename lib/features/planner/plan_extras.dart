@@ -227,7 +227,7 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
                       _added.contains(p.name)
                           ? Icons.check_circle_rounded
                           : Icons.add_circle_outline_rounded,
-                      color: Hue.green,
+                      color: _added.contains(p.name) ? Hue.green : Hue.link,
                       semanticLabel: _added.contains(p.name) ? 'Added' : 'Add',
                     ),
               onTap: () => _pick(p),
@@ -532,7 +532,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
               contentPadding: EdgeInsets.zero,
               leading: Icon(
                 f.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-                color: Hue.green,
+                color: Hue.link,
               ),
               title: Text(
                 f.fileName,
@@ -750,11 +750,11 @@ class EntryHeader extends StatelessWidget {
               icon: const Icon(
                 Icons.open_in_new_rounded,
                 size: 16,
-                color: Hue.green,
+                color: Hue.link,
               ),
               label: Text(
                 s.label,
-                style: Hue.body(13, weight: FontWeight.w600, color: Hue.green),
+                style: Hue.body(13, weight: FontWeight.w600, color: Hue.link),
               ),
             ),
         ],
@@ -813,7 +813,7 @@ class _SpendingGuideState extends State<SpendingGuide> {
               Expanded(
                 child: Text(
                   'Each person, each day',
-                  style: Hue.body(13, color: Hue.green),
+                  style: Hue.body(13, color: Hue.link),
                 ),
               ),
               HueCounter(
@@ -832,7 +832,7 @@ class _SpendingGuideState extends State<SpendingGuide> {
           const SizedBox(height: 6),
           Text(
             'Our rough guide for food, getting around and tickets. Flights and stays are not in it.',
-            style: Hue.body(12, color: Hue.green, height: 1.4),
+            style: Hue.body(12, color: Hue.link, height: 1.4),
           ),
         ],
       ),
@@ -877,11 +877,11 @@ class EntryChecklist extends StatelessWidget {
                           checks[i].urgent
                               ? Icons.priority_high_rounded
                               : Icons.check_circle_outline_rounded,
-                          color: checks[i].urgent ? Hue.orange : Hue.green,
+                          color: checks[i].urgent ? Hue.orange : Hue.link,
                         )
                       : Checkbox(
                           value: checks[i].done,
-                          activeColor: Hue.green,
+                          activeColor: Hue.brand,
                           onChanged: (v) => onToggle!(checks[i], v ?? false),
                         ),
                   title: Text(
@@ -953,14 +953,14 @@ class EntryChecklist extends StatelessWidget {
                           icon: const Icon(
                             Icons.open_in_new_rounded,
                             size: 16,
-                            color: Hue.green,
+                            color: Hue.link,
                           ),
                           label: Text(
                             link.label,
                             style: Hue.body(
                               13,
                               weight: FontWeight.w600,
-                              color: Hue.green,
+                              color: Hue.link,
                             ),
                           ),
                         ),

@@ -272,7 +272,7 @@ Future<BitmapDescriptor> _numberedPin(int number) async {
     text: TextSpan(
       text: '$number',
       style: TextStyle(
-        fontFamily: GoogleFonts.averageSans().fontFamily,
+        fontFamily: GoogleFonts.sora().fontFamily,
         color: _routeBlue,
         fontWeight: FontWeight.w700,
         fontSize: 13,

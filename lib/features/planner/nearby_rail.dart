@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import 'book_with.dart';
+import 'deal_cards.dart';
 import 'plan_extras.dart' show openExternal;
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -44,7 +45,24 @@ class NearbyRail extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ref
+  Widget build(BuildContext context, WidgetRef ref) => ask.stays
+      ? _places(ref)
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // What has a price comes first.
+            DealRail(
+              ask: ask,
+              surface: surface,
+              tripId: tripId,
+              addLabel: addLabel,
+              onAdd: onAdd,
+            ),
+            _places(ref),
+          ],
+        );
+
+  Widget _places(WidgetRef ref) => ref
       .watch(nearbyProvider(ask))
       .when(
         skipLoadingOnReload: true,
@@ -64,7 +82,7 @@ class NearbyRail extends ConsumerWidget {
                     HueSectionHeader(_title(found)),
                     const SizedBox(height: 10),
                     HueRail(
-                      height: _cardHeight(context, found.fromGoogle),
+                      height: _cardHeight(ref.context, found.fromGoogle),
                       children: [
                         for (final p in found.items)
                           _NearbyCard(
@@ -76,7 +94,7 @@ class NearbyRail extends ConsumerWidget {
                                     '${ask.place} ${ask.destination}',
                                   )
                                 : '',
-                            onTap: () => _open(context, p),
+                            onTap: () => _open(ref.context, p),
                           ),
                       ],
                     ),
@@ -222,7 +240,7 @@ class _NearbyCard extends StatelessWidget {
                     style: Hue.body(
                       14,
                       weight: FontWeight.w700,
-                      color: Hue.green,
+                      color: Hue.link,
                     ),
                   ),
                 ],

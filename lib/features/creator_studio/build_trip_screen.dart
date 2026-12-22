@@ -621,7 +621,7 @@ class _BuildTripScreenState extends ConsumerState<BuildTripScreen> {
                         ),
                         trailing: const Icon(
                           Icons.add_circle_outline_rounded,
-                          color: Hue.green,
+                          color: Hue.link,
                         ),
                         onTap: () => add({
                           'name': row.s('name'),

@@ -80,7 +80,7 @@ class _PickedFiles extends StatelessWidget {
           children: [
             Icon(
               f.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-              color: Hue.green,
+              color: Hue.link,
               size: 20,
             ),
             const SizedBox(width: 8),
@@ -519,10 +519,10 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
           if (typed.length >= 2)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.edit_outlined, color: Hue.green),
+              leading: const Icon(Icons.edit_outlined, color: Hue.link),
               title: Text(
                 'Use "$typed"',
-                style: Hue.body(14, weight: FontWeight.w700, color: Hue.green),
+                style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
               ),
               subtitle: Text(
                 'If it is not in the list, such as an Airbnb',
@@ -536,11 +536,11 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
               icon: const Icon(
                 Icons.auto_awesome_rounded,
                 size: 18,
-                color: Hue.green,
+                color: Hue.link,
               ),
               label: Text(
                 'Fill it from my confirmation instead',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+                style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
               ),
             ),
         ] else
@@ -572,7 +572,7 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
                     style: Hue.body(
                       13,
                       weight: FontWeight.w700,
-                      color: Hue.green,
+                      color: Hue.link,
                     ),
                   ),
                 ),
@@ -628,7 +628,7 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
           ),
         ] else if (_note.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(_note, style: Hue.body(12, color: Hue.green, height: 1.4)),
+          Text(_note, style: Hue.body(12, color: Hue.link, height: 1.4)),
         ],
         if (_name.isNotEmpty) ...[
           const SizedBox(height: 14),

@@ -266,7 +266,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             Expanded(
               key: _listKey,
               child: RefreshIndicator(
-                color: Hue.green,
+                color: Hue.link,
                 onRefresh: () => _plan.refreshQuietly(),
                 child: SingleChildScrollView(
                   key: ValueKey('$tab ${day == 0}'),
@@ -487,7 +487,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           ])
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(icon, color: Hue.green),
+              leading: Icon(icon, color: Hue.link),
               title: Text(title, style: Hue.body(15, weight: FontWeight.w700)),
               subtitle: Text(sub, style: Hue.body(13, color: Hue.muted)),
               onTap: () => Navigator.of(c).pop(value),
@@ -666,7 +666,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             if (plan.canEdit)
               IconButton(
                 tooltip: 'Add to day ${d.n}',
-                icon: const Icon(Icons.add_rounded, color: Hue.green),
+                icon: const Icon(Icons.add_rounded, color: Hue.link),
                 onPressed: () {
                   setState(() => day = d.n);
                   _addMenu(plan);
@@ -694,7 +694,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   proxyDecorator: (child, _, _) => Material(
                     color: Hue.white,
                     elevation: 6,
-                    shadowColor: const Color(0x55191613),
+                    shadowColor: const Color(0x5512232A),
                     borderRadius: BorderRadius.circular(14),
                     child: child,
                   ),
@@ -1313,7 +1313,7 @@ class _TopBar extends StatelessWidget {
                           const Icon(
                             Icons.person_add_alt_1_outlined,
                             size: 20,
-                            color: Hue.green,
+                            color: Hue.link,
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -1321,7 +1321,7 @@ class _TopBar extends StatelessWidget {
                             style: Hue.body(
                               14,
                               weight: FontWeight.w700,
-                              color: Hue.green,
+                              color: Hue.link,
                             ),
                           ),
                         ],
@@ -1390,9 +1390,9 @@ class _DayStrip extends StatelessWidget {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
-                  color: on ? Hue.ink : Hue.white,
+                  color: on ? Hue.brand : Hue.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: on ? Hue.ink : Hue.line),
+                  border: Border.all(color: on ? Hue.brand : Hue.line),
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -1487,7 +1487,7 @@ class _BottomBar extends StatelessWidget {
                             const Icon(
                               Icons.auto_awesome_rounded,
                               size: 20,
-                              color: Hue.green,
+                              color: Hue.link,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1509,7 +1509,7 @@ class _BottomBar extends StatelessWidget {
                   tooltip: 'Add to your trip',
                   onPressed: onAdd,
                   style: IconButton.styleFrom(
-                    backgroundColor: Hue.ink,
+                    backgroundColor: Hue.brand,
                     fixedSize: const Size(50, 50),
                   ),
                   icon: const Icon(Icons.add_rounded, color: Colors.white),
@@ -1551,7 +1551,7 @@ class _StayGap extends StatelessWidget {
           ),
           Text(
             'Add',
-            style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+            style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
           ),
         ],
       ),
@@ -1613,7 +1613,7 @@ class _BookedActions extends ConsumerWidget {
       if (item.files.isNotEmpty)
         IconButton(
           tooltip: 'Open the ticket for ${item.title}',
-          icon: const Icon(Icons.qr_code_2_rounded, color: Hue.green),
+          icon: const Icon(Icons.qr_code_2_rounded, color: Hue.link),
           onPressed: () => _ticket(context, ref),
         )
       else if (item.confirmation.isEmpty)
@@ -1677,7 +1677,7 @@ class _TodoRow extends StatelessWidget {
             if (onTap != null)
               Text(
                 'Add',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+                style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
               ),
           ],
         ),
@@ -1732,11 +1732,7 @@ class _OfferRow extends StatelessWidget {
                 onPressed: onAdd,
                 child: Text(
                   'Add',
-                  style: Hue.body(
-                    13,
-                    weight: FontWeight.w700,
-                    color: Hue.green,
-                  ),
+                  style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
                 ),
               ),
             ],

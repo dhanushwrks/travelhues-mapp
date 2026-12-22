@@ -11,7 +11,7 @@ Built from the round 5 and 6 design mock. API contracts: `travelhues-api/wiki/co
 
 ## Look
 
-`lib/shared/hue/hue_kit.dart` holds the design's kit: cream ground `#F6F3EE`, ink `#191613`, green `#1F3D35`, peach `#F4B183`, Fraunces for headings and Plus Jakarta Sans for text (via `google_fonts`), white 22 px cards, pill chips (44 px tall), sand segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts. `HueWordmark` and `HueLogo` are the real red Travelhues logo from `assets/brand/`. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
+`lib/shared/hue/hue_kit.dart` holds the kit. It follows the website's landing page (`globals.css` in travelhues-app): ground `#F4F7F6`, ink `#12232A`, muted `#4A6168`, lines `#C9D8DB`, Sora for everything (via `google_fonts`), white 22 px cards with an outline, pill buttons and chips (44 px tall). Red `Hue.brand` `#E12E2F` is for buttons and what is chosen; `Hue.link`, slightly deeper, is for small words and icons you can tap. Green only means done or good. Segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts are in the same file. `HueWordmark` and `HueLogo` are the real red Travelhues logo from `assets/brand/`. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
 
 ## Tabs
 
@@ -69,6 +69,8 @@ Thailand is the first destination preset. Visa and entry rules come from the API
 ## Partner cards
 
 `nearby_rail.dart` shows real places to book around what is on screen (`POST /planner/nearby`): Google photo, rating and distance. A card opens its own sheet with the partners, "Add to day" and Google Maps; nothing opens a partner from the card itself.
+
+`deal_cards.dart` adds prices, and only a partner's own. `DealRail` sits above every "things to do" row when `POST /planner/deals` has tours: photo, discount, "From ₹2,100". `PriceCard` is GetYourGuide's card in a web view inside `BookWith`, for links with a `card`; it takes no room until loaded, and a tap in it goes through `openPartner` so it is counted.
 
 | Where | Cards | Click name |
 |-------|-------|------------|

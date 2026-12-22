@@ -304,7 +304,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
     padding: const EdgeInsets.symmetric(vertical: 28),
     child: Column(
       children: [
-        const CircularProgressIndicator(color: Hue.green, strokeWidth: 3),
+        const CircularProgressIndicator(color: Hue.brand, strokeWidth: 3),
         const SizedBox(height: 14),
         Text(
           'Reading your booking',
@@ -325,7 +325,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
       children: [
         Icon(
           f.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-          color: Hue.green,
+          color: Hue.link,
           size: 20,
         ),
         const SizedBox(width: 8),
@@ -590,7 +590,7 @@ class _BookingCard extends StatelessWidget {
                     if (b.reference.isNotEmpty && !row.edit)
                       Text(
                         'Code ${b.reference}',
-                        style: Hue.body(13, color: Hue.green),
+                        style: Hue.body(13, color: Hue.link),
                       ),
                   ],
                 ),
@@ -608,7 +608,7 @@ class _BookingCard extends StatelessWidget {
               if (many)
                 Checkbox(
                   value: row.keep,
-                  activeColor: Hue.green,
+                  activeColor: Hue.brand,
                   semanticLabel: 'Save ${b.title}',
                   onChanged: (v) => set(() => row.keep = v ?? true),
                 ),

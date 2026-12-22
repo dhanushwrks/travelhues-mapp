@@ -144,7 +144,7 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
           for (final i in found.ideas)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              activeColor: Hue.green,
+              activeColor: Hue.brand,
               value: _ticked.contains(i),
               onChanged: (v) => setState(
                 () => v == true ? _ticked.add(i) : _ticked.remove(i),
@@ -287,7 +287,7 @@ class _GettingAroundState extends ConsumerState<GettingAround> {
                                 tooltip: 'Add ${o.title}',
                                 icon: const Icon(
                                   Icons.add_circle_outline_rounded,
-                                  color: Hue.green,
+                                  color: Hue.link,
                                 ),
                                 onPressed: () => widget.onAdd({
                                   'day': widget.day.n,
@@ -597,7 +597,7 @@ class _RouteEditorState extends State<_RouteEditor> {
           decoration: tripInput('Another town or island').copyWith(
             suffixIcon: IconButton(
               tooltip: 'Add this place',
-              icon: const Icon(Icons.add_rounded, color: Hue.green),
+              icon: const Icon(Icons.add_rounded, color: Hue.link),
               onPressed: () => _add(_own.text.trim(), 2),
             ),
           ),

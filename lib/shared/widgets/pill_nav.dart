@@ -44,9 +44,11 @@ class PillNav extends StatelessWidget {
             height: 64,
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: ThColors.foreground,
+              // Light with a hairline, like the bar on the website.
+              color: Hue.white,
               borderRadius: BorderRadius.circular(32),
-              boxShadow: ThShadows.lifted,
+              border: Border.all(color: Hue.line),
+              boxShadow: ThShadows.soft,
             ),
             child: Row(
               children: [
@@ -109,9 +111,7 @@ class _PillItem extends StatelessWidget {
                       active ? item.selected : item.icon,
                       key: ValueKey(active),
                       size: 22,
-                      color: active
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.62),
+                      color: active ? Colors.white : Hue.muted,
                     ),
                   ),
                   Flexible(
