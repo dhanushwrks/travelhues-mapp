@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../onboarding/onboarding_kit.dart' show homeAirports;
 import '../trips/attachment_picker.dart';
 import 'book_with.dart';
@@ -139,45 +140,6 @@ Future<(ReadBooking?, String)> _readBooking(
   } catch (e) {
     return (null, '${hueError(e)} You can type it below.');
   }
-}
-
-/// A time as HH:MM, picked with the system clock.
-class TimeField extends StatelessWidget {
-  const TimeField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-  final String label;
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(16),
-    onTap: () async {
-      final parts = value.split(':');
-      final now = await showTimePicker(
-        context: context,
-        initialTime: parts.length == 2
-            ? TimeOfDay(
-                hour: int.tryParse(parts[0]) ?? 9,
-                minute: int.tryParse(parts[1]) ?? 0,
-              )
-            : const TimeOfDay(hour: 9, minute: 0),
-      );
-      if (now == null) return;
-      onChanged(
-        '${'${now.hour}'.padLeft(2, '0')}:${'${now.minute}'.padLeft(2, '0')}',
-      );
-    },
-    child: InputDecorator(
-      isEmpty: value.isEmpty,
-      decoration: tripInput('', label: label),
-      child: value.isEmpty ? null : Text(value, style: Hue.body(14)),
-    ),
-  );
 }
 
 // ───────────────────────────── Flights to book ─────────────────────────────
@@ -326,6 +288,36 @@ String placeOnDay(List<RouteStop> route, int day) {
   }
   return route.isEmpty ? '' : route.last.place;
 }
+
+/// The days of a trip that is not saved yet, for the day picker.
+List<TripDayOption> tripDayOptions(
+  Answers a,
+  int count,
+  List<RouteStop> route,
+) => [
+  for (var n = 1; n <= count; n++)
+    switch (a.dateOf(n)) {
+      final date => TripDayOption(
+        n: n,
+        dow: date == null ? '' : shortDate(date).split(' ').first,
+        num: date == null ? '' : '${date.day}',
+        label: a.dayLabel(n),
+        place: placeOnDay(route, n),
+      ),
+    },
+];
+
+/// The same for a saved trip.
+List<TripDayOption> planDayOptions(List<PlanDay> days) => [
+  for (final d in days)
+    TripDayOption(
+      n: d.n,
+      dow: d.date.isEmpty ? '' : d.dow,
+      num: d.date.isEmpty ? '' : d.num,
+      label: d.date.isEmpty ? '' : d.label,
+      place: d.place,
+    ),
+];
 
 /// The first day at each stop.
 int firstDayOf(List<RouteStop> route, int index) =>
@@ -636,22 +628,16 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Column(
               children: [
-                _row(
-                  'Check in',
-                  HueCounter(
-                    text: a.dayLabel(_day),
-                    lessLabel: 'Earlier check-in',
-                    moreLabel: 'Later check-in',
-                    onLess: _day > 1 ? () => setState(() => _day--) : null,
-                    onMore: _day < _lastNight
-                        ? () => setState(() {
-                            _day++;
-                            _nights = _nights.clamp(1, _lastNight - _day + 1);
-                          })
-                        : null,
-                  ),
+                HueDayPicker(
+                  label: 'Check in',
+                  days: tripDayOptions(a, _lastNight, widget.route),
+                  value: _day,
+                  onChanged: (n) => setState(() {
+                    _day = n;
+                    _nights = _nights.clamp(1, _lastNight - _day + 1);
+                  }),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 _row(
                   'Nights',
                   HueCounter(

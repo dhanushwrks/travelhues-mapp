@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../trips/attachment_picker.dart';
 import 'plan_sheets.dart';
 import 'planner_models.dart';
@@ -632,43 +633,43 @@ class _BookingCard extends StatelessWidget {
               onChanged: (v) => set(() => b.title = v),
             ),
             const SizedBox(height: 10),
+            HueDayPicker(
+              days: planDayOptions(days),
+              value: day,
+              hint: b.dateLabel.isEmpty
+                  ? 'Pick the day'
+                  : day < 0
+                  ? b.dateLabel
+                  : '${b.dateLabel}, pick the day',
+              onChanged: (n) => set(() {
+                row.ownDay = true;
+                b.day = n;
+              }),
+            ),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<int>(
-                    initialValue: on?.n,
-                    isExpanded: true,
-                    decoration: tripInput(
-                      day < 0 ? b.dateLabel : 'Pick',
-                      label: 'Day',
-                    ),
-                    items: [
-                      for (final d in days)
-                        DropdownMenuItem(
-                          value: d.n,
-                          child: Text(
-                            d.date.isEmpty ? 'Day ${d.n}' : d.label,
-                            overflow: TextOverflow.ellipsis,
-                            style: Hue.body(14),
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) => set(() {
-                      row.ownDay = true;
-                      b.day = v ?? 0;
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
                   child: TimeField(
-                    label: 'Time',
+                    label: switch (b.kind) {
+                      'Flight' || 'Train' || 'Ferry' => 'Departs',
+                      'Stay' => 'Check-in time',
+                      _ => 'Starts',
+                    },
                     value: b.time,
                     onChanged: (v) => set(() => b.time = v),
                   ),
                 ),
+                if (const {'Flight', 'Train', 'Ferry'}.contains(b.kind)) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TimeField(
+                      label: 'Arrives',
+                      value: b.endTime,
+                      onChanged: (v) => set(() => b.endTime = v),
+                    ),
+                  ),
+                ],
               ],
             ),
             if (b.kind == 'Stay') ...[

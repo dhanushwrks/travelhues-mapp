@@ -71,6 +71,18 @@ class PlanController extends AsyncNotifier<PlanView> {
     }
   }
 
+  /// Fetches what to expect at a place that has no guide yet. Quiet: the rest
+  /// of the page works without it.
+  Future<void> loadGuide(String itemId) async {
+    final at = _writes;
+    try {
+      final next = await _repo.itemGuide(id, itemId);
+      if (ref.mounted && at == _writes) state = AsyncData(next);
+    } catch (_) {
+      // Asked again the next time it is opened.
+    }
+  }
+
   /// Picks up what a partner changed, without a loading state or an error.
   Future<void> refreshQuietly() async {
     final at = _writes;
@@ -195,6 +207,35 @@ final dealsProvider = FutureProvider.autoDispose.family<Deals, NearbyAsk>((
   ref.onDispose(timer.cancel);
   return found;
 }, retry: (_, _) => null);
+
+/// Google's side of a place. Read again after a while and never saved.
+final placeGoogleProvider = FutureProvider.autoDispose
+    .family<GooglePlace?, PlaceAsk>((ref, ask) async {
+      final found = await ref
+          .watch(plannerRepositoryProvider)
+          .placeDetails(ask);
+      final keep = ref.keepAlive();
+      final timer = Timer(const Duration(minutes: 10), keep.close);
+      ref.onDispose(timer.cancel);
+      return found;
+    }, retry: (_, _) => null);
+
+/// Our guide, for a place that is not on a trip yet.
+final placeGuideProvider = FutureProvider.family<PlaceGuide?, PlaceAsk>(
+  (ref, ask) => ref.watch(plannerRepositoryProvider).placeGuide(ask),
+  retry: (_, _) => null,
+);
+
+/// How many questions are left today.
+final aiAllowanceProvider = FutureProvider.autoDispose<AiAllowance>(
+  (ref) => ref.watch(plannerRepositoryProvider).aiAllowance(),
+  retry: (_, _) => null,
+);
+
+final referralsProvider = FutureProvider.autoDispose<Referrals>(
+  (ref) => ref.watch(plannerRepositoryProvider).referrals(),
+  retry: (_, _) => null,
+);
 
 /// Visa and entry rules; passport defaults to the signed-in traveler's country.
 final entryProvider = FutureProvider.autoDispose.family<EntryInfo, String>(
@@ -628,6 +669,34 @@ class PlannerRepository {
   Future<Deals> deals(NearbyAsk ask) async => Deals.fromJson(
     _map(await _dio.post<dynamic>('/planner/deals', data: ask.toJson())),
   );
+
+  Future<GooglePlace?> placeDetails(PlaceAsk ask) async => GooglePlace.maybe(
+    _map(
+      await _dio.post<dynamic>('/planner/place', data: ask.toJson()),
+    )['google'],
+  );
+
+  Future<PlaceGuide?> placeGuide(PlaceAsk ask) async => PlaceGuide.maybe(
+    _map(
+      await _dio.post<dynamic>('/planner/place-guide', data: ask.toJson()),
+    )['guide'],
+  );
+
+  /// Writes the guide of something on the trip, if it has none.
+  Future<PlanView> itemGuide(String id, String itemId) async =>
+      PlanView.fromJson(
+        _map(await _dio.post<dynamic>('/plans/$id/items/$itemId/guide')),
+      );
+
+  Future<AiAllowance> aiAllowance() async => AiAllowance.fromJson(
+    _map(await _dio.get<dynamic>('/planner/ai-allowance')),
+  );
+
+  Future<Referrals> referrals() async =>
+      Referrals.fromJson(_map(await _dio.get<dynamic>('/me/referrals')));
+
+  Future<void> refer(Map<String, dynamic> body) =>
+      _dio.post<dynamic>('/me/referrals', data: body);
 
   /// The address of a partner's page for this search. The API counts the tap.
   Future<String> partnerUrl(

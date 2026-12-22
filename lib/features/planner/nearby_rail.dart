@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/hue/hue_kit.dart';
 import 'book_with.dart';
 import 'deal_cards.dart';
-import 'plan_extras.dart' show openExternal;
+import 'place_about.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -122,31 +122,21 @@ class NearbyRail extends ConsumerWidget {
     builder: (sheetContext, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (p.photo(900).isNotEmpty) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(height: 190, child: StockArt(p.photo(900))),
+        if (p.distanceM != null) ...[
+          Text(p.distanceWords, style: Hue.body(14, color: Hue.muted)),
+          const SizedBox(height: 10),
+        ],
+        PlaceAbout(
+          ask: PlaceAsk(
+            placeId: p.placeId,
+            name: p.name,
+            place: ask.place,
+            destination: ask.destination,
+            kind: ask.stays ? 'Stay' : 'Activity',
           ),
-          if (p.photoBy.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                onPressed: p.photoByUrl.isEmpty
-                    ? null
-                    : () => openExternal(sheetContext, p.photoByUrl),
-                child: Text(
-                  'Photo by ${p.photoBy}, Google Maps',
-                  style: Hue.body(12, color: Hue.muted),
-                ),
-              ),
-            ),
-          const SizedBox(height: 12),
-        ],
-        if (p.facts.isNotEmpty) ...[
-          _Facts(place: p, size: 15),
-          const SizedBox(height: 14),
-        ],
+          date: DateTime.tryParse(ask.start),
+        ),
+        const SizedBox(height: 20),
         BookWith(
           links: p.bookAt,
           title: ask.stays
@@ -155,9 +145,11 @@ class NearbyRail extends ConsumerWidget {
           surface: surface,
           tripId: tripId,
         ),
-        if (onAdd != null) ...[
-          const SizedBox(height: 16),
-          HueButton(
+      ],
+    ),
+    footer: onAdd == null
+        ? null
+        : (sheetContext) => HueButton(
             addLabel,
             icon: Icons.add_rounded,
             onPressed: () async {
@@ -165,18 +157,6 @@ class NearbyRail extends ConsumerWidget {
               await onAdd!(p);
             },
           ),
-        ],
-        if (p.mapsUrl.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          HueButton(
-            'See it on Google Maps',
-            icon: Icons.map_outlined,
-            secondary: true,
-            onPressed: () => openExternal(sheetContext, p.mapsUrl),
-          ),
-        ],
-      ],
-    ),
   );
 }
 

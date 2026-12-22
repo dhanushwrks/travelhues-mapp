@@ -7,12 +7,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../trips/attachment_picker.dart';
 import 'book_with.dart';
 import 'nearby_rail.dart';
+import 'place_about.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
-import 'travel_booking.dart' show TimeField;
+import 'travel_booking.dart' show planDayOptions;
 
 const plannerItemKinds = {
   'Flight',
@@ -63,11 +65,17 @@ class PlaceSearchPanel extends ConsumerStatefulWidget {
     required this.planId,
     required this.day,
     required this.place,
+    required this.destination,
+    this.date,
     required this.onPick,
   });
   final String planId;
   final int day;
   final String place;
+  final String destination;
+
+  /// The date of [day], to say if a place is open then.
+  final DateTime? date;
   final Future<void> Function(PlaceResult place) onPick;
 
   @override
@@ -109,6 +117,33 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
   }
 
   String _pickError = '';
+
+  /// What it is like there, before it goes on the plan.
+  void _look(PlaceResult p) => showHueSheet<void>(
+    context,
+    title: p.name,
+    sub: p.address,
+    builder: (_, _) => PlaceAbout(
+      ask: PlaceAsk(
+        placeId: p.placeId,
+        name: p.name,
+        place: widget.place,
+        destination: widget.destination,
+        kind: p.kind,
+      ),
+      date: widget.date,
+    ),
+    footer: _added.contains(p.name)
+        ? null
+        : (sheetContext) => HueButton(
+            'Add to day ${widget.day}',
+            icon: Icons.add_rounded,
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              _pick(p);
+            },
+          ),
+  );
 
   @override
   void dispose() {
@@ -219,18 +254,30 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
               ),
               trailing: _adding.contains(p.name)
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      width: 48,
+                      child: Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
                     )
-                  : Icon(
-                      _added.contains(p.name)
-                          ? Icons.check_circle_rounded
-                          : Icons.add_circle_outline_rounded,
-                      color: _added.contains(p.name) ? Hue.green : Hue.link,
-                      semanticLabel: _added.contains(p.name) ? 'Added' : 'Add',
+                  : IconButton(
+                      tooltip: _added.contains(p.name)
+                          ? '${p.name} is added'
+                          : 'Add ${p.name}',
+                      onPressed: _added.contains(p.name)
+                          ? null
+                          : () => _pick(p),
+                      icon: Icon(
+                        _added.contains(p.name)
+                            ? Icons.check_circle_rounded
+                            : Icons.add_circle_outline_rounded,
+                        color: _added.contains(p.name) ? Hue.green : Hue.link,
+                      ),
                     ),
-              onTap: () => _pick(p),
+              onTap: () => _look(p),
             ),
           if (_query.isNotEmpty)
             Padding(
@@ -258,17 +305,29 @@ Map<String, dynamic> placeItemBody(int day, PlaceResult p) => {
 
 // ───────────────────────────── Item and booking ─────────────────────────────
 
-/// Details for one item: where it is, the traveler's own booking, its files.
+/// Details for one item: what the place is like first, then the traveler's own
+/// booking and its files. [booking] opens on the booking.
 Future<void> showItemSheet(
   BuildContext context,
   WidgetRef ref,
   String planId,
-  String itemId,
-) {
+  String itemId, {
+  bool booking = false,
+}) {
+  final item = ref
+      .read(planProvider(planId))
+      .asData
+      ?.value
+      .days
+      .expand((d) => d.items)
+      .where((i) => i.id == itemId)
+      .firstOrNull;
   return showHueSheet<void>(
     context,
-    title: 'Details',
-    builder: (sheetContext, _) => _ItemSheet(planId: planId, itemId: itemId),
+    title: item?.title ?? 'Details',
+    sub: item?.sub ?? '',
+    builder: (sheetContext, _) =>
+        _ItemSheet(planId: planId, itemId: itemId, booking: booking),
   );
 }
 
@@ -296,9 +355,14 @@ Future<bool> confirmRemoveBooking(BuildContext context, PlanItem item) async =>
     false;
 
 class _ItemSheet extends ConsumerStatefulWidget {
-  const _ItemSheet({required this.planId, required this.itemId});
+  const _ItemSheet({
+    required this.planId,
+    required this.itemId,
+    required this.booking,
+  });
   final String planId;
   final String itemId;
+  final bool booking;
 
   @override
   ConsumerState<_ItemSheet> createState() => _ItemSheetState();
@@ -308,6 +372,18 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
   TextEditingController? _code;
   TextEditingController? _note;
   bool _busy = false;
+  late bool _onBooking = widget.booking;
+
+  /// Asked for once: a guide this item does not have yet.
+  bool _guideAsked = false;
+  bool _guideLoading = false;
+
+  Future<void> _loadGuide(PlanItem item) async {
+    _guideAsked = true;
+    _guideLoading = true;
+    await _plan.loadGuide(item.id);
+    if (mounted) setState(() => _guideLoading = false);
+  }
 
   PlanController get _plan => ref.read(planProvider(widget.planId).notifier);
 
@@ -408,9 +484,110 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     if (item == null) return const HueLoading(height: 160);
     _code ??= TextEditingController(text: item.confirmation);
     _note ??= TextEditingController(text: item.note);
-    final place = item.place;
+    final day = plan!.days.where((d) => d.n == item.day).firstOrNull;
+    final about = PlaceAsk(
+      placeId: item.place?.placeId ?? '',
+      name: item.title,
+      place: day?.place ?? '',
+      destination: plan.summary.destination,
+      kind: item.kind,
+    );
+    // Notes, transport and flights are not places.
+    final isPlace = about.hasGuide || item.kind == 'Stay';
+    if (about.hasGuide && item.guide == null && !_guideAsked) _loadGuide(item);
+    final when = [
+      if (day != null) day.date.isEmpty ? 'Day ${day.n}' : day.label,
+      item.time,
+    ].where((e) => e.isNotEmpty).join(' at ');
+    final details = [
+      PlaceAbout(
+        ask: about,
+        guide: item.guide,
+        guideLoading: _guideLoading,
+        date: DateTime.tryParse(day?.date ?? ''),
+      ),
+    ];
+    if (!plan.canEdit) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(when, style: Hue.body(14, weight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          if (isPlace) ...details,
+          if (isPlace && item.bookAt.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _bookWith(item),
+          ],
+          NearbyItem(plan: plan, item: item, surface: 'item-nearby'),
+        ],
+      );
+    }
+    if (!isPlace) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _booking(plan, item),
+      );
+    }
+    final second = item.bookable || item.kind == 'Activity'
+        ? 'My booking'
+        : 'Day and notes';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HueSegment(
+          options: ['About', second],
+          value: _onBooking ? second : 'About',
+          onChanged: (v) => setState(() => _onBooking = v == second),
+        ),
+        const SizedBox(height: 16),
+        if (_onBooking)
+          ..._booking(plan, item)
+        else ...[
+          InkWell(
+            onTap: () => setState(() => _onBooking = true),
+            child: Row(
+              children: [
+                Icon(
+                  item.done ? Icons.check_circle_rounded : Icons.event_rounded,
+                  size: 20,
+                  color: item.done ? Hue.green : Hue.muted,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    [
+                      when,
+                      if (item.done) 'booked',
+                    ].where((e) => e.isNotEmpty).join(', '),
+                    style: Hue.body(14, weight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...details,
+          if (item.bookAt.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _bookWith(item),
+          ],
+          NearbyItem(
+            plan: plan,
+            item: item,
+            surface: 'item-nearby',
+            onAdd: (p) => _run(
+              () => _plan.addItem(nearbyItemBody(item.day, p)),
+              'Added to day ${item.day}',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// When it is, and the traveler's own booking.
+  List<Widget> _booking(PlanView plan, PlanItem item) {
     final mine = item.booking == 'attached';
-    if (!plan!.canEdit) return _readOnly(plan, item);
     final status = switch (item.booking) {
       'booked' =>
         item.partner.isEmpty ? 'Booked' : 'Booked with ${item.partner}',
@@ -418,222 +595,152 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       'to_book' => 'Not booked yet',
       _ => item.kind == 'Activity' ? 'Not booked yet' : 'Nothing to book',
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            KindMark(
-              plannerItemKinds.contains(item.kind) ? item.kind : 'Note',
-              size: 40,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item.title, style: Hue.display(19)),
-                  if (item.sub.isNotEmpty)
-                    Text(item.sub, style: Hue.body(12, color: Hue.muted)),
-                ],
+    return [
+      HueDayPicker(
+        days: planDayOptions(plan.days),
+        value: item.day,
+        onChanged: _busy
+            ? null
+            : (n) => n == item.day
+                  ? null
+                  : _run(
+                      () => _plan.patchItem(item.id, {'day': n}),
+                      'Moved to day $n',
+                    ),
+      ),
+      const SizedBox(height: 14),
+      TimeField(
+        label: item.kind == 'Stay' ? 'Check-in time' : 'Time',
+        value: item.time,
+        onChanged: (v) => _run(() => _plan.patchItem(item.id, {'time': v})),
+      ),
+      if (item.bookAt.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        _bookWith(item),
+      ],
+      if (item.kind == 'Stay')
+        StaysNear(plan: plan, item: item, surface: 'item-nearby'),
+      if (item.kind != 'Note') ...[
+        const SizedBox(height: 14),
+        HueCard(
+          color: item.done ? Hue.mint : Hue.white,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                status,
+                style: Hue.body(
+                  15,
+                  weight: FontWeight.w700,
+                  color: item.done ? Hue.green : Hue.ink,
+                ),
               ),
+              Text(
+                item.done
+                    ? 'Keep tickets and vouchers here. They need a connection to open, so save a copy on your phone too.'
+                    : 'Booked it yourself? Add the code or the ticket and we will mark it booked.',
+                style: Hue.body(12, color: Hue.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text('TICKETS AND VOUCHERS', style: Hue.label()),
+        const SizedBox(height: 6),
+        for (final f in item.files)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              f.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
+              color: Hue.link,
             ),
-          ],
+            title: Text(
+              f.fileName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Hue.body(14, weight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              '${(f.sizeBytes / 1024).ceil()} KB',
+              style: Hue.body(11, color: Hue.muted),
+            ),
+            onTap: () => _open(f),
+            trailing: IconButton(
+              tooltip: 'Remove ${f.fileName}',
+              icon: const Icon(Icons.delete_outline_rounded, color: Hue.muted),
+              onPressed: _busy ? null : () => _remove(item, f),
+            ),
+          ),
+        HueButton(
+          item.files.isEmpty
+              ? 'Attach a ticket or voucher'
+              : 'Attach another file',
+          icon: Icons.attach_file_rounded,
+          secondary: true,
+          onPressed: _busy ? null : () => _attach(item),
         ),
         const SizedBox(height: 14),
-        if (item.kind == 'Activity' && item.bookAt.isNotEmpty) ...[
-          _bookWith(item),
-          const SizedBox(height: 18),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<int>(
-                key: ValueKey('day-${item.day}'),
-                initialValue: item.day,
-                isExpanded: true,
-                decoration: _field('').copyWith(labelText: 'Day'),
-                items: [
-                  for (final d in plan.days)
-                    DropdownMenuItem(
-                      value: d.n,
-                      child: Text(
-                        d.date.isEmpty
-                            ? 'Day ${d.n}'
-                            : 'Day ${d.n}, ${d.label}',
-                        overflow: TextOverflow.ellipsis,
-                        style: Hue.body(13),
-                      ),
-                    ),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (v) => _run(
-                        () => _plan.patchItem(item.id, {'day': v}),
-                        'Moved to day $v',
-                      ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TimeField(
-                label: 'Time',
-                value: item.time,
-                onChanged: (v) =>
-                    _run(() => _plan.patchItem(item.id, {'time': v})),
-              ),
-            ),
-          ],
+        TextField(
+          controller: _code,
+          style: Hue.body(14),
+          decoration: _field('Booking code or PNR'),
         ),
-        if (place != null) ...[
-          const SizedBox(height: 10),
-          HueButton(
-            'Open in Google Maps',
-            icon: Icons.map_outlined,
-            secondary: true,
-            onPressed: () => openExternal(context, place.openUrl),
-          ),
-        ],
-        if (item.kind != 'Activity' && item.bookAt.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          _bookWith(item),
-        ],
-        if (item.kind == 'Stay')
-          StaysNear(plan: plan, item: item, surface: 'item-nearby'),
-        if (item.kind != 'Note') ...[
-          const SizedBox(height: 14),
-          HueCard(
-            color: item.done ? Hue.mint : Hue.white,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  status,
-                  style: Hue.body(
-                    15,
-                    weight: FontWeight.w700,
-                    color: item.done ? Hue.green : Hue.ink,
-                  ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _note,
+          maxLines: 2,
+          maxLength: 500,
+          style: Hue.body(14),
+          decoration: _field('Notes: seat, room, pickup time'),
+        ),
+        HueButton(
+          _busy ? 'Saving' : 'Save',
+          onPressed: _busy
+              ? null
+              : () => _run(
+                  () => _plan.patchItem(item.id, {
+                    'confirmation': _code!.text.trim(),
+                    'note': _note!.text.trim(),
+                    if (!item.done && (_code!.text.trim().isNotEmpty))
+                      'booking': 'attached',
+                  }),
+                  'Saved',
                 ),
-                Text(
-                  item.done
-                      ? 'Keep tickets and vouchers here. They need a connection to open, so save a copy on your phone too.'
-                      : 'Booked it yourself? Add the code or the ticket and we will mark it booked.',
-                  style: Hue.body(12, color: Hue.muted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text('TICKETS AND VOUCHERS', style: Hue.label()),
-          const SizedBox(height: 6),
-          for (final f in item.files)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                f.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-                color: Hue.link,
-              ),
-              title: Text(
-                f.fileName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Hue.body(14, weight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                '${(f.sizeBytes / 1024).ceil()} KB',
-                style: Hue.body(11, color: Hue.muted),
-              ),
-              onTap: () => _open(f),
-              trailing: IconButton(
-                tooltip: 'Remove ${f.fileName}',
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: Hue.muted,
-                ),
-                onPressed: _busy ? null : () => _remove(item, f),
-              ),
-            ),
-          HueButton(
-            item.files.isEmpty
-                ? 'Attach a ticket or voucher'
-                : 'Attach another file',
-            icon: Icons.attach_file_rounded,
-            secondary: true,
-            onPressed: _busy ? null : () => _attach(item),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _code,
-            style: Hue.body(14),
-            decoration: _field('Booking code or PNR'),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _note,
-            maxLines: 2,
-            maxLength: 500,
-            style: Hue.body(14),
-            decoration: _field('Notes: seat, room, pickup time'),
-          ),
-          HueButton(
-            _busy ? 'Saving' : 'Save',
+        ),
+        if (item.done &&
+            (mine || item.booking == 'booked') &&
+            (item.price > 0 ||
+                item.kind == 'Flight' ||
+                item.kind == 'Stay')) ...[
+          const SizedBox(height: 8),
+          TextButton(
             onPressed: _busy
                 ? null
                 : () => _run(
-                    () => _plan.patchItem(item.id, {
-                      'confirmation': _code!.text.trim(),
-                      'note': _note!.text.trim(),
-                      if (!item.done && (_code!.text.trim().isNotEmpty))
-                        'booking': 'attached',
-                    }),
-                    'Saved',
+                    () => _plan.setBooking(item.id, 'to_book'),
+                    'Moved back to book',
                   ),
-          ),
-          if (item.done &&
-              (mine || item.booking == 'booked') &&
-              (item.price > 0 ||
-                  item.kind == 'Flight' ||
-                  item.kind == 'Stay')) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => _run(
-                      () => _plan.setBooking(item.id, 'to_book'),
-                      'Moved back to book',
-                    ),
-              child: Text(
-                'Mark as not booked',
-                style: Hue.body(13, color: Hue.muted),
-              ),
+            child: Text(
+              'Mark as not booked',
+              style: Hue.body(13, color: Hue.muted),
             ),
-          ],
+          ),
         ],
-        const SizedBox(height: 4),
-        TextButton.icon(
-          onPressed: _busy ? null : () => _removeItem(item),
-          icon: const Icon(
-            Icons.delete_outline_rounded,
-            size: 18,
-            color: Hue.warn,
-          ),
-          label: Text(
-            'Remove from my plan',
-            style: Hue.body(13, weight: FontWeight.w600, color: Hue.warn),
-          ),
-        ),
-        NearbyItem(
-          plan: plan,
-          item: item,
-          surface: 'item-nearby',
-          onAdd: (p) => _run(
-            () => _plan.addItem(nearbyItemBody(item.day, p)),
-            'Added to day ${item.day}',
-          ),
-        ),
       ],
-    );
+      const SizedBox(height: 4),
+      TextButton.icon(
+        onPressed: _busy ? null : () => _removeItem(item),
+        icon: const Icon(
+          Icons.delete_outline_rounded,
+          size: 18,
+          color: Hue.warn,
+        ),
+        label: Text(
+          'Remove from my plan',
+          style: Hue.body(13, weight: FontWeight.w600, color: Hue.warn),
+        ),
+      ),
+    ];
   }
 
   Widget _bookWith(PlanItem item) => BookWith(
@@ -648,39 +755,6 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     tripId: widget.planId,
     itemId: item.id,
     after: 'Add the code or the ticket below and we keep it with your trip.',
-  );
-
-  /// Viewers get the what, when and where.
-  Widget _readOnly(PlanView plan, PlanItem item) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          KindMark(item.kind, size: 40),
-          const SizedBox(width: 12),
-          Expanded(child: Text(item.title, style: Hue.display(19))),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Text(
-        [
-          plan.answers.dayLabel(item.day),
-          item.time,
-          item.sub,
-        ].where((e) => e.isNotEmpty).join(' · '),
-        style: Hue.body(14, color: Hue.ink2, height: 1.4),
-      ),
-      if (item.place != null) ...[
-        const SizedBox(height: 14),
-        HueButton(
-          'Open in Google Maps',
-          icon: Icons.map_outlined,
-          secondary: true,
-          onPressed: () => openExternal(context, item.place!.openUrl),
-        ),
-      ],
-      NearbyItem(plan: plan, item: item, surface: 'item-nearby'),
-    ],
   );
 
   InputDecoration _field(String hint) => InputDecoration(

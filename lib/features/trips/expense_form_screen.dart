@@ -7,6 +7,7 @@ import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../core/theme.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../../shared/widgets/motion.dart';
 import '../onboarding/onboarding_kit.dart';
 import '../studio/studio_kit.dart';
@@ -312,11 +313,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     Expanded(
                       child: Pressable(
                         onTap: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _day,
-                            firstDate: DateTime(DateTime.now().year - 2),
-                            lastDate: DateTime.now().add(const Duration(days: 365)),
+                          final picked = await showHueDate(
+                            context,
+                            title: 'When was it paid?',
+                            first: DateTime(DateTime.now().year - 2),
+                            last: DateTime.now().add(const Duration(days: 365)),
+                            value: _day,
                           );
                           if (picked != null) setState(() => _day = picked);
                         },

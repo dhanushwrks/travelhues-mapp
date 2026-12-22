@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import 'studio_api.dart';
 
 /// Names and one-liners for the four things a creator can sell, in the order
@@ -429,15 +430,13 @@ class HoursForm extends StatelessWidget {
     bool start,
   ) async {
     final w = draft.weekly[day]![index];
-    final now = _minutes(start ? w.start : w.end);
-    final picked = await showTimePicker(
-      context: context,
-      helpText: '${_days[day]}, ${start ? 'from' : 'until'}',
-      initialTime: TimeOfDay(hour: now ~/ 60, minute: now % 60),
+    final value = await showHueTime(
+      context,
+      title: '${_days[day]}, ${start ? 'from' : 'until'}',
+      value: start ? w.start : w.end,
+      clearable: false,
     );
-    if (picked == null) return;
-    final value =
-        '${'${picked.hour}'.padLeft(2, '0')}:${'${picked.minute}'.padLeft(2, '0')}';
+    if (value == null) return;
     draft.edit(
       () => draft.weekly[day]![index] = start
           ? (start: value, end: w.end)

@@ -1042,8 +1042,13 @@ Future<T?> showHueSheet<T>(
   required String title,
   String sub = '',
   required Widget Function(BuildContext context, StateSetter setState) builder,
+
+  /// Stays in reach while the body scrolls.
+  Widget Function(BuildContext context)? footer,
 }) {
   return showModalBottomSheet<T>(
+    // Over the bar at the bottom, not above it.
+    useRootNavigator: true,
     // The kit draws its own handle; the app theme would add a second.
     showDragHandle: false,
     context: context,
@@ -1112,6 +1117,14 @@ Future<T?> showHueSheet<T>(
                   child: builder(context, setState),
                 ),
               ),
+              if (footer != null)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                    child: footer(context),
+                  ),
+                ),
             ],
           ),
         ),

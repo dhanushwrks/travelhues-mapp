@@ -1149,7 +1149,7 @@ class _QuickActions extends StatelessWidget {
         label: 'Ask AI',
         go: () => next != null
             ? context.push('/trips/plan/${next!.id}?ask=')
-            : context.go('/help'),
+            : context.push('/help'),
       ),
     ];
     return Row(

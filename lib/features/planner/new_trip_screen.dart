@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -267,15 +268,14 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final keep = a.start != null && !a.start!.isBefore(today);
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: today,
-      lastDate: DateTime(now.year + 2, now.month, now.day),
-      initialDateRange: keep && a.end != null
+    final range = await showHueDates(
+      context,
+      title: 'When are you going?',
+      first: today,
+      last: DateTime(now.year + 2, now.month, now.day),
+      value: keep && a.end != null
           ? DateTimeRange(start: a.start!, end: a.end!)
           : null,
-      helpText: 'First and last day of the trip',
-      saveText: 'Done',
     );
     if (range == null || !mounted) return;
     _update(

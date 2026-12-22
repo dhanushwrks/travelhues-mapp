@@ -37,6 +37,7 @@ import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stories/story_detail_screen.dart';
+import '../features/planner/start_sheet.dart';
 import '../shared/widgets/pill_nav.dart';
 import '../features/studio/blog_form_screen.dart';
 import '../features/trips/expense_form_screen.dart';
@@ -414,6 +415,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
           day: int.tryParse(state.uri.queryParameters['day'] ?? ''),
           ask: state.uri.queryParameters['ask'],
+          add: state.uri.queryParameters['add'] == '1',
         ),
       ),
       // Invite links: travelhues://open/trips/join/CODE
@@ -464,6 +466,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, state) => StudioInboxScreen(tab: state.uri.queryParameters['tab'] ?? 'DMs'),
       ),
+      GoRoute(path: '/help', parentNavigatorKey: _rootKey, builder: (_, state) => HelpScreen(tab: state.uri.queryParameters['tab'] ?? 'AI')),
       GoRoute(
         path: '/admin',
         parentNavigatorKey: _rootKey,
@@ -504,11 +507,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(path: '/trips', builder: (_, _) => const TripsTabScreen()),
               GoRoute(path: '/plans', builder: (_, _) => const PlansHomeScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
             ],
           ),
           StatefulShellBranch(
@@ -641,43 +639,46 @@ class RoleNavShell extends ConsumerWidget {
     final isTcc = creator || role == SessionRole.tcc;
 
     const creatorItems = [
-      (label: 'Home', icon: Icons.grid_view_outlined, selected: Icons.grid_view_rounded),
-      (label: 'Trips', icon: Icons.route_outlined, selected: Icons.route_rounded),
-      (label: 'Create', icon: Icons.add_circle_outline, selected: Icons.add_circle_rounded),
-      (label: 'Shop', icon: Icons.storefront_outlined, selected: Icons.storefront_rounded),
-      (label: 'Earn', icon: Icons.account_balance_wallet_outlined, selected: Icons.account_balance_wallet_rounded),
+      PillNavItem(label: 'Home', icon: Icons.grid_view_outlined, selected: Icons.grid_view_rounded),
+      PillNavItem(label: 'Trips', icon: Icons.route_outlined, selected: Icons.route_rounded),
+      PillNavItem(label: 'Shop', icon: Icons.storefront_outlined, selected: Icons.storefront_rounded),
+      PillNavItem(label: 'Earn', icon: Icons.account_balance_wallet_outlined, selected: Icons.account_balance_wallet_rounded),
     ];
     const travelerItems = [
-      (label: 'Home', icon: Icons.home_outlined, selected: Icons.home_rounded),
-      (label: 'Discover', icon: Icons.explore_outlined, selected: Icons.explore_rounded),
-      (label: 'Trips', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
-      (label: 'Help', icon: Icons.support_agent_outlined, selected: Icons.support_agent_rounded),
-      (label: 'Me', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
+      PillNavItem(label: 'Home', icon: Icons.home_outlined, selected: Icons.home_rounded),
+      PillNavItem(label: 'Discover', icon: Icons.explore_outlined, selected: Icons.explore_rounded),
+      PillNavItem(label: 'Trips', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
+      PillNavItem(label: 'Me', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
     ];
-    final items = isTcc ? creatorItems : travelerItems;
 
+    // The creator's red button is their Create page, the third branch.
+    const create = 2;
     final paths = isTcc
         ? const ['/storefront', '/creator/trips', '/creator/create', '/creator/shop', '/creator/earn']
-        : const ['/', '/discover', '/trips', '/help', '/me'];
+        : const ['/', '/discover', '/trips', '/me'];
+    final at = navigationShell.currentIndex;
+
+    void goTo(int branch) => creator == isTcc
+        ? navigationShell.goBranch(branch, initialLocation: branch == at)
+        : context.go(paths[branch]);
 
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: PillNav(
-        index: navigationShell.currentIndex.clamp(0, items.length - 1),
-        items: [
-          for (final item in items)
-            PillNavItem(label: item.label, icon: item.icon, selected: item.selected),
-        ],
-        onSelected: (index) {
-          if (creator == isTcc) {
-            navigationShell.goBranch(
-              index,
-              initialLocation: index == navigationShell.currentIndex,
-            );
-          } else {
-            context.go(paths[index]);
-          }
-        },
+        items: isTcc ? creatorItems : travelerItems,
+        index: !isTcc
+            ? at.clamp(0, 3)
+            : at == create
+            ? -1
+            : at > create
+            ? at - 1
+            : at,
+        onSelected: (i) => goTo(isTcc && i >= create ? i + 1 : i),
+        action: isTcc
+            ? const PillNavItem(label: 'Create', icon: Icons.add_rounded, selected: Icons.add_rounded)
+            : const PillNavItem(label: 'Plan', icon: Icons.add_rounded, selected: Icons.add_rounded),
+        actionOn: isTcc && at == create,
+        onAction: () => isTcc ? goTo(create) : showStartSheet(context),
       ),
     );
   }

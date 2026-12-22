@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
 import 'ask_sheet.dart';
@@ -36,8 +37,12 @@ class PlanScreen extends ConsumerStatefulWidget {
     this.tab = 'Plan',
     this.day,
     this.ask,
+    this.add = false,
   });
   final String id;
+
+  /// Opens "Add a booking" right away.
+  final bool add;
   final String tab;
 
   /// The day to open on. Null: the overview, or today during the trip.
@@ -141,6 +146,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           text: shared.text,
           file: shared.file,
         );
+      } else if (widget.add && plan.canEdit) {
+        showAddBooking(context, ref, plan);
       } else if (widget.ask != null && plan.canEdit) {
         showAskTrip(context, plan, day: _onDay, question: widget.ask!);
       }
@@ -379,11 +386,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   Future<void> _setDates(PlanView plan) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final start = await showDatePicker(
-      context: context,
-      firstDate: today,
-      lastDate: DateTime(now.year + 2, now.month, now.day),
-      helpText: 'Which date is Day 1?',
+    final start = await showHueDate(
+      context,
+      title: 'Which date is Day 1?',
+      sub: 'The rest of your ${plan.days.length} days follow from it.',
+      first: today,
+      last: DateTime(now.year + 2, now.month, now.day),
+      value: DateTime.tryParse(plan.days.firstOrNull?.date ?? ''),
+      span: plan.days.length,
     );
     if (start != null) await _run(() => _plan.setDates(start), 'Dates set');
   }
@@ -931,6 +941,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 planId: widget.id,
                 day: d.n,
                 place: d.place,
+                destination: country,
+                date: DateTime.tryParse(d.date),
                 onPick: (p) => _plan.addItem(placeItemBody(d.n, p)),
               ),
             if (tab == 'Get around')
@@ -1011,7 +1023,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   Future<void> _bookSheet(PlanItem item) async {
-    if (item.done) return showItemSheet(context, ref, widget.id, item.id);
+    if (item.done) {
+      return showItemSheet(context, ref, widget.id, item.id, booking: true);
+    }
     final code = TextEditingController(text: item.confirmation);
     final plan = ref.read(planProvider(widget.id)).asData?.value;
     await showHueSheet<void>(
@@ -1068,7 +1082,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   ),
                 );
                 if (mounted) {
-                  await showItemSheet(context, ref, widget.id, item.id);
+                  await showItemSheet(
+                    context,
+                    ref,
+                    widget.id,
+                    item.id,
+                    booking: true,
+                  );
                 }
               },
             ),
