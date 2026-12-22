@@ -505,6 +505,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         guide: item.guide,
         guideLoading: _guideLoading,
         date: DateTime.tryParse(day?.date ?? ''),
+        mapsUrl: item.place?.openUrl ?? '',
       ),
     ];
     if (!plan.canEdit) {
@@ -571,6 +572,8 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             const SizedBox(height: 20),
             _bookWith(item),
           ],
+          if (item.kind == 'Stay')
+            StaysNear(plan: plan, item: item, surface: 'item-nearby'),
           NearbyItem(
             plan: plan,
             item: item,
@@ -618,8 +621,15 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         const SizedBox(height: 18),
         _bookWith(item),
       ],
-      if (item.kind == 'Stay')
-        StaysNear(plan: plan, item: item, surface: 'item-nearby'),
+      if (item.place case final place?) ...[
+        const SizedBox(height: 10),
+        HueButton(
+          'Open in Google Maps',
+          icon: Icons.map_outlined,
+          secondary: true,
+          onPressed: () => openExternal(context, place.openUrl),
+        ),
+      ],
       if (item.kind != 'Note') ...[
         const SizedBox(height: 14),
         HueCard(

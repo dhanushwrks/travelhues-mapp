@@ -15,8 +15,12 @@ class PlaceAbout extends ConsumerWidget {
     this.guide,
     this.guideLoading,
     this.date,
+    this.mapsUrl = '',
   });
   final PlaceAsk ask;
+
+  /// The way to the map when Google's details do not load.
+  final String mapsUrl;
 
   /// Saved with the trip already. Null: asked for here.
   final PlaceGuide? guide;
@@ -38,9 +42,18 @@ class PlaceAbout extends ConsumerWidget {
     final place = google.asData?.value;
     final hasGuide = ours != null && !ours.isEmpty;
     if (!google.isLoading && place == null && !writing && !hasGuide) {
-      return Text(
-        'We could not find more about this place.',
-        style: Hue.body(14, color: Hue.muted),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'We could not load more about this place.',
+            style: Hue.body(14, color: Hue.muted),
+          ),
+          if (mapsUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _LinkChip('Google Maps', Icons.map_outlined, mapsUrl),
+          ],
+        ],
       );
     }
     return Column(
@@ -64,6 +77,13 @@ class PlaceAbout extends ConsumerWidget {
         ] else if (hasGuide) ...[
           const SizedBox(height: 14),
           GuideView(ours),
+        ],
+        if (place == null && mapsUrl.isNotEmpty && !google.isLoading) ...[
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _LinkChip('Google Maps', Icons.map_outlined, mapsUrl),
+          ),
         ],
         if (place != null) ...[
           if (place.reviews.isNotEmpty) ...[

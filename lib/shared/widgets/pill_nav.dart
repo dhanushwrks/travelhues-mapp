@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../hue/hue_kit.dart';
@@ -55,7 +56,7 @@ class PillNav extends StatelessWidget {
         },
       ),
     );
-    return DecoratedBox(
+    final bar = DecoratedBox(
       decoration: const BoxDecoration(
         color: Hue.white,
         border: Border(top: BorderSide(color: Hue.hair)),
@@ -101,6 +102,41 @@ class PillNav extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return _RisenTaps(rise: _rise, width: 56, child: bar);
+  }
+}
+
+/// The button stands out above the bar, where taps would go to the page
+/// behind. Those on the button are handed to it.
+class _RisenTaps extends SingleChildRenderObjectWidget {
+  const _RisenTaps({
+    required this.rise,
+    required this.width,
+    required super.child,
+  });
+  final double rise;
+  final double width;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderRisenTaps(rise, width);
+}
+
+class _RenderRisenTaps extends RenderProxyBox {
+  _RenderRisenTaps(this.rise, this.width);
+  final double rise;
+  final double width;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final above =
+        position.dy < 0 &&
+        position.dy >= -rise &&
+        (position.dx - size.width / 2).abs() <= width / 2;
+    return super.hitTest(
+      result,
+      position: above ? Offset(size.width / 2, 1) : position,
     );
   }
 }

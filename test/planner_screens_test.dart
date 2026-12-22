@@ -18,6 +18,7 @@ import 'package:travelhues_mapp/features/planner/plan_sheets.dart';
 import 'package:travelhues_mapp/features/planner/plan_steps.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/features/planner/refer_sheet.dart';
 import 'package:travelhues_mapp/features/planner/share_trip_sheet.dart';
 import 'package:travelhues_mapp/features/planner/template_screen.dart';
 import 'package:travelhues_mapp/shared/widgets/route_map.dart';
@@ -270,17 +271,29 @@ class _FakePlanner extends PlannerRepository {
     String message, {
     List<({bool me, String text})> history = const [],
     int day = 0,
-  }) async => (
-    answer: 'Two easy ones.',
-    changes: [
-      for (final t in ['Hoan Kiem Lake', 'Train Street'])
-        TripChange('Add $t to day 2', 'add', {
-          'type': 'add',
-          'day': 2,
-          'title': t,
-        }),
-    ],
-  );
+  }) async {
+    if (usedUp) {
+      throw DioException(
+        requestOptions: RequestOptions(),
+        response: Response(
+          requestOptions: RequestOptions(),
+          statusCode: 429,
+          data: {'message': "You have used today's 40 AI requests."},
+        ),
+      );
+    }
+    return (
+      answer: 'Two easy ones.',
+      changes: [
+        for (final t in ['Hoan Kiem Lake', 'Train Street'])
+          TripChange('Add $t to day 2', 'add', {
+            'type': 'add',
+            'day': 2,
+            'title': t,
+          }),
+      ],
+    );
+  }
 
   @override
   Future<ReadBookings> readBookings(
@@ -331,6 +344,77 @@ class _FakePlanner extends PlannerRepository {
   Future<PlanView> addItem(String id, Map<String, dynamic> body) async {
     added.add(body);
     return plan(id);
+  }
+
+  /// Items whose guide was asked for.
+  final guided = <String>[];
+  int questionsLeft = 40;
+  bool usedUp = false;
+
+  @override
+  Future<AiAllowance> aiAllowance() async =>
+      AiAllowance(limit: 40, left: questionsLeft);
+
+  @override
+  Future<GooglePlace?> placeDetails(PlaceAsk ask) async => GooglePlace.maybe({
+    'rating': 4.7,
+    'ratingCount': 39025,
+    'hours': [
+      for (final d in const [
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+      ])
+        '$d: 8:00 AM – 7:30 PM',
+      'Sunday: Closed',
+    ],
+    'mapsUrl': 'https://maps.google.com/?cid=1',
+    'reviewsUrl': 'https://maps.google.com/?cid=1',
+    'reviews': [
+      {
+        'by': 'A Visitor',
+        'rating': 2,
+        'when': 'a week ago',
+        'text': 'Too crowded at noon.',
+      },
+    ],
+  });
+
+  static const guideJson = {
+    'about': 'A lake in the old town.',
+    'expect': ['Joggers at dawn'],
+    'crowd': 'very busy',
+    'crowdNote': 'Quiet before 7.',
+    'best': 'Early morning',
+    'takes': '1 hour',
+    'tips': ['Carry water'],
+  };
+
+  @override
+  Future<PlaceGuide?> placeGuide(PlaceAsk ask) async =>
+      PlaceGuide.maybe(guideJson);
+
+  @override
+  Future<PlanView> itemGuide(String id, String itemId) async {
+    guided.add(itemId);
+    return plan(id);
+  }
+
+  Referrals referred = const Referrals(shareUrl: 'https://th.test/join');
+
+  @override
+  Future<Referrals> referrals() async => referred;
+
+  @override
+  Future<void> refer(Map<String, dynamic> body) async {
+    referred = Referrals(
+      shareUrl: referred.shareUrl,
+      items: [Referral(name: '${body['name']}', stage: 'sent')],
+    );
+    added.add(body);
   }
 
   final opened = <(String, String, String)>[];
@@ -727,7 +811,8 @@ void main() {
     await _settle(tester);
     expect(planner.flight, 'attached');
     // It goes on to the booking itself, to add the ticket.
-    Navigator.of(tester.element(find.text('Details'))).pop();
+    expect(find.text('TICKETS AND VOUCHERS'), findsOneWidget);
+    Navigator.of(tester.element(find.text('TICKETS AND VOUCHERS'))).pop();
     await _settle(tester);
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
 
@@ -1116,6 +1201,108 @@ void main() {
         'photoName': '',
       },
     });
+  });
+
+  testWidgets('a place opens on what it is like, then the booking', (
+    tester,
+  ) async {
+    _phone(tester);
+    final json = _planJson();
+    Map<String, dynamic> sight(String id, String title, Object? guide) => {
+      'id': id,
+      'day': 2,
+      'time': '09:30',
+      'kind': 'Sight',
+      'title': title,
+      'sub': '',
+      'price': 0,
+      'booking': 'none',
+      'details': {'guide': ?guide},
+    };
+    ((json['days'] as List)[1]['items'] as List).addAll([
+      sight('s1', 'Hoan Kiem Lake', _FakePlanner.guideJson),
+      sight('s2', 'Corner shrine', null),
+    ]);
+    final planner = _FixedPlanner(json);
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 2), planner: planner),
+    );
+    await _settle(tester);
+    // What matters is on the plan itself.
+    final row = find.text('Very busy · best early morning · 1 hour');
+    await tester.ensureVisible(row);
+    await _settle(tester);
+    await tester.tap(row);
+    await _settle(tester);
+    expect(find.text('A lake in the old town.'), findsOneWidget);
+    expect(find.text('Quiet before 7.'), findsOneWidget);
+    // Day 2 is Sunday 7 March 2027.
+    expect(find.text('Closed on the Sunday you go'), findsOneWidget);
+    expect(find.text('Too crowded at noon.'), findsOneWidget);
+    expect(find.textContaining('written with AI'), findsOneWidget);
+    expect(planner.guided, isEmpty);
+    expect(find.text('Remove from my plan'), findsNothing);
+    await tester.tap(find.text('Day and notes'));
+    await _settle(tester);
+    expect(find.text('Remove from my plan'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Day and notes'))).pop();
+    await _settle(tester);
+
+    // Added before guides existed: asked for once, when it is opened.
+    final old = find.text('Corner shrine');
+    await tester.ensureVisible(old);
+    await _settle(tester);
+    await tester.tap(old);
+    await _settle(tester);
+    expect(planner.guided, ['s2']);
+  });
+
+  testWidgets('the assistant says when today is used up', (tester) async {
+    _phone(tester);
+    final planner = _FakePlanner()
+      ..questionsLeft = 3
+      ..usedUp = true;
+    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: planner));
+    await _settle(tester);
+    await tester.tap(find.text('Ask or change anything'));
+    await _settle(tester);
+    expect(find.text('3 questions left today'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'add two sights');
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Send'));
+    await _settle(tester);
+    expect(find.textContaining("today's 40 AI requests"), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('referring a creator says thanks and lists them', (tester) async {
+    _phone(tester);
+    final planner = _FakePlanner();
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showReferSheet(context),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+        planner: planner,
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).at(0), 'Mina');
+    await tester.tap(find.text('YouTube'));
+    await tester.enterText(find.byType(TextField).at(1), '@mina');
+    await _settle(tester);
+    await tester.ensureVisible(find.text('Refer them'));
+    await tester.tap(find.text('Refer them'));
+    await _settle(tester);
+    expect(planner.added.single['platform'], 'youtube');
+    expect(find.text('Thank you. We have Mina on our list.'), findsOneWidget);
+    expect(find.text('On our list'), findsOneWidget);
   });
 
   testWidgets('swipe removes with undo; long press drags', (tester) async {

@@ -91,3 +91,19 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 ## Tests
 
 `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+
+## The bar at the bottom
+
+`PillNav` (`lib/shared/widgets/pill_nav.dart`): four named tabs and a red button in the middle, like the website's. Travelers: Home, Discover, **Plan**, Trips, Me. Plan opens `showStartSheet`: new trip, add a booking (`/trips/plan/:id?tab=bookings&add=1`), ask the assistant, help from a creator. Help is a page (`/help?tab=Creator`), not a tab. Creators: Home, Trips, **Create**, Shop, Earn; Create is their page. Sheets open over the bar.
+
+## Dates and times
+
+Use `lib/shared/hue/hue_pickers.dart`, not Flutter's own dialogs: `HueDayPicker` for a day of a trip, `showHueDates` and `showHueDate` for the calendar, `TimeField` or `showHueTime` for `HH:MM` (empty means the time was removed). Only the date of birth still uses Flutter's, for its year list.
+
+## About a place
+
+`PlaceAbout` comes first wherever a place is opened: item sheet (tab About, then My booking or Day and notes), search results and nearby cards, with adding pinned at the bottom. Google's part is loaded each time and never saved; our guide is saved with the item and its `brief` shows on the plan. Opened from Bookings, an item starts on the booking. Keep the authors, the note on the order of reviews and the links to Google Maps: their terms ask for them. Crowds are our estimate and must say so.
+
+## Referring a creator
+
+`showReferSheet`, from Me and Help › Creator.

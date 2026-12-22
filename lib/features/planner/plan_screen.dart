@@ -601,8 +601,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     ];
   }
 
-  void _details(String itemId) =>
-      showItemSheet(context, ref, widget.id, itemId);
+  /// From Bookings it opens on the booking, elsewhere on the place.
+  void _details(String itemId) => showItemSheet(
+    context,
+    ref,
+    widget.id,
+    itemId,
+    booking: tab == 'Bookings',
+  );
 
   Widget _stopHeader(PlanView plan, PlanStop stop) {
     void nights(int n) => _run(() => _plan.setNights(stop.id, n));
@@ -1587,7 +1593,7 @@ class _BookedActions extends ConsumerWidget {
 
   Future<void> _ticket(BuildContext context, WidgetRef ref) async {
     if (item.files.length > 1) {
-      return showItemSheet(context, ref, planId, item.id);
+      return showItemSheet(context, ref, planId, item.id, booking: true);
     }
     try {
       final url = await ref
