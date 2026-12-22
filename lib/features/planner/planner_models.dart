@@ -191,59 +191,308 @@ class DestinationPreset {
       );
 }
 
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// 2027-03-06, as the API sends and reads dates.
+String ymd(DateTime d) =>
+    '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+
+/// "Sat 6 Mar".
+String shortDate(DateTime d) =>
+    '${_weekdays[d.weekday - 1]} ${d.day} ${_monthNames[d.month - 1]}';
+
+/// The next twelve months as "Mar 2027", starting with this one.
+List<String> monthsFrom(DateTime now) => [
+  for (var i = 0; i < 12; i++)
+    () {
+      final d = DateTime(now.year, now.month + i);
+      return '${_monthNames[d.month - 1]} ${d.year}';
+    }(),
+];
+
+/// A part of a country the traveler can pick.
+class TripArea {
+  const TripArea({
+    required this.name,
+    this.region = '',
+    this.sub = '',
+    this.nights = 2,
+  });
+  final String name;
+  final String region;
+  final String sub;
+
+  /// Nights people usually need there.
+  final int nights;
+
+  factory TripArea.fromJson(Map<String, dynamic> m) => TripArea(
+    name: _s(m['name']),
+    region: _s(m['region']),
+    sub: _s(m['sub']),
+    nights: _i(m['nights']) == 0 ? 2 : _i(m['nights']),
+  );
+}
+
+typedef RouteStop = ({String place, int nights});
+
+/// Spreads [target] nights over places, by what each usually needs, at least
+/// one each. The API does the same when no route is sent.
+List<int> fitNights(List<int> usual, int target) {
+  final nights = [...usual];
+  if (nights.isEmpty) return nights;
+  var sum = nights.fold(0, (a, b) => a + b);
+  for (var i = 0; sum < target; i++, sum++) {
+    nights[i % nights.length]++;
+  }
+  while (sum > target) {
+    var most = 0;
+    for (var i = 1; i < nights.length; i++) {
+      if (nights[i] > nights[most]) most = i;
+    }
+    if (nights[most] <= 1) break;
+    nights[most]--;
+    sum--;
+  }
+  return nights;
+}
+
 class Answers {
   const Answers({
     this.destination = '',
-    this.month = 'Mar 2027',
-    this.lengthLabel = '5 to 7 days',
+    this.areas = const [],
+    this.dateMode = '',
+    this.start,
+    this.end,
+    this.days = 7,
+    this.month = '',
     this.who = 'Couple',
-    this.travellers = 2,
+    this.adults = 2,
+    this.children = 0,
+    this.infants = 0,
     this.budget = 'Comfort',
     this.pace = 'Balanced',
-    this.interests = const {'Food', 'Culture'},
+    this.interests = const {},
+    this.brief = '',
   });
 
+  /// The API plans trips of up to this many days.
+  static const maxDays = 31;
+  static const maxPeople = 12;
+
   final String destination;
+
+  /// Parts of the country in visit order. Empty: not sure yet.
+  final List<TripArea> areas;
+
+  /// '' until answered, then `specific` (start and end) or `flexible`
+  /// (days and month).
+  final String dateMode;
+  final DateTime? start;
+  final DateTime? end;
+  final int days;
   final String month;
-  final String lengthLabel;
   final String who;
-  final int travellers;
+  final int adults;
+  final int children;
+  final int infants;
   final String budget;
   final String pace;
   final Set<String> interests;
 
+  /// The trip in the traveler's own words, for the AI planner.
+  final String brief;
+
   Answers copyWith({
     String? destination,
+    List<TripArea>? areas,
+    String? dateMode,
+    DateTime? start,
+    DateTime? end,
+    int? days,
     String? month,
-    String? lengthLabel,
     String? who,
-    int? travellers,
+    int? adults,
+    int? children,
+    int? infants,
     String? budget,
     String? pace,
     Set<String>? interests,
+    String? brief,
   }) => Answers(
     destination: destination ?? this.destination,
+    areas: areas ?? this.areas,
+    dateMode: dateMode ?? this.dateMode,
+    start: start ?? this.start,
+    end: end ?? this.end,
+    days: days ?? this.days,
     month: month ?? this.month,
-    lengthLabel: lengthLabel ?? this.lengthLabel,
     who: who ?? this.who,
-    travellers: travellers ?? this.travellers,
+    adults: adults ?? this.adults,
+    children: children ?? this.children,
+    infants: infants ?? this.infants,
     budget: budget ?? this.budget,
     pace: pace ?? this.pace,
     interests: interests ?? this.interests,
+    brief: brief ?? this.brief,
   );
 
-  String get people =>
-      '$travellers ${travellers > 1 ? 'travellers' : 'traveller'}';
+  bool get specific => dateMode == 'specific';
+
+  /// Friends and family are counted; solo is one and a couple is two.
+  bool get countsPeople => who == 'Friends' || who == 'Family';
+
+  int get travellers => switch (who) {
+    'Solo' => 1,
+    'Couple' => 2,
+    _ => adults + children + infants,
+  };
+
+  bool get datesReady =>
+      specific ? start != null && end != null : month.isNotEmpty;
+
+  /// Days including the first and the last.
+  int get tripDays => specific && start != null && end != null
+      ? DateTime.utc(end!.year, end!.month, end!.day)
+                .difference(DateTime.utc(start!.year, start!.month, start!.day))
+                .inDays +
+            1
+      : days;
+  int get nights => tripDays - 1;
+
+  /// What stops these dates from working, or ''.
+  String get datesProblem => !datesReady
+      ? ''
+      : tripDays < 2
+      ? 'Pick an end date after the start date.'
+      : tripDays > maxDays
+      ? 'We plan trips of up to $maxDays days.'
+      : areas.length > nights
+      ? '${areas.length} places need at least ${areas.length + 1} days. Add days, or go back and pick fewer places.'
+      : '';
+
+  String get when => !datesReady
+      ? ''
+      : specific
+      ? '${start!.day} ${_monthNames[start!.month - 1]} to ${end!.day} ${_monthNames[end!.month - 1]}'
+      : '$month, $days days';
+
+  String get people {
+    if (!countsPeople || (children == 0 && infants == 0)) {
+      return '$travellers ${travellers > 1 ? 'travellers' : 'traveller'}';
+    }
+    String n(int count, String one, String many) =>
+        '$count ${count == 1 ? one : many}';
+    return [
+      n(adults, 'adult', 'adults'),
+      if (children > 0) n(children, 'child', 'children'),
+      if (infants > 0) n(infants, 'infant', 'infants'),
+    ].join(', ');
+  }
+
+  /// "Day 2" on a flexible trip, "Sun 7 Mar" on a fixed one.
+  String dayLabel(int n) =>
+      specific && start != null ? shortDate(dateOf(n)!) : 'Day $n';
+
+  DateTime? dateOf(int n) => specific && start != null
+      ? DateTime(start!.year, start!.month, start!.day + n - 1)
+      : null;
+
+  /// The places with their nights, from the areas picked.
+  List<RouteStop> get route {
+    if (areas.isEmpty) return [(place: destination, nights: nights)];
+    final fitted = fitNights([for (final a in areas) a.nights], nights);
+    return [
+      for (var i = 0; i < areas.length; i++)
+        (place: areas[i].name, nights: fitted[i]),
+    ];
+  }
 
   Map<String, dynamic> toJson() => {
     'destination': destination,
-    'month': month,
-    'lengthLabel': lengthLabel,
+    'areas': [for (final a in areas) a.name],
+    // A creator trip can be used before the dates are answered.
+    'dateMode': specific && start != null ? 'specific' : 'flexible',
+    if (specific && start != null) 'startDate': ymd(start!),
+    if (specific && end != null) 'endDate': ymd(end!),
+    if (!specific) 'days': days,
+    if (!specific)
+      'month': month.isEmpty ? monthsFrom(DateTime.now())[1] : month,
     'who': who,
-    'travellers': travellers,
+    'adults': adults,
+    'children': children,
+    'infants': infants,
     'budget': budget,
     'pace': pace,
     'interests': interests.toList(),
+    'brief': brief,
+  };
+
+  /// The answers behind a saved plan (`answers` in the plan view).
+  factory Answers.fromPlan(Map<String, dynamic> plan) {
+    final m = plan['answers'] is Map
+        ? (plan['answers'] as Map).cast<String, dynamic>()
+        : const <String, dynamic>{};
+    final specific = _s(m['dateMode']) != 'flexible';
+    return Answers(
+      destination: _s(plan['destination']),
+      areas: [for (final a in _strings(m['areas'])) TripArea(name: a)],
+      dateMode: specific ? 'specific' : 'flexible',
+      start: specific ? DateTime.tryParse(_s(plan['startDate'])) : null,
+      end: specific ? DateTime.tryParse(_s(plan['endDate'])) : null,
+      days: _i(m['days']) == 0 ? _i(plan['nights']) + 1 : _i(m['days']),
+      month: _s(m['month']),
+      who: _s(m['who']),
+      adults: m['adults'] == null ? _i(plan['travellers']) : _i(m['adults']),
+      children: _i(m['children']),
+      infants: _i(m['infants']),
+      budget: _s(m['budget']).isEmpty ? 'Comfort' : _s(m['budget']),
+      pace: _s(m['pace']).isEmpty ? 'Balanced' : _s(m['pace']),
+      interests: _strings(m['interests']).toSet(),
+      brief: _s(m['brief']),
+    );
+  }
+}
+
+class DraftItem {
+  const DraftItem({
+    required this.time,
+    required this.kind,
+    required this.title,
+    required this.sub,
+  });
+  final String time;
+  final String kind;
+  final String title;
+  final String sub;
+
+  factory DraftItem.fromJson(Map<String, dynamic> m) => DraftItem(
+    time: _s(m['time']),
+    kind: _s(m['kind']),
+    title: _s(m['title']),
+    sub: _s(m['sub']),
+  );
+
+  Map<String, dynamic> toItem(int day) => {
+    'day': day,
+    'time': time,
+    'kind': kind,
+    'title': title,
+    'sub': sub,
+    'source': 'ai',
   };
 }
 
@@ -254,48 +503,47 @@ class DraftDay {
     required this.num,
     required this.label,
     required this.place,
-    required this.what,
-    required this.stay,
+    this.last = false,
+    this.items = const [],
   });
   final int n;
   final String dow;
   final String num;
   final String label;
   final String place;
-  final String what;
-  final String stay;
+  final bool last;
+  final List<DraftItem> items;
 }
 
+/// An itinerary that is not saved yet.
 class Draft {
   const Draft({
+    required this.fromAi,
     required this.headline,
     required this.summary,
-    required this.nights,
     required this.stops,
-    required this.airports,
     required this.days,
   });
+
+  /// False when the AI was not available and this is our standard draft.
+  final bool fromAi;
   final String headline;
   final String summary;
-  final List<int> nights;
-  final List<DestStop> stops;
-  final List<String> airports;
+  final List<RouteStop> stops;
   final List<DraftDay> days;
 
+  /// What to save: every drafted item on its day.
+  List<Map<String, dynamic>> toItems() => [
+    for (final d in days)
+      for (final i in d.items) i.toItem(d.n),
+  ];
+
   factory Draft.fromJson(Map<String, dynamic> m) => Draft(
+    fromAi: _s(m['source']) == 'ai',
     headline: _s(m['headline']),
     summary: _s(m['summary']),
-    nights: (m['nights'] as List? ?? const []).map(_i).toList(),
-    airports: _strings(m['airports']),
     stops: _maps(m['stops'])
-        .map(
-          (s) => DestStop(
-            place: _s(s['place']),
-            nights: _i(s['nights']),
-            stay: _s(s['stayName']),
-            nightly: _d(s['nightly']),
-          ),
-        )
+        .map((s) => (place: _s(s['place']), nights: _i(s['nights'])))
         .toList(),
     days: _maps(m['days'])
         .map(
@@ -305,8 +553,243 @@ class Draft {
             num: _s(d['num']),
             label: _s(d['label']),
             place: _s(d['place']),
-            what: _s(d['what']),
-            stay: _s(d['stay']),
+            last: _b(d['last']),
+            items: _maps(d['items']).map(DraftItem.fromJson).toList(),
+          ),
+        )
+        .toList(),
+  );
+}
+
+/// One leg read from a booking, or typed in.
+class FlightLeg {
+  FlightLeg({
+    this.from = '',
+    this.to = '',
+    this.date = '',
+    this.depart = '',
+    this.arrive = '',
+    this.carrier = '',
+    this.number = '',
+  });
+  String from;
+  String to;
+
+  /// yyyy-mm-dd, or empty.
+  String date;
+  String depart;
+  String arrive;
+  String carrier;
+  String number;
+
+  static FlightLeg? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final m = json.cast<String, dynamic>();
+    return FlightLeg(
+      from: _s(m['from']),
+      to: _s(m['to']),
+      date: _s(m['date']),
+      depart: _s(m['depart']),
+      arrive: _s(m['arrive']),
+      carrier: _s(m['carrier']),
+      number: _s(m['number']),
+    );
+  }
+}
+
+/// What the API found in a pasted email or a ticket file.
+class ReadBooking {
+  const ReadBooking({
+    required this.byAi,
+    required this.reference,
+    this.out,
+    this.home,
+    this.stayName = '',
+    this.address = '',
+    this.checkIn = '',
+    this.checkOut = '',
+  });
+  final bool byAi;
+  final String reference;
+  final FlightLeg? out;
+  final FlightLeg? home;
+  final String stayName;
+  final String address;
+  final String checkIn;
+  final String checkOut;
+
+  bool get empty =>
+      reference.isEmpty && out == null && home == null && stayName.isEmpty;
+
+  factory ReadBooking.fromJson(Map<String, dynamic> m) {
+    final b = m['booking'] is Map
+        ? (m['booking'] as Map).cast<String, dynamic>()
+        : const <String, dynamic>{};
+    return ReadBooking(
+      byAi: _s(m['source']) == 'ai',
+      reference: _s(b['reference']),
+      out: FlightLeg.fromJson(b['out']),
+      home: FlightLeg.fromJson(b['home']),
+      stayName: _s(b['name']),
+      address: _s(b['address']),
+      checkIn: _s(b['checkIn']),
+      checkOut: _s(b['checkOut']),
+    );
+  }
+}
+
+/// Sample fares until Skyscanner is connected; [url] opens its real search.
+class FlightOptions {
+  const FlightOptions({
+    required this.from,
+    required this.to,
+    required this.back,
+    required this.url,
+    required this.options,
+  });
+  final String from;
+  final String to;
+  final String back;
+  final String url;
+  final List<FlightOption> options;
+
+  factory FlightOptions.fromJson(Map<String, dynamic> m) => FlightOptions(
+    from: _s(m['from']),
+    to: _s(m['to']),
+    back: _s(m['back']),
+    url: _s(m['url']),
+    options: _maps(m['options']).map(FlightOption.fromJson).toList(),
+  );
+}
+
+class FlightOption {
+  const FlightOption({
+    required this.id,
+    required this.title,
+    required this.stops,
+    required this.outDepart,
+    required this.outArrive,
+    required this.homeDepart,
+    required this.homeArrive,
+    required this.duration,
+    required this.note,
+    required this.price,
+  });
+  final String id;
+  final String title;
+  final String stops;
+  final String outDepart;
+  final String outArrive;
+  final String homeDepart;
+  final String homeArrive;
+  final String duration;
+  final String note;
+  final double price;
+
+  factory FlightOption.fromJson(Map<String, dynamic> m) => FlightOption(
+    id: _s(m['id']),
+    title: _s(m['title']),
+    stops: _s(m['stops']),
+    outDepart: _s(m['outDepart']),
+    outArrive: _s(m['outArrive']),
+    homeDepart: _s(m['homeDepart']),
+    homeArrive: _s(m['homeArrive']),
+    duration: _s(m['duration']),
+    note: _s(m['note']),
+    price: _d(m['price']),
+  );
+}
+
+/// Sample stays until Booking.com is connected; links open its real search.
+class StayOption {
+  const StayOption({
+    required this.id,
+    required this.title,
+    required this.sub,
+    required this.nightly,
+    required this.total,
+    required this.url,
+  });
+  final String id;
+  final String title;
+  final String sub;
+  final double nightly;
+  final double total;
+  final String url;
+
+  factory StayOption.fromJson(Map<String, dynamic> m) => StayOption(
+    id: _s(m['id']),
+    title: _s(m['title']),
+    sub: _s(m['sub']),
+    nightly: _d(m['nightly']),
+    total: _d(m['total']),
+    url: _s(m['url']),
+  );
+}
+
+/// Something the trip still needs.
+class PlanTodo {
+  const PlanTodo({
+    required this.kind,
+    required this.place,
+    required this.from,
+    required this.day,
+    required this.nights,
+  });
+
+  /// Flight, Stay or Move.
+  final String kind;
+  final String place;
+  final String from;
+  final int day;
+  final int nights;
+
+  factory PlanTodo.fromJson(Map<String, dynamic> m) => PlanTodo(
+    kind: _s(m['kind']),
+    place: _s(m['place']),
+    from: _s(m['from']),
+    day: _i(m['day']),
+    nights: _i(m['nights']),
+  );
+}
+
+class CommuteOption {
+  const CommuteOption({
+    required this.mode,
+    required this.kind,
+    required this.title,
+    required this.sub,
+    required this.url,
+  });
+  final String mode;
+  final String kind;
+  final String title;
+  final String sub;
+  final String url;
+}
+
+/// Ways to get from one place to the next on a day.
+class CommuteGroup {
+  const CommuteGroup({
+    required this.from,
+    required this.to,
+    required this.options,
+  });
+  final String from;
+  final String to;
+  final List<CommuteOption> options;
+
+  factory CommuteGroup.fromJson(Map<String, dynamic> m) => CommuteGroup(
+    from: _s(m['from']),
+    to: _s(m['to']),
+    options: _maps(m['options'])
+        .map(
+          (o) => CommuteOption(
+            mode: _s(o['mode']),
+            kind: _s(o['kind']),
+            title: _s(o['title']),
+            sub: _s(o['sub']),
+            url: _s(o['url']),
           ),
         )
         .toList(),
@@ -356,8 +839,13 @@ class PlanSummary {
     required this.dateRange,
     required this.daysToGo,
     required this.bookings,
+    this.flexible = false,
+    this.month = '',
   });
 
+  /// Only the month is known; the days have numbers instead of dates.
+  final bool flexible;
+  final String month;
   final String id;
   final String title;
   final String destination;
@@ -372,7 +860,9 @@ class PlanSummary {
   final int daysToGo;
   final Bookings bookings;
 
-  String get countdown => daysToGo > 1
+  String get countdown => flexible && daysToGo >= 0
+      ? month
+      : daysToGo > 1
       ? '$daysToGo days to go'
       : daysToGo == 1
       ? 'Tomorrow'
@@ -400,6 +890,8 @@ class PlanSummary {
     dateRange: _s(m['dateRange']),
     daysToGo: _i(m['daysToGo']),
     bookings: Bookings.fromJson(m['bookings']),
+    flexible: _s(m['dateMode']) == 'flexible',
+    month: _s(m['month']),
   );
 }
 
@@ -419,8 +911,15 @@ class PlanItem {
     this.note = '',
     this.place,
     this.files = const [],
+    this.nights = 0,
+    this.url = '',
   });
 
+  /// Stays: how many nights from its day.
+  final int nights;
+
+  /// Where to book it, when it was picked from a partner list.
+  final String url;
   final String id;
   final int day;
   final String time;
@@ -462,6 +961,8 @@ class PlanItem {
         ? PlacePin.fromJson((m['place'] as Map).cast<String, dynamic>())
         : null,
     files: _maps(m['files']).map(PlanFile.fromJson).toList(),
+    nights: _i((m['details'] as Map?)?['nights']),
+    url: _s((m['details'] as Map?)?['url']),
   );
 }
 
@@ -748,14 +1249,22 @@ class PlanView {
     required this.stops,
     required this.days,
     required this.checks,
-    required this.who,
+    required this.answers,
+    this.homeAirport = '',
+    this.todo = const [],
+    this.created = const {},
     this.entry,
   });
   final PlanSummary summary;
   final List<PlanStop> stops;
   final List<PlanDay> days;
   final List<PlanCheck> checks;
-  final String who;
+  final Answers answers;
+  final String homeAirport;
+  final List<PlanTodo> todo;
+
+  /// Right after creating: the item ids by the keys the app sent.
+  final Map<String, String> created;
   final EntryInfo? entry;
 
   List<PlanItem> get bookable => [
@@ -764,7 +1273,13 @@ class PlanView {
 
   factory PlanView.fromJson(Map<String, dynamic> m) => PlanView(
     summary: PlanSummary.fromJson(m),
-    who: _s((m['answers'] as Map?)?['who']),
+    answers: Answers.fromPlan(m),
+    homeAirport: _s(m['homeAirport']),
+    todo: _maps(m['todo']).map(PlanTodo.fromJson).toList(),
+    created: {
+      for (final e in (m['created'] as Map? ?? const {}).entries)
+        '${e.key}': '${e.value}',
+    },
     stops: _maps(m['stops']).map(PlanStop.fromJson).toList(),
     days: _maps(m['days']).map(PlanDay.fromJson).toList(),
     checks: _maps(m['checks']).map(PlanCheck.fromJson).toList(),

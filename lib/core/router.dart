@@ -25,7 +25,9 @@ import '../features/creator_studio/build_trip_screen.dart';
 import '../features/creator_studio/studio_home.dart';
 import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
+import '../features/planner/ai_plan_screen.dart';
 import '../features/planner/new_trip_screen.dart';
+import '../features/planner/self_plan_screen.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
 import '../features/planner/traveler_tabs.dart';
@@ -396,7 +398,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => NewTripScreen(destination: state.uri.queryParameters['to'] ?? ''),
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
-          GoRoute(path: 'ai', parentNavigatorKey: _rootKey, builder: (_, _) => const AiDraftScreen()),
+          GoRoute(path: 'ai', parentNavigatorKey: _rootKey, builder: (_, _) => const AiPlanScreen()),
           GoRoute(path: 'self', parentNavigatorKey: _rootKey, builder: (_, _) => const SelfPlanScreen()),
         ],
       ),

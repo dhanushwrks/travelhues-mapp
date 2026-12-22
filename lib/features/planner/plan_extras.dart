@@ -9,6 +9,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../trips/attachment_picker.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'travel_booking.dart' show TimeField;
 
 const plannerItemKinds = {
   'Flight',
@@ -78,11 +79,33 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
   PlaceSearchResult? _result;
   int _seq = 0;
 
+  /// Names being added or already added, so several can go in at once.
+  final _adding = <String>{};
+  final _added = <String>{};
+
   @override
   void initState() {
     super.initState();
     _search('');
   }
+
+  Future<void> _pick(PlaceResult p) async {
+    if (_adding.contains(p.name) || _added.contains(p.name)) return;
+    setState(() {
+      _adding.add(p.name);
+      _pickError = '';
+    });
+    try {
+      await widget.onPick(p);
+      _added.add(p.name);
+    } catch (e) {
+      _pickError = '${p.name}: ${hueError(e)}';
+    }
+    _adding.remove(p.name);
+    if (mounted) setState(() {});
+  }
+
+  String _pickError = '';
 
   @override
   void dispose() {
@@ -158,6 +181,8 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
               style: Hue.label(),
             ),
           ),
+        if (_pickError.isNotEmpty)
+          Text(_pickError, style: Hue.body(12, color: Hue.warn)),
         if (_loading)
           const HueLoading(height: 120)
         else if (_error != null)
@@ -189,11 +214,20 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
                 overflow: TextOverflow.ellipsis,
                 style: Hue.body(12, color: Hue.muted),
               ),
-              trailing: const Icon(
-                Icons.add_circle_outline_rounded,
-                color: Hue.green,
-              ),
-              onTap: () => widget.onPick(p),
+              trailing: _adding.contains(p.name)
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      _added.contains(p.name)
+                          ? Icons.check_circle_rounded
+                          : Icons.add_circle_outline_rounded,
+                      color: Hue.green,
+                      semanticLabel: _added.contains(p.name) ? 'Added' : 'Add',
+                    ),
+              onTap: () => _pick(p),
             ),
           if (_query.isNotEmpty)
             Padding(
@@ -309,6 +343,34 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     await _run(() => _plan.removeFile(item.id, file.id), 'Removed');
   }
 
+  Future<void> _removeItem(PlanItem item) async {
+    if (item.files.isNotEmpty || item.confirmation.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('Remove ${item.title}?'),
+          content: const Text(
+            'Its booking code and files are deleted from your plan. The booking itself is not cancelled.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    final navigator = Navigator.of(context);
+    await _run(() => _plan.removeItem(item.id));
+    navigator.pop();
+  }
+
   Future<void> _open(PlanFile file) async {
     try {
       final url = await ref
@@ -358,6 +420,47 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                   if (item.sub.isNotEmpty)
                     Text(item.sub, style: Hue.body(12, color: Hue.muted)),
                 ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<int>(
+                key: ValueKey('day-${item.day}'),
+                initialValue: item.day,
+                isExpanded: true,
+                decoration: _field('').copyWith(labelText: 'Day'),
+                items: [
+                  for (final d in plan!.days)
+                    DropdownMenuItem(
+                      value: d.n,
+                      child: Text(
+                        d.date.isEmpty
+                            ? 'Day ${d.n}'
+                            : 'Day ${d.n}, ${d.label}',
+                        overflow: TextOverflow.ellipsis,
+                        style: Hue.body(13),
+                      ),
+                    ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (v) => _run(
+                        () => _plan.patchItem(item.id, {'day': v}),
+                        'Moved to day $v',
+                      ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TimeField(
+                label: 'Time',
+                value: item.time,
+                onChanged: (v) =>
+                    _run(() => _plan.patchItem(item.id, {'time': v})),
               ),
             ),
           ],
@@ -463,7 +566,9 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           ),
           if (item.done &&
               (mine || item.booking == 'booked') &&
-              item.price > 0) ...[
+              (item.price > 0 ||
+                  item.kind == 'Flight' ||
+                  item.kind == 'Stay')) ...[
             const SizedBox(height: 8),
             TextButton(
               onPressed: _busy
@@ -479,6 +584,19 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             ),
           ],
         ],
+        const SizedBox(height: 4),
+        TextButton.icon(
+          onPressed: _busy ? null : () => _removeItem(item),
+          icon: const Icon(
+            Icons.delete_outline_rounded,
+            size: 18,
+            color: Hue.warn,
+          ),
+          label: Text(
+            'Remove from my plan',
+            style: Hue.body(13, weight: FontWeight.w600, color: Hue.warn),
+          ),
+        ),
       ],
     );
   }
