@@ -9,7 +9,7 @@ class AppEnv {
   /// it here when the site moves to its own address.
   static const webBaseUrl = String.fromEnvironment(
     'WEB_BASE_URL',
-    defaultValue: 'https://travelhues-app.vercel.app',
+    defaultValue: 'https://travelhues.vercel.app',
   );
 
   /// The website's address as people read it.
