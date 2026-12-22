@@ -256,69 +256,91 @@ class DealCard extends StatelessWidget {
   );
 }
 
-/// One row in a plan day: numbered dot, name, meta and a Book button.
+/// One row in a plan day or in Bookings: what it is, when, and whether it is
+/// booked. A tap opens everything else.
 class PlanItemRow extends StatelessWidget {
   const PlanItemRow({
     super.key,
     required this.item,
-    required this.mark,
-    required this.onBook,
-    this.onRemove,
+    this.when = '',
+    this.pin = 0,
+    this.onBook,
     this.onTap,
+    this.trailing,
     this.divider = false,
   });
   final PlanItem item;
-  final String mark;
-  final VoidCallback onBook;
+
+  /// The day, where rows of several days are listed together.
+  final String when;
+
+  /// The number of its pin on the day's map. 0: not on the map.
+  final int pin;
+
+  /// Null: no Book button (viewers).
+  final VoidCallback? onBook;
 
   /// Opens the item's details, place and booking files.
   final VoidCallback? onTap;
-  final VoidCallback? onRemove;
+
+  /// Shown in place of the booked mark.
+  final Widget? trailing;
   final bool divider;
 
   @override
   Widget build(BuildContext context) {
     final note = item.kind == 'Note';
-    final kind = Hue.kind(item.kind);
     final meta = [
+      when,
       item.time,
-      if (kind.$3 != 'SEE' || item.kind == 'Sight')
-        item.kind == 'Note' ? '' : item.kind,
-      item.sub,
+      if (item.kind == 'Stay' && item.nights > 0)
+        '${item.nights} ${item.nights == 1 ? 'night' : 'nights'}'
+      else
+        item.sub,
       if (item.price > 0) formatInr(item.price),
+      if (item.files.isNotEmpty)
+        '${item.files.length} ${item.files.length == 1 ? 'ticket' : 'tickets'}',
     ].where((e) => e.isNotEmpty).join(' · ');
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      onLongPress: item.bookable ? onRemove : null,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           border: divider
               ? const Border(top: BorderSide(color: Hue.hair))
               : null,
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 28,
-              height: 28,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: note
-                    ? Hue.line
-                    : (item.kind == 'Stay' ? Hue.green : Hue.ink),
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                note ? 'i' : mark,
-                style: Hue.body(
-                  12,
-                  weight: FontWeight.w700,
-                  color: note ? Hue.ink : Colors.white,
-                ),
-              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                KindMark(item.kind, size: 38),
+                if (pin > 0)
+                  Positioned(
+                    right: -4,
+                    bottom: -4,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Hue.ink,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Hue.white, width: 1.5),
+                      ),
+                      child: Text(
+                        '$pin',
+                        textScaler: TextScaler.noScaling,
+                        style: Hue.body(
+                          9,
+                          weight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -327,66 +349,58 @@ class PlanItemRow extends StatelessWidget {
                 children: [
                   Text(
                     item.title,
-                    style: Hue.body(14, weight: FontWeight.w700, height: 1.3),
+                    maxLines: note ? 4 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Hue.body(
+                      14,
+                      weight: note ? FontWeight.w500 : FontWeight.w700,
+                      height: 1.3,
+                    ),
                   ),
                   if (meta.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        meta +
-                            (item.files.isNotEmpty
-                                ? ' · ${item.files.length} ${item.files.length == 1 ? 'file' : 'files'}'
-                                : item.booking == 'attached'
-                                ? ' · booking attached'
-                                : '') +
-                            (item.place != null ? ' · on the map' : ''),
+                        meta,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: Hue.body(12, color: Hue.muted, height: 1.4),
                       ),
+                    ),
+                  if (item.addedBy.isNotEmpty && item.addedBy != 'You')
+                    Text(
+                      'Added by ${item.addedBy}',
+                      style: Hue.body(12, color: Hue.muted, height: 1.4),
                     ),
                 ],
               ),
             ),
-            if (item.bookable) ...[
+            if (trailing != null) ...[
               const SizedBox(width: 8),
-              _BookButton(item: item, onTap: onBook),
-            ] else if (onRemove != null)
-              IconButton(
-                tooltip: 'Remove ${item.title}',
-                onPressed: onRemove,
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: Hue.muted,
-                ),
+              trailing!,
+            ] else if (item.done) ...[
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: Hue.green,
+                size: 22,
+                semanticLabel: 'Booked',
               ),
+            ] else if (item.bookable && onBook != null) ...[
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: onBook,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(60, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  backgroundColor: Hue.blush,
+                  foregroundColor: Hue.rust,
+                  textStyle: Hue.body(12, weight: FontWeight.w700),
+                ),
+                child: const Text('Book'),
+              ),
+            ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BookButton extends StatelessWidget {
-  const _BookButton({required this.item, required this.onTap});
-  final PlanItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final done = item.done;
-    return SizedBox(
-      height: 36,
-      child: FilledButton(
-        onPressed: onTap,
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          backgroundColor: done ? Hue.mint : Hue.ink,
-          foregroundColor: done ? Hue.green : Colors.white,
-          textStyle: Hue.body(12, weight: FontWeight.w700),
-        ),
-        child: Text(
-          done ? (item.booking == 'attached' ? 'Attached' : 'Booked') : 'Book',
         ),
       ),
     );

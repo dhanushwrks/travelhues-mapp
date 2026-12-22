@@ -11,6 +11,8 @@ import 'core/theme.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/trips/push_registration.dart';
 import 'features/trips/share_intent.dart';
+import 'features/trips/shared_booking.dart';
+import 'shared/hue/hue_kit.dart' show hueToast;
 
 class TravelhuesApp extends ConsumerStatefulWidget {
   const TravelhuesApp({super.key});
@@ -21,7 +23,7 @@ class TravelhuesApp extends ConsumerStatefulWidget {
 
 class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
   StreamSubscription<AuthState>? _authSub;
-  StreamSubscription<String>? _shareSub;
+  StreamSubscription<SharedIn>? _shareSub;
 
   @override
   void initState() {
@@ -35,10 +37,21 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
         // Supabase was not initialised (tests, missing config): email sign-in still works.
       }
     }
-    _shareSub = sharedText().listen((text) {
-      final link = text.trim();
-      if (!mounted || link.isEmpty) return;
-      ref.read(routerProvider).go('/plans/share?text=${Uri.encodeComponent(link)}');
+    _shareSub = sharedIn().listen((shared) {
+      if (!mounted) return;
+      final router = ref.read(routerProvider);
+      if (shared.isLink) {
+        router.go('/plans/share?text=${Uri.encodeComponent(shared.text.trim())}');
+        return;
+      }
+      if (shared.problem.isNotEmpty) {
+        final context = router.routerDelegate.navigatorKey.currentContext;
+        if (context != null && context.mounted) hueToast(context, shared.problem);
+        return;
+      }
+      // A confirmation or a ticket: pick the trip, then it is read there.
+      ref.read(sharedBookingProvider.notifier).set(shared);
+      router.go('/trips/add');
     }, onError: (_) {});
   }
 

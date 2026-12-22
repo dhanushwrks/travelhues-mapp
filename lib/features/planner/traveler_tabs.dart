@@ -12,6 +12,7 @@ import 'plan_extras.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'share_trip_sheet.dart';
 
 final _creatorsProvider = FutureProvider.autoDispose<List<CreatorListItem>>((
   ref,
@@ -80,18 +81,23 @@ class PlannerHomeScreen extends ConsumerWidget {
         else
           _PlanPrompt(signedIn: signedIn),
         _QuickActions(next: next),
-        HueSectionHeader(
-          'Trips by creators',
-          action: 'See all',
-          onAction: () => context.go('/discover?source=Creators'),
-        ),
-        _rail(context, creatorTrips, ref),
-        HueSectionHeader(
-          'Curated by TravelHues',
-          action: 'See all',
-          onAction: () => context.go('/discover?source=TravelHues'),
-        ),
-        _rail(context, curated, ref),
+        // A section with nothing in it is left out.
+        if (creatorTrips.asData?.value.isEmpty != true) ...[
+          HueSectionHeader(
+            'Trips by creators',
+            action: 'See all',
+            onAction: () => context.go('/discover?source=Creators'),
+          ),
+          _rail(context, creatorTrips, ref),
+        ],
+        if (curated.asData?.value.isEmpty != true) ...[
+          HueSectionHeader(
+            'Curated by TravelHues',
+            action: 'See all',
+            onAction: () => context.go('/discover?source=TravelHues'),
+          ),
+          _rail(context, curated, ref),
+        ],
         const HueSectionHeader('Deals from partners', note: 'Sample offers'),
         HueRail(
           height: 150,
@@ -171,14 +177,12 @@ class PlannerHomeScreen extends ConsumerWidget {
     loading: () => const HueLoading(height: 220),
     error: (e, _) =>
         HueError(error: e, onRetry: () => ref.invalidate(catalogProvider)),
-    data: (list) => list.isEmpty
-        ? Text('Nothing here yet.', style: Hue.body(13, color: Hue.muted))
-        : HueRail(
-            children: [
-              for (final t in list.take(8))
-                TripRailCard(trip: t, onTap: () => openTemplate(context, t)),
-            ],
-          ),
+    data: (list) => HueRail(
+      children: [
+        for (final t in list.take(8))
+          TripRailCard(trip: t, onTap: () => openTemplate(context, t)),
+      ],
+    ),
   );
 }
 
@@ -215,6 +219,12 @@ class _NextTripHero extends StatelessWidget {
                   top: 14,
                   child: HueBadge('Your next trip · ${plan.countdown}'),
                 ),
+                if (plan.share.shared)
+                  Positioned(
+                    right: 14,
+                    top: 10,
+                    child: HueAvatars(people: plan.share.faces, size: 32),
+                  ),
                 Positioned(
                   left: 16,
                   right: 16,
@@ -288,7 +298,7 @@ class _PlanPrompt extends StatelessWidget {
         Text('PLAN A TRIP', style: Hue.label(color: Hue.peach)),
         const SizedBox(height: 6),
         Text(
-          'Answer five questions. Get a day-by-day plan you can book.',
+          'Tell us where and when. Get a day-by-day plan in under a minute.',
           style: Hue.display(21, color: Colors.white),
         ),
         const SizedBox(height: 14),
@@ -316,7 +326,7 @@ class _QuickActions extends StatelessWidget {
     final items = [
       (
         icon: Icons.add_road_rounded,
-        label: 'Plan a trip',
+        label: 'New trip',
         go: () => context.push('/trips/new'),
       ),
       (
@@ -332,9 +342,11 @@ class _QuickActions extends StatelessWidget {
             : context.go('/trips'),
       ),
       (
-        icon: Icons.forum_outlined,
-        label: 'Ask a creator',
-        go: () => context.go('/help'),
+        icon: Icons.auto_awesome_rounded,
+        label: 'Ask AI',
+        go: () => next != null
+            ? context.push('/trips/plan/${next!.id}?ask=')
+            : context.go('/help'),
       ),
     ];
     return Row(
@@ -568,6 +580,20 @@ class TripsTabScreen extends ConsumerWidget {
       title: 'Your trips',
       sub: 'Every plan, booking and ticket in one place',
       onRefresh: () async => ref.invalidate(myPlansProvider),
+      actions: [
+        TextButton.icon(
+          onPressed: () => showJoinTrip(context),
+          icon: const Icon(
+            Icons.group_add_outlined,
+            size: 20,
+            color: Hue.green,
+          ),
+          label: Text(
+            'Join with a code',
+            style: Hue.body(14, weight: FontWeight.w700, color: Hue.green),
+          ),
+        ),
+      ],
       footer: HueButton(
         'Plan a new trip',
         icon: Icons.add_rounded,
@@ -588,7 +614,7 @@ class TripsTabScreen extends ConsumerWidget {
                       Text('No trips yet', style: Hue.display(20)),
                       const SizedBox(height: 4),
                       Text(
-                        'Use a creator trip, ask AI for a draft, or plan it yourself.',
+                        'Plan one in a minute, or join a trip someone shared with you.',
                         style: Hue.body(13, color: Hue.muted),
                       ),
                     ],
@@ -602,34 +628,6 @@ class TripsTabScreen extends ConsumerWidget {
                     ],
                   ],
                 ),
-        ),
-        HueCard(
-          color: Hue.blush,
-          child: Row(
-            children: [
-              const KindMark('Stay', size: 44),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Flights and stays in one plan',
-                      style: Hue.body(
-                        14,
-                        weight: FontWeight.w700,
-                        color: Hue.rust,
-                      ),
-                    ),
-                    Text(
-                      'Add the ones you booked, or see options for the rest.',
-                      style: Hue.body(12, color: Hue.rust),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
         TextButton(
           onPressed: () => context.push('/plans'),
@@ -662,17 +660,26 @@ class _TripRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HueBadge(
-                plan.countdown,
-                bg: plan.daysToGo >= 0 ? Hue.mint : Hue.hair,
-                fg: Hue.green,
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: HueBadge(
+                        plan.countdown,
+                        bg: plan.daysToGo >= 0 ? Hue.mint : Hue.hair,
+                        fg: Hue.green,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (plan.share.shared)
+                    HueAvatars(people: plan.share.faces, size: 28),
+                ],
               ),
               const SizedBox(height: 6),
               Text(plan.title, style: Hue.body(15, weight: FontWeight.w700)),
-              Text(
-                '${plan.dateRange} · ${plan.modeTag}',
-                style: Hue.body(12, color: Hue.muted),
-              ),
+              Text(plan.dateRange, style: Hue.body(12, color: Hue.muted)),
               const SizedBox(height: 8),
               HueProgress(plan.bookings.pct / 100),
               const SizedBox(height: 4),
@@ -728,30 +735,6 @@ class HelpScreen extends ConsumerStatefulWidget {
 
 class _HelpScreenState extends ConsumerState<HelpScreen> {
   String tab = 'AI';
-  final List<({bool me, String text})> chat = [];
-
-  void _ask(String question, List<PlanSummary> plans) {
-    final next = plans.where((p) => p.daysToGo >= 0).firstOrNull;
-    final String answer;
-    if (question.startsWith('What is left')) {
-      answer = next == null
-          ? 'You have no upcoming trip yet. Start one from Trips and I will keep track of what is left to book.'
-          : '${next.title}: ${next.bookings.text}. Open the plan and look at Bookings to see what is left.';
-    } else if (question.startsWith('Do I need')) {
-      answer = 'Open the e-Visa checklist from Home. It lists the usual documents; always confirm on the official site.';
-    } else if (question.startsWith('Change a day')) {
-      answer = next == null
-          ? 'Make a plan first, then you can add places, food and transfers to any day.'
-          : 'Open ${next.title}, pick the day, and tap Add to put in places, food, activities or a note.';
-    } else {
-      answer = 'A creator who has been there can help. Switch to the Creator tab to book a call or send a priority DM.';
-    }
-    setState(
-      () => chat
-        ..add((me: true, text: question))
-        ..add((me: false, text: answer)),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -759,12 +742,12 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         ? (ref.watch(myPlansProvider).asData?.value ?? const <PlanSummary>[])
         : const <PlanSummary>[];
     final creators = ref.watch(_creatorsProvider);
-    const questions = [
-      'What is left to book?',
-      'Do I need a visa?',
-      'Change a day in my plan',
-      'Talk to someone who has been',
-    ];
+    final trips = plans.where((p) => p.share.role != 'viewer').toList();
+    void ask(String question) => trips.isEmpty
+        ? context.push('/trips/new')
+        : context.push(
+            '/trips/plan/${trips.first.id}?ask=${Uri.encodeQueryComponent(question)}',
+          );
     return HuePage(
       title: 'Help',
       sub: 'Quick answers, or ask a creator who has been there',
@@ -775,45 +758,53 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
           onChanged: (v) => setState(() => tab = v),
         ),
         if (tab == 'AI') ...[
-          for (final m in chat)
-            Align(
-              alignment: m.me ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 300),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+          HueCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  trips.isEmpty
+                      ? 'The assistant works on your trip'
+                      : 'Ask about ${trips.first.title}',
+                  style: Hue.display(20),
                 ),
-                decoration: BoxDecoration(
-                  color: m.me ? Hue.ink : Hue.white,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: m.me ? null : Hue.cardShadow,
+                const SizedBox(height: 4),
+                Text(
+                  trips.isEmpty
+                      ? 'Plan a trip first. Then ask it anything, or tell it what to change.'
+                      : 'It knows your days and what is still open. It can also change the plan, and you approve every change.',
+                  style: Hue.body(13, color: Hue.muted, height: 1.4),
                 ),
-                child: Text(
-                  m.text,
-                  style: Hue.body(
-                    14,
-                    color: m.me ? Colors.white : Hue.ink,
-                    height: 1.4,
-                  ),
+                const SizedBox(height: 14),
+                HueButton(
+                  trips.isEmpty ? 'Plan a trip' : 'Open the assistant',
+                  icon: trips.isEmpty ? null : Icons.auto_awesome_rounded,
+                  onPressed: () => ask(''),
                 ),
-              ),
+              ],
             ),
-          if (chat.isEmpty)
-            HueCard(
-              child: Text(
-                'Pick a question. Answers use your saved trips.',
-                style: Hue.body(14, color: Hue.ink2),
-              ),
-            ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final q in questions)
-                HueChip(q, selected: false, onTap: () => _ask(q, plans)),
-            ],
           ),
+          if (trips.isNotEmpty)
+            HueChipWrap(
+              options: const [
+                'What is still to book?',
+                'Do I need a visa?',
+                'What should I pack?',
+                'How much cash do I need?',
+              ],
+              isSelected: (_) => false,
+              onTap: ask,
+            ),
+          if (trips.length > 1) ...[
+            Text('ANOTHER TRIP', style: Hue.label()),
+            HueChipWrap(
+              options: [for (final t in trips.skip(1).take(5)) t.title],
+              isSelected: (_) => false,
+              onTap: (title) => context.push(
+                '/trips/plan/${trips.skip(1).firstWhere((t) => t.title == title).id}?ask=',
+              ),
+            ),
+          ],
         ],
         if (tab == 'Creator')
           creators.when(

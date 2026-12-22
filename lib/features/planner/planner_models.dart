@@ -841,7 +841,10 @@ class PlanSummary {
     required this.bookings,
     this.flexible = false,
     this.month = '',
+    this.share = const TripShare(),
   });
+
+  final TripShare share;
 
   /// Only the month is known; the days have numbers instead of dates.
   final bool flexible;
@@ -892,6 +895,7 @@ class PlanSummary {
     bookings: Bookings.fromJson(m['bookings']),
     flexible: _s(m['dateMode']) == 'flexible',
     month: _s(m['month']),
+    share: TripShare.fromJson(m['share']),
   );
 }
 
@@ -913,7 +917,11 @@ class PlanItem {
     this.files = const [],
     this.nights = 0,
     this.url = '',
+    this.addedBy = '',
   });
+
+  /// First name, or "You". Empty when nobody else is on the trip.
+  final String addedBy;
 
   /// Stays: how many nights from its day.
   final int nights;
@@ -963,6 +971,7 @@ class PlanItem {
     files: _maps(m['files']).map(PlanFile.fromJson).toList(),
     nights: _i((m['details'] as Map?)?['nights']),
     url: _s((m['details'] as Map?)?['url']),
+    addedBy: _s(m['addedBy']),
   );
 }
 
@@ -1181,6 +1190,8 @@ class PlanStop {
     required this.nightly,
     required this.booking,
     required this.itemId,
+    this.lat,
+    this.lng,
   });
   final String id;
   final int position;
@@ -1191,6 +1202,10 @@ class PlanStop {
   final String booking;
   final String? itemId;
 
+  /// Where the map opens for this place. Null when Google did not know it.
+  final double? lat;
+  final double? lng;
+
   factory PlanStop.fromJson(Map<String, dynamic> m) => PlanStop(
     id: _s(m['id']),
     position: _i(m['position']),
@@ -1200,6 +1215,8 @@ class PlanStop {
     nightly: _d(m['nightly']),
     booking: _s(m['booking']),
     itemId: m['itemId'] as String?,
+    lat: m['lat'] is num ? (m['lat'] as num).toDouble() : null,
+    lng: m['lng'] is num ? (m['lng'] as num).toDouble() : null,
   );
 }
 
@@ -1266,6 +1283,35 @@ class PlanView {
   /// Right after creating: the item ids by the keys the app sent.
   final Map<String, String> created;
   final EntryInfo? entry;
+
+  bool get canEdit => summary.share.role != 'viewer';
+
+  /// The same plan with one day's items in a new order, shown while it saves.
+  PlanView withOrder(int day, List<PlanItem> items) => PlanView(
+    summary: summary,
+    stops: stops,
+    checks: checks,
+    answers: answers,
+    homeAirport: homeAirport,
+    todo: todo,
+    entry: entry,
+    days: [
+      for (final d in days)
+        d.n != day
+            ? d
+            : PlanDay(
+                n: d.n,
+                date: d.date,
+                dow: d.dow,
+                num: d.num,
+                label: d.label,
+                place: d.place,
+                stay: d.stay,
+                last: d.last,
+                items: items,
+              ),
+    ],
+  );
 
   List<PlanItem> get bookable => [
     for (final d in days) ...d.items.where((i) => i.bookable),
@@ -1356,4 +1402,279 @@ class Quote {
   final String partner;
   final String note;
   final double price;
+}
+
+// ───────────────────────────── Planning together ─────────────────────────────
+
+class TripPerson {
+  const TripPerson({
+    required this.id,
+    required this.name,
+    this.avatarUrl = '',
+    this.role = 'editor',
+    this.you = false,
+  });
+  final String id;
+  final String name;
+  final String avatarUrl;
+
+  /// `owner`, `editor` or `viewer`.
+  final String role;
+  final bool you;
+}
+
+/// Who is on a trip, and the invite when you may hand it out.
+class TripShare {
+  const TripShare({
+    this.role = 'owner',
+    this.people = const [],
+    this.code = '',
+    this.codeRole = 'editor',
+  });
+
+  /// Yours: `owner`, `editor` or `viewer`.
+  final String role;
+  final List<TripPerson> people;
+  final String code;
+  final String codeRole;
+
+  bool get shared => people.length > 1;
+  List<({String name, String image})> get faces => [
+    for (final p in people) (name: p.name, image: p.avatarUrl),
+  ];
+
+  factory TripShare.fromJson(Object? json) {
+    if (json is! Map) return const TripShare();
+    final invite = json['invite'] is Map ? json['invite'] as Map : const {};
+    return TripShare(
+      role: _s(json['role']).isEmpty ? 'owner' : _s(json['role']),
+      code: _s(invite['code']),
+      codeRole: _s(invite['role']).isEmpty ? 'editor' : _s(invite['role']),
+      people: [
+        for (final p in _maps(json['people']))
+          TripPerson(
+            id: _s(p['id']),
+            name: _s(p['name']),
+            avatarUrl: _s(p['avatarUrl']),
+            role: _s(p['role']),
+            you: _b(p['you']),
+          ),
+      ],
+    );
+  }
+}
+
+/// What an invite code is for, before joining.
+class TripInvite {
+  const TripInvite({
+    required this.title,
+    required this.cover,
+    required this.dateRange,
+    required this.places,
+    required this.owner,
+    required this.role,
+    this.planId = '',
+  });
+  final String title;
+  final String cover;
+  final String dateRange;
+  final List<String> places;
+  final String owner;
+  final String role;
+
+  /// Set when you are on this trip already.
+  final String planId;
+
+  factory TripInvite.fromJson(Map<String, dynamic> m) => TripInvite(
+    title: _s(m['title']),
+    cover: _s(m['cover']),
+    dateRange: _s(m['dateRange']),
+    places: _strings(m['places']),
+    owner: _s(m['owner']),
+    role: _s(m['role']),
+    planId: _s(m['planId']),
+  );
+}
+
+// ───────────────────────────── The assistant ─────────────────────────────
+
+/// One change the assistant proposes: a line to show and what to send back.
+class TripChange {
+  const TripChange(this.label, this.type, this.body);
+  final String label;
+
+  /// `add`, `remove`, `move` or `nights`.
+  final String type;
+  final Map<String, dynamic> body;
+
+  factory TripChange.fromJson(Map<String, dynamic> m) =>
+      TripChange(_s(m['label']), _s(m['type']), {...m}..remove('label'));
+}
+
+/// The trip questions, filled in from one sentence. Empty or 0: not said.
+class TripWish {
+  const TripWish(this._m);
+  final Map<String, dynamic> _m;
+
+  String get destination => _s(_m['destination']);
+  List<String> get areas => _strings(_m['areas']);
+  DateTime? get start => DateTime.tryParse(_s(_m['startDate']));
+  DateTime? get end => DateTime.tryParse(_s(_m['endDate']));
+
+  bool get empty =>
+      destination.isEmpty &&
+      start == null &&
+      _i(_m['days']) == 0 &&
+      _s(_m['month']).isEmpty &&
+      _s(_m['who']).isEmpty;
+
+  /// [a] with everything that was said. [known] gives the areas their nights.
+  Answers fill(Answers a, List<TripArea> known) {
+    final days = _i(_m['days']);
+    final month = _s(_m['month']);
+    final who = _s(_m['who']);
+    var next = a.copyWith(
+      destination: destination.isEmpty ? null : destination,
+      areas: destination.isEmpty
+          ? null
+          : [
+              for (final name in areas)
+                known
+                        .where(
+                          (k) => k.name.toLowerCase() == name.toLowerCase(),
+                        )
+                        .firstOrNull ??
+                    TripArea(name: name),
+            ],
+      budget: _s(_m['budget']).isEmpty ? null : _s(_m['budget']),
+      pace: _s(_m['pace']).isEmpty ? null : _s(_m['pace']),
+      interests: {...a.interests, ..._strings(_m['interests'])},
+    );
+    if (start != null) {
+      next = next.copyWith(
+        dateMode: 'specific',
+        start: start,
+        end:
+            end ??
+            DateTime(
+              start!.year,
+              start!.month,
+              start!.day + (days > 1 ? days : a.days) - 1,
+            ),
+      );
+    } else if (days > 0 || month.isNotEmpty) {
+      next = next.copyWith(
+        dateMode: 'flexible',
+        days: days > 1 ? days : null,
+        month: monthsFrom(DateTime.now()).contains(month) ? month : null,
+      );
+    }
+    if (who.isNotEmpty) {
+      final adults = _i(_m['adults']) > 0 ? _i(_m['adults']) : 2;
+      next = next.copyWith(
+        who: who,
+        adults: adults,
+        children: _i(_m['children']),
+        infants: _i(_m['infants']) > adults ? adults : _i(_m['infants']),
+      );
+    }
+    return next;
+  }
+}
+
+// ───────────────────────────── Bookings ─────────────────────────────
+
+/// One booking read from a confirmation, or typed in.
+class FoundBooking {
+  FoundBooking({
+    this.kind = 'Flight',
+    this.title = '',
+    this.sub = '',
+    this.reference = '',
+    this.date = '',
+    this.dateLabel = '',
+    this.time = '',
+    this.endTime = '',
+    this.nights = 0,
+    this.from = '',
+    this.to = '',
+    this.carrier = '',
+    this.number = '',
+    this.day = 0,
+  });
+  String kind;
+  String title;
+  String sub;
+  String reference;
+
+  /// yyyy-mm-dd, or empty.
+  String date;
+  String dateLabel;
+  String time;
+  String endTime;
+  int nights;
+  String from;
+  String to;
+  String carrier;
+  String number;
+
+  /// 0 while the day is not known.
+  int day;
+
+  factory FoundBooking.fromJson(Map<String, dynamic> m) => FoundBooking(
+    kind: _s(m['kind']),
+    title: _s(m['title']),
+    sub: _s(m['sub']),
+    reference: _s(m['reference']),
+    date: _s(m['date']),
+    dateLabel: _s(m['dateLabel']),
+    time: _s(m['time']),
+    endTime: _s(m['endTime']),
+    nights: _i(m['nights']),
+    from: _s(m['from']),
+    to: _s(m['to']),
+    carrier: _s(m['carrier']),
+    number: _s(m['number']),
+    day: _i(m['day']),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind,
+    'title': title.trim().isEmpty ? kind : title.trim(),
+    'sub': sub,
+    'time': time,
+    'confirmation': reference.trim(),
+    if (date.isNotEmpty) 'date': date,
+    if (day > 0) 'day': day,
+    'details': {
+      if (kind == 'Stay') 'nights': nights < 1 ? 1 : nights,
+      'from': from,
+      'to': to,
+      'carrier': carrier,
+      'number': number,
+      'arrive': endTime,
+    },
+  };
+}
+
+class ReadBookings {
+  const ReadBookings({
+    required this.byAi,
+    required this.bookings,
+    this.startDate = '',
+    this.startLabel = '',
+  });
+  final bool byAi;
+  final List<FoundBooking> bookings;
+
+  /// A better first day for the trip, from what was booked. Usually empty.
+  final String startDate;
+  final String startLabel;
+
+  factory ReadBookings.fromJson(Map<String, dynamic> m) => ReadBookings(
+    byAi: _s(m['source']) == 'ai',
+    bookings: _maps(m['bookings']).map(FoundBooking.fromJson).toList(),
+    startDate: _s(m['startDate']),
+    startLabel: _s(m['startLabel']),
+  );
 }

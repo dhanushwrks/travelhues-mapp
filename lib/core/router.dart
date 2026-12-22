@@ -27,7 +27,8 @@ import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
 import '../features/planner/ai_plan_screen.dart';
 import '../features/planner/new_trip_screen.dart';
-import '../features/planner/self_plan_screen.dart';
+import '../features/planner/share_trip_sheet.dart';
+import '../features/trips/shared_booking.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
 import '../features/planner/traveler_tabs.dart';
@@ -399,7 +400,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
           GoRoute(path: 'ai', parentNavigatorKey: _rootKey, builder: (_, _) => const AiPlanScreen()),
-          GoRoute(path: 'self', parentNavigatorKey: _rootKey, builder: (_, _) => const SelfPlanScreen()),
         ],
       ),
       GoRoute(
@@ -408,8 +408,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => PlanScreen(
           id: state.pathParameters['id']!,
           tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
+          ask: state.uri.queryParameters['ask'],
         ),
       ),
+      // Invite links: travelhues://open/trips/join/CODE
+      GoRoute(
+        path: '/trips/join/:code',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => JoinTripScreen(code: state.pathParameters['code']!),
+      ),
+      GoRoute(path: '/trips/add', parentNavigatorKey: _rootKey, builder: (_, _) => const AddSharedScreen()),
       GoRoute(
         path: '/t/:id',
         parentNavigatorKey: _rootKey,

@@ -27,13 +27,17 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | Path | Screen |
 |------|--------|
 | `/welcome` | First run for travelers: interests, passport country (sets `country`, used for visa rules), home airport; then "Plan a Thailand trip" (`/trips/new?to=Thailand`) |
-| `/` | Next-trip hero with booking progress, quick actions (plan, visa and entry sheet from `GET /planner/entry` (Thailand when no trip yet), bookings, ask a creator), creator and TravelHues trip rails, sample partner deals, creators to follow |
+| `/` | Next-trip hero with booking progress, quick actions (plan, visa and entry sheet from `GET /planner/entry` (Thailand when no trip yet), bookings, "Ask AI"), creator and TravelHues trip rails, sample partner deals, creators to follow |
 | `/discover` | Search, source segment, mood chips, trip cards |
 | `/trips` | Plans with progress; plan a new trip |
-| `/trips/new` → `browse` / `ai` / `self` | Place, areas (tapped in visit order), dates (specific or flexible), people (counters only for Friends and Family), style, then the three ways to plan. Answers live in `newTripProvider` so they survive sign-in |
-| `/trips/new/ai` | `ai_plan_screen.dart`: write what the trip should be, get a day-by-day draft, ask for changes, save. Says so when the agent is down and the standard plan is shown |
-| `/trips/new/self` | `self_plan_screen.dart`: "Have you booked your flights?" and "Are your stays booked?", each with Yes, booked / Not yet and "Skip for now" above Next, then empty dated or numbered days. State lives in `selfPlanProvider` |
-| `/trips/plan/:id` | Workspace: map of the day (Google map with pins and the road route when items have places, else a drawing), day tabs, nights stepper, items with Book (three quotes, or "I already booked it" which opens the item sheet), quick buttons under each day (Place, Text, Get around, Ideas), a prompt when a night has no stay, partner picks. The menu holds "Places and nights" and, for flexible trips, "Set dates". Tapping an item opens its sheet (`plan_extras.dart`): Open in Google Maps, booking status, tickets and vouchers (attach PDF / pictures, open by signed link, remove), booking code and notes. The item sheet also changes day and time and removes the item. Bookings tab lists what is still to sort; Before you go tab with the entry header (headline, passport, checked date, official sources) and the checklist (tap for steps and links, dates from the trip's first day) |
+| `/trips/new` | One page. Say the trip in a sentence (`POST /planner/wish` fills the answers) or open Where, When, Who, Style. "Plan it with AI" reads an unread sentence first, so typing it is enough. "Start with empty days" saves at once. Ready-made trips are linked below. Answers live in `newTripProvider` so they survive sign-in |
+| `/trips/new/ai` | `ai_plan_screen.dart`: the draft is written right away (one quiet retry when the agent is busy). Remove items, tap a change or say one, then "Save this trip". Says so when the standard plan is shown |
+| `/trips/plan/:id` | The trip, three tabs. **Plan**: one next step (flights, then each stay, then move; `plan_steps.dart`), map, day strip, all days in one scroll, nights stepper per place, drag to reorder, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: entry rules and checklist. The bottom bar holds the assistant and "+". `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
+| (sheet) Add a booking | `add_booking_sheet.dart`: paste a message, upload a ticket, or type it. Shows what was found, with the day, before saving |
+| (sheet) Plan it together | `share_trip_sheet.dart`: invite link with "Can edit" or "Can only look", people, leave |
+| (sheet) Trip assistant | `ask_sheet.dart`: answers and proposed changes with checkboxes; applied changes can be undone |
+| `/trips/join/:code` | See the invite, then join. Also reached from `travelhues://open/trips/join/CODE` and "Join with a code" in Trips |
+| `/trips/add` | A booking shared into the app (text, PDF or picture; files on Android only): choose the trip, then the Add a booking sheet |
 | `/t/:id` | Template detail with locked days and the mock UPI unlock sheet |
 | `/help` | Canned answers from saved trips, creators to ask, community placeholder |
 | `/me` | Stats and account rows, become a creator |

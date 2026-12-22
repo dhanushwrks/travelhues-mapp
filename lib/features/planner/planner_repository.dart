@@ -47,11 +47,79 @@ class PlanController extends AsyncNotifier<PlanView> {
   @override
   Future<PlanView> build() => _repo.plan(id);
 
+  /// Counts writes, so a quiet refresh never replaces something newer.
+  int _writes = 0;
+
   Future<void> _apply(Future<PlanView> Function() call) async {
-    final next = await call();
-    state = AsyncData(next);
-    ref.invalidate(myPlansProvider);
+    _writes++;
+    try {
+      final next = await call();
+      if (!ref.mounted) return;
+      state = AsyncData(next);
+      ref.invalidate(myPlansProvider);
+    } finally {
+      _writes++;
+    }
   }
+
+  /// Picks up what a partner changed, without a loading state or an error.
+  Future<void> refreshQuietly() async {
+    final at = _writes;
+    try {
+      final next = await _repo.plan(id);
+      if (ref.mounted && at == _writes) state = AsyncData(next);
+    } catch (_) {
+      // The next refresh tries again.
+    }
+  }
+
+  /// Shows the new order at once, and the old one again if it does not save.
+  Future<void> reorder(int day, List<PlanItem> items, String moved) async {
+    final before = state.asData?.value;
+    if (before == null) return;
+    state = AsyncData(before.withOrder(day, items));
+    try {
+      await _apply(
+        () => _repo.setOrder(id, day, [for (final i in items) i.id], moved),
+      );
+    } catch (_) {
+      if (ref.mounted) state = AsyncData(before);
+      rethrow;
+    }
+  }
+
+  /// Applies the assistant's changes; returns the token that undoes them.
+  Future<String> applyChanges(List<TripChange> changes) =>
+      _undoable(() => _repo.applyChanges(id, changes));
+
+  Future<String> saveFound(
+    List<FoundBooking> bookings, {
+    String startDate = '',
+    ({String name, String dataUrl})? file,
+  }) => _undoable(
+    () => _repo.saveFound(id, bookings, startDate: startDate, file: file),
+  );
+
+  Future<String> _undoable(
+    Future<({PlanView plan, String undo})> Function() call,
+  ) async {
+    var token = '';
+    await _apply(() async {
+      final done = await call();
+      token = done.undo;
+      return done.plan;
+    });
+    return token;
+  }
+
+  Future<void> undo(String token) => _apply(() => _repo.undo(id, token));
+
+  Future<void> setInvite({bool? on, String? role, bool fresh = false}) =>
+      _apply(() => _repo.setInvite(id, on: on, role: role, fresh: fresh));
+  Future<void> setPerson(String userId, String role) =>
+      _apply(() => _repo.setPerson(id, userId, role));
+  Future<void> removePerson(String userId) =>
+      _apply(() => _repo.removePerson(id, userId));
 
   Future<void> setNights(String stopId, int nights) =>
       _apply(() => _repo.setNights(id, stopId, nights));
@@ -184,6 +252,163 @@ class PlannerRepository {
         options: _slow,
       ),
     ),
+  );
+
+  /// Fills in the trip questions from one sentence.
+  Future<TripWish> wish(String text) async => TripWish(
+    (_map(
+              await _dio.post<dynamic>('/planner/wish', data: {'text': text}),
+            )['wish']
+            as Map)
+        .cast<String, dynamic>(),
+  );
+
+  /// An answer about the trip, with the changes it proposes.
+  Future<({String answer, List<TripChange> changes})> ask(
+    String id,
+    String message, {
+    List<({bool me, String text})> history = const [],
+    int day = 0,
+  }) async {
+    final m = _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/ask',
+        data: {
+          'message': message,
+          'history': [
+            for (final h in history) {'me': h.me, 'text': h.text},
+          ],
+          if (day > 0) 'day': day,
+        },
+        options: _slow,
+      ),
+    );
+    return (
+      answer: _s(m['answer']),
+      changes: [
+        for (final c in (m['changes'] as List? ?? const []).whereType<Map>())
+          TripChange.fromJson(c.cast<String, dynamic>()),
+      ],
+    );
+  }
+
+  ({PlanView plan, String undo}) _done(Response<dynamic> r) {
+    final m = _map(r);
+    return (plan: PlanView.fromJson(m), undo: _s(m['undo']));
+  }
+
+  Future<({PlanView plan, String undo})> applyChanges(
+    String id,
+    List<TripChange> changes,
+  ) async => _done(
+    await _dio.post<dynamic>(
+      '/plans/$id/changes',
+      data: {
+        'changes': [for (final c in changes) c.body],
+      },
+      options: _slow,
+    ),
+  );
+
+  Future<PlanView> undo(String id, String token) async => PlanView.fromJson(
+    _map(await _dio.post<dynamic>('/plans/$id/undo', data: {'token': token})),
+  );
+
+  static final _upload = _slow.copyWith(
+    sendTimeout: const Duration(minutes: 2),
+  );
+
+  /// Reads any confirmation: what was booked, and on which day it belongs.
+  Future<ReadBookings> readBookings(
+    String id, {
+    String text = '',
+    String? dataUrl,
+  }) async => ReadBookings.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/read-bookings',
+        data: {'text': text, 'dataUrl': ?dataUrl},
+        options: _upload,
+      ),
+    ),
+  );
+
+  Future<({PlanView plan, String undo})> saveFound(
+    String id,
+    List<FoundBooking> bookings, {
+    String startDate = '',
+    ({String name, String dataUrl})? file,
+  }) async => _done(
+    await _dio.post<dynamic>(
+      '/plans/$id/bookings',
+      data: {
+        'bookings': [for (final b in bookings) b.toJson()],
+        if (startDate.isNotEmpty) 'startDate': startDate,
+        if (file != null)
+          'file': {'fileName': file.name, 'dataUrl': file.dataUrl},
+      },
+      options: _upload,
+    ),
+  );
+
+  Future<PlanView> setOrder(
+    String id,
+    int day,
+    List<String> ids,
+    String moved,
+  ) async => PlanView.fromJson(
+    _map(
+      await _dio.put<dynamic>(
+        '/plans/$id/days/$day/order',
+        data: {'ids': ids, 'moved': moved},
+      ),
+    ),
+  );
+
+  Future<PlanView> setInvite(
+    String id, {
+    bool? on,
+    String? role,
+    bool fresh = false,
+  }) async => PlanView.fromJson(
+    _map(
+      await _dio.put<dynamic>(
+        '/plans/$id/invite',
+        data: {'on': ?on, 'role': ?role, if (fresh) 'fresh': true},
+      ),
+    ),
+  );
+
+  Future<PlanView> setPerson(String id, String userId, String role) async =>
+      PlanView.fromJson(
+        _map(
+          await _dio.patch<dynamic>(
+            '/plans/$id/people/$userId',
+            data: {'role': role},
+          ),
+        ),
+      );
+
+  Future<PlanView> removePerson(String id, String userId) async =>
+      PlanView.fromJson(
+        _map(await _dio.delete<dynamic>('/plans/$id/people/$userId')),
+      );
+
+  /// A partner takes themself off the trip; there is no plan to show after.
+  Future<void> leave(String id, String userId) async =>
+      _dio.delete<dynamic>('/plans/$id/people/$userId');
+
+  Future<TripInvite> invite(String code) async => TripInvite.fromJson(
+    _map(await _dio.get<dynamic>('/plan-invites/${Uri.encodeComponent(code)}')),
+  );
+
+  /// Returns the plan id.
+  Future<String> join(String code) async => _s(
+    _map(
+      await _dio.post<dynamic>(
+        '/plan-invites/${Uri.encodeComponent(code)}/join',
+      ),
+    )['planId'],
   );
 
   Future<ReadBooking> readBooking(

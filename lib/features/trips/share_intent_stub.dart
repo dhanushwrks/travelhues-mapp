@@ -1,1 +1,3 @@
-Stream<String> sharedText() => const Stream.empty();
+import 'share_intent.dart';
+
+Stream<SharedIn> sharedIn() => const Stream.empty();

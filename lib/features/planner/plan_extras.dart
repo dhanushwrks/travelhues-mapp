@@ -264,10 +264,33 @@ Future<void> showItemSheet(
 ) {
   return showHueSheet<void>(
     context,
-    title: 'Booking and details',
+    title: 'Details',
     builder: (sheetContext, _) => _ItemSheet(planId: planId, itemId: itemId),
   );
 }
+
+/// A booking takes its code and tickets with it, so it is always asked.
+Future<bool> confirmRemoveBooking(BuildContext context, PlanItem item) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Remove ${item.title}?'),
+        content: const Text(
+          'Its booking code and files are deleted from your plan. The booking itself is not cancelled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 class _ItemSheet extends ConsumerStatefulWidget {
   const _ItemSheet({required this.planId, required this.itemId});
@@ -344,31 +367,20 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
   }
 
   Future<void> _removeItem(PlanItem item) async {
-    if (item.files.isNotEmpty || item.confirmation.isNotEmpty) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text('Remove ${item.title}?'),
-          content: const Text(
-            'Its booking code and files are deleted from your plan. The booking itself is not cancelled.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Keep'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: const Text('Remove'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true || !mounted) return;
+    if (item.done || item.files.isNotEmpty || item.confirmation.isNotEmpty) {
+      final ok = await confirmRemoveBooking(context, item);
+      if (!ok || !mounted) return;
     }
     final navigator = Navigator.of(context);
-    await _run(() => _plan.removeItem(item.id));
-    navigator.pop();
+    try {
+      setState(() => _busy = true);
+      await _plan.removeItem(item.id);
+      navigator.pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      hueToast(context, hueError(e));
+    }
   }
 
   Future<void> _open(PlanFile file) async {
@@ -395,6 +407,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     _note ??= TextEditingController(text: item.note);
     final place = item.place;
     final mine = item.booking == 'attached';
+    if (!plan!.canEdit) return _readOnly(plan, item);
     final status = switch (item.booking) {
       'booked' =>
         item.partner.isEmpty ? 'Booked' : 'Booked with ${item.partner}',
@@ -434,7 +447,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 isExpanded: true,
                 decoration: _field('').copyWith(labelText: 'Day'),
                 items: [
-                  for (final d in plan!.days)
+                  for (final d in plan.days)
                     DropdownMenuItem(
                       value: d.n,
                       child: Text(
@@ -600,6 +613,38 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       ],
     );
   }
+
+  /// Viewers get the what, when and where.
+  Widget _readOnly(PlanView plan, PlanItem item) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          KindMark(item.kind, size: 40),
+          const SizedBox(width: 12),
+          Expanded(child: Text(item.title, style: Hue.display(19))),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Text(
+        [
+          plan.answers.dayLabel(item.day),
+          item.time,
+          item.sub,
+        ].where((e) => e.isNotEmpty).join(' · '),
+        style: Hue.body(14, color: Hue.ink2, height: 1.4),
+      ),
+      if (item.place != null) ...[
+        const SizedBox(height: 14),
+        HueButton(
+          'Open in Google Maps',
+          icon: Icons.map_outlined,
+          secondary: true,
+          onPressed: () => openExternal(context, item.place!.openUrl),
+        ),
+      ],
+    ],
+  );
 
   InputDecoration _field(String hint) => InputDecoration(
     hintText: hint,
