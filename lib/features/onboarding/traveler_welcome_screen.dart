@@ -12,8 +12,9 @@ import '../account/account_screen.dart';
 import '../explore/explore_screen.dart';
 import 'onboarding_kit.dart';
 
-/// First-run flow for a new traveler: interests, then a home airport so flight
-/// deals start from their city. Both steps can be skipped.
+/// First-run flow for a new traveler: interests, passport (visa rules depend
+/// on it), then a home airport so flight deals start from their city. Every
+/// step can be skipped; the passport then defaults to Indian.
 class TravelerWelcomeScreen extends ConsumerStatefulWidget {
   const TravelerWelcomeScreen({super.key});
 
@@ -28,6 +29,17 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   var _error = '';
   var _hobbies = <String>[];
   var _airport = '';
+  var _passport = 'IN';
+
+  static const _passports = [
+    ('IN', 'India'),
+    ('AE', 'United Arab Emirates'),
+    ('GB', 'United Kingdom'),
+    ('US', 'United States'),
+    ('SG', 'Singapore'),
+    ('AU', 'Australia'),
+    ('CA', 'Canada'),
+  ];
 
   void _back() {
     if (_step == 0) {
@@ -41,18 +53,14 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   }
 
   Future<void> _next() async {
-    if (_step == 0) {
-      setState(() => _step = 1);
+    if (_step < 2) {
+      setState(() => _step += 1);
       return;
     }
     await _finish();
   }
 
   Future<void> _finish() async {
-    if (_hobbies.isEmpty && _airport.isEmpty) {
-      setState(() => _done = true);
-      return;
-    }
     setState(() {
       _pending = true;
       _error = '';
@@ -61,6 +69,7 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
       await ref.read(peopleRepositoryProvider).updateMe({
         if (_hobbies.isNotEmpty) 'hobbies': _hobbies,
         if (_airport.isNotEmpty) 'homeAirport': _airport,
+        'country': _passport,
       });
       ref.invalidate(meProvider);
       ref.invalidate(exploreProvider);
@@ -81,6 +90,27 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
         title: 'What do you go for?',
         lead: 'Pick a few and we will lean the stories and creators your way.',
         body: HobbyChips(value: _hobbies, onChanged: (v) => setState(() => _hobbies = v)),
+      ),
+      (
+        title: 'Which passport do you travel on?',
+        lead: 'Visa rules depend on it. We start with Thailand: we will show exactly what you need and by when.',
+        body: Column(
+          children: [
+            for (var i = 0; i < _passports.length; i++)
+              FadeSlideIn.index(
+                i,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _AirportTile(
+                    code: _passports[i].$1,
+                    city: _passports[i].$2,
+                    selected: _passport == _passports[i].$1,
+                    onTap: () => setState(() => _passport = _passports[i].$1),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
       (
         title: 'Where do you fly from?',
@@ -117,7 +147,7 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
       onContinue: _next,
       continueLabel: _step == screens.length - 1 ? 'Finish' : 'Continue',
       pendingLabel: 'Saving',
-      onSkip: _step == screens.length - 1 ? () => setState(() => _done = true) : () => setState(() => _step = 1),
+      onSkip: _step == screens.length - 1 ? _finish : () => setState(() => _step += 1),
       pending: _pending,
       error: _error,
       child: screen.body,
@@ -232,7 +262,7 @@ class _TravelerReady extends ConsumerWidget {
                         const FadeSlideIn(
                           delay: Duration(milliseconds: 650),
                           child: Text(
-                            'Stories, itineraries and flight deals are ready. Save finds and build your own plans as you go.',
+                            'Plan a trip in five questions, keep every booking in one place, and see exactly what you need before you fly.',
                             textAlign: TextAlign.center,
                             style: TextStyle(color: ThColors.muted, height: 1.55),
                           ),
@@ -240,9 +270,19 @@ class _TravelerReady extends ConsumerWidget {
                         const Spacer(flex: 3),
                         FadeSlideIn(
                           delay: const Duration(milliseconds: 800),
-                          child: FilledButton(
-                            onPressed: () => context.go('/'),
-                            child: const Text('Start exploring'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FilledButton(
+                                onPressed: () => context.go('/trips/new?to=Thailand'),
+                                child: const Text('Plan a Thailand trip'),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: () => context.go('/'),
+                                child: const Text('Look around first'),
+                              ),
+                            ],
                           ),
                         ),
                       ],

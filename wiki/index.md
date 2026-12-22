@@ -14,3 +14,4 @@
 | Page | Summary |
 |------|---------|
 | [concepts/domain-glossary.md](concepts/domain-glossary.md) | Product terms aligned with web |
+| [concepts/planner-screens.md](concepts/planner-screens.md) | New tabs, trip planner and creator studio screens, design kit and stock art |
