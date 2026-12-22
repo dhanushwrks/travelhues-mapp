@@ -869,12 +869,18 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               for (final row in o.offers.where((x) => x.tab == t))
                 _OfferRow(
                   offer: row,
+                  // Without a partner it is a general idea, not a place to describe.
                   onTap: row.bookAt.isEmpty
                       ? null
                       : () => showThingSheet(
                           context,
                           title: row.title,
-                          place: d.place,
+                          about: PlaceAsk(
+                            name: row.title,
+                            place: d.place,
+                            destination: country,
+                            kind: row.kind,
+                          ),
                           links: row.bookAt,
                           surface: 'add-to-day',
                           tripId: widget.id,
@@ -964,6 +970,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               DayIdeas(
                 planId: widget.id,
                 day: d,
+                destination: country,
                 onAdd: (items) async {
                   await _run(() async {
                     final left = await _plan.addItems(items);

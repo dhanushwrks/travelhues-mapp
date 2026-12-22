@@ -102,7 +102,7 @@ Use `lib/shared/hue/hue_pickers.dart`, not Flutter's own dialogs: `HueDayPicker`
 
 ## About a place
 
-`PlaceAbout` comes first wherever a place is opened: item sheet (tab About, then My booking or Day and notes), search results and nearby cards, with adding pinned at the bottom. Google's part is loaded each time and never saved; our guide is saved with the item and its `brief` shows on the plan. Opened from Bookings, an item starts on the booking. Keep the authors, the note on the order of reviews and the links to Google Maps: their terms ask for them. Crowds are our estimate and must say so.
+`PlaceAbout` comes first wherever a place is opened: item sheet (tab About, then My booking or Day and notes), search results, nearby cards, things to do on Home and the activity list (`showThingSheet`), and the info button beside each AI idea, with adding pinned at the bottom. General food ideas without a partner stay plain: they are not a place. Google's part is loaded each time and never saved; our guide is saved with the item and its `brief` shows on the plan. Opened from Bookings, an item starts on the booking. Keep the authors, the note on the order of reviews and the links to Google Maps: their terms ask for them. Crowds are our estimate and must say so.
 
 ## Referring a creator
 

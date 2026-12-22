@@ -527,7 +527,7 @@ class _Reviews extends StatelessWidget {
           const SizedBox(height: 8),
           Expanded(
             child: Text(
-              r.text,
+              r.text.replaceAll(RegExp(r'\s+'), ' '),
               maxLines: 5,
               overflow: TextOverflow.ellipsis,
               style: Hue.body(13, height: 1.45),

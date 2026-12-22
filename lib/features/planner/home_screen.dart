@@ -739,7 +739,12 @@ class _ThingsToDo extends ConsumerWidget {
       showThingSheet(
         context,
         title: t.title,
-        place: '${t.place}, $country',
+        about: PlaceAsk(
+          name: t.title,
+          place: t.place,
+          destination: country,
+          kind: 'Activity',
+        ),
         links: t.bookAt,
         surface: 'home',
         tripId: onTrip ? next.id : '',

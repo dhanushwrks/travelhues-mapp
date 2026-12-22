@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../onboarding/onboarding_kit.dart' show openLegal;
 import 'deal_cards.dart';
+import 'place_about.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 
@@ -227,11 +228,12 @@ class PartnerMark extends StatelessWidget {
   );
 }
 
-/// One activity on its own: where to book it, and what to do with it here.
+/// One activity on its own: what it is like, then where to book it. What to do
+/// with it here stays in reach.
 Future<void> showThingSheet(
   BuildContext context, {
   required String title,
-  required String place,
+  required PlaceAsk about,
   required List<BookingLink> links,
   required String surface,
   required String action,
@@ -241,21 +243,24 @@ Future<void> showThingSheet(
 }) => showHueSheet<void>(
   context,
   title: title,
-  sub: place,
+  sub: '${about.place}, ${about.destination}',
   builder: (sheetContext, _) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      BookWith(links: links, surface: surface, tripId: tripId),
-      const SizedBox(height: 16),
-      HueButton(
-        action,
-        icon: Icons.add_rounded,
-        onPressed: () {
-          Navigator.of(sheetContext).pop();
-          onAction();
-        },
-      ),
+      PlaceAbout(ask: about),
+      if (links.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        BookWith(links: links, surface: surface, tripId: tripId),
+      ],
       ...more,
     ],
+  ),
+  footer: (sheetContext) => HueButton(
+    action,
+    icon: Icons.add_rounded,
+    onPressed: () {
+      Navigator.of(sheetContext).pop();
+      onAction();
+    },
   ),
 );

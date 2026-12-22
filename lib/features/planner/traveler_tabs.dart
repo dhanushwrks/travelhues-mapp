@@ -242,11 +242,6 @@ class TripsTabScreen extends ConsumerWidget {
           ),
         ),
       ],
-      footer: HueButton(
-        'Plan a new trip',
-        icon: Icons.add_rounded,
-        onPressed: () => context.push('/trips/new'),
-      ),
       children: [
         plans.when(
           loading: () => const HueLoading(height: 220),
@@ -277,6 +272,13 @@ class TripsTabScreen extends ConsumerWidget {
                   ],
                 ),
         ),
+        // In the list, not pinned: the bar's raised button sits right below.
+        HueButton(
+          'Plan a new trip',
+          icon: Icons.add_rounded,
+          onPressed: () => context.push('/trips/new'),
+        ),
+        const SizedBox(height: 8),
         TextButton(
           onPressed: () => context.push('/plans'),
           child: Text(

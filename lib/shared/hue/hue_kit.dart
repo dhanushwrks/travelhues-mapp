@@ -130,7 +130,15 @@ class Hue {
 
 /// A bundled stock illustration (`assets/stock/<key>.svg`) or a remote image.
 class StockArt extends StatelessWidget {
-  const StockArt(this.source, {super.key, this.fit = BoxFit.cover});
+  const StockArt(
+    this.source, {
+    super.key,
+    this.fit = BoxFit.cover,
+    this.fallback,
+  });
+
+  /// Shown when a picture does not load, in place of the drawing.
+  final Widget? fallback;
 
   final String source;
   final BoxFit fit;
@@ -197,7 +205,7 @@ class StockArt extends StatelessWidget {
       width: double.infinity,
       height: double.infinity,
       errorWidget: (_, _, _) =>
-          SvgPicture.asset('assets/stock/dunes.svg', fit: fit),
+          fallback ?? SvgPicture.asset('assets/stock/dunes.svg', fit: fit),
     );
   }
 }
@@ -219,31 +227,31 @@ class HueAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    final letter = ColoredBox(
+      color: color,
+      child: Center(
+        child: Text(
+          initial,
+          style: Hue.body(
+            size * 0.36,
+            weight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
     return ClipOval(
       child: SizedBox(
         width: size,
         height: size,
-        child: image.trim().isNotEmpty
-            ? StockArt(image)
-            : ColoredBox(
-                color: color,
-                child: Center(
-                  child: Text(
-                    initial,
-                    style: Hue.body(
-                      size * 0.36,
-                      weight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
+        child: image.trim().isEmpty
+            ? letter
+            : StockArt(image, fallback: letter),
       ),
     );
   }
 }
 
-/// The people on a trip, overlapping, with "+2" when there are more.
 class HueAvatars extends StatelessWidget {
   const HueAvatars({
     super.key,
