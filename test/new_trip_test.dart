@@ -235,6 +235,12 @@ void main() {
     expect((planner.created!['route'] as List).first.place, 'Krabi');
     expect((planner.created!['answers'] as Map)['budget'], 'Luxury');
     expect(find.text('PLAN p9'), findsOneWidget);
+    expect(
+      ProviderScope.containerOf(tester.element(find.text('PLAN p9')))
+          .read(newTripProvider)
+          .destination,
+      isEmpty,
+    );
   });
 
   testWidgets('one sentence fills in the answers', (tester) async {
@@ -294,6 +300,76 @@ void main() {
     expect(planner.drafts, isEmpty);
     expect(find.text('Pick when you are going'), findsOneWidget);
     expect(find.text('Specific dates'), findsOneWidget);
+  });
+
+  testWidgets('a new trip starts empty after leaving, not after sign-in', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('HOME')),
+        ),
+        GoRoute(path: '/trips/new', builder: (_, _) => const NewTripScreen()),
+        GoRoute(
+          path: '/login',
+          builder: (_, _) => const Scaffold(body: Text('LOGIN')),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_SignedIn.new),
+          plannerRepositoryProvider.overrideWithValue(_Planner()),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await _settle(tester);
+    Future<void> openIt() async {
+      router.push('/trips/new');
+      await _settle(tester);
+    }
+
+    await openIt();
+    expect(find.text('Pick a country'), findsOneWidget);
+    ProviderScope.containerOf(tester.element(find.byType(NewTripScreen)))
+        .read(newTripProvider.notifier)
+        .set(_flexible.copyWith(brief: 'slow please'));
+    await _settle(tester);
+    expect(find.text('Pick a country'), findsNothing);
+
+    // Sign-in opens on top and then goes to the same page anew.
+    router.push('/login');
+    await _settle(tester);
+    router.go('/trips/new');
+    await _settle(tester);
+    expect(find.text('Pick a country'), findsNothing);
+    expect(find.text('slow please'), findsOneWidget);
+
+    // The arrow, with nothing to go back to.
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).first);
+    await _settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    await openIt();
+    expect(find.text('Pick a country'), findsOneWidget);
+    expect(find.text('slow please'), findsNothing);
+
+    // The phone's own back.
+    ProviderScope.containerOf(tester.element(find.byType(NewTripScreen)))
+        .read(newTripProvider.notifier)
+        .set(_flexible);
+    await _settle(tester);
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.text('HOME'), findsOneWidget);
+    await openIt();
+    expect(find.text('Pick a country'), findsOneWidget);
   });
 
   testWidgets('plan with AI: draft at once, change, save', (tester) async {

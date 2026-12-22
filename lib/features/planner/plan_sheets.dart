@@ -132,7 +132,7 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
         if (_error != null) HueError(error: _error!, onRetry: _load),
         if (found != null) ...[
           if (!found.fromAi)
-            const SampleNote(
+            const InfoNote(
               'The assistant is not available right now. These are from our own list and do not use what you typed.',
             ),
           if (found.ideas.isEmpty)
@@ -356,17 +356,16 @@ class _GettingAroundState extends ConsumerState<GettingAround> {
   }
 }
 
-/// Flights that are not booked yet: sample options, and the real search.
-/// An empty list means they are booked after all.
-Future<List<TripBooking>?> showFlightSheet(
-  BuildContext context,
-  PlanView plan,
-) => showHueSheet<List<TripBooking>>(
-  context,
-  title: 'Find flights',
-  sub: 'Pick one to keep in your plan until you book it.',
-  builder: (_, _) => _FlightSheet(plan: plan),
-);
+/// Flights that are not booked yet: where to look. True when they are booked
+/// and ready to be added.
+Future<bool> showFlightSheet(BuildContext context, PlanView plan) async =>
+    await showHueSheet<bool>(
+      context,
+      title: 'Find flights',
+      sub: 'Your route and dates are filled in for you.',
+      builder: (_, _) => _FlightSheet(plan: plan),
+    ) ??
+    false;
 
 class _FlightSheet extends StatefulWidget {
   const _FlightSheet({required this.plan});
@@ -380,44 +379,28 @@ class _FlightSheetState extends State<_FlightSheet> {
   late String from = widget.plan.homeAirport.isEmpty
       ? 'BLR'
       : widget.plan.homeAirport;
-  String picked = '';
-  List<TripBooking> fare = const [];
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      HueButton(
-        'I already booked them',
-        icon: Icons.airplane_ticket_outlined,
-        secondary: true,
-        onPressed: () => Navigator.of(context).pop(const <TripBooking>[]),
-      ),
-      const SizedBox(height: 18),
-      FlightOptionsView(
+      FindFlights(
         answers: widget.plan.answers,
         from: from,
-        picked: picked,
-        onFrom: (v) => setState(() {
-          from = v;
-          picked = '';
-          fare = const [];
-        }),
-        onPick: (id, bookings) => setState(() {
-          picked = id;
-          fare = bookings;
-        }),
+        tripId: widget.plan.summary.id,
+        onFrom: (v) => setState(() => from = v),
       ),
       const SizedBox(height: 16),
       HueButton(
-        'Add to my plan',
-        onPressed: fare.isEmpty ? null : () => Navigator.of(context).pop(fare),
+        'I booked them: add my tickets',
+        icon: Icons.airplane_ticket_outlined,
+        onPressed: () => Navigator.of(context).pop(true),
       ),
     ],
   );
 }
 
-/// A stay for some nights: already booked, or picked from the list.
+/// A stay for some nights: where to look, then the booking.
 Future<TripBooking?> showStaySheet(
   BuildContext context,
   PlanView plan, {
@@ -425,35 +408,31 @@ Future<TripBooking?> showStaySheet(
   required int day,
   required int nights,
 }) async {
-  final choice = await showHueSheet<Object>(
+  final booked = await showHueSheet<bool>(
     context,
     title: 'Stay in $place',
     sub:
-        '$nights ${nights == 1 ? 'night' : 'nights'} from ${plan.answers.dayLabel(day)}',
+        '$nights ${nights == 1 ? 'night' : 'nights'} from ${plan.answers.dayLabel(day)}, ${plan.answers.people}',
     builder: (sheetContext, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HueButton(
-          'I already booked it',
-          icon: Icons.hotel_rounded,
-          onPressed: () => Navigator.of(sheetContext).pop('booked'),
-        ),
-        const SizedBox(height: 18),
-        Text('OR FIND ONE', style: Hue.label()),
-        const SizedBox(height: 8),
-        StayOptionsView(
+        FindStays(
           answers: plan.answers,
           place: place,
           day: day,
           nights: nights,
-          picked: '',
-          onPick: (b) => Navigator.of(sheetContext).pop(b),
+          tripId: plan.summary.id,
+        ),
+        const SizedBox(height: 16),
+        HueButton(
+          'I booked it: add my stay',
+          icon: Icons.hotel_rounded,
+          onPressed: () => Navigator.of(sheetContext).pop(true),
         ),
       ],
     ),
   );
-  if (choice is TripBooking) return choice;
-  if (choice != 'booked' || !context.mounted) return null;
+  if (booked != true || !context.mounted) return null;
   return showBookedStaySheet(
     context,
     answers: plan.answers,

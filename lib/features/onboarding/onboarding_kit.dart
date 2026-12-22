@@ -831,6 +831,10 @@ class _PickerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final filled = text.isNotEmpty;
+    // Follows the page's fields, so a page can restyle them all at once.
+    final fields = Theme.of(context).inputDecorationTheme;
+    final muted = fields.labelStyle?.color ?? ThColors.muted;
+    final line = fields.enabledBorder?.borderSide.color ?? ThColors.border;
     return Pressable(
       scale: 0.985,
       onTap: onTap,
@@ -838,9 +842,13 @@ class _PickerTile extends StatelessWidget {
         duration: ThMotion.medium,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
-          color: ThColors.card,
+          color: fields.fillColor ?? ThColors.card,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: filled ? ThColors.foreground.withValues(alpha: 0.35) : ThColors.border),
+          border: Border.all(
+            color: filled
+                ? fields.outlineBorder?.color ?? ThColors.foreground.withValues(alpha: 0.35)
+                : line,
+          ),
         ),
         child: Row(
           children: [
@@ -848,7 +856,7 @@ class _PickerTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 12, color: ThColors.muted)),
+                  Text(label, style: TextStyle(fontSize: 12, color: muted)),
                   const SizedBox(height: 3),
                   AnimatedSwitcher(
                     duration: ThMotion.fast,
@@ -857,14 +865,14 @@ class _PickerTile extends StatelessWidget {
                       key: ValueKey(text),
                       style: TextStyle(
                         fontSize: 16,
-                        color: filled ? ThColors.foreground : ThColors.muted.withValues(alpha: 0.7),
+                        color: filled ? ThColors.foreground : muted.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            Icon(icon, color: ThColors.muted),
+            Icon(icon, color: muted),
           ],
         ),
       ),
@@ -975,6 +983,7 @@ class PhotoPickerTile extends StatelessWidget {
       image = NetworkImage(existingUrl);
     }
     final size = round ? 112.0 : height;
+    final fields = Theme.of(context).inputDecorationTheme;
     return Pressable(
       onTap: () async {
         final picked = await pickImageDataUrl(square: round);
@@ -990,15 +999,19 @@ class PhotoPickerTile extends StatelessWidget {
             width: round ? size : double.infinity,
             height: size,
             decoration: BoxDecoration(
-              color: ThColors.card,
+              color: fields.fillColor ?? ThColors.card,
               shape: round ? BoxShape.circle : BoxShape.rectangle,
               borderRadius: round ? null : BorderRadius.circular(20),
-              border: Border.all(color: ThColors.border),
+              border: Border.all(color: fields.enabledBorder?.borderSide.color ?? ThColors.border),
               image: image == null ? null : DecorationImage(image: image, fit: BoxFit.cover),
             ),
             child: image == null
-                ? const Center(
-                    child: Icon(Icons.add_a_photo_outlined, color: ThColors.muted, size: 28),
+                ? Center(
+                    child: Icon(
+                      Icons.add_a_photo_outlined,
+                      color: fields.labelStyle?.color ?? ThColors.muted,
+                      size: 28,
+                    ),
                   )
                 : Align(
                     alignment: round ? Alignment.bottomRight : Alignment.topRight,

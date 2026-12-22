@@ -13,7 +13,7 @@ import '../explore/explore_screen.dart';
 import 'onboarding_kit.dart';
 
 /// First-run flow for a new traveler: interests, passport (visa rules depend
-/// on it), then a home airport so flight deals start from their city. Every
+/// on it), then a home airport so flight searches start from their city. Every
 /// step can be skipped; the passport then defaults to Indian.
 class TravelerWelcomeScreen extends ConsumerStatefulWidget {
   const TravelerWelcomeScreen({super.key});
@@ -114,7 +114,7 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
       ),
       (
         title: 'Where do you fly from?',
-        lead: 'Flight deals will start from your city, priced in rupees.',
+        lead: 'We fill it in when you look for flights.',
         body: Column(
           children: [
             for (var i = 0; i < homeAirports.length; i++)

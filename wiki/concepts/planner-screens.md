@@ -11,7 +11,7 @@ Built from the round 5 and 6 design mock. API contracts: `travelhues-api/wiki/co
 
 ## Look
 
-`lib/shared/hue/hue_kit.dart` holds the design's kit: cream ground `#F6F3EE`, ink `#191613`, green `#1F3D35`, peach `#F4B183`, Fraunces for headings and Plus Jakarta Sans for text (via `google_fonts`), white 22 px cards, pill chips (44 px tall), sand segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
+`lib/shared/hue/hue_kit.dart` holds the design's kit: cream ground `#F6F3EE`, ink `#191613`, green `#1F3D35`, peach `#F4B183`, Fraunces for headings and Plus Jakarta Sans for text (via `google_fonts`), white 22 px cards, pill chips (44 px tall), sand segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts. `HueWordmark` and `HueLogo` are the real red Travelhues logo from `assets/brand/`. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
 
 ## Tabs
 
@@ -27,12 +27,12 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | Path | Screen |
 |------|--------|
 | `/welcome` | First run for travelers: interests, passport country (sets `country`, used for visa rules), home airport; then "Plan a Thailand trip" (`/trips/new?to=Thailand`) |
-| `/` | Next-trip hero with booking progress, quick actions (plan, visa and entry sheet from `GET /planner/entry` (Thailand when no trip yet), bookings, "Ask AI"), creator and TravelHues trip rails, sample partner deals, creators to follow |
+| `/` | `home_screen.dart`. With a trip: the hero and "Get ready" (what is still to book or prepare; checks tick off in place, with Undo). Without one: a box to type the trip (`/trips/new?wish=`). Then quick actions, mood buttons over a swipeable deck of trips, things to do (`GET /planner/activities`, booked on Klook or GetYourGuide or added to the next trip), destinations, Thai phrases to flip, creators, creators' trips. The page title scrolls away. No sample deals |
 | `/discover` | Search, source segment, mood chips, trip cards |
 | `/trips` | Plans with progress; plan a new trip |
-| `/trips/new` | One page. Say the trip in a sentence (`POST /planner/wish` fills the answers) or open Where, When, Who, Style. "Plan it with AI" reads an unread sentence first, so typing it is enough. "Start with empty days" saves at once. Ready-made trips are linked below. Answers live in `newTripProvider` so they survive sign-in |
+| `/trips/new` | One page. Say the trip in a sentence (`POST /planner/wish` fills the answers) or open Where, When, Who, Style. "Plan it with AI" reads an unread sentence first, so typing it is enough. "Start with empty days" saves at once. Ready-made trips are linked below. Answers live in `newTripProvider` so they survive sign-in and browsing ready-made trips; leaving the page or saving a trip clears them, so a new trip starts empty |
 | `/trips/new/ai` | `ai_plan_screen.dart`: the draft is written right away (one quiet retry when the agent is busy). Remove items, tap a change or say one, then "Save this trip". Says so when the standard plan is shown |
-| `/trips/plan/:id` | The trip, three tabs. **Plan**: one next step (flights, then each stay, then move; `plan_steps.dart`), map, day strip, all days in one scroll, nights stepper per place, drag to reorder, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: entry rules and checklist. The bottom bar holds the assistant and "+". `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
+| `/trips/plan/:id` | The trip, three tabs. **Plan** opens on the overview (`plan_overview.dart`): cover, one next step (flights, then each stay, then move; `plan_steps.dart`), bookings and checklist progress, route, map and every day in one line. The day strip starts with "Overview"; a day opens all days in one scroll, nights stepper per place, drag to reorder, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: entry rules and checklist. The bottom bar holds the assistant and "+". `?day=` opens a day (during the trip, today is the default), `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
 | (sheet) Add a booking | `add_booking_sheet.dart`: paste a message, upload a ticket, or type it. Shows what was found, with the day, before saving |
 | (sheet) Plan it together | `share_trip_sheet.dart`: invite link with "Can edit" or "Can only look", people, leave |
 | (sheet) Trip assistant | `ask_sheet.dart`: answers and proposed changes with checkboxes; applied changes can be undone |
@@ -40,7 +40,9 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/trips/add` | A booking shared into the app (text, PDF or picture; files on Android only): choose the trip, then the Add a booking sheet. `MainActivity.kt` checks that Android lets the app read the file before the share plugin sees it, because the plugin crashes on one it cannot open, and drops an old share when the app is reopened from Recents |
 | `/t/:id` | Template detail with locked days and the mock UPI unlock sheet |
 | `/help` | Canned answers from saved trips, creators to ask, community placeholder |
+| (sheet) Activity | `book_with.dart`: an open item shows its partners first (`bookAt` from the API). `openPartner` is the only way out to a partner: it asks `POST /bookings/redirect` for the address and opens it in the in-app browser. Prices are only on their sites. The commission note and "How partner links work" show when a link earns |
 | `/me` | Stats and account rows, become a creator |
+| `/account` | Profile and settings (`lib/features/account/`): profile card, passport (saved in place; decides visa rules), home airport, account, more, sign out. `/account/edit`, `/account/settings` (password, hide, disable, delete) and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields. Creators and admins use the same pages |
 
 ## Creator screens (`lib/features/creator_studio/`)
 
@@ -66,8 +68,8 @@ Thailand is the first destination preset. Visa and entry rules come from the API
 
 ## Honest labels
 
-Flight fares and stays in `travel_booking.dart` are samples with links to live Skyscanner and Booking.com searches. Partner prices, deals, brand offers, unlock payments and boosts are sample or mock data in the API; the screens say so ("Sample offers", "test payment"). The Help tab's AI answers are canned, not a model.
+`FindFlights` and `FindStays` in `travel_booking.dart` show partners with the route, dates and people filled in, then "I booked it". There are no sample fares, stays or quotes. The money line in "Before you go" has `SpendingGuide`, a rough amount the traveler can change. Brand offers, unlock payments and boosts are still samples. Legal, creator and story links use `AppEnv.webBaseUrl`, the live website.
 
 ## Tests
 
-`test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+`test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.

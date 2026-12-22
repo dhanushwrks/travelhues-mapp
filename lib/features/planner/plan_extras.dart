@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../trips/attachment_picker.dart';
+import 'book_with.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show TimeField;
@@ -413,7 +415,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         item.partner.isEmpty ? 'Booked' : 'Booked with ${item.partner}',
       'attached' => 'Booked by you',
       'to_book' => 'Not booked yet',
-      _ => 'Nothing to book',
+      _ => item.kind == 'Activity' ? 'Not booked yet' : 'Nothing to book',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +439,11 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+        if (item.kind == 'Activity' && item.bookAt.isNotEmpty) ...[
+          _bookWith(item),
+          const SizedBox(height: 18),
+        ],
         Row(
           children: [
             Expanded(
@@ -486,6 +492,10 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             secondary: true,
             onPressed: () => openExternal(context, place.openUrl),
           ),
+        ],
+        if (item.kind != 'Activity' && item.bookAt.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _bookWith(item),
         ],
         if (item.kind != 'Note') ...[
           const SizedBox(height: 14),
@@ -614,6 +624,20 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     );
   }
 
+  Widget _bookWith(PlanItem item) => BookWith(
+    links: item.bookAt,
+    title: switch (item.kind) {
+      'Activity' => 'Book it on',
+      'Flight' => 'Compare on',
+      'Stay' => 'Find one on',
+      _ => 'Tickets and tours',
+    },
+    surface: 'item',
+    tripId: widget.planId,
+    itemId: item.id,
+    after: 'Add the code or the ticket below and we keep it with your trip.',
+  );
+
   /// Viewers get the what, when and where.
   Widget _readOnly(PlanView plan, PlanItem item) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -726,9 +750,92 @@ class EntryHeader extends StatelessWidget {
   }
 }
 
+/// How much money to take. The amount a day is ours to start with and the
+/// traveler's to change; nothing here is a price or a rate.
+class SpendingGuide extends StatefulWidget {
+  const SpendingGuide({
+    super.key,
+    required this.perDay,
+    required this.days,
+    required this.people,
+  });
+  final double perDay;
+  final int days;
+  final int people;
+
+  @override
+  State<SpendingGuide> createState() => _SpendingGuideState();
+}
+
+class _SpendingGuideState extends State<SpendingGuide> {
+  static const _step = 500.0;
+  late double _perDay = widget.perDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _perDay * widget.days * widget.people;
+    // Rounded: this is a guide, not a sum to the rupee.
+    final cash = (total * 0.4 / 1000).ceil() * 1000.0;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Hue.mint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'About ${formatInr(total)} to spend',
+            style: Hue.body(16, weight: FontWeight.w700, color: Hue.green),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${widget.days} ${widget.days == 1 ? 'day' : 'days'}, ${widget.people} ${widget.people == 1 ? 'person' : 'people'}. Try ${formatInr(cash)} in cash and the rest on a card.',
+            style: Hue.body(13, color: Hue.green, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Each person, each day',
+                  style: Hue.body(13, color: Hue.green),
+                ),
+              ),
+              HueCounter(
+                text: formatInr(_perDay),
+                lessLabel: 'Spend less a day',
+                moreLabel: 'Spend more a day',
+                onLess: _perDay > _step
+                    ? () => setState(() => _perDay -= _step)
+                    : null,
+                onMore: _perDay < 50000
+                    ? () => setState(() => _perDay += _step)
+                    : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Our rough guide for food, getting around and tickets. Flights and stays are not in it.',
+            style: Hue.body(12, color: Hue.green, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The before-you-go list: each rule opens to its steps and official links.
 class EntryChecklist extends StatelessWidget {
-  const EntryChecklist({super.key, required this.checks, this.onToggle});
+  const EntryChecklist({
+    super.key,
+    required this.checks,
+    this.onToggle,
+    this.tripId = '',
+  });
+  final String tripId;
   final List<PlanCheck> checks;
   final void Function(PlanCheck check, bool done)? onToggle;
 
@@ -807,6 +914,23 @@ class EntryChecklist extends StatelessWidget {
                           ],
                         ),
                       ),
+                    if (checks[i].spending case final money?) ...[
+                      const SizedBox(height: 8),
+                      SpendingGuide(
+                        perDay: money.perDay,
+                        days: money.days,
+                        people: money.people,
+                      ),
+                    ],
+                    if (checks[i].partners.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      BookWith(
+                        links: checks[i].partners,
+                        title: 'Get it from',
+                        surface: 'before-you-go',
+                        tripId: tripId,
+                      ),
+                    ],
                     for (final link in checks[i].links)
                       Align(
                         alignment: Alignment.centerLeft,

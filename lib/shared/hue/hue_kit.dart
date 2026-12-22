@@ -294,23 +294,32 @@ class HueAvatars extends StatelessWidget {
   );
 }
 
+/// The Travelhues mark: the red square from the brand files.
 class HueLogo extends StatelessWidget {
   const HueLogo({super.key, this.size = 28});
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Image.asset(
+    'assets/brand/travelhues-mark.png',
     width: size,
     height: size,
-    decoration: BoxDecoration(
-      color: Hue.ink,
-      borderRadius: BorderRadius.circular(size / 3),
-    ),
-    alignment: Alignment.center,
-    child: Text(
-      't',
-      style: Hue.display(size * 0.58, color: Hue.peach, height: 1),
-    ),
+    filterQuality: FilterQuality.medium,
+    semanticLabel: 'Travelhues',
+  );
+}
+
+/// The mark with the name next to it.
+class HueWordmark extends StatelessWidget {
+  const HueWordmark({super.key, this.height = 30});
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/brand/travelhues-logo-transparent.png',
+    height: height,
+    filterQuality: FilterQuality.medium,
+    semanticLabel: 'Travelhues',
   );
 }
 
@@ -838,8 +847,11 @@ class HuePage extends StatelessWidget {
     this.footer,
     this.padding = const EdgeInsets.fromLTRB(20, 6, 20, 120),
     this.onRefresh,
+    this.titleScrolls = false,
   });
 
+  /// The title moves away with the page, for long pages.
+  final bool titleScrolls;
   final String title;
   final String? sub;
   final List<Widget> children;
@@ -850,12 +862,21 @@ class HuePage extends StatelessWidget {
   final EdgeInsets padding;
   final Future<void> Function()? onRefresh;
 
+  List<Widget> get _title => [
+    Text(title, style: Hue.display(27)),
+    if (sub != null && sub!.isNotEmpty) ...[
+      const SizedBox(height: 2),
+      Text(sub!, style: Hue.body(13, color: Hue.muted)),
+    ],
+  ];
+
   @override
   Widget build(BuildContext context) {
     Widget list = ListView(
       padding: footer == null ? padding : padding.copyWith(bottom: 24),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
+        if (titleScrolls) ...[..._title, const SizedBox(height: 14)],
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) const SizedBox(height: 18),
           children[i],
@@ -895,29 +916,14 @@ class HuePage extends StatelessWidget {
                                     ? context.pop()
                                     : context.go('/'),
                           )
-                        else ...[
-                          const HueLogo(),
-                          const SizedBox(width: 8),
-                          Text(
-                            'TravelHues',
-                            style: Hue.body(
-                              13,
-                              weight: FontWeight.w700,
-                              color: Hue.ink2,
-                            ),
-                          ),
-                        ],
+                        else
+                          const HueWordmark(),
                         const Spacer(),
                         ...actions,
                       ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(title, style: Hue.display(27)),
-                  if (sub != null && sub!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(sub!, style: Hue.body(13, color: Hue.muted)),
-                  ],
+                  if (!titleScrolls) ...[const SizedBox(height: 4), ..._title],
                 ],
               ),
             ),

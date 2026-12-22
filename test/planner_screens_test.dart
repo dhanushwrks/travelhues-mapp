@@ -10,7 +10,9 @@ import 'package:travelhues_mapp/features/creator_studio/build_trip_screen.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_shop.dart';
+import 'package:travelhues_mapp/features/planner/plan_extras.dart';
 import 'package:travelhues_mapp/features/planner/plan_screen.dart';
+import 'package:travelhues_mapp/features/planner/plan_sheets.dart';
 import 'package:travelhues_mapp/features/planner/plan_steps.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
@@ -329,19 +331,33 @@ class _FakePlanner extends PlannerRepository {
     return plan(id);
   }
 
+  final opened = <(String, String, String)>[];
+
   @override
-  Future<List<Quote>> quotes(String id, String itemId) async => const [
-    Quote(
-      partner: 'Flight partner A',
-      note: 'Free cancellation until 48 h before',
-      price: 36800,
-    ),
-    Quote(
-      partner: 'Flight partner B',
-      note: 'Pay now, no changes',
-      price: 35330,
-    ),
-  ];
+  Future<String> partnerUrl(
+    BookingLink link, {
+    required String surface,
+    String tripId = '',
+    String itemId = '',
+  }) async {
+    opened.add((link.partner, surface, tripId));
+    return 'https://partner.test/${link.go['partner']}';
+  }
+
+  @override
+  Future<FlightSearch> flightSearch(Answers answers, String from) async =>
+      FlightSearch.fromJson({
+        'from': from,
+        'to': 'HAN',
+        'back': 'HAN',
+        'links': [
+          {
+            'partner': 'Aviasales',
+            'note': '$from to HAN',
+            'go': {'partner': 'aviasales', 'from': from, 'to': 'HAN'},
+          },
+        ],
+      });
 
   @override
   Future<DayOffers> dayOffers(String id, int day) async {
@@ -617,7 +633,9 @@ void main() {
   ) async {
     _phone(tester);
     final planner = _FakePlanner();
-    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: planner));
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
+    );
     await _settle(tester);
 
     expect(find.text('Vietnam'), findsOneWidget);
@@ -629,10 +647,15 @@ void main() {
     await tester.ensureVisible(find.text('Book').first);
     await tester.tap(find.text('Book').first);
     await _settle(tester);
-    await tester.ensureVisible(find.text('Continue to Flight partner A'));
-    await tester.tap(find.text('Continue to Flight partner A'));
+    expect(find.textContaining('partner A'), findsNothing);
+    final booked = find.text('I booked it: add my ticket');
+    await tester.ensureVisible(booked);
+    await tester.tap(booked);
     await _settle(tester);
-    expect(planner.flight, 'booked');
+    expect(planner.flight, 'attached');
+    // It goes on to the booking itself, to add the ticket.
+    Navigator.of(tester.element(find.text('Details'))).pop();
+    await _settle(tester);
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
 
     await tester.tap(find.text('Before you go'));
@@ -649,7 +672,7 @@ void main() {
     (json['stops'] as List)[1].addAll({'lat': 20.9101, 'lng': 107.1839});
     (json['days'] as List)[1]['place'] = 'Ha Long Bay';
     await tester.pumpWidget(
-      _app(const PlanScreen(id: 'p1'), planner: _FixedPlanner(json)),
+      _app(const PlanScreen(id: 'p1', day: 1), planner: _FixedPlanner(json)),
     );
     await _settle(tester);
 
@@ -671,6 +694,179 @@ void main() {
     await tester.tap(find.text('Day 2'));
     await _settle(tester);
     expect(map().points.single.label, 'Ha Long Bay');
+  });
+
+  testWidgets('a trip opens on its overview, before Day 1', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1'), planner: _FakePlanner()),
+    );
+    await _settle(tester);
+    expect(find.text('Hanoi → Ha Long Bay → Hoi An'), findsOneWidget);
+    expect(find.text('0 of 6 booked'), findsOneWidget);
+    expect(find.text('0 of 1 ready'), findsOneWidget);
+    expect(find.text('Next: Vietnam e-Visa'), findsOneWidget);
+    expect(find.text('2 nights'), findsOneWidget);
+    expect(find.text('BLR to HAN, Old quarter boutique hotel'), findsOneWidget);
+    expect(find.byTooltip('Add to day 1'), findsNothing);
+
+    // Each line opens its day; the first chip brings the overview back.
+    final empty = find.text('Free so far. Tap to add something.');
+    await tester.ensureVisible(empty);
+    await tester.tap(empty);
+    await _settle(tester);
+    expect(find.byTooltip('Add to day 2'), findsOneWidget);
+    expect(find.text('Your route'), findsNothing);
+    await tester.tap(find.text('Overview'));
+    await _settle(tester);
+    expect(find.text('Your route'), findsOneWidget);
+    final open = find.text('Open Day 1');
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await _settle(tester);
+    expect(find.byTooltip('Add to day 1'), findsOneWidget);
+  });
+
+  testWidgets('an activity shows Klook and GetYourGuide until it is booked', (
+    tester,
+  ) async {
+    _phone(tester);
+    final json = _planJson();
+    final item = <String, dynamic>{
+      'id': 'a1',
+      'day': 2,
+      'time': '',
+      'kind': 'Activity',
+      'title': 'Floating market morning trip',
+      'sub': 'Half or full day',
+      'price': 4900,
+      'booking': 'to_book',
+      'bookAt': [
+        {
+          'partner': 'Klook',
+          'note': 'Results for “Bangkok floating market”',
+          'go': {'partner': 'klook', 'words': 'x'},
+          'affiliate': false,
+        },
+        {
+          'partner': 'GetYourGuide',
+          'note': 'Tours and tickets in Bangkok',
+          'go': {'partner': 'getyourguide', 'place': 'Bangkok'},
+          'affiliate': true,
+        },
+      ],
+    };
+    ((json['days'] as List)[1]['items'] as List).add(item);
+    final opened = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/url_launcher'),
+      (call) async {
+        if (call.method == 'launch') {
+          opened.add((call.arguments as Map)['url'] as String);
+        }
+        return true;
+      },
+    );
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 2), planner: _FixedPlanner(json)),
+    );
+    await _settle(tester);
+    final row = find.text('Floating market morning trip');
+    await tester.ensureVisible(row);
+    await _settle(tester);
+    await tester.tap(row);
+    await _settle(tester);
+    expect(find.text('Klook'), findsOneWidget);
+    expect(find.text('GetYourGuide'), findsOneWidget);
+    expect(find.textContaining('may earn a commission'), findsOneWidget);
+    await tester.tap(find.text('Klook'));
+    await _settle(tester);
+    expect(opened.single, 'https://partner.test/klook');
+    expect(find.textContaining('Booked on Klook?'), findsOneWidget);
+
+    // The Book button leads to the same two, not to stand-in partners.
+    Navigator.of(tester.element(find.text('Klook'))).pop();
+    await _settle(tester);
+    await tester.tap(find.text('Book').last);
+    await _settle(tester);
+    expect(find.text('Klook'), findsOneWidget);
+    expect(find.textContaining('partner A'), findsNothing);
+  });
+
+  testWidgets('flights are searched on a partner, from any home airport', (
+    tester,
+  ) async {
+    _phone(tester);
+    final planner = _FakePlanner();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/url_launcher'),
+      (call) async => true,
+    );
+    late BuildContext context;
+    final plan = await planner.plan('p1');
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+        planner: planner,
+      ),
+    );
+    await _settle(tester);
+    final booked = showFlightSheet(context, plan);
+    await _settle(tester);
+    await tester.tap(find.text('Delhi'));
+    await _settle(tester);
+    expect(find.text('DEL to HAN and back'), findsOneWidget);
+    expect(find.textContaining('₹'), findsNothing);
+    await tester.tap(find.text('Aviasales'));
+    await _settle(tester);
+    expect(planner.opened.single, ('Aviasales', 'find-flights', 'p1'));
+    expect(find.textContaining('Booked on Aviasales?'), findsOneWidget);
+    final done = find.text('I booked them: add my tickets');
+    await tester.ensureVisible(done);
+    await tester.tap(done);
+    await _settle(tester);
+    expect(await booked, isTrue);
+  });
+
+  testWidgets('the money line works out what to take, and who sells it', (
+    tester,
+  ) async {
+    _phone(tester);
+    final check = PlanCheck.fromJson({
+      'key': 'money-sim',
+      'title': 'Money for the trip',
+      'sub': 'Cash and card',
+      'spending': {'perDay': 4000, 'days': 7, 'people': 2},
+      'partners': [
+        {
+          'partner': 'BookMyForex',
+          'note': 'Forex card or cash',
+          'affiliate': true,
+          'go': {'partner': 'bookmyforex'},
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: SingleChildScrollView(child: EntryChecklist(checks: [check])),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Money for the trip'));
+    await _settle(tester);
+    expect(find.text('About ₹56,000 to spend'), findsOneWidget);
+    await tester.tap(find.byTooltip('Spend more a day'));
+    await _settle(tester);
+    expect(find.text('About ₹63,000 to spend'), findsOneWidget);
+    expect(find.text('BookMyForex'), findsOneWidget);
+    expect(find.textContaining('may earn a commission'), findsOneWidget);
   });
 
   testWidgets('one next step at a time, and it can be skipped', (tester) async {
@@ -698,7 +894,9 @@ void main() {
   testWidgets('swipe removes with undo; long press drags', (tester) async {
     _phone(tester);
     final planner = _FakePlanner();
-    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: planner));
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
+    );
     await _settle(tester);
     final note = find.text('Carry cash for the night market');
     await tester.ensureVisible(note);
@@ -814,7 +1012,7 @@ void main() {
         'invite': {'code': 'ABCD2345', 'role': 'editor'},
       };
     await tester.pumpWidget(
-      _app(const PlanScreen(id: 'p1'), planner: _FixedPlanner(mine)),
+      _app(const PlanScreen(id: 'p1', day: 1), planner: _FixedPlanner(mine)),
     );
     await _settle(tester);
     await tester.tap(find.byTooltip('People on this trip'));
@@ -827,7 +1025,7 @@ void main() {
     final theirs = _planJson()
       ..['share'] = {'role': 'viewer', 'people': people, 'invite': null};
     await tester.pumpWidget(
-      _app(const PlanScreen(id: 'p1'), planner: _FixedPlanner(theirs)),
+      _app(const PlanScreen(id: 'p1', day: 1), planner: _FixedPlanner(theirs)),
     );
     await _settle(tester);
     expect(find.textContaining('You can look at this trip'), findsOneWidget);

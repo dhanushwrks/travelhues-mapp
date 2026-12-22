@@ -638,92 +638,24 @@ class ReadBooking {
   }
 }
 
-/// Sample fares until Skyscanner is connected; [url] opens its real search.
-class FlightOptions {
-  const FlightOptions({
+/// Where to look for the flights of a trip, with the route filled in.
+class FlightSearch {
+  const FlightSearch({
     required this.from,
     required this.to,
     required this.back,
-    required this.url,
-    required this.options,
+    required this.links,
   });
   final String from;
   final String to;
   final String back;
-  final String url;
-  final List<FlightOption> options;
+  final List<BookingLink> links;
 
-  factory FlightOptions.fromJson(Map<String, dynamic> m) => FlightOptions(
+  factory FlightSearch.fromJson(Map<String, dynamic> m) => FlightSearch(
     from: _s(m['from']),
     to: _s(m['to']),
     back: _s(m['back']),
-    url: _s(m['url']),
-    options: _maps(m['options']).map(FlightOption.fromJson).toList(),
-  );
-}
-
-class FlightOption {
-  const FlightOption({
-    required this.id,
-    required this.title,
-    required this.stops,
-    required this.outDepart,
-    required this.outArrive,
-    required this.homeDepart,
-    required this.homeArrive,
-    required this.duration,
-    required this.note,
-    required this.price,
-  });
-  final String id;
-  final String title;
-  final String stops;
-  final String outDepart;
-  final String outArrive;
-  final String homeDepart;
-  final String homeArrive;
-  final String duration;
-  final String note;
-  final double price;
-
-  factory FlightOption.fromJson(Map<String, dynamic> m) => FlightOption(
-    id: _s(m['id']),
-    title: _s(m['title']),
-    stops: _s(m['stops']),
-    outDepart: _s(m['outDepart']),
-    outArrive: _s(m['outArrive']),
-    homeDepart: _s(m['homeDepart']),
-    homeArrive: _s(m['homeArrive']),
-    duration: _s(m['duration']),
-    note: _s(m['note']),
-    price: _d(m['price']),
-  );
-}
-
-/// Sample stays until Booking.com is connected; links open its real search.
-class StayOption {
-  const StayOption({
-    required this.id,
-    required this.title,
-    required this.sub,
-    required this.nightly,
-    required this.total,
-    required this.url,
-  });
-  final String id;
-  final String title;
-  final String sub;
-  final double nightly;
-  final double total;
-  final String url;
-
-  factory StayOption.fromJson(Map<String, dynamic> m) => StayOption(
-    id: _s(m['id']),
-    title: _s(m['title']),
-    sub: _s(m['sub']),
-    nightly: _d(m['nightly']),
-    total: _d(m['total']),
-    url: _s(m['url']),
+    links: BookingLink.list(m['links']),
   );
 }
 
@@ -899,6 +831,52 @@ class PlanSummary {
   );
 }
 
+/// A partner that sells this: flights, stays, activities, an eSIM. The API
+/// builds the address when it is tapped, so [go] is only sent back as it came.
+class BookingLink {
+  const BookingLink({
+    required this.partner,
+    required this.note,
+    required this.go,
+    this.affiliate = false,
+  });
+  final String partner;
+  final String note;
+  final Map<String, dynamic> go;
+
+  /// Travelhues earns when someone books through it, so it has to say so.
+  final bool affiliate;
+
+  static List<BookingLink> list(dynamic raw) => [
+    for (final m in _maps(raw))
+      if (m['go'] is Map)
+        BookingLink(
+          partner: _s(m['partner']),
+          note: _s(m['note']),
+          go: (m['go'] as Map).cast<String, dynamic>(),
+          affiliate: m['affiliate'] == true,
+        ),
+  ];
+}
+
+/// Something to do in a place, before there is a trip.
+class ThingToDo {
+  const ThingToDo({
+    required this.place,
+    required this.title,
+    required this.bookAt,
+  });
+  final String place;
+  final String title;
+  final List<BookingLink> bookAt;
+
+  factory ThingToDo.fromJson(Map<String, dynamic> m) => ThingToDo(
+    place: _s(m['place']),
+    title: _s(m['title']),
+    bookAt: BookingLink.list(m['bookAt']),
+  );
+}
+
 class PlanItem {
   const PlanItem({
     required this.id,
@@ -918,7 +896,11 @@ class PlanItem {
     this.nights = 0,
     this.url = '',
     this.addedBy = '',
+    this.bookAt = const [],
   });
+
+  /// Partners to book it with. Empty once booked, and for things nobody books.
+  final List<BookingLink> bookAt;
 
   /// First name, or "You". Empty when nobody else is on the trip.
   final String addedBy;
@@ -972,6 +954,7 @@ class PlanItem {
     nights: _i((m['details'] as Map?)?['nights']),
     url: _s((m['details'] as Map?)?['url']),
     addedBy: _s(m['addedBy']),
+    bookAt: BookingLink.list(m['bookAt']),
   );
 }
 
@@ -1232,6 +1215,8 @@ class PlanCheck {
     this.optional = false,
     this.opensOn = '',
     this.dueOn = '',
+    this.partners = const [],
+    this.spending,
   });
   final String id;
   final String title;
@@ -1246,6 +1231,12 @@ class PlanCheck {
   final String opensOn;
   final String dueOn;
 
+  /// Who sells what this line asks for.
+  final List<BookingLink> partners;
+
+  /// A starting point for how much money to take, on the money line only.
+  final ({double perDay, int days, int people})? spending;
+
   factory PlanCheck.fromJson(Map<String, dynamic> c) => PlanCheck(
     id: _s(c['key']).isNotEmpty ? _s(c['key']) : _s(c['id']),
     title: _s(c['title']),
@@ -1257,6 +1248,15 @@ class PlanCheck {
     optional: _b(c['optional']),
     opensOn: _s(c['opensOn']),
     dueOn: _s(c['dueOn']),
+    partners: BookingLink.list(c['partners']),
+    spending: switch (c['spending']) {
+      {'perDay': final num a, 'days': final num d, 'people': final num p} => (
+        perDay: a.toDouble(),
+        days: d.toInt(),
+        people: p.toInt(),
+      ),
+      _ => null,
+    },
   );
 }
 
@@ -1345,7 +1345,9 @@ class Offer {
     required this.partner,
     required this.saving,
     required this.price,
+    this.bookAt = const [],
   });
+  final List<BookingLink> bookAt;
   final String id;
   final String tab;
   final String kind;
@@ -1364,6 +1366,7 @@ class Offer {
     partner: _s(m['partner']),
     saving: _s(m['saving']),
     price: _d(m['price']),
+    bookAt: BookingLink.list(m['bookAt']),
   );
 }
 
@@ -1395,13 +1398,6 @@ class DayOffers {
         )
         .toList(),
   );
-}
-
-class Quote {
-  const Quote({required this.partner, required this.note, required this.price});
-  final String partner;
-  final String note;
-  final double price;
 }
 
 // ───────────────────────────── Planning together ─────────────────────────────

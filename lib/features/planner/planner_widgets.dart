@@ -175,87 +175,6 @@ class HueRail extends StatelessWidget {
   );
 }
 
-/// Sample partner deals for Home. Labelled as sample offers on screen.
-const sampleDeals = [
-  (
-    kind: 'Stays',
-    title: 'Beach stays from ₹1,850 a night',
-    sub: 'Up to 30% below walk-in rates with Stay partner B',
-    bg: Hue.blush,
-    ink: Hue.rust,
-    label: Hue.clay,
-  ),
-  (
-    kind: 'Flights',
-    title: 'Compare 3 flight partners',
-    sub: 'Return fares for your dates in one tap',
-    bg: Hue.mint,
-    ink: Hue.green,
-    label: Hue.green,
-  ),
-  (
-    kind: 'Insurance',
-    title: 'Trip cover from ₹49 a day',
-    sub: 'Medical and delay cover for every traveller',
-    bg: Hue.ink,
-    ink: Colors.white,
-    label: Hue.peach,
-  ),
-];
-
-class DealCard extends StatelessWidget {
-  const DealCard({
-    super.key,
-    required this.kind,
-    required this.title,
-    required this.sub,
-    required this.bg,
-    required this.ink,
-    required this.label,
-    required this.onTap,
-  });
-  final String kind;
-  final String title;
-  final String sub;
-  final Color bg;
-  final Color ink;
-  final Color label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 200,
-    child: Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(kind.toUpperCase(), style: Hue.label(color: label)),
-              const SizedBox(height: 4),
-              Text(title, style: Hue.display(18, color: ink, height: 1.15)),
-              const SizedBox(height: 4),
-              Text(
-                sub,
-                style: Hue.body(
-                  12,
-                  color: ink.withValues(alpha: 0.85),
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 /// One row in a plan day or in Bookings: what it is, when, and whether it is
 /// booked. A tap opens everything else.
 class PlanItemRow extends StatelessWidget {
@@ -386,7 +305,9 @@ class PlanItemRow extends StatelessWidget {
                 size: 22,
                 semanticLabel: 'Booked',
               ),
-            ] else if (item.bookable && onBook != null) ...[
+            ] else if ((item.bookable ||
+                    (item.kind == 'Activity' && item.bookAt.isNotEmpty)) &&
+                onBook != null) ...[
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: onBook,

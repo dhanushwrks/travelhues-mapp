@@ -19,6 +19,13 @@ final destinationsProvider = FutureProvider<List<DestinationPreset>>(
   (ref) => ref.watch(plannerRepositoryProvider).destinations(),
 );
 
+/// Things to do in a country, each with where to book it.
+final thingsProvider = FutureProvider.autoDispose
+    .family<List<ThingToDo>, String>(
+      (ref, country) =>
+          ref.watch(plannerRepositoryProvider).thingsToDo(country),
+    );
+
 final templateProvider = FutureProvider.autoDispose
     .family<TemplateDetail, String>(
       (ref, id) => ref.watch(plannerRepositoryProvider).template(id),
@@ -202,6 +209,19 @@ class PlannerRepository {
       _list(await _dio.get<dynamic>('/planner/destinations'))
           .map(DestinationPreset.fromJson)
           .toList();
+
+  Future<List<ThingToDo>> thingsToDo(String country) async => [
+    for (final m
+        in (_map(
+                  await _dio.get<dynamic>(
+                    '/planner/activities',
+                    queryParameters: {'destination': country},
+                  ),
+                )['items']
+                as List? ??
+            const []))
+      ThingToDo.fromJson((m as Map).cast<String, dynamic>()),
+  ];
 
   Future<TemplateDetail> template(String id) async => TemplateDetail.fromJson(
     _map(await _dio.get<dynamic>('/planner/templates/$id')),
@@ -425,8 +445,8 @@ class PlannerRepository {
     ),
   );
 
-  Future<FlightOptions> flightOptions(Answers answers, String from) async =>
-      FlightOptions.fromJson(
+  Future<FlightSearch> flightSearch(Answers answers, String from) async =>
+      FlightSearch.fromJson(
         _map(
           await _dio.post<dynamic>(
             '/planner/flight-options',
@@ -435,7 +455,7 @@ class PlannerRepository {
         ),
       );
 
-  Future<List<StayOption>> stayOptions(
+  Future<List<BookingLink>> stayLinks(
     Answers answers,
     String place,
     int day,
@@ -453,10 +473,7 @@ class PlannerRepository {
         },
       ),
     );
-    return (m['options'] as List? ?? const [])
-        .whereType<Map>()
-        .map((e) => StayOption.fromJson(e.cast<String, dynamic>()))
-        .toList();
+    return BookingLink.list(m['links']);
   }
 
   /// Place search without a plan.
@@ -583,19 +600,25 @@ class PlannerRepository {
         _map(await _dio.delete<dynamic>('/plans/$id/items/$itemId')),
       );
 
-  Future<List<Quote>> quotes(String id, String itemId) async {
-    final m = _map(await _dio.get<dynamic>('/plans/$id/items/$itemId/quotes'));
-    return (m['quotes'] as List)
-        .whereType<Map>()
-        .map(
-          (q) => Quote(
-            partner: '${q['partner']}',
-            note: '${q['note']}',
-            price: (q['price'] as num).toDouble(),
-          ),
-        )
-        .toList();
-  }
+  /// The address of a partner's page for this search. The API counts the tap.
+  Future<String> partnerUrl(
+    BookingLink link, {
+    required String surface,
+    String tripId = '',
+    String itemId = '',
+  }) async => _s(
+    _map(
+      await _dio.post<dynamic>(
+        '/bookings/redirect',
+        data: {
+          ...link.go,
+          'surface': surface,
+          if (tripId.isNotEmpty) 'tripId': tripId,
+          if (itemId.isNotEmpty) 'itemId': itemId,
+        },
+      ),
+    )['url'],
+  );
 
   Future<DayOffers> dayOffers(String id, int day) async => DayOffers.fromJson(
     _map(await _dio.get<dynamic>('/plans/$id/days/$day/offers')),

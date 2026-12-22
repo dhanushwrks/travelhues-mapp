@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
-import '../../core/theme.dart';
 import '../../features/auth/auth_repository.dart';
+import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
-import '../../shared/widgets/motion.dart';
 import '../creators/creator_profile_screen.dart';
 import '../onboarding/onboarding_kit.dart';
+import 'account_kit.dart';
 import 'account_screen.dart';
 
 /// Visibility, password, and leaving the account (`/account/settings`).
@@ -19,27 +19,31 @@ class AccountSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Account settings')),
-      body: me.when(
-        loading: () => const ThLoading(rows: 3),
-        error: (e, _) => ThEmptyState(
-          icon: Icons.cloud_off_rounded,
-          title: 'Could not load your account',
-          message: apiErrorMessage(e),
-          action: FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(140, 48)),
-            onPressed: () => ref.invalidate(meProvider),
-            child: const Text('Try again'),
-          ),
-        ),
-        data: (person) => person == null
-            ? const ThEmptyState(
-                icon: Icons.lock_outline_rounded,
-                title: 'Sign in to manage your account',
-                message: 'The saved sign-in expired.',
-              )
-            : _Settings(person: person),
+    return HuePage(
+      back: true,
+      onBack: () => context.canPop() ? context.pop() : context.go('/account'),
+      title: 'Password and account',
+      children: me.when(
+        skipLoadingOnReload: true,
+        loading: () => const [HueLoading(height: 220)],
+        error: (e, _) => [
+          HueError(error: e, onRetry: () => ref.invalidate(meProvider)),
+        ],
+        data: (person) => [
+          if (person == null) ...[
+            Text(
+              'Your sign-in ran out. Sign in again to manage your account.',
+              style: Hue.body(15, color: Hue.ink2, height: 1.45),
+            ),
+            HueButton(
+              'Sign in',
+              onPressed: () => context.push(
+                '/login/user?next=${Uri.encodeComponent('/account/settings')}',
+              ),
+            ),
+          ] else
+            HueFormTheme(child: _Settings(person: person)),
+        ],
       ),
     );
   }
@@ -111,67 +115,62 @@ class _SettingsState extends ConsumerState<_Settings> {
 
   @override
   Widget build(BuildContext context) {
-    final creator = widget.person.isCreator;
-    var i = 0;
-    Widget stagger(Widget child) => FadeSlideIn.index(i++, child: child);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+    final hasPassword = widget.person.hasPassword;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (creator) ...[
-          stagger(const _Heading('Visibility')),
-          stagger(
-            _Card(
-              child: SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: _hidden,
-                onChanged: _savingHidden ? null : _setHidden,
-                title: const Text(
-                  'Hide my profile',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  _hidden
-                      ? 'Hidden. Travelers cannot find your page or stories.'
-                      : 'Other people will not see your profile while this is on.',
-                  style: const TextStyle(color: ThColors.muted, fontSize: 12),
-                ),
-              ),
+        if (widget.person.isCreator) ...[
+          HueCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: HueSwitchRow(
+              title: 'Hide my profile',
+              sub: _hidden
+                  ? 'Hidden. Travelers cannot find your page or stories.'
+                  : 'Other people will not see your profile while this is on.',
+              value: _hidden,
+              onChanged: (v) {
+                if (!_savingHidden) _setHidden(v);
+              },
             ),
           ),
-          AnimatedMessage(message: _hiddenError),
-          const SizedBox(height: 20),
+          if (_hiddenError.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            HueProblem(_hiddenError),
+          ],
+          const SizedBox(height: 22),
         ],
-        stagger(
-          _Heading(
-            widget.person.hasPassword ? 'Change password' : 'Set a password',
-          ),
+        Text(
+          hasPassword ? 'Change password' : 'Set a password',
+          style: Hue.body(15, weight: FontWeight.w700),
         ),
-        if (!widget.person.hasPassword)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'You sign in with Google. Add a password to also sign in with your email.',
-              style: TextStyle(color: ThColors.muted, fontSize: 13),
-            ),
+        const SizedBox(height: 8),
+        if (!hasPassword) ...[
+          Text(
+            'You sign in with Google. Add a password to also sign in with your email.',
+            style: Hue.body(14, color: Hue.muted, height: 1.4),
           ),
-        stagger(_PasswordForm(hasPassword: widget.person.hasPassword)),
+          const SizedBox(height: 10),
+        ],
+        _PasswordForm(hasPassword: hasPassword),
         const SizedBox(height: 28),
-        stagger(const _Heading('Leave Travelhues')),
-        stagger(
-          _DangerTile(
-            icon: Icons.pause_circle_outline_rounded,
-            title: 'Disable account',
-            subtitle: 'Hide everything until you sign in again',
-            onTap: () => _leave(_AccountAction.disable),
-          ),
-        ),
-        stagger(
-          _DangerTile(
-            icon: Icons.delete_outline_rounded,
-            title: 'Delete account',
-            subtitle: 'Your account and content are marked deleted',
-            onTap: () => _leave(_AccountAction.delete),
-          ),
+        HueGroup(
+          title: 'Leave Travelhues',
+          children: [
+            HueRow(
+              icon: Icons.pause_circle_outline_rounded,
+              title: 'Disable account',
+              sub: 'Hide everything until you sign in again',
+              warn: true,
+              onTap: () => _leave(_AccountAction.disable),
+            ),
+            HueRow(
+              icon: Icons.delete_outline_rounded,
+              title: 'Delete account',
+              sub: 'Your account and content are marked deleted',
+              warn: true,
+              onTap: () => _leave(_AccountAction.delete),
+            ),
+          ],
         ),
       ],
     );
@@ -237,15 +236,10 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
       }
       ref.invalidate(meProvider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.hasPassword ? 'Password changed' : 'Password set',
-            ),
-          ),
-        );
+      hueToast(
+        context,
+        widget.hasPassword ? 'Password changed' : 'Password set',
+      );
     } catch (e) {
       if (mounted) {
         setState(
@@ -286,13 +280,16 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
             newPassword: true,
             onSubmitted: _submit,
           ),
-          AnimatedMessage(message: _error),
-          const SizedBox(height: 8),
-          PendingButton(
-            label: widget.hasPassword ? 'Change password' : 'Set password',
-            pendingLabel: 'Saving',
-            pending: _pending,
-            onPressed: _submit,
+          const SizedBox(height: 14),
+          HueProblem(_error),
+          HueButton(
+            _pending
+                ? 'Saving'
+                : widget.hasPassword
+                ? 'Change password'
+                : 'Set password',
+            busy: _pending,
+            onPressed: _pending ? null : _submit,
           ),
         ],
       ),
@@ -352,7 +349,7 @@ class _ConfirmLeaveState extends State<_ConfirmLeave> {
           Text(widget.body),
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(_error, style: const TextStyle(color: ThColors.primary)),
+            Text(_error, style: Hue.body(14, color: Hue.warn)),
           ],
         ],
       ),
@@ -362,103 +359,14 @@ class _ConfirmLeaveState extends State<_ConfirmLeave> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(110, 44)),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(110, 44),
+            backgroundColor: Hue.warn,
+          ),
           onPressed: _pending ? null : _confirm,
           child: Text(_pending ? widget.pendingLabel : widget.confirmLabel),
         ),
       ],
-    );
-  }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Text(
-      text,
-      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-    ),
-  );
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    decoration: BoxDecoration(
-      color: ThColors.card,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: ThColors.border),
-    ),
-    child: child,
-  );
-}
-
-class _DangerTile extends StatelessWidget {
-  const _DangerTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Pressable(
-        onTap: onTap,
-        scale: 0.98,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: ThColors.card,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: ThColors.primary.withValues(alpha: 0.25)),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: ThColors.primary),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: ThColors.primary,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: ThColors.muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
