@@ -125,3 +125,7 @@ Use `lib/shared/hue/hue_pickers.dart`, not Flutter's own dialogs: `HueDayPicker`
 ## Referring a creator
 
 `showReferSheet`, from Me and Help › Creator.
+
+## Map colours
+
+Trip maps use `mapStyle` (`lib/shared/widgets/map_style.dart`), the same colours as the web app, with a red route. The creator's pin picker keeps Google's own map, because landmarks help to place a pin. `google_maps_flutter` has no 3D map.
