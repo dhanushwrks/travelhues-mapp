@@ -43,6 +43,7 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | (sheet) Activity | `book_with.dart`: an open item shows its partners first (`bookAt` from the API). `openPartner` is the only way out to a partner: it asks `POST /bookings/redirect` for the address and opens it in the in-app browser. Prices are only on their sites. The commission note and "How partner links work" show when a link earns |
 | `/me` | Stats and account rows, become a creator |
 | `/account` | Profile and settings (`lib/features/account/`): profile card, passport (saved in place; decides visa rules), home airport, account, more, sign out. `/account/edit`, `/account/settings` (password, hide, disable, delete) and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields. Creators and admins use the same pages |
+| `/account/settings` | Password, hide profile (creators), disable, delete. Delete lists what goes, needs DELETE typed, and shows the server's reason when a paid order is unfinished. |
 
 ## Creator screens (`lib/features/creator_studio/`)
 
