@@ -424,6 +424,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const BoughtTripsScreen(),
       ),
       GoRoute(
+        path: '/how',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const HowItWorksScreen(),
+      ),
+      GoRoute(
+        path: '/account',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AccountScreen(),
+      ),
+      GoRoute(
+        path: '/account/bought',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const BoughtTripsScreen(),
+      ),
+      GoRoute(
         path: '/account/travelers',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const TravelersScreen(),

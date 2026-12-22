@@ -163,3 +163,7 @@ Short and soft, all from `lib/shared/hue/hue_motion.dart`:
 - A `HuePage` with a `HueSegment` passes `tab`; the parts under the segment fade when it changes. Leave `tab` out when the segment is a form field.
 - `HueSwap` fades in a new child, `HueTick` is the round tick, `HuePress` is the small shrink while held.
 - With less motion set on the phone everything is there at once.
+
+## Map colours
+
+Trip maps use `mapStyle` (`lib/shared/widgets/map_style.dart`), the same colours as the web app, with a red route. The creator's pin picker keeps Google's own map, because landmarks help to place a pin. `google_maps_flutter` has no 3D map.

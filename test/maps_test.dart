@@ -9,6 +9,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 import 'package:travelhues_mapp/features/studio/commute_estimate.dart';
 import 'package:travelhues_mapp/features/trips/place_search.dart';
 import 'package:travelhues_mapp/shared/maps_repository.dart';
+import 'package:travelhues_mapp/shared/widgets/map_style.dart';
 
 /// Answers each request from [reply] and keeps what was asked.
 class _FakeApi implements HttpClientAdapter {
@@ -43,6 +44,12 @@ Map<String, Object> _route(List<LatLng> path) => {
     };
 
 void main() {
+  test('the map style is a list Google can read', () {
+    final rules = jsonDecode(mapStyle) as List;
+    expect(rules, isNotEmpty);
+    expect(rules.every((rule) => (rule as Map)['stylers'] is List), isTrue);
+  });
+
   test('a route is asked once and then remembered', () async {
     final api = _FakeApi((_) => (200, _route([_a, _c, _b])));
     final maps = MapsRepository(_dio(api));
