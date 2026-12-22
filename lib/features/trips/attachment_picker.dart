@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
@@ -27,6 +28,18 @@ class PendingAttachment {
   bool get isPdf => mimeType == 'application/pdf';
 }
 
+/// A file ready to upload, or null when it is too large or not a ticket.
+PendingAttachment? attachmentFrom(String name, Uint8List bytes) {
+  final mime = _mimeByExtension[name.split('.').last.toLowerCase()];
+  if (mime == null || bytes.isEmpty || bytes.length > maxAttachmentBytes) return null;
+  return PendingAttachment(
+    fileName: name,
+    mimeType: mime,
+    bytes: bytes.length,
+    dataUrl: 'data:$mime;base64,${base64Encode(bytes)}',
+  );
+}
+
 class PickedAttachments {
   const PickedAttachments(this.files, this.skipped);
 
@@ -51,13 +64,8 @@ Future<PickedAttachments> pickAttachments() async {
       skipped++;
       continue;
     }
-    final bytes = await file.readAsBytes();
-    files.add(PendingAttachment(
-      fileName: file.name,
-      mimeType: mime,
-      bytes: bytes.length,
-      dataUrl: 'data:$mime;base64,${base64Encode(bytes)}',
-    ));
+    final ready = attachmentFrom(file.name, await file.readAsBytes());
+    ready == null ? skipped++ : files.add(ready);
   }
   return PickedAttachments(files, skipped);
 }

@@ -40,11 +40,13 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="travelhues" android:host="open"/>
             </intent-filter>
-            <!-- Share a reel, post, or link into a trip. -->
+            <!-- Share a reel, link, booking email, or ticket into a trip. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/*"/>
+                <data android:mimeType="application/pdf"/>
+                <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

@@ -11,8 +11,6 @@ import 'package:travelhues_mapp/features/planner/ai_plan_screen.dart';
 import 'package:travelhues_mapp/features/planner/new_trip_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
-import 'package:travelhues_mapp/features/planner/self_plan_screen.dart';
-import 'package:travelhues_mapp/features/planner/travel_booking.dart';
 
 const _bangkok = TripArea(name: 'Bangkok', region: 'Centre', nights: 2);
 const _krabi = TripArea(name: 'Krabi', region: 'South', nights: 3);
@@ -22,6 +20,10 @@ class _Planner extends PlannerRepository {
   final drafts = <({String brief, String change})>[];
   Map<String, dynamic>? created;
   bool aiUp = true;
+  Map<String, dynamic> wishes = const {};
+
+  @override
+  Future<TripWish> wish(String text) async => TripWish(wishes);
 
   @override
   Future<List<DestinationPreset>> destinations() async => [];
@@ -67,45 +69,6 @@ class _Planner extends PlannerRepository {
       ],
     );
   }
-
-  @override
-  Future<FlightOptions> flightOptions(Answers answers, String from) async =>
-      FlightOptions(
-        from: from,
-        to: 'BKK',
-        back: 'KBV',
-        url: 'https://www.skyscanner.co.in/',
-        options: const [
-          FlightOption(
-            id: 'cheap',
-            title: 'Lowest fare',
-            stops: '1 stop',
-            outDepart: '06:10',
-            outArrive: '14:20',
-            homeDepart: '16:00',
-            homeArrive: '23:40',
-            duration: '6h 40m',
-            note: 'Cabin bag',
-            price: 21000,
-          ),
-        ],
-      );
-  @override
-  Future<List<StayOption>> stayOptions(
-    Answers answers,
-    String place,
-    int day,
-    int nights,
-  ) async => [
-    StayOption(
-      id: 'a',
-      title: 'Guesthouse in $place',
-      sub: 'Near the centre',
-      nightly: 2000,
-      total: 2000.0 * nights,
-      url: 'https://www.booking.com/',
-    ),
-  ];
 
   @override
   Future<PlanView> create({
@@ -172,6 +135,7 @@ Future<void> _pump(
           },
         ),
       ),
+      GoRoute(path: '/trips/new/ai', builder: (_, _) => const AiPlanScreen()),
       GoRoute(
         path: '/trips/plan/:id',
         builder: (_, s) =>
@@ -237,74 +201,110 @@ void main() {
     expect(_flexible.copyWith(days: 2).datesProblem, contains('2 places'));
   });
 
-  test('a ticket suggests its own dates and lands on the right day', () {
-    final a = _flexible.copyWith(
-      dateMode: 'specific',
-      start: DateTime(2027, 3, 6),
-      end: DateTime(2027, 3, 12),
-    );
-    final d = FlightDraft()
-      ..code = 'AB12CD'
-      ..out = FlightLeg(from: 'BLR', to: 'BKK', date: '2027-03-06')
-      ..home = FlightLeg(from: 'KBV', to: 'BLR', date: '2027-03-11');
-    expect(d.toBookings(a, 'Bangkok').map((b) => b.day), [1, 6]);
-    expect(d.betterDates(a)!.end, DateTime(2027, 3, 11));
-    d.home.date = '2027-03-12';
-    expect(d.betterDates(a), isNull);
-  });
-
-  testWidgets('questions: areas in order, flexible dates, people, luxury', (
+  testWidgets('one page: areas in order, flexible, people, empty days', (
     tester,
   ) async {
-    await _pump(
-      tester,
-      const NewTripScreen(destination: 'Thailand'),
-      _Planner(),
-    );
-    await _tap(tester, find.text('Next'));
-    expect(find.text('Which part of Thailand?'), findsOneWidget);
-    // Two taps before the next frame both count.
+    final planner = _Planner();
+    await _pump(tester, const NewTripScreen(destination: 'Thailand'), planner);
+    // Two taps before the next frame both count, in order.
     await tester.tap(find.text('Krabi'));
     await tester.tap(find.text('Bangkok'));
     await _settle(tester);
-    expect(find.text('2'), findsOneWidget);
-    await _tap(tester, find.text('Next'));
+    expect(find.text('1  Krabi'), findsOneWidget);
+    expect(find.text('2  Bangkok'), findsOneWidget);
 
-    // Nothing is assumed about the dates.
+    // Done moves on to the next open answer, and nothing is assumed there.
+    await _tap(tester, find.text('Done'));
     expect(find.text('How many days?'), findsNothing);
     await _tap(tester, find.text('Flexible'));
     expect(find.text('7 days'), findsOneWidget);
-    await _tap(tester, find.text('Next'));
-    expect(find.text('WHICH MONTH?'), findsOneWidget);
     await _tap(tester, find.text(monthsFrom(DateTime.now())[2]));
-    await _tap(tester, find.text('Next'));
 
+    await _tap(tester, find.text('Who'));
     expect(find.text('Adults'), findsNothing);
     await _tap(tester, find.text('Family'));
-    expect(find.text('Adults'), findsOneWidget);
     await _tap(tester, find.byTooltip('More infants'));
-    expect(find.text('3 people in all'), findsOneWidget);
-    await _tap(tester, find.text('Next'));
-
+    expect(find.text('Family, 2 adults, 1 infant'), findsOneWidget);
+    await _tap(tester, find.text('Style'));
     expect(find.text('Splurge'), findsNothing);
     await _tap(tester, find.text('Luxury'));
-    await _tap(tester, find.text('See ways to plan'));
-    expect(find.textContaining('2 adults, 1 infant'), findsOneWidget);
-    expect(find.text('Plan it myself'), findsOneWidget);
+
+    await _tap(tester, find.text('Start with empty days'));
+    expect(planner.created!['mode'], 'self');
+    expect(planner.created!['items'], anyOf(isNull, isEmpty));
+    expect((planner.created!['route'] as List).first.place, 'Krabi');
+    expect((planner.created!['answers'] as Map)['budget'], 'Luxury');
+    expect(find.text('PLAN p9'), findsOneWidget);
   });
 
-  testWidgets('plan with AI: brief, draft, change, save', (tester) async {
-    final planner = _Planner();
-    await _pump(tester, const AiPlanScreen(), planner, answers: _flexible);
+  testWidgets('one sentence fills in the answers', (tester) async {
+    final planner = _Planner()
+      ..wishes = {
+        'destination': 'Thailand',
+        'areas': ['krabi'],
+        'days': 5,
+        'month': monthsFrom(DateTime.now())[1],
+        'who': 'Friends',
+        'adults': 4,
+        'budget': 'Budget',
+        'interests': ['Food'],
+      };
+    await _pump(tester, const NewTripScreen(), planner);
     await tester.enterText(
-      find.byType(TextField),
-      'Slow days, no early starts',
+      find.byType(TextField).first,
+      'five days in krabi with three friends, cheap',
     );
     await _settle(tester);
-    await _reach(tester, find.text('Bangkok, Krabi'));
-    expect(find.text('Bangkok, Krabi'), findsOneWidget);
-    await _tap(tester, find.text('Build my itinerary'));
-    expect(planner.drafts.single.brief, 'Slow days, no early starts');
+    await _tap(tester, find.text('Fill in my answers'));
+    expect(find.text('Thailand: Krabi'), findsOneWidget);
+    expect(find.text('Friends, 4 travellers'), findsOneWidget);
+    expect(find.textContaining('Budget'), findsOneWidget);
+
+    // And straight on to a draft that knows the same sentence.
+    await _tap(tester, find.text('Plan it with AI'));
+    expect(planner.drafts.single.brief, contains('three friends'));
+    expect(find.text('Slow Thailand'), findsOneWidget);
+  });
+
+  testWidgets('a sentence alone is enough to plan', (tester) async {
+    final planner = _Planner()
+      ..wishes = {
+        'destination': 'Thailand',
+        'days': 5,
+        'month': monthsFrom(DateTime.now())[1],
+      };
+    await _pump(tester, const NewTripScreen(), planner);
+    await tester.enterText(find.byType(TextField).first, 'five days thailand');
+    await _settle(tester);
+    await _tap(tester, find.text('Plan it with AI'));
+    expect(find.text('Slow Thailand'), findsOneWidget);
+  });
+
+  testWidgets('a missing answer opens instead of an error page', (
+    tester,
+  ) async {
+    final planner = _Planner();
+    await _pump(
+      tester,
+      const NewTripScreen(),
+      planner,
+      answers: const Answers(destination: 'Thailand', areas: [_krabi]),
+    );
+    await _tap(tester, find.text('Plan it with AI'));
+    expect(planner.drafts, isEmpty);
+    expect(find.text('Pick when you are going'), findsOneWidget);
+    expect(find.text('Specific dates'), findsOneWidget);
+  });
+
+  testWidgets('plan with AI: draft at once, change, save', (tester) async {
+    final planner = _Planner();
+    await _pump(
+      tester,
+      const AiPlanScreen(),
+      planner,
+      answers: _flexible.copyWith(brief: 'Slow days'),
+    );
+    expect(planner.drafts.single.brief, 'Slow days');
     expect(find.text('Slow Thailand'), findsOneWidget);
 
     await _tap(tester, find.text('More food stops'));
@@ -313,7 +313,7 @@ void main() {
     expect(find.text('Slower Thailand'), findsOneWidget);
 
     await _tap(tester, find.byTooltip('Remove Wat Pho'));
-    await _tap(tester, find.text('Use this plan'));
+    await _tap(tester, find.text('Save this trip'));
     expect(planner.created!['mode'], 'ai');
     expect(planner.created!['route'], [
       (place: 'Bangkok', nights: 2),
@@ -332,52 +332,7 @@ void main() {
       _Planner()..aiUp = false,
       answers: _flexible,
     );
-    await _tap(tester, find.text('Skip, just use my answers'));
     expect(find.textContaining('does not use what you wrote'), findsOneWidget);
     expect(find.text('Change my plan'), findsNothing);
-  });
-
-  testWidgets('plan it myself: PNR, sample stay, days without dates', (
-    tester,
-  ) async {
-    final planner = _Planner();
-    await _pump(tester, const SelfPlanScreen(), planner, answers: _flexible);
-    await _tap(tester, find.text('Yes, booked'));
-    await _tap(tester, find.text('Enter PNR'));
-    await tester.enterText(find.byType(TextFormField).first, 'AB12CD');
-    await _settle(tester);
-    await _tap(tester, find.text('Next'));
-
-    expect(find.text('Are your stays booked?'), findsOneWidget);
-    await _tap(tester, find.text('Not yet'));
-    await _tap(tester, find.text('Add to plan'));
-    expect(find.text('In my plan'), findsOneWidget);
-    await _tap(tester, find.text('Next'));
-
-    expect(find.textContaining('without dates'), findsOneWidget);
-    await _reach(tester, find.text('Day 7'));
-    expect(find.text('Day 7'), findsOneWidget);
-    await _tap(tester, find.text('Create my plan'));
-    final items = planner.created!['items'] as List;
-    expect(items.map((i) => (i['kind'], i['day'], i['booking'])), [
-      ('Flight', 1, 'attached'),
-      ('Flight', 7, 'attached'),
-      ('Stay', 1, 'to_book'),
-    ]);
-    expect(items.first['confirmation'], 'AB12CD');
-    expect(find.text('PLAN p9'), findsOneWidget);
-  });
-
-  testWidgets('plan it myself: both steps can be skipped', (tester) async {
-    final planner = _Planner();
-    await _pump(tester, const SelfPlanScreen(), planner, answers: _flexible);
-    await _tap(tester, find.text('Not yet'));
-    expect(find.text('Lowest fare'), findsOneWidget);
-    expect(find.textContaining('Sample times and fares'), findsOneWidget);
-    await _tap(tester, find.text('Skip for now'));
-    await _tap(tester, find.text('Skip for now'));
-    expect(find.text('Skip for now'), findsNothing);
-    await _tap(tester, find.text('Create my plan'));
-    expect(planner.created!['items'], isEmpty);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../hue/hue_kit.dart';
 
 class PillNavItem {
   const PillNavItem({
@@ -32,7 +33,8 @@ class PillNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: ThColors.background,
+      // The same ground as the tab screens above it.
+      color: Hue.ground,
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),

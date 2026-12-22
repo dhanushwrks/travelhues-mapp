@@ -96,6 +96,21 @@ class Hue {
         return (hair, ink, 'SEE');
     }
   }
+
+  static IconData kindIcon(String kind) => switch (kind) {
+    'Train' => Icons.train_rounded,
+    'Flight' => Icons.flight_rounded,
+    'Ferry' => Icons.directions_boat_rounded,
+    'Stay' => Icons.hotel_rounded,
+    'Activity' => Icons.local_activity_rounded,
+    'Food' => Icons.restaurant_rounded,
+    'Commute' => Icons.directions_car_rounded,
+    'Note' => Icons.sticky_note_2_outlined,
+    'Buy' => Icons.shopping_bag_outlined,
+    'Reel' => Icons.play_circle_outline_rounded,
+    'Tip' => Icons.lightbulb_outline_rounded,
+    _ => Icons.photo_camera_outlined,
+  };
 }
 
 /// A bundled stock illustration (`assets/stock/<key>.svg`) or a remote image.
@@ -210,6 +225,73 @@ class HueAvatar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The people on a trip, overlapping, with "+2" when there are more.
+class HueAvatars extends StatelessWidget {
+  const HueAvatars({
+    super.key,
+    required this.people,
+    this.size = 28,
+    this.max = 3,
+  });
+  final List<({String name, String image})> people;
+  final double size;
+  final int max;
+
+  static const _colors = [Hue.green, Hue.clay, Hue.rust, Hue.ink2];
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = people.take(max).toList();
+    final more = people.length - shown.length;
+    final step = size * 0.68;
+    return Semantics(
+      label: people.map((p) => p.name).join(', '),
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: size + step * (shown.length - 1 + (more > 0 ? 1 : 0)),
+          height: size,
+          child: Stack(
+            children: [
+              for (final (i, p) in shown.indexed)
+                Positioned(
+                  left: step * i,
+                  child: _ring(
+                    HueAvatar(
+                      name: p.name,
+                      image: p.image,
+                      size: size - 3,
+                      color: _colors[i % _colors.length],
+                    ),
+                  ),
+                ),
+              if (more > 0)
+                Positioned(
+                  left: step * shown.length,
+                  child: _ring(
+                    CircleAvatar(
+                      radius: (size - 3) / 2,
+                      backgroundColor: Hue.sand,
+                      child: Text(
+                        '+$more',
+                        style: Hue.body(size * 0.34, weight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ring(Widget child) => Container(
+    padding: const EdgeInsets.all(1.5),
+    decoration: const BoxDecoration(color: Hue.white, shape: BoxShape.circle),
+    child: child,
+  );
 }
 
 class HueLogo extends StatelessWidget {
@@ -535,7 +617,7 @@ class KindMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, mark) = Hue.kind(kind);
+    final (bg, fg, _) = Hue.kind(kind);
     return Container(
       width: size,
       height: size,
@@ -545,10 +627,17 @@ class KindMark extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: bg == Hue.white ? Border.all(color: Hue.line) : null,
       ),
-      child: Text(
-        text ?? mark,
-        style: Hue.body(10, weight: FontWeight.w800, color: fg),
-      ),
+      child: text == null
+          ? Icon(
+              Hue.kindIcon(kind),
+              size: size * 0.5,
+              color: fg,
+              semanticLabel: kind,
+            )
+          : Text(
+              text!,
+              style: Hue.body(10, weight: FontWeight.w800, color: fg),
+            ),
     );
   }
 }
@@ -1010,7 +1099,13 @@ Future<T?> showHueSheet<T>(
   );
 }
 
-void hueToast(BuildContext context, String message) {
+/// A short message. With [action] (such as Undo) it stays a little longer.
+void hueToast(
+  BuildContext context,
+  String message, {
+  String? action,
+  VoidCallback? onAction,
+}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(
@@ -1019,6 +1114,15 @@ void hueToast(BuildContext context, String message) {
       backgroundColor: Hue.ink,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      duration: Duration(seconds: action == null ? 3 : 6),
+      persist: false,
+      action: action == null
+          ? null
+          : SnackBarAction(
+              label: action,
+              textColor: Hue.peach,
+              onPressed: onAction ?? () {},
+            ),
       content: Text(
         message,
         style: Hue.body(13, weight: FontWeight.w600, color: Colors.white),

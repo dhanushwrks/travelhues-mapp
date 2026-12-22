@@ -25,16 +25,6 @@ class AiDraftController extends Notifier<({Draft draft, String made})?> {
   void set(({Draft draft, String made})? next) => state = next;
 }
 
-const _starters = [
-  'First time there',
-  'Slow mornings',
-  'Vegetarian food',
-  'One big day trip',
-  'Away from crowds',
-  'A cooking class',
-  'Sunset spots',
-];
-
 const _changes = [
   'Slower mornings',
   'More food stops',
@@ -42,8 +32,8 @@ const _changes = [
   'Fewer temples',
 ];
 
-/// Plan with AI: say what the trip should be, get a day-by-day plan, ask for
-/// changes, save it.
+/// Plan with AI: writes a day-by-day plan from the answers right away, takes
+/// changes, and saves it.
 class AiPlanScreen extends ConsumerStatefulWidget {
   const AiPlanScreen({super.key});
 
@@ -52,14 +42,23 @@ class AiPlanScreen extends ConsumerStatefulWidget {
 }
 
 class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
-  late final _brief = TextEditingController(
-    text: ref.read(newTripProvider).brief,
-  );
   final _change = TextEditingController();
 
   /// '' idle, `new` writing a plan, `change` changing one, `save` saving.
   String busy = '';
   Object? error;
+
+  @override
+  void initState() {
+    super.initState();
+    final held = ref.read(aiDraftProvider);
+    if (held == null || held.made != _signature) {
+      busy = 'new';
+      Future.microtask(() {
+        if (mounted) _write();
+      });
+    }
+  }
 
   String get _signature => jsonEncode(ref.read(newTripProvider).toJson());
 
@@ -70,26 +69,14 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
 
   @override
   void dispose() {
-    _brief.dispose();
     _change.dispose();
     super.dispose();
   }
 
-  void _setBrief(String value) => ref
-      .read(newTripProvider.notifier)
-      .set(ref.read(newTripProvider).copyWith(brief: value.trim()));
-
-  void _addStarter(String text) {
-    final now = _brief.text.trim();
-    if (now.toLowerCase().contains(text.toLowerCase())) return;
-    _brief.text = now.isEmpty
-        ? '$text. '
-        : '$now${now.endsWith('.') ? '' : '.'} $text. ';
-    _brief.selection = TextSelection.collapsed(offset: _brief.text.length);
-    _setBrief(_brief.text);
-  }
-
   Future<void> _write({Draft? current, String change = ''}) async {
+    if (ref.read(newTripProvider).destination.isEmpty) {
+      return setState(() => busy = '');
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       busy = change.isEmpty ? 'new' : 'change';
@@ -97,9 +84,16 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     });
     final made = _signature;
     try {
-      final draft = await ref
-          .read(plannerRepositoryProvider)
-          .draft(ref.read(newTripProvider), current: current, change: change);
+      final repo = ref.read(plannerRepositoryProvider);
+      final answers = ref.read(newTripProvider);
+      final clock = Stopwatch()..start();
+      var draft = await repo.draft(answers, current: current, change: change);
+      // The assistant is sometimes busy for a moment: ask once more before
+      // settling for the standard plan, unless that already took long.
+      if (!draft.fromAi && change.isEmpty && clock.elapsed.inSeconds < 15) {
+        final again = await repo.draft(answers);
+        if (again.fromAi) draft = again;
+      }
       ref.read(aiDraftProvider.notifier).set((draft: draft, made: made));
       _change.clear();
     } catch (e) {
@@ -158,92 +152,22 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     final a = ref.watch(newTripProvider);
     final d = _draft;
     if (busy == 'new') return _Writing(answers: a);
-    return d == null ? _ask(a) : _review(a, d);
+    return d == null ? _failed(a) : _review(a, d);
   }
 
-  Widget _ask(Answers a) => HuePage(
+  Widget _failed(Answers a) => HuePage(
     back: true,
-    title: 'Tell us about your trip',
-    sub: 'Write it like you would to a friend. We plan around it.',
-    footer: SkipFooter(
-      label: 'Skip, just use my answers',
-      onSkip: _brief.text.trim().isEmpty ? () => _write() : null,
-      child: HueButton(
-        'Build my itinerary',
-        icon: Icons.auto_awesome_rounded,
-        onPressed: _brief.text.trim().isEmpty ? null : () => _write(),
-      ),
-    ),
+    title: a.destination.isEmpty ? 'Plan a trip' : 'Trip to ${a.destination}',
     children: [
-      if (error != null) HueError(error: error!, onRetry: () => _write()),
-      TextField(
-        controller: _brief,
-        onChanged: (v) => setState(() => _setBrief(v)),
-        minLines: 7,
-        maxLines: 12,
-        maxLength: 1500,
-        textCapitalization: TextCapitalization.sentences,
-        style: Hue.body(15, height: 1.5),
-        decoration: tripInput(
-          'It is our first time in ${a.destination}. We want two slow beach days, great street food and one boat trip. No early starts, please.',
-        ).copyWith(hintMaxLines: 6),
-      ),
-      Text('TAP TO ADD', style: Hue.label()),
-      HueChipWrap(
-        options: _starters,
-        isSelected: (s) => _brief.text.toLowerCase().contains(s.toLowerCase()),
-        onTap: (s) => setState(() => _addStarter(s)),
-      ),
-      Text('WE ALSO USE YOUR ANSWERS', style: Hue.label()),
-      HueCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (label, value) in [
-              (
-                'Where',
-                a.areas.isEmpty
-                    ? '${a.destination}, places up to us'
-                    : a.areas.map((x) => x.name).join(', '),
-              ),
-              ('When', '${a.when}${a.specific ? ', ${a.tripDays} days' : ''}'),
-              ('Who', '${a.who}, ${a.people}'),
-              (
-                'Style',
-                [
-                  a.budget,
-                  a.pace.toLowerCase(),
-                  ...a.interests.map((i) => i.toLowerCase()),
-                ].join(', '),
-              ),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 58,
-                      child: Text(label, style: Hue.body(13, color: Hue.muted)),
-                    ),
-                    Expanded(
-                      child: Text(
-                        value,
-                        style: Hue.body(13, weight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
+      if (a.destination.isEmpty)
+        HueButton('Start a new trip', onPressed: () => context.go('/trips/new'))
+      else
+        HueError(error: error ?? '', onRetry: () => _write()),
     ],
   );
 
   Widget _review(Answers a, Draft d) => HuePage(
     back: true,
-    onBack: () => ref.read(aiDraftProvider.notifier).set(null),
     title: d.headline,
     sub: d.stops
         .map(
@@ -251,7 +175,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         )
         .join(' · '),
     footer: HueButton(
-      'Use this plan',
+      'Save this trip',
       busy: busy == 'save',
       onPressed: busy.isEmpty ? () => _save(d) : null,
     ),

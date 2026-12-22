@@ -19,6 +19,7 @@ class RouteMapPoint {
     required this.label,
     this.type = 'activity',
     this.number,
+    this.area = false,
   });
 
   final String id;
@@ -29,6 +30,10 @@ class RouteMapPoint {
 
   /// The number on the pin. Without one, pins count up in visit order.
   final int? number;
+
+  /// A town or island rather than one spot: framed wider, and marked with
+  /// Google's own pin when it has no [number].
+  final bool area;
 
   LatLng get latLng => LatLng(lat, lng);
 
@@ -45,6 +50,7 @@ class RouteMap extends ConsumerStatefulWidget {
     this.connected = true,
     this.padding = EdgeInsets.zero,
     this.fitMargin = 48,
+    this.areaZoom = 11,
   });
 
   final List<RouteMapPoint> points;
@@ -56,6 +62,9 @@ class RouteMap extends ConsumerStatefulWidget {
 
   /// Space left around the stops when the map frames them. Small maps need less.
   final double fitMargin;
+
+  /// Zoom when the map shows a single [RouteMapPoint.area].
+  final double areaZoom;
 
   @override
   ConsumerState<RouteMap> createState() => _RouteMapState();
@@ -100,7 +109,8 @@ class _RouteMapState extends ConsumerState<RouteMap> {
       if (a[i].id != b[i].id ||
           a[i].lat != b[i].lat ||
           a[i].lng != b[i].lng ||
-          a[i].number != b[i].number) {
+          a[i].number != b[i].number ||
+          a[i].area != b[i].area) {
         return false;
       }
     }
@@ -133,12 +143,15 @@ class _RouteMapState extends ConsumerState<RouteMap> {
     if (!mapsSupported) return;
     final points = _valid;
     final missing = {
-      for (var i = 0; i < points.length; i++) points[i].number ?? i + 1,
+      for (var i = 0; i < points.length; i++) ?_numberOf(points, i),
     }.difference(_pins.keys.toSet());
     if (missing.isEmpty) return;
     final drawn = {for (final n in missing) n: await _numberedPin(n)};
     if (mounted) setState(() => _pins = {..._pins, ...drawn});
   }
+
+  int? _numberOf(List<RouteMapPoint> points, int i) =>
+      points[i].number ?? (points[i].area ? null : i + 1);
 
   Future<void> _fit() async {
     final controller = _controller;
@@ -151,7 +164,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
     final west = lngs.reduce(math.min), east = lngs.reduce(math.max);
     // Bounds this tight would zoom in past street level.
     final update = north - south < 0.005 && east - west < 0.005
-        ? CameraUpdate.newLatLngZoom(LatLng((north + south) / 2, (east + west) / 2), 15)
+        ? CameraUpdate.newLatLngZoom(LatLng((north + south) / 2, (east + west) / 2), points.every((p) => p.area) ? widget.areaZoom : 15)
         : CameraUpdate.newLatLngBounds(
             LatLngBounds(southwest: LatLng(south, west), northeast: LatLng(north, east)),
             widget.fitMargin,
@@ -177,11 +190,8 @@ class _RouteMapState extends ConsumerState<RouteMap> {
             ? [for (final p in points) p.latLng]
             : const <LatLng>[]);
 
-    return GoogleMap(
-      initialCameraPosition: CameraPosition(
-        target: points.first.latLng,
-        zoom: points.length == 1 ? 14 : 12,
-      ),
+    return LayoutBuilder(builder: (context, box) => GoogleMap(
+      initialCameraPosition: _startCamera(points, box.biggest),
       onMapCreated: (controller) {
         _controller = controller;
         WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
@@ -204,14 +214,37 @@ class _RouteMapState extends ConsumerState<RouteMap> {
           Marker(
             markerId: MarkerId(points[i].id),
             position: points[i].latLng,
-            icon: _pins[points[i].number ?? i + 1] ?? BitmapDescriptor.defaultMarker,
-            anchor: _pins.containsKey(points[i].number ?? i + 1)
+            icon: _pins[_numberOf(points, i)] ?? BitmapDescriptor.defaultMarker,
+            anchor: _pins.containsKey(_numberOf(points, i))
                 ? const Offset(0.5, 0.5)
                 : const Offset(0.5, 1),
             consumeTapEvents: true,
             onTap: () => widget.onSelect(points[i].id),
           ),
       },
+    ));
+  }
+
+  /// Frames every point from the first frame. [_fit] refines it, but a map
+  /// that has no size yet ignores that call.
+  CameraPosition _startCamera(List<RouteMapPoint> points, Size size) {
+    final lats = [for (final p in points) p.lat], lngs = [for (final p in points) p.lng];
+    final south = lats.reduce(math.min), north = lats.reduce(math.max);
+    final west = lngs.reduce(math.min), east = lngs.reduce(math.max);
+    final target = LatLng((south + north) / 2, (west + east) / 2);
+    if (north - south < 0.005 && east - west < 0.005) {
+      return CameraPosition(target: target, zoom: points.every((p) => p.area) ? widget.areaZoom : 15);
+    }
+    double y(double lat) => math.log(math.tan(math.pi / 4 + lat * math.pi / 360));
+    double zoom(double pixels, double part) =>
+        part <= 0 ? 15 : math.log(math.max(pixels, 40) / 256 / part) / math.ln2;
+    final wide = size.width - widget.padding.horizontal - 2 * widget.fitMargin;
+    final high = size.height - widget.padding.vertical - 2 * widget.fitMargin;
+    return CameraPosition(
+      target: target,
+      zoom: math
+          .min(zoom(wide, (east - west) / 360), zoom(high, (y(north) - y(south)) / (2 * math.pi)))
+          .clamp(1.0, 15.0),
     );
   }
 }

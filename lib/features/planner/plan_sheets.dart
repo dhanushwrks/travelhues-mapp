@@ -356,13 +356,15 @@ class _GettingAroundState extends ConsumerState<GettingAround> {
   }
 }
 
-/// "Yes, booked" or "Not yet" for flights, on a saved plan.
+/// Flights that are not booked yet: sample options, and the real search.
+/// An empty list means they are booked after all.
 Future<List<TripBooking>?> showFlightSheet(
   BuildContext context,
   PlanView plan,
 ) => showHueSheet<List<TripBooking>>(
   context,
-  title: 'Your flights',
+  title: 'Find flights',
+  sub: 'Pick one to keep in your plan until you book it.',
   builder: (_, _) => _FlightSheet(plan: plan),
 );
 
@@ -375,8 +377,6 @@ class _FlightSheet extends StatefulWidget {
 }
 
 class _FlightSheetState extends State<_FlightSheet> {
-  String have = '';
-  final draft = FlightDraft();
   late String from = widget.plan.homeAirport.isEmpty
       ? 'BLR'
       : widget.plan.homeAirport;
@@ -384,68 +384,37 @@ class _FlightSheetState extends State<_FlightSheet> {
   List<TripBooking> fare = const [];
 
   @override
-  Widget build(BuildContext context) {
-    final a = widget.plan.answers;
-    final ready = have == 'yes' ? draft.ready : have == 'no' && fare.isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        BigChoice(
-          value: have,
-          options: const [
-            (
-              'yes',
-              Icons.airplane_ticket_outlined,
-              'Yes, booked',
-              'Email, ticket or PNR',
-            ),
-            (
-              'no',
-              Icons.travel_explore_rounded,
-              'Not yet',
-              'Show me some options',
-            ),
-          ],
-          onChanged: (v) => setState(() => have = v),
-        ),
-        const SizedBox(height: 16),
-        if (have == 'yes')
-          BookedFlightForm(
-            draft: draft,
-            answers: a,
-            onChanged: () => setState(() {}),
-          ),
-        if (have == 'no')
-          FlightOptionsView(
-            answers: a,
-            from: from,
-            picked: picked,
-            onFrom: (v) => setState(() {
-              from = v;
-              picked = '';
-              fare = const [];
-            }),
-            onPick: (id, bookings) => setState(() {
-              picked = id;
-              fare = bookings;
-            }),
-          ),
-        if (have.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          HueButton(
-            'Add to my plan',
-            onPressed: !ready
-                ? null
-                : () => Navigator.of(context).pop(
-                    have == 'yes'
-                        ? draft.toBookings(a, widget.plan.stops.first.place)
-                        : fare,
-                  ),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      HueButton(
+        'I already booked them',
+        icon: Icons.airplane_ticket_outlined,
+        secondary: true,
+        onPressed: () => Navigator.of(context).pop(const <TripBooking>[]),
+      ),
+      const SizedBox(height: 18),
+      FlightOptionsView(
+        answers: widget.plan.answers,
+        from: from,
+        picked: picked,
+        onFrom: (v) => setState(() {
+          from = v;
+          picked = '';
+          fare = const [];
+        }),
+        onPick: (id, bookings) => setState(() {
+          picked = id;
+          fare = bookings;
+        }),
+      ),
+      const SizedBox(height: 16),
+      HueButton(
+        'Add to my plan',
+        onPressed: fare.isEmpty ? null : () => Navigator.of(context).pop(fare),
+      ),
+    ],
+  );
 }
 
 /// A stay for some nights: already booked, or picked from the list.
