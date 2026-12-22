@@ -73,7 +73,8 @@ class RouteMap extends ConsumerStatefulWidget {
 class _RouteMapState extends ConsumerState<RouteMap> {
   GoogleMapController? _controller;
   List<LatLng> _road = const [];
-  Map<int, BitmapDescriptor> _pins = const {};
+  /// Drawn once for every map in the app.
+  static final _pins = <int, BitmapDescriptor>{};
   var _routeToken = 0;
   var _routeSettled = false;
 
@@ -138,7 +139,9 @@ class _RouteMapState extends ConsumerState<RouteMap> {
     _fit();
   }
 
-  /// Numbered pins, each number drawn once.
+  /// Numbered pins, each number drawn once. A pin goes on the map when its
+  /// number is ready: swapping several pictures on a map that is already up
+  /// can leave a pin with its neighbour's number.
   Future<void> _loadPins() async {
     if (!mapsSupported) return;
     final points = _valid;
@@ -147,7 +150,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
     }.difference(_pins.keys.toSet());
     if (missing.isEmpty) return;
     final drawn = {for (final n in missing) n: await _numberedPin(n)};
-    if (mounted) setState(() => _pins = {..._pins, ...drawn});
+    if (mounted) setState(() => _pins.addAll(drawn));
   }
 
   int? _numberOf(List<RouteMapPoint> points, int i) =>
@@ -211,11 +214,13 @@ class _RouteMapState extends ConsumerState<RouteMap> {
       },
       markers: {
         for (var i = 0; i < points.length; i++)
+          if (_numberOf(points, i) case final n
+              when n == null || _pins.containsKey(n))
           Marker(
             markerId: MarkerId(points[i].id),
             position: points[i].latLng,
-            icon: _pins[_numberOf(points, i)] ?? BitmapDescriptor.defaultMarker,
-            anchor: _pins.containsKey(_numberOf(points, i))
+            icon: _pins[n] ?? BitmapDescriptor.defaultMarker,
+            anchor: n != null
                 ? const Offset(0.5, 0.5)
                 : const Offset(0.5, 1),
             consumeTapEvents: true,

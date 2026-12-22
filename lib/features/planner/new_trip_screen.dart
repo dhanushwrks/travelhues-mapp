@@ -140,7 +140,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       : '';
 
   void _show(String section) {
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => open = open == section ? '' : section);
     if (open.isEmpty) return;
     Future.delayed(const Duration(milliseconds: 260), () {
@@ -167,7 +167,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
   Future<void> _fill() async {
     final text = _wish.text.trim();
     if (text.isEmpty) return;
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => reading = true);
     try {
       final wish = await ref.read(plannerRepositoryProvider).wish(text);
@@ -218,6 +218,8 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
 
   /// A sentence nobody read yet is read first, so typing it is enough.
   Future<void> _readFirst() async {
+    // Dropped here, or coming back to this page opens the keyboard again.
+    FocusManager.instance.primaryFocus?.unfocus();
     final waiting =
         !filled &&
         _wish.text.trim().isNotEmpty &&
@@ -386,7 +388,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       void type() {
         final name = _place.text.trim();
         if (name.isEmpty) return;
-        FocusScope.of(context).unfocus();
+        FocusManager.instance.primaryFocus?.unfocus();
         _setPlace(name);
       }
 
@@ -826,7 +828,7 @@ class _AreaPickerState extends ConsumerState<_AreaPicker> {
       _toggle(TripArea(name: name));
     }
     _own.clear();
-    FocusScope.of(context).unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   @override
