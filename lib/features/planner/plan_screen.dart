@@ -388,13 +388,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   Future<void> _addFlights(PlanView plan) async {
-    final bookings = await showFlightSheet(context, plan);
-    if (bookings == null || !mounted) return;
-    if (bookings.isEmpty) {
-      await showAddBooking(context, ref, plan, kind: 'Flight', day: _onDay);
-    } else {
-      await _run(() => saveBookings(ref, widget.id, bookings), 'Flights added');
-    }
+    if (!await showFlightSheet(context, plan) || !mounted) return;
+    await showAddBooking(context, ref, plan, kind: 'Flight', day: _onDay);
   }
 
   Future<void> _addStay(
@@ -808,8 +803,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       'kind': plannerItemKinds.contains(o.kind) ? o.kind : 'Activity',
       'title': o.title,
       'sub': o.sub,
-      'price': o.price,
-      'partner': o.partner,
+      // It has a partner to book with, so it waits in Bookings.
+      if (o.bookAt.isNotEmpty) 'booking': 'to_book',
       'source': 'partner',
     }),
     'Added to day ${d.n}',
@@ -845,6 +840,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                           title: row.title,
                           place: d.place,
                           links: row.bookAt,
+                          surface: 'add-to-day',
+                          tripId: widget.id,
                           action: 'Add to day ${d.n}',
                           onAction: () async {
                             Navigator.of(sheetContext).pop();
@@ -856,15 +853,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     await _addOffer(d, row);
                   },
                 ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  t == 'Activities'
-                      ? 'Tap one to see it on Klook and GetYourGuide. The price here is our guess for planning.'
-                      : 'Sample prices for planning.',
-                  style: Hue.body(11, color: Hue.muted),
+              if (t == 'Activities')
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Tap one to see tours and live prices.',
+                    style: Hue.body(12, color: Hue.muted),
+                  ),
                 ),
-              ),
             ],
           ),
         );
@@ -980,12 +976,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   Future<void> _bookSheet(PlanItem item) async {
     if (item.done) return showItemSheet(context, ref, widget.id, item.id);
-    // Picked from Skyscanner or Booking.com: book it there, then add the code.
-    final quotes = item.url.isNotEmpty || item.bookAt.isNotEmpty
-        ? const <Quote>[]
-        : await _safeQuotes(item);
-    if (!mounted) return;
-    var pick = 0;
     final code = TextEditingController(text: item.confirmation);
     await showHueSheet<void>(
       context,
@@ -995,79 +985,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (item.bookAt.isNotEmpty && item.url.isEmpty)
+            if (item.bookAt.isNotEmpty)
               BookWith(
                 links: item.bookAt,
+                surface: 'bookings',
+                tripId: widget.id,
+                itemId: item.id,
                 after: 'Add the code below and we keep it with your trip.',
-              ),
-            if (item.url.isNotEmpty) ...[
-              const SampleNote(
-                'The price in your plan is a sample. The live price is on their site.',
-              ),
-              const SizedBox(height: 10),
+              )
+            else if (item.url.isNotEmpty)
               HueButton(
-                'Search on ${item.partner}',
+                'Open the booking page',
                 icon: Icons.open_in_new_rounded,
                 onPressed: () => openExternal(sheetContext, item.url),
-              ),
-            ],
-            for (var i = 0; i < quotes.length; i++) ...[
-              HueCard(
-                border: pick == i ? Hue.ink : null,
-                onTap: () => setSheet(() => pick = i),
-                child: Row(
-                  children: [
-                    Icon(
-                      pick == i
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_off_rounded,
-                      color: pick == i ? Hue.ink : Hue.faint,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            quotes[i].partner,
-                            style: Hue.body(14, weight: FontWeight.w700),
-                          ),
-                          Text(
-                            quotes[i].note,
-                            style: Hue.body(12, color: Hue.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      formatInr(quotes[i].price),
-                      style: Hue.body(14, weight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-            if (quotes.isNotEmpty)
-              Text(
-                'Sample partner prices for planning.',
-                style: Hue.body(11, color: Hue.muted),
-              ),
-            const SizedBox(height: 12),
-            if (quotes.isNotEmpty)
-              HueButton(
-                'Continue to ${quotes[pick].partner}',
-                onPressed: () async {
-                  Navigator.of(sheetContext).pop();
-                  await _run(
-                    () => _plan.setBooking(
-                      item.id,
-                      'booked',
-                      partner: quotes[pick].partner,
-                    ),
-                    'Marked booked with ${quotes[pick].partner}',
-                  );
-                },
               ),
             const SizedBox(height: 16),
             Text('ALREADY BOOKED?', style: Hue.label()),
@@ -1108,17 +1038,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       },
     );
     code.dispose();
-  }
-
-  Future<List<Quote>> _safeQuotes(PlanItem item) async {
-    try {
-      return await ref
-          .read(plannerRepositoryProvider)
-          .quotes(widget.id, item.id);
-    } catch (e) {
-      if (mounted) hueToast(context, hueError(e));
-      return const [];
-    }
   }
 
   // ── Bookings tab ──
@@ -1257,6 +1176,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     else
       EntryChecklist(
         checks: plan.checks,
+        tripId: plan.summary.id,
         onToggle: (c, done) => plan.canEdit
             ? _run(() => _plan.setCheck(c.id, done))
             : hueToast(context, 'Only people who can edit can tick this'),
@@ -1739,10 +1659,11 @@ class _OfferRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                offer.price > 0 ? formatInr(offer.price) : 'Free',
-                style: Hue.body(13, weight: FontWeight.w700),
-              ),
+              if (offer.price > 0)
+                Text(
+                  formatInr(offer.price),
+                  style: Hue.body(13, weight: FontWeight.w700),
+                ),
               TextButton(
                 onPressed: onAdd,
                 child: Text(

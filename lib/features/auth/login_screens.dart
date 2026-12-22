@@ -303,7 +303,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
     final lead = _isCreator
         ? 'Use the email from the invite that opened your creator account.'
         : _isSignup
-            ? 'Save finds, build plans, and unlock flight deals from your city.'
+            ? 'Plan trips, keep every booking together, and share them.'
             : _isAdmin
                 ? 'Desk access for the Travelhues team.'
                 : 'Browse stories from people who have already made the trip.';

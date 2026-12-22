@@ -1,30 +1,93 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/hue/hue_kit.dart';
-import 'plan_extras.dart';
+import '../onboarding/onboarding_kit.dart' show openLegal;
 import 'planner_models.dart';
+import 'planner_repository.dart';
 
-/// Klook and GetYourGuide for one activity. They open the partner's own page:
-/// prices, times and reviews are only right there.
-class BookWith extends StatefulWidget {
+const partnerDisclosure =
+    'Travelhues may earn a commission when you book through partner links, at no extra cost to you.';
+
+/// Opens a partner's page inside the app's own browser tab, where saved logins
+/// and cards work. Every way out to a partner goes through here.
+Future<bool> openPartner(
+  BuildContext context,
+  WidgetRef ref,
+  BookingLink link, {
+  required String surface,
+  String tripId = '',
+  String itemId = '',
+}) async {
+  try {
+    final url = Uri.parse(
+      await ref
+          .read(plannerRepositoryProvider)
+          .partnerUrl(link, surface: surface, tripId: tripId, itemId: itemId),
+    );
+    if (!url.isScheme('https')) throw const FormatException('Not a web page');
+    final open =
+        await launchUrl(url, mode: LaunchMode.inAppBrowserView) ||
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (open) return true;
+  } catch (_) {
+    // Said below: there is nothing to do but try again.
+  }
+  if (context.mounted) {
+    hueToast(context, 'Could not open ${link.partner}. Try again.');
+  }
+  return false;
+}
+
+/// The partners that sell something. They open on their own page: prices,
+/// times and reviews are only right there.
+class BookWith extends ConsumerStatefulWidget {
   const BookWith({
     super.key,
     required this.links,
+    required this.surface,
     this.title = 'Book it on',
     this.after = '',
+    this.tripId = '',
+    this.itemId = '',
   });
   final List<BookingLink> links;
+
+  /// Which screen this is on, for the click count.
+  final String surface;
   final String title;
 
   /// Shown once a partner was opened: what to do when it is booked.
   final String after;
+  final String tripId;
+  final String itemId;
 
   @override
-  State<BookWith> createState() => _BookWithState();
+  ConsumerState<BookWith> createState() => _BookWithState();
 }
 
-class _BookWithState extends State<BookWith> {
+class _BookWithState extends ConsumerState<BookWith> {
   String _opened = '';
+  String _opening = '';
+
+  Future<void> _open(BookingLink link) async {
+    if (_opening.isNotEmpty) return;
+    setState(() => _opening = link.partner);
+    final ok = await openPartner(
+      context,
+      ref,
+      link,
+      surface: widget.surface,
+      tripId: widget.tripId,
+      itemId: widget.itemId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _opening = '';
+      if (ok) _opened = link.partner;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -35,10 +98,7 @@ class _BookWithState extends State<BookWith> {
       for (final link in widget.links) ...[
         HueCard(
           padding: const EdgeInsets.all(12),
-          onTap: () {
-            setState(() => _opened = link.partner);
-            openExternal(context, link.url);
-          },
+          onTap: () => _open(link),
           child: Row(
             children: [
               PartnerMark(link.partner),
@@ -59,7 +119,19 @@ class _BookWithState extends State<BookWith> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.open_in_new_rounded, size: 20, color: Hue.ink2),
+              SizedBox.square(
+                dimension: 20,
+                child: _opening == link.partner
+                    ? const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Hue.ink2,
+                      )
+                    : const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 20,
+                        color: Hue.ink2,
+                      ),
+              ),
             ],
           ),
         ),
@@ -68,10 +140,22 @@ class _BookWithState extends State<BookWith> {
       Text(
         [
           'You see live prices and pay on their site.',
-          if (widget.links.any((l) => l.affiliate)) 'Travelhues may earn a commission when you book, at no extra cost to you.',
+          if (widget.links.any((l) => l.affiliate)) partnerDisclosure,
         ].join(' '),
         style: Hue.body(12, color: Hue.muted, height: 1.4),
       ),
+      if (widget.links.any((l) => l.affiliate))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => openLegal('affiliate-disclosure'),
+            child: Text(
+              'How partner links work',
+              style: Hue.body(12, weight: FontWeight.w600, color: Hue.green),
+            ),
+          ),
+        ),
       if (_opened.isNotEmpty && widget.after.isNotEmpty) ...[
         const SizedBox(height: 10),
         HueCard(
@@ -107,6 +191,12 @@ class PartnerMark extends StatelessWidget {
       color: switch (partner) {
         'Klook' => const Color(0xFFC94A00),
         'GetYourGuide' => const Color(0xFF1A2B49),
+        'Viator' => const Color(0xFF1F6B4A),
+        'Booking.com' => const Color(0xFF003B95),
+        'Skyscanner' => const Color(0xFF0B5FBF),
+        'Aviasales' => const Color(0xFF1F5FD6),
+        'Airalo' => const Color(0xFF9A4B00),
+        'BookMyForex' => const Color(0xFF7A3E00),
         _ => Hue.green,
       },
       borderRadius: BorderRadius.circular(size * 0.3),
@@ -129,8 +219,10 @@ Future<void> showThingSheet(
   required String title,
   required String place,
   required List<BookingLink> links,
+  required String surface,
   required String action,
   required VoidCallback onAction,
+  String tripId = '',
 }) => showHueSheet<void>(
   context,
   title: title,
@@ -138,7 +230,7 @@ Future<void> showThingSheet(
   builder: (sheetContext, _) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      BookWith(links: links),
+      BookWith(links: links, surface: surface, tripId: tripId),
       const SizedBox(height: 16),
       HueButton(
         action,

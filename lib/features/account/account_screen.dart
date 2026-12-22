@@ -165,12 +165,6 @@ class AccountScreen extends ConsumerWidget {
               sub: 'Finds and itineraries you kept',
               onTap: () => context.push('/account/saved'),
             ),
-          HueRow(
-            icon: Icons.local_offer_outlined,
-            title: 'Flight deals',
-            sub: 'Fares in rupees from your city',
-            onTap: () => context.push('/deals'),
-          ),
           if (!admin)
             HueRow(
               icon: Icons.explore_outlined,
@@ -186,6 +180,11 @@ class AccountScreen extends ConsumerWidget {
             icon: Icons.privacy_tip_outlined,
             title: 'Privacy',
             onTap: () => openLegal('privacy'),
+          ),
+          HueRow(
+            icon: Icons.handshake_outlined,
+            title: 'How we earn',
+            onTap: () => openLegal('affiliate-disclosure'),
           ),
         ],
       ),

@@ -445,8 +445,8 @@ class PlannerRepository {
     ),
   );
 
-  Future<FlightOptions> flightOptions(Answers answers, String from) async =>
-      FlightOptions.fromJson(
+  Future<FlightSearch> flightSearch(Answers answers, String from) async =>
+      FlightSearch.fromJson(
         _map(
           await _dio.post<dynamic>(
             '/planner/flight-options',
@@ -455,7 +455,7 @@ class PlannerRepository {
         ),
       );
 
-  Future<List<StayOption>> stayOptions(
+  Future<List<BookingLink>> stayLinks(
     Answers answers,
     String place,
     int day,
@@ -473,10 +473,7 @@ class PlannerRepository {
         },
       ),
     );
-    return (m['options'] as List? ?? const [])
-        .whereType<Map>()
-        .map((e) => StayOption.fromJson(e.cast<String, dynamic>()))
-        .toList();
+    return BookingLink.list(m['links']);
   }
 
   /// Place search without a plan.
@@ -603,19 +600,25 @@ class PlannerRepository {
         _map(await _dio.delete<dynamic>('/plans/$id/items/$itemId')),
       );
 
-  Future<List<Quote>> quotes(String id, String itemId) async {
-    final m = _map(await _dio.get<dynamic>('/plans/$id/items/$itemId/quotes'));
-    return (m['quotes'] as List)
-        .whereType<Map>()
-        .map(
-          (q) => Quote(
-            partner: '${q['partner']}',
-            note: '${q['note']}',
-            price: (q['price'] as num).toDouble(),
-          ),
-        )
-        .toList();
-  }
+  /// The address of a partner's page for this search. The API counts the tap.
+  Future<String> partnerUrl(
+    BookingLink link, {
+    required String surface,
+    String tripId = '',
+    String itemId = '',
+  }) async => _s(
+    _map(
+      await _dio.post<dynamic>(
+        '/bookings/redirect',
+        data: {
+          ...link.go,
+          'surface': surface,
+          if (tripId.isNotEmpty) 'tripId': tripId,
+          if (itemId.isNotEmpty) 'itemId': itemId,
+        },
+      ),
+    )['url'],
+  );
 
   Future<DayOffers> dayOffers(String id, int day) async => DayOffers.fromJson(
     _map(await _dio.get<dynamic>('/plans/$id/days/$day/offers')),

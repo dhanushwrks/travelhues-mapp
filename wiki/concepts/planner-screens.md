@@ -40,7 +40,7 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/trips/add` | A booking shared into the app (text, PDF or picture; files on Android only): choose the trip, then the Add a booking sheet. `MainActivity.kt` checks that Android lets the app read the file before the share plugin sees it, because the plugin crashes on one it cannot open, and drops an old share when the app is reopened from Recents |
 | `/t/:id` | Template detail with locked days and the mock UPI unlock sheet |
 | `/help` | Canned answers from saved trips, creators to ask, community placeholder |
-| (sheet) Activity | `book_with.dart`: an open activity shows Klook and GetYourGuide first (`bookAt` from the API). Prices are only on their sites. The commission note shows when the link is an affiliate link |
+| (sheet) Activity | `book_with.dart`: an open item shows its partners first (`bookAt` from the API). `openPartner` is the only way out to a partner: it asks `POST /bookings/redirect` for the address and opens it in the in-app browser. Prices are only on their sites. The commission note and "How partner links work" show when a link earns |
 | `/me` | Stats and account rows, become a creator |
 | `/account` | Profile and settings (`lib/features/account/`): profile card, passport (saved in place; decides visa rules), home airport, account, more, sign out. `/account/edit`, `/account/settings` (password, hide, disable, delete) and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields. Creators and admins use the same pages |
 
@@ -68,7 +68,7 @@ Thailand is the first destination preset. Visa and entry rules come from the API
 
 ## Honest labels
 
-Flight fares and stays in `travel_booking.dart` are samples with links to live Skyscanner and Booking.com searches. Partner prices, brand offers, unlock payments and boosts are sample or mock data in the API; the screens say so ("Sample offers", "test payment"). The Help tab's AI answers are canned, not a model.
+`FindFlights` and `FindStays` in `travel_booking.dart` show partners with the route, dates and people filled in, then "I booked it". There are no sample fares, stays or quotes. The money line in "Before you go" has `SpendingGuide`, a rough amount the traveler can change. Brand offers, unlock payments and boosts are still samples. Legal, creator and story links use `AppEnv.webBaseUrl`, the live website.
 
 ## Tests
 

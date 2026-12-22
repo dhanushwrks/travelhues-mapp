@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' show LatLng;
 
+import '../../core/env.dart';
 import '../../core/api_client.dart';
 import '../../core/session_controller.dart';
 import '../../core/theme.dart';
@@ -290,7 +291,7 @@ class _StoryFormScreenState extends ConsumerState<StoryFormScreen> {
                 if (!_editing && !widget.trip && username.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
-                    'It will live at travelhues.com/stories/$username/${_previewSlug(_title.text)}',
+                    'It will live at ${AppEnv.webHost}/stories/$username/${_previewSlug(_title.text)}',
                     style: const TextStyle(color: ThColors.muted, fontSize: 12),
                   ),
                 ],

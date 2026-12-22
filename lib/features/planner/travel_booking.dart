@@ -4,12 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../onboarding/onboarding_kit.dart' show homeAirports;
 import '../trips/attachment_picker.dart';
-import 'plan_extras.dart' show openExternal;
+import 'book_with.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 
@@ -50,8 +49,8 @@ InputDecoration tripInput(String hint, {String? label, Widget? prefix}) =>
       ),
     );
 
-class SampleNote extends StatelessWidget {
-  const SampleNote(this.text, {super.key});
+class InfoNote extends StatelessWidget {
+  const InfoNote(this.text, {super.key});
   final String text;
 
   @override
@@ -183,73 +182,34 @@ class TimeField extends StatelessWidget {
 
 // ───────────────────────────── Flights to book ─────────────────────────────
 
-final _flightOptionsProvider = FutureProvider.autoDispose
-    .family<FlightOptions, ({String from, Answers answers})>(
+final _flightSearchProvider = FutureProvider.autoDispose
+    .family<FlightSearch, ({String from, Answers answers})>(
       (ref, key) => ref
           .watch(plannerRepositoryProvider)
-          .flightOptions(key.answers, key.from),
+          .flightSearch(key.answers, key.from),
     );
 
-/// Skyscanner-style fares. Samples for now, with a link to the real search.
-class FlightOptionsView extends ConsumerWidget {
-  const FlightOptionsView({
+/// Flight searches with this trip's route, dates and people filled in.
+class FindFlights extends ConsumerWidget {
+  const FindFlights({
     super.key,
     required this.answers,
     required this.from,
-    required this.picked,
     required this.onFrom,
-    required this.onPick,
+    this.tripId = '',
   });
   final Answers answers;
   final String from;
-
-  /// The id of the picked option, or ''.
-  final String picked;
   final ValueChanged<String> onFrom;
-  final void Function(String id, List<TripBooking> bookings) onPick;
-
-  List<TripBooking> _bookings(FlightOptions all, FlightOption o) {
-    TripBooking leg(
-      String key,
-      int day,
-      String a,
-      String b,
-      String leave,
-      String land,
-      double price,
-    ) => TripBooking({
-      'key': key,
-      'day': day,
-      'time': leave,
-      'kind': 'Flight',
-      'title': '$a to $b',
-      'sub': '${o.stops}, ${o.duration} · sample fare',
-      'price': price,
-      'partner': 'Skyscanner',
-      'booking': 'to_book',
-      'details': {'from': a, 'to': b, 'arrive': land, 'url': all.url},
-    });
-    final to = all.to.isEmpty ? answers.destination : all.to;
-    final back = all.back.isEmpty ? answers.destination : all.back;
-    return [
-      leg('flight-out', 1, all.from, to, o.outDepart, o.outArrive, o.price),
-      // The fare covers both ways, so it is counted once.
-      leg(
-        'flight-home',
-        answers.tripDays,
-        back,
-        all.from,
-        o.homeDepart,
-        o.homeArrive,
-        0,
-      ),
-    ];
-  }
+  final String tripId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = (from: from, answers: answers);
-    final options = ref.watch(_flightOptionsProvider(key));
+    final start = answers.start;
+    final dates = answers.specific && start != null
+        ? '${answers.dayLabel(1)} to ${answers.dayLabel(answers.tripDays)}'
+        : 'Pick the dates on their site';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -266,110 +226,78 @@ class FlightOptionsView extends ConsumerWidget {
               onFrom(homeAirports.where((a) => a.$2 == v).firstOrNull?.$1 ?? v),
         ),
         const SizedBox(height: 16),
-        options.when(
-          loading: () => const HueLoading(height: 220),
-          error: (e, _) => HueError(
-            error: e,
-            onRetry: () => ref.invalidate(_flightOptionsProvider(key)),
-          ),
-          data: (all) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SampleNote(
-                'Sample times and fares, so you can plan a budget. Skyscanner shows the real ones.',
+        ref
+            .watch(_flightSearchProvider(key))
+            .when(
+              loading: () => const HueLoading(height: 220),
+              error: (e, _) => HueError(
+                error: e,
+                onRetry: () => ref.invalidate(_flightSearchProvider(key)),
               ),
-              const SizedBox(height: 10),
-              for (final o in all.options) ...[
-                HueCard(
-                  border: picked == o.id ? Hue.ink : null,
-                  onTap: () => onPick(o.id, _bookings(all, o)),
-                  child: _FareCard(
-                    all: all,
-                    option: o,
-                    destination: answers.destination,
-                    people: answers.people,
-                    selected: picked == o.id,
+              data: (all) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SearchFor(
+                    kind: 'Flight',
+                    title: all.to.isEmpty
+                        ? '${all.from} to ${answers.destination}'
+                        : '${all.from} to ${all.to} and back',
+                    lines: [
+                      dates,
+                      answers.people,
+                      if (all.back.isNotEmpty && all.back != all.to)
+                        'Your trip ends closer to ${all.back} airport. Search multi-city to fly home from there.',
+                    ],
                   ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              HueButton(
-                'See live fares on Skyscanner',
-                icon: Icons.open_in_new_rounded,
-                secondary: true,
-                onPressed: () => openExternal(context, all.url),
+                  const SizedBox(height: 14),
+                  BookWith(
+                    links: all.links,
+                    title: 'Compare on',
+                    surface: 'find-flights',
+                    tripId: tripId,
+                    after:
+                        'Add the tickets below so the times are in your plan.',
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
       ],
     );
   }
 }
 
-class _FareCard extends StatelessWidget {
-  const _FareCard({
-    required this.all,
-    required this.option,
-    required this.destination,
-    required this.people,
-    required this.selected,
+/// What the partner will be asked for.
+class _SearchFor extends StatelessWidget {
+  const _SearchFor({
+    required this.kind,
+    required this.title,
+    required this.lines,
   });
-  final FlightOptions all;
-  final FlightOption option;
-  final String destination;
-  final String people;
-  final bool selected;
+  final String kind;
+  final String title;
+  final List<String> lines;
 
   @override
-  Widget build(BuildContext context) {
-    final o = option;
-    Widget leg(String a, String leave, String b, String land) => Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Text(
-        '$leave ${a.isEmpty ? destination : a}  →  $land ${b.isEmpty ? destination : b}${land.compareTo(leave) < 0 ? ', next day' : ''}',
-        style: Hue.body(13, color: Hue.ink2),
-      ),
-    );
-    return Column(
+  Widget build(BuildContext context) => HueCard(
+    padding: const EdgeInsets.all(14),
+    child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                o.title,
-                style: Hue.body(15, weight: FontWeight.w700),
-              ),
-            ),
-            Text(
-              formatInr(o.price),
-              style: Hue.body(15, weight: FontWeight.w700),
-            ),
-          ],
-        ),
-        leg(all.from, o.outDepart, all.to, o.outArrive),
-        leg(all.back, o.homeDepart, all.from, o.homeArrive),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '${o.stops} · ${o.duration} · ${o.note}\nReturn, $people',
-                style: Hue.body(12, color: Hue.muted, height: 1.4),
-              ),
-            ),
-            Icon(
-              selected
-                  ? Icons.check_circle_rounded
-                  : Icons.radio_button_off_rounded,
-              color: selected ? Hue.green : Hue.faint,
-            ),
-          ],
+        KindMark(kind, size: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Hue.body(16, weight: FontWeight.w700)),
+              for (final line in lines)
+                Text(line, style: Hue.body(13, color: Hue.muted, height: 1.45)),
+            ],
+          ),
         ),
       ],
-    );
-  }
+    ),
+  );
 }
 
 // ───────────────────────────── Booked stays ─────────────────────────────
@@ -791,143 +719,49 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
 
 // ───────────────────────────── Stays to book ─────────────────────────────
 
-final _stayOptionsProvider = FutureProvider.autoDispose
+final _stayLinksProvider = FutureProvider.autoDispose
     .family<
-      List<StayOption>,
+      List<BookingLink>,
       ({Answers answers, String place, int day, int nights})
     >(
       (ref, k) => ref
           .watch(plannerRepositoryProvider)
-          .stayOptions(k.answers, k.place, k.day, k.nights),
+          .stayLinks(k.answers, k.place, k.day, k.nights),
     );
 
-/// Booking.com-style cards for one place. Samples, linking to the real search.
-class StayOptionsView extends ConsumerWidget {
-  const StayOptionsView({
+/// Stay searches for the nights that have nowhere to sleep yet.
+class FindStays extends ConsumerWidget {
+  const FindStays({
     super.key,
     required this.answers,
     required this.place,
     required this.day,
     required this.nights,
-    required this.picked,
-    required this.onPick,
+    this.tripId = '',
   });
   final Answers answers;
   final String place;
   final int day;
   final int nights;
-
-  /// Title of the picked stay, or ''.
-  final String picked;
-
-  /// Null when the picked stay is tapped again.
-  final ValueChanged<TripBooking?> onPick;
+  final String tripId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final key = (answers: answers, place: place, day: day, nights: nights);
     return ref
-        .watch(_stayOptionsProvider(key))
+        .watch(_stayLinksProvider(key))
         .when(
-          loading: () => const HueLoading(height: 220),
+          loading: () => const HueLoading(height: 160),
           error: (e, _) => HueError(
             error: e,
-            onRetry: () => ref.invalidate(_stayOptionsProvider(key)),
+            onRetry: () => ref.invalidate(_stayLinksProvider(key)),
           ),
-          data: (list) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SampleNote(
-                'Sample stays and prices. Booking.com opens with your place, dates and people. Add your reservation here once you book.',
-              ),
-              const SizedBox(height: 10),
-              for (final o in list) ...[
-                HueCard(
-                  border: picked == o.title ? Hue.ink : null,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  o.title,
-                                  style: Hue.body(15, weight: FontWeight.w700),
-                                ),
-                                Text(
-                                  o.sub,
-                                  style: Hue.body(12, color: Hue.muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                formatInr(o.nightly),
-                                style: Hue.body(15, weight: FontWeight.w700),
-                              ),
-                              Text(
-                                'a night',
-                                style: Hue.body(11, color: Hue.muted),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: HueButton(
-                              'Booking.com',
-                              icon: Icons.open_in_new_rounded,
-                              secondary: true,
-                              onPressed: () => openExternal(context, o.url),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: HueButton(
-                              picked == o.title ? 'In my plan' : 'Add to plan',
-                              icon: picked == o.title
-                                  ? Icons.check_rounded
-                                  : Icons.add_rounded,
-                              secondary: true,
-                              onPressed: () => onPick(
-                                picked == o.title
-                                    ? null
-                                    : TripBooking({
-                                        'key': 'stay-$day',
-                                        'day': day,
-                                        'kind': 'Stay',
-                                        'title': o.title,
-                                        'sub': '${o.sub} · sample price',
-                                        'price': o.total,
-                                        'partner': 'Booking.com',
-                                        'booking': 'to_book',
-                                        'details': {
-                                          'nights': nights,
-                                          'url': o.url,
-                                        },
-                                      }),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-            ],
+          data: (links) => BookWith(
+            links: links,
+            title: 'Find one on',
+            surface: 'find-stay',
+            tripId: tripId,
+            after: 'Add it below with its confirmation.',
           ),
         );
   }

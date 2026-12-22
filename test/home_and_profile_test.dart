@@ -99,7 +99,11 @@ class _Planner extends PlannerRepository {
       'place': 'Bangkok',
       'title': 'Floating market morning trip',
       'bookAt': [
-        {'partner': 'Klook', 'note': 'n', 'url': 'https://www.klook.com/x'},
+        {
+          'partner': 'Klook',
+          'note': 'n',
+          'go': {'partner': 'klook'},
+        },
       ],
     }),
   ];

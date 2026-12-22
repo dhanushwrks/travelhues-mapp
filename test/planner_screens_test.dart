@@ -10,7 +10,9 @@ import 'package:travelhues_mapp/features/creator_studio/build_trip_screen.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_shop.dart';
+import 'package:travelhues_mapp/features/planner/plan_extras.dart';
 import 'package:travelhues_mapp/features/planner/plan_screen.dart';
+import 'package:travelhues_mapp/features/planner/plan_sheets.dart';
 import 'package:travelhues_mapp/features/planner/plan_steps.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
@@ -329,19 +331,33 @@ class _FakePlanner extends PlannerRepository {
     return plan(id);
   }
 
+  final opened = <(String, String, String)>[];
+
   @override
-  Future<List<Quote>> quotes(String id, String itemId) async => const [
-    Quote(
-      partner: 'Flight partner A',
-      note: 'Free cancellation until 48 h before',
-      price: 36800,
-    ),
-    Quote(
-      partner: 'Flight partner B',
-      note: 'Pay now, no changes',
-      price: 35330,
-    ),
-  ];
+  Future<String> partnerUrl(
+    BookingLink link, {
+    required String surface,
+    String tripId = '',
+    String itemId = '',
+  }) async {
+    opened.add((link.partner, surface, tripId));
+    return 'https://partner.test/${link.go['partner']}';
+  }
+
+  @override
+  Future<FlightSearch> flightSearch(Answers answers, String from) async =>
+      FlightSearch.fromJson({
+        'from': from,
+        'to': 'HAN',
+        'back': 'HAN',
+        'links': [
+          {
+            'partner': 'Aviasales',
+            'note': '$from to HAN',
+            'go': {'partner': 'aviasales', 'from': from, 'to': 'HAN'},
+          },
+        ],
+      });
 
   @override
   Future<DayOffers> dayOffers(String id, int day) async {
@@ -631,10 +647,15 @@ void main() {
     await tester.ensureVisible(find.text('Book').first);
     await tester.tap(find.text('Book').first);
     await _settle(tester);
-    await tester.ensureVisible(find.text('Continue to Flight partner A'));
-    await tester.tap(find.text('Continue to Flight partner A'));
+    expect(find.textContaining('partner A'), findsNothing);
+    final booked = find.text('I booked it: add my ticket');
+    await tester.ensureVisible(booked);
+    await tester.tap(booked);
     await _settle(tester);
-    expect(planner.flight, 'booked');
+    expect(planner.flight, 'attached');
+    // It goes on to the booking itself, to add the ticket.
+    Navigator.of(tester.element(find.text('Details'))).pop();
+    await _settle(tester);
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
 
     await tester.tap(find.text('Before you go'));
@@ -724,13 +745,13 @@ void main() {
         {
           'partner': 'Klook',
           'note': 'Results for “Bangkok floating market”',
-          'url': 'https://www.klook.com/en-IN/search/result/?query=x',
+          'go': {'partner': 'klook', 'words': 'x'},
           'affiliate': false,
         },
         {
           'partner': 'GetYourGuide',
           'note': 'Tours and tickets in Bangkok',
-          'url': 'https://www.getyourguide.com/bangkok-l169/',
+          'go': {'partner': 'getyourguide', 'place': 'Bangkok'},
           'affiliate': true,
         },
       ],
@@ -760,7 +781,7 @@ void main() {
     expect(find.textContaining('may earn a commission'), findsOneWidget);
     await tester.tap(find.text('Klook'));
     await _settle(tester);
-    expect(opened.single, startsWith('https://www.klook.com/'));
+    expect(opened.single, 'https://partner.test/klook');
     expect(find.textContaining('Booked on Klook?'), findsOneWidget);
 
     // The Book button leads to the same two, not to stand-in partners.
@@ -770,6 +791,82 @@ void main() {
     await _settle(tester);
     expect(find.text('Klook'), findsOneWidget);
     expect(find.textContaining('partner A'), findsNothing);
+  });
+
+  testWidgets('flights are searched on a partner, from any home airport', (
+    tester,
+  ) async {
+    _phone(tester);
+    final planner = _FakePlanner();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/url_launcher'),
+      (call) async => true,
+    );
+    late BuildContext context;
+    final plan = await planner.plan('p1');
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+        planner: planner,
+      ),
+    );
+    await _settle(tester);
+    final booked = showFlightSheet(context, plan);
+    await _settle(tester);
+    await tester.tap(find.text('Delhi'));
+    await _settle(tester);
+    expect(find.text('DEL to HAN and back'), findsOneWidget);
+    expect(find.textContaining('₹'), findsNothing);
+    await tester.tap(find.text('Aviasales'));
+    await _settle(tester);
+    expect(planner.opened.single, ('Aviasales', 'find-flights', 'p1'));
+    expect(find.textContaining('Booked on Aviasales?'), findsOneWidget);
+    final done = find.text('I booked them: add my tickets');
+    await tester.ensureVisible(done);
+    await tester.tap(done);
+    await _settle(tester);
+    expect(await booked, isTrue);
+  });
+
+  testWidgets('the money line works out what to take, and who sells it', (
+    tester,
+  ) async {
+    _phone(tester);
+    final check = PlanCheck.fromJson({
+      'key': 'money-sim',
+      'title': 'Money for the trip',
+      'sub': 'Cash and card',
+      'spending': {'perDay': 4000, 'days': 7, 'people': 2},
+      'partners': [
+        {
+          'partner': 'BookMyForex',
+          'note': 'Forex card or cash',
+          'affiliate': true,
+          'go': {'partner': 'bookmyforex'},
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: SingleChildScrollView(child: EntryChecklist(checks: [check])),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Money for the trip'));
+    await _settle(tester);
+    expect(find.text('About ₹56,000 to spend'), findsOneWidget);
+    await tester.tap(find.byTooltip('Spend more a day'));
+    await _settle(tester);
+    expect(find.text('About ₹63,000 to spend'), findsOneWidget);
+    expect(find.text('BookMyForex'), findsOneWidget);
+    expect(find.textContaining('may earn a commission'), findsOneWidget);
   });
 
   testWidgets('one next step at a time, and it can be skipped', (tester) async {

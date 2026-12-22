@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/env.dart';
 import '../../core/api_client.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
@@ -351,7 +352,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                     child: _HandleStatus(
                       check: _handleCheck,
                       hint: _creator
-                          ? 'Your page lives at travelhues.com/u/${_handle.isEmpty ? '…' : _handle}'
+                          ? 'Your page lives at ${AppEnv.webHost}/u/${_handle.isEmpty ? '…' : _handle}'
                           : 'You can change this once.',
                     ),
                   ),

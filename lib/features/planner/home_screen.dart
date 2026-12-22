@@ -737,6 +737,8 @@ class _ThingsToDo extends ConsumerWidget {
         title: t.title,
         place: '${t.place}, $country',
         links: t.bookAt,
+        surface: 'home',
+        tripId: onTrip ? next.id : '',
         action: onTrip ? 'Add to ${next.title}' : 'Plan a trip to ${t.place}',
         onAction: () => onTrip
             ? add(t)
