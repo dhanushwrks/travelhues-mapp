@@ -10,7 +10,8 @@ import 'planner_widgets.dart';
 import 'travel_booking.dart';
 
 /// The answers to the questions. Kept alive so they survive sign-in
-/// and the hop to a creator trip.
+/// and the hop to a creator trip. Cleared when the traveler leaves the page
+/// or the trip is saved, so the next new trip starts empty.
 final newTripProvider = NotifierProvider<NewTripController, Answers>(
   NewTripController.new,
 );
@@ -20,6 +21,7 @@ class NewTripController extends Notifier<Answers> {
   Answers build() => const Answers();
 
   void set(Answers next) => state = next;
+  void clear() => state = const Answers();
 }
 
 const _whos = ['Solo', 'Couple', 'Friends', 'Family'];
@@ -33,6 +35,7 @@ Future<String?> createPlan(
   BuildContext context,
   WidgetRef ref, {
   required String mode,
+  Answers? answers,
   String? templateId,
   List<RouteStop>? route,
   List<Map<String, dynamic>> drafted = const [],
@@ -45,7 +48,7 @@ Future<String?> createPlan(
   final repo = ref.read(plannerRepositoryProvider);
   try {
     final plan = await repo.create(
-      answers: ref.read(newTripProvider),
+      answers: answers ?? ref.read(newTripProvider),
       mode: mode,
       templateId: templateId,
       route: route,
@@ -54,6 +57,7 @@ Future<String?> createPlan(
           : [for (final b in bookings) b.body, ...drafted],
     );
     final id = plan.summary.id;
+    ref.read(newTripProvider.notifier).clear();
     var failed = 0;
     for (final b in bookings) {
       final itemId = plan.created['${b.body['key']}'];
@@ -82,8 +86,11 @@ Future<String?> createPlan(
 /// Plan a trip on one page: say it in a sentence, or tap through four short
 /// answers. The first missing answer is open; the rest show what is chosen.
 class NewTripScreen extends ConsumerStatefulWidget {
-  const NewTripScreen({super.key, this.destination = ''});
+  const NewTripScreen({super.key, this.destination = '', this.wish = ''});
   final String destination;
+
+  /// Typed on Home: read into the answers right away.
+  final String wish;
 
   @override
   ConsumerState<NewTripScreen> createState() => _NewTripScreenState();
@@ -110,6 +117,11 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     if (widget.destination.isNotEmpty) {
       Future.microtask(() {
         if (mounted) _setPlace(widget.destination);
+      });
+    } else if (widget.wish.isNotEmpty && a.brief.isEmpty) {
+      _wish.text = widget.wish;
+      Future.microtask(() {
+        if (mounted) _fill();
       });
     }
   }
@@ -277,108 +289,120 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
   @override
   Widget build(BuildContext context) {
     final a = ref.watch(newTripProvider);
-    return HuePage(
-      back: true,
-      onBack: () => context.canPop() ? context.pop() : context.go('/'),
-      title: 'Plan a trip',
-      sub: 'Four quick answers. You can change everything later.',
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HueButton(
-            'Plan it with AI',
-            icon: Icons.auto_awesome_rounded,
-            busy: reading,
-            onPressed: creating ? null : _withAi,
-          ),
-          const SizedBox(height: 8),
-          HueButton(
-            'Start with empty days',
-            secondary: true,
-            busy: creating,
-            onPressed: reading ? null : _empty,
-          ),
-        ],
-      ),
-      children: [
-        _WishBox(
-          controller: _wish,
-          busy: reading,
-          filled: filled,
-          onChanged: () => setState(() => filled = false),
-          onFill: _fill,
-        ),
-        Column(
+    final answers = ref.read(newTripProvider.notifier);
+    return PopScope(
+      // Only a real way back ends the trip: sign-in and the pages opened from
+      // here return to the same answers.
+      onPopInvokedWithResult: (left, _) {
+        if (left) Future.microtask(answers.clear);
+      },
+      child: HuePage(
+        back: true,
+        onBack: () {
+          if (context.canPop()) return context.pop();
+          answers.clear();
+          context.go('/');
+        },
+        title: 'Plan a trip',
+        sub: 'Four quick answers. You can change everything later.',
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _Section(
-              key: _keys['where'],
-              icon: Icons.place_outlined,
-              title: 'Where',
-              value: a.destination.isEmpty
-                  ? ''
-                  : a.areas.isEmpty
-                  ? a.destination
-                  : '${a.destination}: ${a.areas.map((x) => x.name).join(', ')}',
-              hint: 'Pick a country',
-              open: open == 'where',
-              onTap: () => _show('where'),
-              child: _where(a),
+            HueButton(
+              'Plan it with AI',
+              icon: Icons.auto_awesome_rounded,
+              busy: reading,
+              onPressed: creating ? null : _withAi,
             ),
-            const SizedBox(height: 10),
-            _Section(
-              key: _keys['when'],
-              icon: Icons.calendar_month_outlined,
-              title: 'When',
-              value: !a.datesReady
-                  ? ''
-                  : a.specific
-                  ? '${a.when}, ${a.tripDays} days'
-                  : a.when,
-              hint: 'Dates, or just a month',
-              warn: a.datesProblem.isNotEmpty,
-              open: open == 'when',
-              onTap: () => _show('when'),
-              child: _when(a),
-            ),
-            const SizedBox(height: 10),
-            _Section(
-              key: _keys['who'],
-              icon: Icons.group_outlined,
-              title: 'Who',
-              value: a.countsPeople ? '${a.who}, ${a.people}' : a.who,
-              hint: '',
-              open: open == 'who',
-              onTap: () => _show('who'),
-              child: _who(a),
-            ),
-            const SizedBox(height: 10),
-            _Section(
-              key: _keys['style'],
-              icon: Icons.tune_rounded,
-              title: 'Style',
-              value: [
-                a.budget,
-                a.pace.toLowerCase(),
-                ...a.interests.map((i) => i.toLowerCase()),
-              ].join(', '),
-              hint: '',
-              open: open == 'style',
-              onTap: () => _show('style'),
-              child: _style(a),
+            const SizedBox(height: 8),
+            HueButton(
+              'Start with empty days',
+              secondary: true,
+              busy: creating,
+              onPressed: reading ? null : _empty,
             ),
           ],
         ),
-        if (a.destination.isNotEmpty)
-          TextButton.icon(
-            onPressed: () => context.push('/trips/new/browse'),
-            icon: const Icon(Icons.auto_stories_outlined, size: 18),
-            style: TextButton.styleFrom(foregroundColor: Hue.green),
-            label: Text(
-              'Or start from a ready-made trip for ${a.destination}',
-              style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
-            ),
+        children: [
+          _WishBox(
+            controller: _wish,
+            busy: reading,
+            filled: filled,
+            onChanged: () => setState(() => filled = false),
+            onFill: _fill,
           ),
-      ],
+          Column(
+            children: [
+              _Section(
+                key: _keys['where'],
+                icon: Icons.place_outlined,
+                title: 'Where',
+                value: a.destination.isEmpty
+                    ? ''
+                    : a.areas.isEmpty
+                    ? a.destination
+                    : '${a.destination}: ${a.areas.map((x) => x.name).join(', ')}',
+                hint: 'Pick a country',
+                open: open == 'where',
+                onTap: () => _show('where'),
+                child: _where(a),
+              ),
+              const SizedBox(height: 10),
+              _Section(
+                key: _keys['when'],
+                icon: Icons.calendar_month_outlined,
+                title: 'When',
+                value: !a.datesReady
+                    ? ''
+                    : a.specific
+                    ? '${a.when}, ${a.tripDays} days'
+                    : a.when,
+                hint: 'Dates, or just a month',
+                warn: a.datesProblem.isNotEmpty,
+                open: open == 'when',
+                onTap: () => _show('when'),
+                child: _when(a),
+              ),
+              const SizedBox(height: 10),
+              _Section(
+                key: _keys['who'],
+                icon: Icons.group_outlined,
+                title: 'Who',
+                value: a.countsPeople ? '${a.who}, ${a.people}' : a.who,
+                hint: '',
+                open: open == 'who',
+                onTap: () => _show('who'),
+                child: _who(a),
+              ),
+              const SizedBox(height: 10),
+              _Section(
+                key: _keys['style'],
+                icon: Icons.tune_rounded,
+                title: 'Style',
+                value: [
+                  a.budget,
+                  a.pace.toLowerCase(),
+                  ...a.interests.map((i) => i.toLowerCase()),
+                ].join(', '),
+                hint: '',
+                open: open == 'style',
+                onTap: () => _show('style'),
+                child: _style(a),
+              ),
+            ],
+          ),
+          if (a.destination.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => context.push('/trips/new/browse'),
+              icon: const Icon(Icons.auto_stories_outlined, size: 18),
+              style: TextButton.styleFrom(foregroundColor: Hue.green),
+              label: Text(
+                'Or start from a ready-made trip for ${a.destination}',
+                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

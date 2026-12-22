@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,13 +6,15 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../core/session.dart';
 import '../../core/session_controller.dart';
-import '../../core/theme.dart';
 import '../../features/auth/auth_repository.dart';
 import '../../shared/content_repository.dart';
+import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
-import '../../shared/widgets/motion.dart';
 import '../onboarding/onboarding_kit.dart';
+import '../onboarding/waitlist_screen.dart';
+import '../planner/planner_repository.dart';
+import 'account_kit.dart';
 
 final meProvider = FutureProvider<Person?>((ref) async {
   final session = ref.watch(sessionProvider).value;
@@ -21,253 +22,211 @@ final meProvider = FutureProvider<Person?>((ref) async {
   return ref.watch(contentRepositoryProvider).loadMe();
 });
 
+String _signInFor(String path) =>
+    '/login/user?next=${Uri.encodeComponent(path)}';
+
+/// Profile and settings (`/account`): who you are, how you travel, the account.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider).value;
-    if (session == null) {
-      return Scaffold(
-        body: SafeArea(
-          child: ThEmptyState(
-            icon: Icons.person_outline_rounded,
-            title: 'Your Travelhues profile',
-            message: 'Sign in to save finds, build plans and manage your profile.',
-            action: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(200, 52)),
-                  onPressed: () => context.push('/login/user'),
-                  child: const Text('Sign in'),
+    if (session == null) return const _Guest();
+    final me = ref.watch(meProvider);
+    return HuePage(
+      back: true,
+      onBack: () => context.canPop() ? context.pop() : context.go('/me'),
+      title: 'Profile and settings',
+      onRefresh: () async => ref.invalidate(meProvider),
+      children: me.when(
+        skipLoadingOnReload: true,
+        loading: () => const [HueLoading(height: 120), HueLoading(height: 220)],
+        error: (e, _) => [
+          HueError(error: e, onRetry: () => ref.invalidate(meProvider)),
+          _signOut(context, ref),
+        ],
+        data: (person) => person == null
+            ? [
+                HueCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Sign in again to see your profile',
+                        style: Hue.display(20),
+                      ),
+                      const SizedBox(height: 14),
+                      HueButton(
+                        'Sign in',
+                        onPressed: () => context.push(_signInFor('/account')),
+                      ),
+                    ],
+                  ),
                 ),
-                TextButton(
-                  onPressed: () => context.push('/signup'),
-                  child: const Text('Create an account'),
-                ),
-                TextButton(
-                  onPressed: () => context.push('/intro'),
-                  child: const Text('How Travelhues works'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final meAsync = ref.watch(meProvider);
-
-    return Scaffold(
-      body: SafeArea(
-        child: meAsync.when(
-          loading: () => const ThLoading(rows: 3),
-          error: (e, _) => ThEmptyState(
-            icon: Icons.cloud_off_rounded,
-            title: 'Could not load your profile',
-            message: apiErrorMessage(e),
-            action: FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(140, 48)),
-              onPressed: () => ref.invalidate(meProvider),
-              child: const Text('Try again'),
-            ),
-          ),
-          data: (person) {
-            final name = person?.displayName.isNotEmpty == true
-                ? person!.displayName
-                : session.displayName;
-            final username = person?.username.isNotEmpty == true
-                ? person!.username
-                : session.username;
-            final avatar = mediaUrl(person?.avatarUrl ?? '');
-
-            var i = 0;
-            Widget stagger(Widget child) => FadeSlideIn.index(i++, child: child);
-
-            return RefreshIndicator(
-              onRefresh: () async => ref.invalidate(meProvider),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
-                children: [
-                  stagger(
-                    Row(
-                      children: [
-                        Text(
-                          'Profile',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: () => context.push(
-                            person == null
-                                ? '/login/user?next=${Uri.encodeComponent('/account/edit')}'
-                                : '/account/edit',
-                          ),
-                          child: Text(person == null ? 'Sign in' : 'Update'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  stagger(
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: ThColors.card,
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: ThShadows.soft,
-                      ),
-                      child: Row(
-                        children: [
-                          Hero(
-                            tag: 'avatar-$username',
-                            child: CircleAvatar(
-                              radius: 36,
-                              backgroundColor: ThColors.background,
-                              backgroundImage: avatar.isEmpty ? null : CachedNetworkImageProvider(avatar),
-                              child: avatar.isEmpty
-                                  ? Text(
-                                      name.isEmpty ? '?' : name[0].toUpperCase(),
-                                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                                if (username.isNotEmpty)
-                                  Text('@$username', style: const TextStyle(color: ThColors.muted)),
-                                const SizedBox(height: 8),
-                                _RolePill(role: session.role),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (person?.bio.isNotEmpty == true) ...[
-                    const SizedBox(height: 16),
-                    stagger(Text(person!.bio, style: const TextStyle(height: 1.55))),
-                  ],
-                  if (session.role == SessionRole.traveler) ...[
-                    const SizedBox(height: 16),
-                    stagger(
-                      _AirportCard(
-                        airport: person?.homeAirport ?? '',
-                        loaded: person != null,
-                        onTap: () {
-                          if (person == null) {
-                            context.push(
-                              '/login/user?next=${Uri.encodeComponent('/account')}',
-                            );
-                            return;
-                          }
-                          showHomeLocationSheet(
-                            context,
-                            current: person.homeAirport,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  if (session.role == SessionRole.tcc)
-                    stagger(
-                      _ActionTile(
-                        icon: Icons.storefront_outlined,
-                        title: 'My public page',
-                        subtitle: 'See what travelers see',
-                        onTap: () => context.push('/u/$username'),
-                      ),
-                    ),
-                  if (session.role == SessionRole.admin)
-                    stagger(
-                      _ActionTile(
-                        icon: Icons.admin_panel_settings_outlined,
-                        title: 'Admin desk',
-                        subtitle: 'Waitlist and invites',
-                        onTap: () => context.go('/admin'),
-                      ),
-                    ),
-                  if (session.role != SessionRole.admin) ...[
-                    stagger(
-                      _ActionTile(
-                        icon: Icons.bookmark_outline_rounded,
-                        title: 'Saved',
-                        subtitle: 'Finds and itineraries you kept',
-                        onTap: () => context.push('/account/saved'),
-                      ),
-                    ),
-                    stagger(
-                      _ActionTile(
-                        icon: Icons.edit_outlined,
-                        title: 'Edit profile',
-                        subtitle: 'Photo, bio, interests',
-                        onTap: () => context.push(
-                          person == null
-                              ? '/login/user?next=${Uri.encodeComponent('/account/edit')}'
-                              : '/account/edit',
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (session.role != SessionRole.admin && person != null)
-                    stagger(
-                      _ActionTile(
-                        icon: Icons.manage_accounts_outlined,
-                        title: 'Account settings',
-                        subtitle: 'Password, disable or delete',
-                        onTap: () => context.push('/account/settings'),
-                      ),
-                    ),
-                  stagger(
-                    _ActionTile(
-                      icon: Icons.flight_takeoff_rounded,
-                      title: 'Flight deals',
-                      subtitle: 'Fares in rupees from your city',
-                      onTap: () => context.push('/deals'),
-                    ),
-                  ),
-                  if (session.role != SessionRole.admin)
-                    stagger(
-                      _ActionTile(
-                        icon: Icons.explore_outlined,
-                        title: 'How Travelhues works',
-                        subtitle: 'Replay the quick tour',
-                        onTap: () => context.push('/intro'),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  stagger(
-                    _ActionTile(
-                      icon: Icons.logout_rounded,
-                      title: 'Sign out',
-                      destructive: true,
-                      onTap: () => _confirmSignOut(context, ref),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+                _signOut(context, ref),
+              ]
+            : _body(context, ref, session, person),
       ),
     );
+  }
+
+  List<Widget> _body(
+    BuildContext context,
+    WidgetRef ref,
+    Session session,
+    Person person,
+  ) {
+    final traveler = session.role == SessionRole.traveler;
+    final admin = session.role == SessionRole.admin;
+    final countries =
+        ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
+    final passport = countries
+        .where((c) => c.code.toUpperCase() == person.country.toUpperCase())
+        .firstOrNull;
+    final airport = person.homeAirport.trim().toUpperCase();
+    return [
+      _ProfileCard(person: person, session: session, canEdit: !admin),
+      if (!admin)
+        HueGroup(
+          title: 'How you travel',
+          children: [
+            HueRow(
+              icon: Icons.badge_outlined,
+              title: 'Passport',
+              value:
+                  passport?.name ??
+                  (person.country.isEmpty ? 'Add' : person.country),
+              sub: 'Decides the visa rules on your trips',
+              onTap: countries.isEmpty
+                  ? null
+                  : () => _pickPassport(context, ref, person, countries),
+            ),
+            if (traveler)
+              HueRow(
+                icon: Icons.flight_takeoff_rounded,
+                title: 'Home airport',
+                value: airport.isEmpty ? 'Add' : _homeCity(airport),
+                sub: 'Where your flights start',
+                onTap: () =>
+                    showHomeLocationSheet(context, current: person.homeAirport),
+              ),
+            HueRow(
+              icon: Icons.favorite_border_rounded,
+              title: 'What you go for',
+              value: person.hobbies.isEmpty ? 'Add' : person.hobbies.join(', '),
+              onTap: () => context.push('/account/edit'),
+            ),
+          ],
+        ),
+      HueGroup(
+        title: 'Account',
+        children: [
+          if (person.email.isNotEmpty)
+            HueRow(
+              icon: Icons.mail_outline_rounded,
+              title: 'Email',
+              value: person.email,
+            ),
+          if (!admin)
+            HueRow(
+              icon: Icons.lock_outline_rounded,
+              title: person.hasPassword
+                  ? 'Password and account'
+                  : 'Set a password',
+              sub: person.isCreator
+                  ? 'Hide your profile, change password, leave'
+                  : 'Change password, disable or delete',
+              onTap: () => context.push('/account/settings'),
+            ),
+          if (session.role == SessionRole.tcc)
+            HueRow(
+              icon: Icons.storefront_outlined,
+              title: 'My public page',
+              sub: 'See what travelers see',
+              onTap: () => context.push('/u/${person.username}'),
+            ),
+          if (admin)
+            HueRow(
+              icon: Icons.admin_panel_settings_outlined,
+              title: 'Admin desk',
+              sub: 'Waitlist and invites',
+              onTap: () => context.go('/admin'),
+            ),
+        ],
+      ),
+      HueGroup(
+        title: 'More',
+        children: [
+          if (!admin)
+            HueRow(
+              icon: Icons.bookmark_border_rounded,
+              title: 'Saved',
+              sub: 'Finds and itineraries you kept',
+              onTap: () => context.push('/account/saved'),
+            ),
+          HueRow(
+            icon: Icons.local_offer_outlined,
+            title: 'Flight deals',
+            sub: 'Fares in rupees from your city',
+            onTap: () => context.push('/deals'),
+          ),
+          if (!admin)
+            HueRow(
+              icon: Icons.explore_outlined,
+              title: 'How Travelhues works',
+              onTap: () => context.push('/intro'),
+            ),
+          HueRow(
+            icon: Icons.description_outlined,
+            title: 'Terms',
+            onTap: () => openLegal('terms'),
+          ),
+          HueRow(
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy',
+            onTap: () => openLegal('privacy'),
+          ),
+        ],
+      ),
+      _signOut(context, ref),
+    ];
+  }
+
+  Widget _signOut(BuildContext context, WidgetRef ref) => HueGroup(
+    children: [
+      HueRow(
+        icon: Icons.logout_rounded,
+        title: 'Sign out',
+        warn: true,
+        onTap: () => _confirmSignOut(context, ref),
+      ),
+    ],
+  );
+
+  Future<void> _pickPassport(
+    BuildContext context,
+    WidgetRef ref,
+    Person person,
+    List<CountryItem> countries,
+  ) async {
+    final picked = await showCountrySheet(
+      context,
+      countries: countries,
+      selected: {person.country.toUpperCase()},
+      multi: false,
+    );
+    final code = picked?.firstOrNull ?? '';
+    if (code.isEmpty || code == person.country.toUpperCase()) return;
+    try {
+      await ref.read(peopleRepositoryProvider).updateMe({'country': code});
+      ref.invalidate(meProvider);
+      // Visa rules follow the passport.
+      ref.invalidate(entryProvider);
+      if (context.mounted) hueToast(context, 'Passport saved');
+    } catch (e) {
+      if (context.mounted) hueToast(context, hueError(e));
+    }
   }
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
@@ -277,9 +236,11 @@ class AccountScreen extends ConsumerWidget {
         title: const Text('Sign out?'),
         content: const Text('You can sign back in any time.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(110, 44)),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Sign out'),
           ),
@@ -292,88 +253,104 @@ class AccountScreen extends ConsumerWidget {
   }
 }
 
-class _RolePill extends StatelessWidget {
-  const _RolePill({required this.role});
-
-  final SessionRole role;
+class _Guest extends StatelessWidget {
+  const _Guest();
 
   @override
-  Widget build(BuildContext context) {
-    final label = switch (role) {
-      SessionRole.tcc => 'Creator',
-      SessionRole.admin => 'Admin',
-      SessionRole.traveler => 'Traveler',
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: ThColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(99),
+  Widget build(BuildContext context) => HuePage(
+    back: true,
+    title: 'Your profile',
+    sub: 'Sign in to keep your trips, bookings and saves',
+    children: [
+      HueButton(
+        'Sign in',
+        onPressed: () => context.push(_signInFor('/account')),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: ThColors.primary,
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
-        ),
+      HueButton(
+        'Create an account',
+        secondary: true,
+        onPressed: () => context.push('/signup'),
       ),
-    );
-  }
+      HueGroup(
+        children: [
+          HueRow(
+            icon: Icons.explore_outlined,
+            title: 'How Travelhues works',
+            onTap: () => context.push('/intro'),
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
-class _AirportCard extends StatelessWidget {
-  const _AirportCard({
-    required this.airport,
-    required this.loaded,
-    required this.onTap,
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({
+    required this.person,
+    required this.session,
+    required this.canEdit,
   });
-
-  final String airport;
-  final bool loaded;
-  final VoidCallback onTap;
+  final Person person;
+  final Session session;
+  final bool canEdit;
 
   @override
   Widget build(BuildContext context) {
-    final code = airport.trim().toUpperCase();
-    final set = code.isNotEmpty;
-    final city = set ? _homeCity(code) : '';
-    final title = !loaded
-        ? 'Sign in again to update your home location'
-        : set
-            ? city
-            : 'Add your home location';
-    final subtitle = !loaded
-        ? 'Sign in again, then choose your city'
-        : set
-            ? 'Home location · $code'
-            : 'Choose the city you fly from';
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: set ? ThColors.card : ThColors.primary.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: set ? ThColors.border : ThColors.primary.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.flight_takeoff_rounded, color: ThColors.primary),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
-                ],
+    final name = person.displayName.isEmpty
+        ? session.displayName
+        : person.displayName;
+    final username = person.username.isEmpty
+        ? session.username
+        : person.username;
+    final about = person.headline.isNotEmpty ? person.headline : person.bio;
+    final role = switch (session.role) {
+      SessionRole.tcc => 'Creator',
+      SessionRole.admin => 'Admin',
+      SessionRole.traveler => '',
+    };
+    return HueCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              HueAvatar(name: name, image: person.avatarUrl, size: 72),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Hue.display(22),
+                    ),
+                    if (username.isNotEmpty)
+                      Text('@$username', style: Hue.body(14, color: Hue.muted)),
+                    if (role.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      HueBadge(role, bg: Hue.mint, fg: Hue.green),
+                    ],
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: ThColors.muted),
+            ],
+          ),
+          if (about.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(about, style: Hue.body(14, color: Hue.ink2, height: 1.5)),
           ],
-        ),
+          if (canEdit) ...[
+            const SizedBox(height: 14),
+            HueButton(
+              'Edit profile',
+              secondary: true,
+              icon: Icons.edit_outlined,
+              onPressed: () => context.push('/account/edit'),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -382,13 +359,12 @@ class _AirportCard extends StatelessWidget {
 Future<void> showHomeLocationSheet(
   BuildContext context, {
   required String current,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => _HomeLocationSheet(current: current.trim().toUpperCase()),
-  );
-}
+}) => showHueSheet<void>(
+  context,
+  title: 'Home airport',
+  sub: 'Where your trips start from',
+  builder: (_, _) => _HomeLocationSheet(current: current.trim().toUpperCase()),
+);
 
 class _HomeLocationSheet extends ConsumerStatefulWidget {
   const _HomeLocationSheet({required this.current});
@@ -414,18 +390,16 @@ class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
       await ref.read(peopleRepositoryProvider).updateMe({'homeAirport': code});
       ref.invalidate(meProvider);
       if (!mounted) return;
+      hueToast(context, '${_homeCity(code)} saved as your home airport');
       Navigator.pop(context);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('${_homeCity(code)} saved as your home location')));
     } catch (e) {
       if (!mounted) return;
       final expired = e is DioException && e.response?.statusCode == 401;
       setState(() {
         _needsSignIn = expired;
         _error = expired
-            ? 'Sign in again to save your home location'
-            : apiErrorMessage(e, 'Could not save your home location');
+            ? 'Sign in again to save your home airport'
+            : apiErrorMessage(e, 'Could not save your home airport');
       });
     } finally {
       if (mounted) setState(() => _pending = '');
@@ -433,111 +407,66 @@ class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      HueGroup(
         children: [
-          Text(
-            'Home location',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'This is the city your trips start from.',
-            style: TextStyle(color: ThColors.muted),
-          ),
-          const SizedBox(height: 16),
           for (final airport in homeAirports)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _CityRow(
-                city: airport.$2,
-                code: airport.$1,
-                selected: widget.current == airport.$1,
-                pending: _pending == airport.$1,
-                onTap: () => _choose(airport.$1),
-              ),
-            ),
-          if (_error.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(_error, style: const TextStyle(color: ThColors.primary)),
-            if (_needsSignIn)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () {
-                    final router = GoRouter.of(context);
-                    Navigator.pop(context);
-                    router.push('/login/user?next=${Uri.encodeComponent('/account')}');
-                  },
-                  child: const Text('Sign in'),
+            InkWell(
+              onTap: () => _choose(airport.$1),
+              child: SizedBox(
+                height: 54,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        airport.$2,
+                        style: Hue.body(15, weight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(airport.$1, style: Hue.body(14, color: Hue.muted)),
+                    const SizedBox(width: 12),
+                    if (_pending == airport.$1)
+                      const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Hue.green,
+                        ),
+                      )
+                    else
+                      Icon(
+                        widget.current == airport.$1
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                        size: 22,
+                        color: widget.current == airport.$1
+                            ? Hue.green
+                            : Hue.faint,
+                      ),
+                  ],
                 ),
               ),
-          ],
+            ),
         ],
       ),
-    );
-  }
-}
-
-class _CityRow extends StatelessWidget {
-  const _CityRow({
-    required this.city,
-    required this.code,
-    required this.selected,
-    required this.pending,
-    required this.onTap,
-  });
-
-  final String city;
-  final String code;
-  final bool selected;
-  final bool pending;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: pending ? null : onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: selected ? ThColors.primary.withValues(alpha: 0.08) : ThColors.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? ThColors.primary : ThColors.border,
+      if (_error.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        HueProblem(_error),
+        if (_needsSignIn)
+          HueButton(
+            'Sign in',
+            onPressed: () {
+              final router = GoRouter.of(context);
+              Navigator.pop(context);
+              router.push(_signInFor('/account'));
+            },
           ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                city,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-            Text(code, style: const TextStyle(color: ThColors.muted, fontWeight: FontWeight.w600)),
-            const SizedBox(width: 10),
-            if (pending)
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            else
-              Icon(
-                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: selected ? ThColors.primary : ThColors.muted,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+      ],
+    ],
+  );
 }
 
 String _homeCity(String code) {
@@ -545,57 +474,4 @@ String _homeCity(String code) {
     if (airport.$1 == code) return airport.$2;
   }
   return code;
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.subtitle = '',
-    this.destructive = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = destructive ? ThColors.primary : ThColors.foreground;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Pressable(
-        onTap: onTap,
-        scale: 0.98,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: ThColors.card,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: ThColors.border),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
-                    if (subtitle.isNotEmpty)
-                      Text(subtitle, style: const TextStyle(color: ThColors.muted, fontSize: 12)),
-                  ],
-                ),
-              ),
-              if (!destructive) const Icon(Icons.chevron_right_rounded, color: ThColors.muted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -24,16 +24,14 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
 
   Future<void> _use(TemplateDetail t) async {
     final answers = ref.read(newTripProvider);
-    if (answers.destination.trim().isEmpty) {
-      ref
-          .read(newTripProvider.notifier)
-          .set(answers.copyWith(destination: t.card.country));
-    }
     setState(() => busy = true);
     final id = await createPlan(
       context,
       ref,
       mode: 'creator',
+      answers: answers.destination.trim().isEmpty
+          ? answers.copyWith(destination: t.card.country)
+          : answers,
       templateId: t.card.id,
     );
     if (!mounted) return;

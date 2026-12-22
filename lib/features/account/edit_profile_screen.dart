@@ -9,14 +9,14 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session_controller.dart';
-import '../../core/theme.dart';
+import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
-import '../../shared/widgets/motion.dart';
 import '../creators/creator_profile_screen.dart';
 import '../explore/explore_screen.dart';
 import '../onboarding/onboarding_kit.dart';
 import '../onboarding/waitlist_screen.dart';
+import 'account_kit.dart';
 import 'account_screen.dart';
 
 /// Edit the signed-in person's profile (traveler or creator).
@@ -26,29 +26,29 @@ class EditProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Edit profile')),
-      body: me.when(
-        loading: () => const ThLoading(rows: 3),
-        error: (e, _) => ThEmptyState(
-          icon: Icons.cloud_off_rounded,
-          title: 'Could not load your profile',
-          message: apiErrorMessage(e),
-        ),
-        data: (person) => person == null
-            ? ThEmptyState(
-                icon: Icons.lock_outline_rounded,
-                title: 'Sign in to edit your profile',
-                message: 'The saved sign-in expired, so your profile could not be loaded.',
-                action: FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(180, 48)),
-                  onPressed: () => context.push(
-                    '/login/user?next=${Uri.encodeComponent('/account/edit')}',
-                  ),
-                  child: const Text('Sign in'),
-                ),
-              )
-            : _EditForm(person: person),
+    final person = me.value;
+    if (person != null) return _EditForm(person: person);
+    return HuePage(
+      back: true,
+      title: 'Edit profile',
+      children: me.when(
+        skipLoadingOnReload: true,
+        loading: () => const [HueLoading(height: 120), HueLoading(height: 240)],
+        error: (e, _) => [
+          HueError(error: e, onRetry: () => ref.invalidate(meProvider)),
+        ],
+        data: (_) => [
+          Text(
+            'Your sign-in ran out. Sign in again to edit your profile.',
+            style: Hue.body(15, color: Hue.ink2, height: 1.45),
+          ),
+          HueButton(
+            'Sign in',
+            onPressed: () => context.push(
+              '/login/user?next=${Uri.encodeComponent('/account/edit')}',
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -74,7 +74,10 @@ class _EditFormState extends ConsumerState<_EditForm> {
   late final _bio = TextEditingController(text: widget.person.bio);
   late final List<_SocialDraft> _socials = widget.person.socials.isEmpty
       ? [_SocialDraft('instagram', '')]
-      : [for (final s in widget.person.socials) _SocialDraft(s.platform, s.url)];
+      : [
+          for (final s in widget.person.socials)
+            _SocialDraft(s.platform, s.url),
+        ];
   late var _country = widget.person.country;
   late var _airport = widget.person.homeAirport.toUpperCase();
   late var _dateOfBirth = widget.person.dateOfBirth;
@@ -94,7 +97,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
   bool get _creator => widget.person.isCreator;
   bool get _canChangeHandle => widget.person.canChangeUsername || _creator;
   String get _handle => _username.text.trim().toLowerCase();
-  bool get _handleChanged => _canChangeHandle && _handle != widget.person.username;
+  bool get _handleChanged =>
+      _canChangeHandle && _handle != widget.person.username;
 
   @override
   void initState() {
@@ -128,9 +132,14 @@ class _EditFormState extends ConsumerState<_EditForm> {
     setState(() => _handleCheck = _HandleCheck.checking);
     _handleTimer = Timer(const Duration(milliseconds: 700), () async {
       try {
-        final free = await ref.read(peopleRepositoryProvider).usernameAvailable(_handle);
+        final free = await ref
+            .read(peopleRepositoryProvider)
+            .usernameAvailable(_handle);
         if (!mounted || request != _handleRequest) return;
-        setState(() => _handleCheck = free ? _HandleCheck.available : _HandleCheck.taken);
+        setState(
+          () =>
+              _handleCheck = free ? _HandleCheck.available : _HandleCheck.taken,
+        );
       } catch (_) {
         if (!mounted || request != _handleRequest) return;
         setState(() => _handleCheck = _HandleCheck.error);
@@ -147,20 +156,23 @@ class _EditFormState extends ConsumerState<_EditForm> {
     final bytes = await file.readAsBytes();
     if (!mounted) return;
     if (bytes.length > _maxIntroBytes) {
-      setState(() => _error =
-          'That clip is ${(bytes.length / 1000000).toStringAsFixed(1)} MB. Intro videos must be under 8 MB.');
+      setState(
+        () => _error =
+            'That clip is ${(bytes.length / 1000000).toStringAsFixed(1)} MB. Intro videos must be under 8 MB.',
+      );
       return;
     }
     final lower = file.name.toLowerCase();
     final mime = lower.endsWith('.webm')
         ? 'video/webm'
         : lower.endsWith('.mov')
-            ? 'video/quicktime'
-            : 'video/mp4';
+        ? 'video/quicktime'
+        : 'video/mp4';
     setState(() {
       _error = '';
       _introData = 'data:$mime;base64,${base64Encode(bytes)}';
-      _introName = '${file.name} · ${(bytes.length / 1000000).toStringAsFixed(1)} MB';
+      _introName =
+          '${file.name} · ${(bytes.length / 1000000).toStringAsFixed(1)} MB';
       _clearIntro = false;
     });
   }
@@ -185,11 +197,14 @@ class _EditFormState extends ConsumerState<_EditForm> {
     if (_creator && _bio.text.trim().length < 20) {
       return 'Write at least a sentence about your trips';
     }
-    if (!_creator && _bio.text.trim().isNotEmpty && _bio.text.trim().length < 20) {
+    if (!_creator &&
+        _bio.text.trim().isNotEmpty &&
+        _bio.text.trim().length < 20) {
       return 'Write at least a sentence about yourself, or leave it empty';
     }
     for (final s in _socials) {
-      if (s.controller.text.trim().isNotEmpty && webAddress(s.controller.text).isEmpty) {
+      if (s.controller.text.trim().isNotEmpty &&
+          webAddress(s.controller.text).isEmpty) {
         return 'One of your links does not look right';
       }
     }
@@ -228,28 +243,37 @@ class _EditFormState extends ConsumerState<_EditForm> {
         if (_avatar.isNotEmpty) 'avatarDataUrl': _avatar,
         if (_cover.isNotEmpty) 'coverDataUrl': _cover,
         if (_creator && _clearIntro) 'introVideoUrl': '',
-        if (_creator && !_clearIntro && _introData.isNotEmpty) 'introVideoDataUrl': _introData,
+        if (_creator && !_clearIntro && _introData.isNotEmpty)
+          'introVideoDataUrl': _introData,
       });
       final session = ref.read(sessionProvider).value;
       if (session != null) {
-        await ref.read(sessionProvider.notifier).save(
+        await ref
+            .read(sessionProvider.notifier)
+            .save(
               accessToken: session.token,
               role: session.role,
-              username: next.username.isEmpty ? session.username : next.username,
+              username: next.username.isEmpty
+                  ? session.username
+                  : next.username,
               displayName: next.displayName,
             );
       }
       ref.invalidate(meProvider);
       ref.invalidate(exploreProvider);
       ref.invalidate(profileProvider(oldHandle));
-      if (next.username.isNotEmpty) ref.invalidate(profileProvider(next.username));
+      if (next.username.isNotEmpty) {
+        ref.invalidate(profileProvider(next.username));
+      }
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Profile saved')));
-      context.pop();
+      hueToast(context, 'Profile saved');
+      context.canPop() ? context.pop() : context.go('/account');
     } catch (e) {
-      if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not save your profile'));
+      if (mounted) {
+        setState(
+          () => _error = apiErrorMessage(e, 'Could not save your profile'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _pending = false);
     }
@@ -257,56 +281,57 @@ class _EditFormState extends ConsumerState<_EditForm> {
 
   @override
   Widget build(BuildContext context) {
-    final countries = ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
-    var i = 0;
-    Widget stagger(Widget child) => FadeSlideIn.index(i++, child: child);
+    final countries =
+        ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
     final existingIntro = _clearIntro ? '' : widget.person.introVideoUrl;
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
-              stagger(
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: PhotoPickerTile(
-                    label: 'Profile photo',
-                    round: true,
-                    dataUrl: _avatar,
-                    existingUrl: mediaUrl(widget.person.avatarUrl),
-                    onChanged: (v) => setState(() => _avatar = v),
-                  ),
-                ),
-              ),
-              if (_creator) ...[
-                const SizedBox(height: 20),
-                stagger(
-                  PhotoPickerTile(
-                    label: 'Cover',
-                    dataUrl: _cover,
-                    existingUrl: mediaUrl(widget.person.coverUrl),
-                    onChanged: (v) => setState(() => _cover = v),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                stagger(
-                  _IntroVideoTile(
-                    hasExisting: existingIntro.isNotEmpty,
-                    pickedName: _introName,
-                    onPick: _pickIntro,
-                    onRemove: () => setState(() {
-                      _introData = '';
-                      _introName = '';
-                      _clearIntro = widget.person.introVideoUrl.isNotEmpty;
-                    }),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 24),
-              if (_canChangeHandle) ...[
-                stagger(
+    return HueFormTheme(
+      child: HuePage(
+        back: true,
+        onBack: () => context.canPop() ? context.pop() : context.go('/account'),
+        title: 'Edit profile',
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HueProblem(_error),
+            HueButton(
+              _pending ? 'Saving' : 'Save changes',
+              busy: _pending,
+              onPressed: _pending ? null : _save,
+            ),
+          ],
+        ),
+        children: [
+          Center(
+            child: _AvatarPicker(
+              name: widget.person.displayName,
+              dataUrl: _avatar,
+              existingUrl: widget.person.avatarUrl,
+              onChanged: (v) => setState(() => _avatar = v),
+            ),
+          ),
+          if (_creator) ...[
+            PhotoPickerTile(
+              label: 'Cover',
+              dataUrl: _cover,
+              existingUrl: mediaUrl(widget.person.coverUrl),
+              onChanged: (v) => setState(() => _cover = v),
+            ),
+            _IntroVideoTile(
+              hasExisting: existingIntro.isNotEmpty,
+              pickedName: _introName,
+              onPick: _pickIntro,
+              onRemove: () => setState(() {
+                _introData = '';
+                _introName = '';
+                _clearIntro = widget.person.introVideoUrl.isNotEmpty;
+              }),
+            ),
+          ],
+          _section('About you', [
+            if (_canChangeHandle)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   StepField(
                     controller: _username,
                     label: 'Username',
@@ -315,166 +340,217 @@ class _EditFormState extends ConsumerState<_EditForm> {
                     maxLength: 30,
                     autofillHints: const [AutofillHints.username],
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9_-]')),
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[a-zA-Z0-9_-]'),
+                      ),
                       _LowerCaseFormatter(),
                     ],
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4),
-                  child: _HandleStatus(
-                    check: _handleCheck,
-                    hint: _creator
-                        ? 'Your page lives at travelhues.com/u/${_handle.isEmpty ? '…' : _handle}'
-                        : 'You can change this once.',
-                  ),
-                ),
-                const SizedBox(height: 14),
-              ],
-              stagger(
-                StepField(
-                  controller: _name,
-                  label: 'Name',
-                  autofocus: false,
-                  maxLength: 80,
-                  textCapitalization: TextCapitalization.words,
-                ),
-              ),
-              const SizedBox(height: 14),
-              stagger(
-                StepField(
-                  controller: _headline,
-                  label: 'Headline',
-                  hint: 'One line under your name',
-                  autofocus: false,
-                  maxLength: 80,
-                ),
-              ),
-              const SizedBox(height: 14),
-              stagger(
-                StepField(
-                  controller: _bio,
-                  label: 'About you',
-                  autofocus: false,
-                  maxLines: 6,
-                  minLines: 3,
-                  maxLength: 600,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  textCapitalization: TextCapitalization.sentences,
-                ),
-              ),
-              const SizedBox(height: 14),
-              stagger(
-                CountryPickerField(
-                  countries: countries,
-                  value: _country,
-                  label: 'Passport country',
-                  onChanged: (v) => setState(() => _country = v),
-                ),
-              ),
-              if (_creator) ...[
-                const SizedBox(height: 14),
-                stagger(
-                  DateOfBirthField(
-                    value: _dateOfBirth,
-                    onChanged: (v) => setState(() => _dateOfBirth = v),
-                  ),
-                ),
-              ],
-              if (!_creator) ...[
-                const SizedBox(height: 24),
-                const _SectionLabel('Home airport', hint: 'Flight deals start from here'),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final a in homeAirports)
-                      ChoiceChip(
-                        label: Text('${a.$2} (${a.$1})'),
-                        selected: _airport == a.$1,
-                        showCheckmark: false,
-                        selectedColor: ThColors.primary,
-                        labelStyle: TextStyle(
-                          color: _airport == a.$1 ? Colors.white : ThColors.foreground,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        onSelected: (on) => setState(() => _airport = on ? a.$1 : ''),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 24),
-              const _SectionLabel('What you go for'),
-              HobbyChips(value: _hobbies, onChanged: (v) => setState(() => _hobbies = v)),
-              const SizedBox(height: 24),
-              const _SectionLabel('Countries you have been'),
-              CountryMultiField(
-                countries: countries,
-                value: _countriesTraveled,
-                onChanged: (v) => setState(() => _countriesTraveled = v),
-              ),
-              if (_creator) ...[
-                const SizedBox(height: 24),
-                const _SectionLabel('Your links', hint: 'Shown on your public page'),
-                for (var index = 0; index < _socials.length; index++)
-                  _SocialRow(
-                    key: ObjectKey(_socials[index]),
-                    draft: _socials[index],
-                    taken: {
-                      for (final s in _socials)
-                        if (!identical(s, _socials[index])) s.platform,
-                    },
-                    onPlatformChanged: (v) => setState(() => _socials[index].platform = v),
-                    onRemove: () => setState(() {
-                      final removed = _socials.removeAt(index);
-                      removed.controller.dispose();
-                      if (_socials.isEmpty) _socials.add(_SocialDraft('instagram', ''));
-                    }),
-                  ),
-                if (_socials.length < socialPlatforms.length)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => setState(() {
-                        final used = _socials.map((s) => s.platform).toSet();
-                        final free = socialPlatforms.firstWhere((p) => !used.contains(p.$1));
-                        _socials.add(_SocialDraft(free.$1, ''));
-                      }),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add a link'),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 4),
+                    child: _HandleStatus(
+                      check: _handleCheck,
+                      hint: _creator
+                          ? 'Your page lives at travelhues.com/u/${_handle.isEmpty ? '…' : _handle}'
+                          : 'You can change this once.',
                     ),
                   ),
-              ],
-            ],
-          ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedMessage(message: _error),
-                PendingButton(
-                  label: 'Save changes',
-                  pendingLabel: 'Saving',
-                  pending: _pending,
-                  onPressed: _save,
-                ),
-              ],
+                ],
+              ),
+            StepField(
+              controller: _name,
+              label: 'Name',
+              autofocus: false,
+              maxLength: 80,
+              textCapitalization: TextCapitalization.words,
             ),
-          ),
-        ),
-      ],
+            StepField(
+              controller: _headline,
+              label: 'Headline',
+              hint: 'One line under your name',
+              autofocus: false,
+              maxLength: 80,
+            ),
+            StepField(
+              controller: _bio,
+              label: 'About you',
+              autofocus: false,
+              maxLines: 6,
+              minLines: 3,
+              maxLength: 600,
+              keyboardType: TextInputType.multiline,
+              textInputAction: TextInputAction.newline,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+          ]),
+          _section('How you travel', [
+            CountryPickerField(
+              countries: countries,
+              value: _country,
+              label: 'Passport country',
+              onChanged: (v) => setState(() => _country = v),
+            ),
+            if (_creator)
+              DateOfBirthField(
+                value: _dateOfBirth,
+                onChanged: (v) => setState(() => _dateOfBirth = v),
+              ),
+            CountryMultiField(
+              countries: countries,
+              value: _countriesTraveled,
+              onChanged: (v) => setState(() => _countriesTraveled = v),
+            ),
+          ]),
+          if (!_creator)
+            _section('Home airport', [
+              HueChipWrap(
+                options: [for (final a in homeAirports) a.$2],
+                isSelected: (city) =>
+                    homeAirports.any((a) => a.$2 == city && a.$1 == _airport),
+                onTap: (city) => setState(() {
+                  final code = homeAirports.firstWhere((a) => a.$2 == city).$1;
+                  _airport = _airport == code ? '' : code;
+                }),
+              ),
+            ], hint: 'Where your flights start'),
+          _section('What you go for', [
+            HueChipWrap(
+              options: hobbyChoices,
+              isSelected: _likes,
+              onTap: (hobby) => setState(() {
+                _hobbies = _likes(hobby)
+                    ? _hobbies
+                          .where((e) => e.toLowerCase() != hobby.toLowerCase())
+                          .toList()
+                    : [..._hobbies, hobby].take(12).toList();
+              }),
+            ),
+          ]),
+          if (_creator)
+            _section('Your links', [
+              for (var index = 0; index < _socials.length; index++)
+                _SocialRow(
+                  key: ObjectKey(_socials[index]),
+                  draft: _socials[index],
+                  taken: {
+                    for (final s in _socials)
+                      if (!identical(s, _socials[index])) s.platform,
+                  },
+                  onPlatformChanged: (v) =>
+                      setState(() => _socials[index].platform = v),
+                  onRemove: () => setState(() {
+                    final removed = _socials.removeAt(index);
+                    removed.controller.dispose();
+                    if (_socials.isEmpty) {
+                      _socials.add(_SocialDraft('instagram', ''));
+                    }
+                  }),
+                ),
+              if (_socials.length < socialPlatforms.length)
+                HueButton(
+                  'Add a link',
+                  icon: Icons.add_rounded,
+                  secondary: true,
+                  onPressed: () => setState(() {
+                    final used = _socials.map((s) => s.platform).toSet();
+                    final free = socialPlatforms.firstWhere(
+                      (p) => !used.contains(p.$1),
+                    );
+                    _socials.add(_SocialDraft(free.$1, ''));
+                  }),
+                ),
+            ], hint: 'Shown on your public page'),
+        ],
+      ),
     );
   }
+
+  bool _likes(String hobby) =>
+      _hobbies.any((e) => e.toLowerCase() == hobby.toLowerCase());
+
+  Widget _section(String title, List<Widget> children, {String hint = ''}) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: Hue.body(15, weight: FontWeight.w700)),
+          if (hint.isNotEmpty)
+            Text(hint, style: Hue.body(13, color: Hue.muted)),
+          const SizedBox(height: 10),
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) const SizedBox(height: 12),
+            c,
+          ],
+        ],
+      );
+}
+
+/// The round photo with a camera on it: tap to change.
+class _AvatarPicker extends StatelessWidget {
+  const _AvatarPicker({
+    required this.name,
+    required this.dataUrl,
+    required this.existingUrl,
+    required this.onChanged,
+  });
+  final String name;
+  final String dataUrl;
+  final String existingUrl;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Change your photo',
+    excludeSemantics: true,
+    child: GestureDetector(
+      onTap: () async {
+        final picked = await pickImageDataUrl(square: true);
+        if (picked != null) onChanged(picked);
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (dataUrl.startsWith('data:'))
+            ClipOval(
+              child: Image.memory(
+                base64Decode(dataUrl.substring(dataUrl.indexOf(',') + 1)),
+                width: 104,
+                height: 104,
+                fit: BoxFit.cover,
+              ),
+            )
+          else
+            HueAvatar(name: name, image: existingUrl, size: 104),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Hue.ink,
+                shape: BoxShape.circle,
+                border: Border.all(color: Hue.ground, width: 3),
+              ),
+              child: const Icon(
+                Icons.photo_camera_outlined,
+                size: 17,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _LowerCaseFormatter extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     return newValue.copyWith(text: newValue.text.toLowerCase());
   }
 }
@@ -488,22 +564,27 @@ class _HandleStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (text, color) = switch (check) {
-      _HandleCheck.idle => (hint, ThColors.muted),
-      _HandleCheck.invalid => (handleHint, ThColors.primary),
-      _HandleCheck.checking => ('Checking…', ThColors.muted),
-      _HandleCheck.available => ('Username is available', const Color(0xFF1F8A4C)),
-      _HandleCheck.taken => ('That username is already taken', ThColors.primary),
-      _HandleCheck.error => ('Could not check that username', ThColors.primary),
+      _HandleCheck.idle => (hint, Hue.muted),
+      _HandleCheck.invalid => (handleHint, Hue.warn),
+      _HandleCheck.checking => ('Checking…', Hue.muted),
+      _HandleCheck.available => ('Username is available', Hue.green),
+      _HandleCheck.taken => ('That username is already taken', Hue.warn),
+      _HandleCheck.error => ('Could not check that username', Hue.warn),
     };
     return AnimatedSwitcher(
-      duration: ThMotion.fast,
-      child: Text(text, key: ValueKey(text), style: TextStyle(color: color, fontSize: 12)),
+      duration: const Duration(milliseconds: 160),
+      child: Text(
+        text,
+        key: ValueKey(text),
+        style: Hue.body(13, color: color),
+      ),
     );
   }
 }
 
 class _SocialDraft {
-  _SocialDraft(this.platform, String url) : controller = TextEditingController(text: url);
+  _SocialDraft(this.platform, String url)
+    : controller = TextEditingController(text: url);
 
   String platform;
   final TextEditingController controller;
@@ -535,7 +616,7 @@ class _SocialRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 128,
+            width: 148,
             child: DropdownButtonFormField<String>(
               initialValue: current.$1,
               isExpanded: true,
@@ -563,7 +644,7 @@ class _SocialRow extends StatelessWidget {
           IconButton(
             tooltip: 'Remove link',
             onPressed: onRemove,
-            icon: const Icon(Icons.close_rounded, color: ThColors.muted),
+            icon: const Icon(Icons.close_rounded, color: Hue.muted),
           ),
         ],
       ),
@@ -590,66 +671,53 @@ class _IntroVideoTile extends StatelessWidget {
     final status = pickedName.isNotEmpty
         ? pickedName
         : hasExisting
-            ? 'Your intro video is on your page'
-            : 'A short clip that plays on your avatar. MP4, MOV or WebM, under 8 MB.';
+        ? 'Your intro video is on your page'
+        : 'A short clip that plays on your avatar. MP4, MOV or WebM, under 8 MB.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Introduction video', style: TextStyle(fontWeight: FontWeight.w600)),
+        Text(
+          'Introduction video',
+          style: Hue.body(15, weight: FontWeight.w700),
+        ),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
           decoration: BoxDecoration(
-            color: ThColors.card,
+            color: Hue.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: ThColors.border),
+            border: Border.all(color: Hue.line),
           ),
           child: Row(
             children: [
               Icon(
                 has ? Icons.play_circle_fill_rounded : Icons.videocam_outlined,
-                color: has ? ThColors.primary : ThColors.muted,
+                color: has ? Hue.green : Hue.muted,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   status,
-                  style: TextStyle(color: has ? ThColors.foreground : ThColors.muted, fontSize: 13),
+                  style: Hue.body(13, color: has ? Hue.ink : Hue.muted),
                 ),
               ),
-              TextButton(onPressed: onPick, child: Text(has ? 'Replace' : 'Add')),
+              TextButton(
+                onPressed: onPick,
+                child: Text(has ? 'Replace' : 'Add'),
+              ),
               if (has)
                 IconButton(
                   tooltip: 'Remove intro video',
                   onPressed: onRemove,
-                  icon: const Icon(Icons.delete_outline_rounded, color: ThColors.muted),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Hue.muted,
+                  ),
                 ),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text, {this.hint = ''});
-
-  final String text;
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-          if (hint.isNotEmpty)
-            Text(hint, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
-        ],
-      ),
     );
   }
 }

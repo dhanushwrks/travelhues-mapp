@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../trips/attachment_picker.dart';
+import 'book_with.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show TimeField;
@@ -413,7 +414,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         item.partner.isEmpty ? 'Booked' : 'Booked with ${item.partner}',
       'attached' => 'Booked by you',
       'to_book' => 'Not booked yet',
-      _ => 'Nothing to book',
+      _ => item.kind == 'Activity' ? 'Not booked yet' : 'Nothing to book',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +438,11 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+        if (item.kind == 'Activity' && item.bookAt.isNotEmpty) ...[
+          _bookWith(item),
+          const SizedBox(height: 18),
+        ],
         Row(
           children: [
             Expanded(
@@ -486,6 +491,10 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
             secondary: true,
             onPressed: () => openExternal(context, place.openUrl),
           ),
+        ],
+        if (item.kind != 'Activity' && item.bookAt.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _bookWith(item),
         ],
         if (item.kind != 'Note') ...[
           const SizedBox(height: 14),
@@ -613,6 +622,12 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       ],
     );
   }
+
+  Widget _bookWith(PlanItem item) => BookWith(
+    links: item.bookAt,
+    title: item.kind == 'Activity' ? 'Book it on' : 'Tickets and tours',
+    after: 'Add the code or the ticket below and we keep it with your trip.',
+  );
 
   /// Viewers get the what, when and where.
   Widget _readOnly(PlanView plan, PlanItem item) => Column(

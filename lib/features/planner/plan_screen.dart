@@ -11,9 +11,11 @@ import '../../shared/hue/hue_kit.dart';
 import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
 import 'ask_sheet.dart';
+import 'book_with.dart';
 import 'new_trip_screen.dart' show areasProvider;
 import 'plan_extras.dart';
 import 'plan_map.dart';
+import 'plan_overview.dart';
 import 'plan_sheets.dart';
 import 'plan_steps.dart';
 import 'planner_models.dart';
@@ -27,9 +29,18 @@ String _dayName(PlanDay d) => d.date.isEmpty ? 'day ${d.n}' : d.label;
 /// The trip: every day in one scroll, all bookings in one place, the people
 /// on it, and an assistant that can change it.
 class PlanScreen extends ConsumerStatefulWidget {
-  const PlanScreen({super.key, required this.id, this.tab = 'Plan', this.ask});
+  const PlanScreen({
+    super.key,
+    required this.id,
+    this.tab = 'Plan',
+    this.day,
+    this.ask,
+  });
   final String id;
   final String tab;
+
+  /// The day to open on. Null: the overview, or today during the trip.
+  final int? day;
 
   /// Opens the assistant; with text, it asks that right away.
   final String? ask;
@@ -41,8 +52,13 @@ class PlanScreen extends ConsumerStatefulWidget {
 class _PlanScreenState extends ConsumerState<PlanScreen>
     with WidgetsBindingObserver {
   late String tab = widget.tab;
-  int day = 1;
+
+  /// 0 is the overview, the page before Day 1.
+  late int day = widget.day ?? 0;
   bool wholeTrip = true;
+
+  /// The day that adding and asking work on.
+  int get _onDay => day < 1 ? 1 : day;
 
   final _scroll = ScrollController();
   final _strip = ScrollController();
@@ -109,10 +125,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final today =
         '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
     final on = plan.days.where((d) => d.date == today).firstOrNull;
-    if (on != null) day = on.n;
+    if (widget.day == null && on != null) day = on.n;
+    if (day < 0 || day > plan.days.length) day = 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (on != null && on.n > 1 && tab == 'Plan') _goTo(on.n);
+      if (day > 1 && tab == 'Plan') _goTo(day);
       final shared = ref.read(sharedBookingProvider);
       if (shared != null && plan.canEdit) {
         ref.read(sharedBookingProvider.notifier).set(null);
@@ -124,7 +141,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           file: shared.file,
         );
       } else if (widget.ask != null && plan.canEdit) {
-        showAskTrip(context, plan, day: day, question: widget.ask!);
+        showAskTrip(context, plan, day: _onDay, question: widget.ask!);
       }
     });
   }
@@ -139,8 +156,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   Future<void> _goTo(int n) async {
+    final from = day;
     setState(() => day = n);
     _showChip(n);
+    if (n == 0 || from == 0) {
+      // The overview and the days are two pages, each with its own scroll.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || n < 2) return;
+    }
     final top = _topOf(n);
     if (top == null || !_scroll.hasClients) return;
     _jumping = true;
@@ -154,7 +177,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   /// The day at the top of the list is the selected one.
   void _followScroll() {
-    if (_jumping) return;
+    if (_jumping || day == 0) return;
     var at = 1;
     for (final n in _dayKeys.keys.toList()..sort()) {
       final top = _topOf(n);
@@ -171,10 +194,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     if (!_strip.hasClients) return;
     final width = _strip.position.viewportDimension;
     _strip.animateTo(
-      ((n - 1) * _DayStrip.step - width / 2 + _DayStrip.step / 2).clamp(
-        0.0,
-        _strip.position.maxScrollExtent,
-      ),
+      (_DayStrip.first +
+              (n - 1) * _DayStrip.step -
+              width / 2 +
+              _DayStrip.step / 2)
+          .clamp(0.0, _strip.position.maxScrollExtent),
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
     );
@@ -210,7 +234,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     }
     _open(plan);
     _dayKeys.removeWhere((n, _) => n > plan.days.length);
-    if (day > plan.days.length) day = 1;
+    if (day > plan.days.length) day = 0;
     return Scaffold(
       backgroundColor: Hue.ground,
       body: SafeArea(
@@ -244,8 +268,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 color: Hue.green,
                 onRefresh: () => _plan.refreshQuietly(),
                 child: SingleChildScrollView(
-                  key: ValueKey(tab),
-                  controller: tab == 'Plan' ? _scroll : null,
+                  key: ValueKey('$tab ${day == 0}'),
+                  controller: tab == 'Plan' && day > 0 ? _scroll : null,
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                   child: Column(
@@ -253,7 +277,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     children: switch (tab) {
                       'Bookings' => _spaced(_bookingsTab(plan)),
                       'Before you go' => _spaced(_checksTab(plan)),
-                      _ => _planTab(plan),
+                      _ =>
+                        day == 0 && plan.days.isNotEmpty
+                            ? _overview(plan)
+                            : _planTab(plan),
                     },
                   ),
                 ),
@@ -261,7 +288,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             ),
             _BottomBar(
               plan: plan,
-              onAsk: () => showAskTrip(context, plan, day: day),
+              onAsk: () => showAskTrip(context, plan, day: _onDay),
               onAdd: () => _addMenu(plan),
             ),
           ],
@@ -364,7 +391,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final bookings = await showFlightSheet(context, plan);
     if (bookings == null || !mounted) return;
     if (bookings.isEmpty) {
-      await showAddBooking(context, ref, plan, kind: 'Flight', day: day);
+      await showAddBooking(context, ref, plan, kind: 'Flight', day: _onDay);
     } else {
       await _run(() => saveBookings(ref, widget.id, bookings), 'Flights added');
     }
@@ -424,7 +451,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   Future<void> _addMenu(PlanView plan) async {
-    final d = plan.days[day - 1];
+    final d = plan.days[_onDay - 1];
     final pick = await showHueSheet<String>(
       context,
       title: 'Add to your trip',
@@ -480,6 +507,35 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     }
   }
 
+  // ── Overview, the page before Day 1 ──
+
+  List<Widget> _overview(PlanView plan) => [
+    TripOverview(
+      plan: plan,
+      onDay: _goTo,
+      onTab: (t) => setState(() => tab = t),
+      onRoute: plan.canEdit ? () => _editRoute(plan) : null,
+      nextStep: !plan.canEdit
+          ? null
+          : NextStepCard(
+              plan: plan,
+              onSort: (t, {required booked}) => _sort(plan, t, booked: booked),
+              onDates: () => _setDates(plan),
+              onInvite: () => showShareTrip(context, widget.id),
+              onChecks: () => setState(() => tab = 'Before you go'),
+            ),
+      map: PlanMapCard(
+        plan: plan,
+        day: plan.days.first,
+        whole: true,
+        onSelect: _details,
+        onDay: _goTo,
+        onExpand: () =>
+            openPlanMap(context, widget.id, day: 0, onSelect: _details),
+      ),
+    ),
+  ];
+
   // ── Plan tab ──
 
   List<Widget> _planTab(PlanView plan) {
@@ -498,14 +554,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       n += s.nights;
     }
     return [
-      if (plan.canEdit)
-        NextStepCard(
-          plan: plan,
-          onSort: (t, {required booked}) => _sort(plan, t, booked: booked),
-          onDates: () => _setDates(plan),
-          onInvite: () => showShareTrip(context, widget.id),
-          onChecks: () => setState(() => tab = 'Before you go'),
-        ),
       PlanMapCard(
         plan: plan,
         day: plan.days[day - 1],
@@ -790,6 +838,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               for (final row in o.offers.where((x) => x.tab == t))
                 _OfferRow(
                   offer: row,
+                  onTap: row.bookAt.isEmpty
+                      ? null
+                      : () => showThingSheet(
+                          context,
+                          title: row.title,
+                          place: d.place,
+                          links: row.bookAt,
+                          action: 'Add to day ${d.n}',
+                          onAction: () async {
+                            Navigator.of(sheetContext).pop();
+                            await _addOffer(d, row);
+                          },
+                        ),
                   onAdd: () async {
                     Navigator.of(sheetContext).pop();
                     await _addOffer(d, row);
@@ -798,7 +859,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Sample partner offers. Prices are for planning.',
+                  t == 'Activities'
+                      ? 'Tap one to see it on Klook and GetYourGuide. The price here is our guess for planning.'
+                      : 'Sample prices for planning.',
                   style: Hue.body(11, color: Hue.muted),
                 ),
               ),
@@ -918,7 +981,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   Future<void> _bookSheet(PlanItem item) async {
     if (item.done) return showItemSheet(context, ref, widget.id, item.id);
     // Picked from Skyscanner or Booking.com: book it there, then add the code.
-    final quotes = item.url.isNotEmpty
+    final quotes = item.url.isNotEmpty || item.bookAt.isNotEmpty
         ? const <Quote>[]
         : await _safeQuotes(item);
     if (!mounted) return;
@@ -932,6 +995,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (item.bookAt.isNotEmpty && item.url.isEmpty)
+              BookWith(
+                links: item.bookAt,
+                after: 'Add the code below and we keep it with your trip.',
+              ),
             if (item.url.isNotEmpty) ...[
               const SampleNote(
                 'The price in your plan is a sample. The live price is on their site.',
@@ -1091,7 +1159,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       if (plan.canEdit)
         HueCard(
           color: Hue.mint,
-          onTap: () => showAddBooking(context, ref, plan, day: day),
+          onTap: () => showAddBooking(context, ref, plan, day: _onDay),
           child: Row(
             children: [
               const Icon(Icons.add_circle_rounded, color: Hue.green, size: 30),
@@ -1284,7 +1352,7 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// Every day of the trip, always in reach.
+/// The overview and every day of the trip, always in reach.
 class _DayStrip extends StatelessWidget {
   const _DayStrip({
     required this.days,
@@ -1297,7 +1365,8 @@ class _DayStrip extends StatelessWidget {
   final ScrollController controller;
   final ValueChanged<int> onTap;
 
-  /// Chip width plus the gap.
+  /// Chip widths plus the gap: the overview, then one day.
+  static const first = 98.0;
   static const step = 58.0;
 
   @override
@@ -1307,26 +1376,35 @@ class _DayStrip extends StatelessWidget {
       controller: controller,
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      itemExtent: step,
-      itemCount: days.length,
+      itemExtentBuilder: (i, _) => i > days.length
+          ? null
+          : i == 0
+          ? first
+          : step,
+      itemCount: days.length + 1,
       itemBuilder: (_, i) {
-        final d = days[i];
-        final on = d.n == selected;
+        final on = i == selected;
+        final d = i == 0 ? null : days[i - 1];
+        final quiet = on ? Hue.peach : Hue.muted;
+        final strong = on ? Colors.white : Hue.ink;
         return Padding(
           padding: const EdgeInsets.only(right: 8, bottom: 6),
           child: Semantics(
             selected: on,
             button: true,
-            label: 'Day ${d.n}, ${d.label}, ${d.place}',
+            label: d == null
+                ? 'Trip overview'
+                : 'Day ${d.n}, ${d.label}, ${d.place}',
             excludeSemantics: true,
             child: GestureDetector(
               onTap: () {
                 HapticFeedback.selectionClick();
-                onTap(d.n);
+                onTap(i);
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
                   color: on ? Hue.ink : Hue.white,
                   borderRadius: BorderRadius.circular(16),
@@ -1334,26 +1412,35 @@ class _DayStrip extends StatelessWidget {
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Column(
-                    children: [
-                      Text(
-                        d.dow,
-                        style: Hue.body(
-                          11,
-                          weight: FontWeight.w600,
-                          color: on ? Hue.peach : Hue.muted,
+                  child: d == null
+                      ? Text(
+                          'Overview',
+                          style: Hue.body(
+                            14,
+                            weight: FontWeight.w700,
+                            color: strong,
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            Text(
+                              d.dow,
+                              style: Hue.body(
+                                11,
+                                weight: FontWeight.w600,
+                                color: quiet,
+                              ),
+                            ),
+                            Text(
+                              d.num,
+                              style: Hue.body(
+                                16,
+                                weight: FontWeight.w800,
+                                color: strong,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      Text(
-                        d.num,
-                        style: Hue.body(
-                          16,
-                          weight: FontWeight.w800,
-                          color: on ? Colors.white : Hue.ink,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),
@@ -1616,15 +1703,17 @@ class _TodoRow extends StatelessWidget {
 }
 
 class _OfferRow extends StatelessWidget {
-  const _OfferRow({required this.offer, required this.onAdd});
+  const _OfferRow({required this.offer, required this.onAdd, this.onTap});
   final Offer offer;
   final VoidCallback onAdd;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: HueCard(
       padding: const EdgeInsets.all(12),
+      onTap: onTap,
       child: Row(
         children: [
           KindMark(offer.kind, size: 40),

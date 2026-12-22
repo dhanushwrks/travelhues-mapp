@@ -19,6 +19,13 @@ final destinationsProvider = FutureProvider<List<DestinationPreset>>(
   (ref) => ref.watch(plannerRepositoryProvider).destinations(),
 );
 
+/// Things to do in a country, each with where to book it.
+final thingsProvider = FutureProvider.autoDispose
+    .family<List<ThingToDo>, String>(
+      (ref, country) =>
+          ref.watch(plannerRepositoryProvider).thingsToDo(country),
+    );
+
 final templateProvider = FutureProvider.autoDispose
     .family<TemplateDetail, String>(
       (ref, id) => ref.watch(plannerRepositoryProvider).template(id),
@@ -202,6 +209,19 @@ class PlannerRepository {
       _list(await _dio.get<dynamic>('/planner/destinations'))
           .map(DestinationPreset.fromJson)
           .toList();
+
+  Future<List<ThingToDo>> thingsToDo(String country) async => [
+    for (final m
+        in (_map(
+                  await _dio.get<dynamic>(
+                    '/planner/activities',
+                    queryParameters: {'destination': country},
+                  ),
+                )['items']
+                as List? ??
+            const []))
+      ThingToDo.fromJson((m as Map).cast<String, dynamic>()),
+  ];
 
   Future<TemplateDetail> template(String id) async => TemplateDetail.fromJson(
     _map(await _dio.get<dynamic>('/planner/templates/$id')),

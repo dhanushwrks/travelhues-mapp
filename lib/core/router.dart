@@ -31,6 +31,7 @@ import '../features/planner/share_trip_sheet.dart';
 import '../features/trips/shared_booking.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
+import '../features/planner/home_screen.dart';
 import '../features/planner/traveler_tabs.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
@@ -396,7 +397,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/trips/new',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => NewTripScreen(destination: state.uri.queryParameters['to'] ?? ''),
+        builder: (_, state) => NewTripScreen(
+          destination: state.uri.queryParameters['to'] ?? '',
+          wish: state.uri.queryParameters['wish'] ?? '',
+        ),
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
           GoRoute(path: 'ai', parentNavigatorKey: _rootKey, builder: (_, _) => const AiPlanScreen()),
@@ -408,6 +412,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => PlanScreen(
           id: state.pathParameters['id']!,
           tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
+          day: int.tryParse(state.uri.queryParameters['day'] ?? ''),
           ask: state.uri.queryParameters['ask'],
         ),
       ),

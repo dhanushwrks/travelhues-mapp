@@ -899,6 +899,51 @@ class PlanSummary {
   );
 }
 
+/// Where to book an activity: a page on Klook or GetYourGuide.
+class BookingLink {
+  const BookingLink({
+    required this.partner,
+    required this.note,
+    required this.url,
+    this.affiliate = false,
+  });
+  final String partner;
+  final String note;
+  final String url;
+
+  /// Travelhues earns when someone books through it, so it has to say so.
+  final bool affiliate;
+
+  static List<BookingLink> list(dynamic raw) => [
+    for (final m in _maps(raw))
+      if (_s(m['url']).startsWith('https://'))
+        BookingLink(
+          partner: _s(m['partner']),
+          note: _s(m['note']),
+          url: _s(m['url']),
+          affiliate: m['affiliate'] == true,
+        ),
+  ];
+}
+
+/// Something to do in a place, before there is a trip.
+class ThingToDo {
+  const ThingToDo({
+    required this.place,
+    required this.title,
+    required this.bookAt,
+  });
+  final String place;
+  final String title;
+  final List<BookingLink> bookAt;
+
+  factory ThingToDo.fromJson(Map<String, dynamic> m) => ThingToDo(
+    place: _s(m['place']),
+    title: _s(m['title']),
+    bookAt: BookingLink.list(m['bookAt']),
+  );
+}
+
 class PlanItem {
   const PlanItem({
     required this.id,
@@ -918,7 +963,11 @@ class PlanItem {
     this.nights = 0,
     this.url = '',
     this.addedBy = '',
+    this.bookAt = const [],
   });
+
+  /// Partners to book it with. Empty once booked, and for things nobody books.
+  final List<BookingLink> bookAt;
 
   /// First name, or "You". Empty when nobody else is on the trip.
   final String addedBy;
@@ -972,6 +1021,7 @@ class PlanItem {
     nights: _i((m['details'] as Map?)?['nights']),
     url: _s((m['details'] as Map?)?['url']),
     addedBy: _s(m['addedBy']),
+    bookAt: BookingLink.list(m['bookAt']),
   );
 }
 
@@ -1345,7 +1395,9 @@ class Offer {
     required this.partner,
     required this.saving,
     required this.price,
+    this.bookAt = const [],
   });
+  final List<BookingLink> bookAt;
   final String id;
   final String tab;
   final String kind;
@@ -1364,6 +1416,7 @@ class Offer {
     partner: _s(m['partner']),
     saving: _s(m['saving']),
     price: _d(m['price']),
+    bookAt: BookingLink.list(m['bookAt']),
   );
 }
 

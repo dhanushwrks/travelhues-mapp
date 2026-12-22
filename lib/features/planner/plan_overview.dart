@@ -1,0 +1,354 @@
+import 'package:flutter/material.dart';
+
+import '../../core/format.dart';
+import '../../shared/hue/hue_kit.dart';
+import 'planner_models.dart';
+
+/// The whole trip on one page, before Day 1: where, how long, what is planned
+/// each day, and what is still open. Every part opens the page it is about.
+class TripOverview extends StatelessWidget {
+  const TripOverview({
+    super.key,
+    required this.plan,
+    required this.onDay,
+    required this.onTab,
+    required this.map,
+    this.onRoute,
+    this.nextStep,
+  });
+  final PlanView plan;
+  final ValueChanged<int> onDay;
+  final ValueChanged<String> onTab;
+  final Widget map;
+
+  /// Null: only looking.
+  final VoidCallback? onRoute;
+  final Widget? nextStep;
+
+  static String _count(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
+
+  @override
+  Widget build(BuildContext context) {
+    final s = plan.summary;
+    final b = s.bookings;
+    final needed = plan.checks.where((c) => !c.optional).toList();
+    final ready = needed.where((c) => c.done).length;
+    final next = needed.where((c) => !c.done).firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Hero(plan: plan),
+        const SizedBox(height: 14),
+        ?nextStep,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _Progress(
+                  label: 'Bookings',
+                  text: b.total == 0
+                      ? 'Nothing to book'
+                      : '${b.done} of ${b.total} booked',
+                  value: b.total == 0 ? 0 : b.done / b.total,
+                  sub: b.spent > 0
+                      ? '${formatInr(b.spent)} booked'
+                      : 'Codes and tickets',
+                  onTap: () => onTab('Bookings'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _Progress(
+                  label: 'Before you go',
+                  text: needed.isEmpty
+                      ? 'Nothing to prepare'
+                      : '$ready of ${needed.length} ready',
+                  value: needed.isEmpty ? 0 : ready / needed.length,
+                  sub: next == null
+                      ? (needed.isEmpty ? '' : 'You are ready to go')
+                      : 'Next: ${next.title}',
+                  onTap: () => onTab('Before you go'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        _head('Your route', action: onRoute == null ? null : 'Change'),
+        const SizedBox(height: 8),
+        HueCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Column(children: _route()),
+        ),
+        const SizedBox(height: 10),
+        map,
+        const SizedBox(height: 22),
+        _head('Day by day'),
+        const SizedBox(height: 8),
+        HueCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(
+            children: [
+              for (final (i, d) in plan.days.indexed)
+                _DayLine(day: d, divider: i > 0, onTap: () => onDay(d.n)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        HueButton(
+          'Open Day 1',
+          icon: Icons.arrow_forward_rounded,
+          onPressed: () => onDay(1),
+        ),
+      ],
+    );
+  }
+
+  Widget _head(String title, {String? action}) =>
+      HueSectionHeader(title, action: action, onAction: onRoute);
+
+  List<Widget> _route() {
+    final rows = <Widget>[];
+    var day = 1;
+    for (final (i, stop) in plan.stops.indexed) {
+      final from = day;
+      day += stop.nights;
+      final last = i == plan.stops.length - 1;
+      rows.add(
+        InkWell(
+          onTap: () => onDay(from.clamp(1, plan.days.length)),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 14,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          color: i == 0 ? Colors.transparent : Hue.line,
+                        ),
+                      ),
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: Hue.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Hue.green, width: 3),
+                        ),
+                      ),
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          color: last ? Colors.transparent : Hue.line,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          stop.place,
+                          style: Hue.body(16, weight: FontWeight.w700),
+                        ),
+                        Text(
+                          'From ${plan.answers.dayLabel(from)}',
+                          style: Hue.body(13, color: Hue.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Text(
+                    _count(stop.nights, 'night'),
+                    style: Hue.body(14, weight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return rows;
+  }
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero({required this.plan});
+  final PlanView plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = plan.summary;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: SizedBox(
+        height: 190,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            StockArt(s.cover),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xCC191613)],
+                  stops: [0.3, 1],
+                ),
+              ),
+            ),
+            if (s.countdown.isNotEmpty)
+              Positioned(left: 14, top: 14, child: HueBadge(s.countdown)),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    // A trip with no places chosen is only the country.
+                    s.places.isEmpty ? s.destination : s.places.join(' → '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Hue.display(23, color: Colors.white),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      TripOverview._count(plan.days.length, 'day'),
+                      TripOverview._count(s.travellers, 'traveller'),
+                      s.dateRange,
+                    ].where((e) => e.isNotEmpty).join(' · '),
+                    style: Hue.body(14, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Progress extends StatelessWidget {
+  const _Progress({
+    required this.label,
+    required this.text,
+    required this.value,
+    required this.sub,
+    required this.onTap,
+  });
+  final String label;
+  final String text;
+  final double value;
+  final String sub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    padding: const EdgeInsets.all(14),
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Hue.body(13, color: Hue.muted)),
+        const SizedBox(height: 2),
+        Text(text, style: Hue.body(15, weight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        HueProgress(value),
+        const SizedBox(height: 8),
+        Text(
+          sub,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Hue.body(12, color: Hue.muted, height: 1.35),
+        ),
+      ],
+    ),
+  );
+}
+
+class _DayLine extends StatelessWidget {
+  const _DayLine({
+    required this.day,
+    required this.divider,
+    required this.onTap,
+  });
+  final PlanDay day;
+  final bool divider;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = [
+      for (final i in day.items)
+        if (i.kind != 'Note') i.title,
+    ];
+    final more = names.length - 3;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          border: divider
+              ? const Border(top: BorderSide(color: Hue.hair))
+              : null,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      text: 'Day ${day.n}',
+                      style: Hue.body(15, weight: FontWeight.w700),
+                      children: [
+                        TextSpan(
+                          text:
+                              '   ${[day.place, if (day.date.isNotEmpty) day.label].join(' · ')}',
+                          style: Hue.body(13, color: Hue.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    names.isEmpty
+                        ? 'Free so far. Tap to add something.'
+                        : '${names.take(3).join(', ')}${more > 0 ? ' and $more more' : ''}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Hue.body(
+                      13,
+                      color: names.isEmpty ? Hue.muted : Hue.ink2,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}

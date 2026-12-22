@@ -177,7 +177,7 @@ class PlanMapCard extends StatelessWidget {
     required this.plan,
     required this.day,
     required this.whole,
-    required this.onToggle,
+    this.onToggle,
     required this.onSelect,
     required this.onDay,
     required this.onExpand,
@@ -186,7 +186,9 @@ class PlanMapCard extends StatelessWidget {
   final PlanView plan;
   final PlanDay day;
   final bool whole;
-  final ValueChanged<bool> onToggle;
+
+  /// Null: only one view, so no switch.
+  final ValueChanged<bool>? onToggle;
   final ValueChanged<String> onSelect;
 
   /// Opens a day, from the pin of a place on the whole-trip map.
@@ -210,55 +212,56 @@ class PlanMapCard extends StatelessWidget {
                       connected: !whole && points.length > 1,
                       // A plan for a whole country has no town to open on.
                       areaZoom: day.place == plan.summary.destination ? 6 : 11,
-                      padding: const EdgeInsets.only(top: 48),
+                      padding: EdgeInsets.only(top: onToggle == null ? 0 : 48),
                       fitMargin: 22,
                     )
                   : const MapMessage(
                       'Add a place from search and it shows here on the map.',
                     ),
             ),
-            Positioned(
-              left: 10,
-              top: 10,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: Hue.white,
-                  borderRadius: BorderRadius.circular(999),
-                  boxShadow: Hue.cardShadow,
-                ),
-                child: Row(
-                  children: [
-                    for (final opt in const ['This day', 'Whole trip'])
-                      GestureDetector(
-                        onTap: () => onToggle(opt == 'Whole trip'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: (opt == 'Whole trip') == whole
-                                ? Hue.ink
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            opt,
-                            style: Hue.body(
-                              12,
-                              weight: FontWeight.w700,
+            if (onToggle != null)
+              Positioned(
+                left: 10,
+                top: 10,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: Hue.white,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: Hue.cardShadow,
+                  ),
+                  child: Row(
+                    children: [
+                      for (final opt in const ['This day', 'Whole trip'])
+                        GestureDetector(
+                          onTap: () => onToggle!(opt == 'Whole trip'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
                               color: (opt == 'Whole trip') == whole
-                                  ? Colors.white
-                                  : Hue.ink,
+                                  ? Hue.ink
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              opt,
+                              style: Hue.body(
+                                12,
+                                weight: FontWeight.w700,
+                                color: (opt == 'Whole trip') == whole
+                                    ? Colors.white
+                                    : Hue.ink,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
             Positioned(
               right: 8,
               top: 6,
