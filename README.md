@@ -33,6 +33,29 @@ flutter run \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=your_key
 ```
 
+### Test accounts
+
+Sign-in pages can show one-tap test accounts (a traveler and/or a creator).
+Nothing is committed: copy `test_logins.example.json` to `test_logins.json`
+(git-ignored), fill in the accounts, and run:
+
+```bash
+flutter run --dart-define-from-file=test_logins.json
+```
+
+Builds without those values show no test buttons. "Continue as guest" is always
+on the traveler sign-in page.
+
+### Android APK from GitHub
+
+The **Android APK** workflow (`.github/workflows/android-apk.yml`) analyzes,
+tests and builds a release APK on each push to `main` or a `claude/` branch, and
+from **Run workflow** in the Actions tab. Download it from
+the run's **Artifacts** section. To include the test-account buttons, add the
+repository secrets `TEST_TRAVELER_EMAIL`, `TEST_TRAVELER_PASSWORD`,
+`TEST_CREATOR_EMAIL` and `TEST_CREATOR_PASSWORD`. The APK is signed with debug
+keys, so it installs by side-loading but is not ready for the Play Store.
+
 ## Roles
 
 | Role | Home | Bottom nav |

@@ -24,6 +24,15 @@ class AppEnv {
   /// Optional cold-start path for device debugging, e.g. an itinerary URL.
   static const initialRoute = String.fromEnvironment('INITIAL_ROUTE');
 
+  /// Optional test accounts for reviewers and QA. Nothing is committed: pass
+  /// them with `--dart-define-from-file=test_logins.json` (git-ignored, see
+  /// `test_logins.example.json`). A button only shows when both its email and
+  /// password are set.
+  static const testTravelerEmail = String.fromEnvironment('TEST_TRAVELER_EMAIL');
+  static const testTravelerPassword = String.fromEnvironment('TEST_TRAVELER_PASSWORD');
+  static const testCreatorEmail = String.fromEnvironment('TEST_CREATOR_EMAIL');
+  static const testCreatorPassword = String.fromEnvironment('TEST_CREATOR_PASSWORD');
+
   static bool get supabaseReady =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

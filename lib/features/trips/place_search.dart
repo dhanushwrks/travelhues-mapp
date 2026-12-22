@@ -67,12 +67,18 @@ class PlaceSearchField extends ConsumerStatefulWidget {
     this.onText,
     this.initialText = '',
     this.hint = 'Search a city or region',
+    this.autofocus = true,
+    this.onlyCountry = '',
   });
 
   final ValueChanged<TripPlace> onPlace;
   final ValueChanged<String>? onText;
   final String initialText;
   final String hint;
+  final bool autofocus;
+
+  /// Two-letter code: search and accept places in this country only.
+  final String onlyCountry;
 
   @override
   ConsumerState<PlaceSearchField> createState() => _PlaceSearchFieldState();
@@ -93,6 +99,8 @@ class _PlaceSearchFieldState extends ConsumerState<PlaceSearchField> {
   }
 
   List<String> get _countries {
+    final only = widget.onlyCountry.trim().toUpperCase();
+    if (only.length == 2) return [only];
     final items = ref.read(openCountriesProvider).value ?? const [];
     return items.map((item) => item.code.toUpperCase()).where((code) => code.length == 2).toList();
   }
@@ -131,6 +139,13 @@ class _PlaceSearchFieldState extends ConsumerState<PlaceSearchField> {
     try {
       final place = await ref.read(placeSearchProvider).details(hit.id);
       final open = _countries;
+      final only = widget.onlyCountry.trim().toUpperCase();
+      if (only.length == 2 && place.country.toUpperCase() != only) {
+        final items = ref.read(openCountriesProvider).value ?? const [];
+        final name = items.where((item) => item.code.toUpperCase() == only).firstOrNull?.name ?? only;
+        setState(() => _error = 'Pick a place in $name');
+        return;
+      }
       if (open.isNotEmpty && !open.contains(place.country)) {
         setState(() => _error = 'Trips are not open in ${hit.detail.isEmpty ? place.country : hit.detail} yet');
         return;
@@ -153,7 +168,7 @@ class _PlaceSearchFieldState extends ConsumerState<PlaceSearchField> {
       children: [
         TextField(
           controller: _text,
-          autofocus: true,
+          autofocus: widget.autofocus,
           textCapitalization: TextCapitalization.words,
           style: Theme.of(context).textTheme.titleLarge,
           decoration: InputDecoration(

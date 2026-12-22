@@ -10,6 +10,7 @@ import '../../shared/widgets/motion.dart';
 import '../intro/intro_store.dart';
 import '../onboarding/onboarding_kit.dart';
 import 'auth_repository.dart';
+import 'test_logins.dart';
 
 class LoginChooserScreen extends StatelessWidget {
   const LoginChooserScreen({super.key});
@@ -72,6 +73,10 @@ class LoginChooserScreen extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
+                    const FadeSlideIn(
+                      delay: Duration(milliseconds: 460),
+                      child: TestLoginButtons(),
+                    ),
                     FadeSlideIn(
                       delay: const Duration(milliseconds: 520),
                       child: Column(
@@ -329,7 +334,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                     child: IconButton(
                       tooltip: 'Back',
                       icon: const Icon(Icons.arrow_back_rounded),
-                      onPressed: () => context.go('/login'),
+                      onPressed: () => context.canPop() ? context.pop() : context.go('/login'),
                     ),
                   ),
                   stagger(const Center(child: ThLogo(height: 44))),
@@ -451,7 +456,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                         child: const Text('I have an invite link'),
                       ),
                     ),
-                  ] else if (!_isAdmin)
+                  ] else if (!_isAdmin) ...[
                     stagger(
                       TextButton(
                         onPressed: () {
@@ -466,6 +471,28 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                         ),
                       ),
                     ),
+                    if (!_isSignup) ...[
+                      const SizedBox(height: 8),
+                      stagger(
+                        OutlinedButton.icon(
+                          onPressed: () => context.push('/login/tcc'),
+                          icon: const Icon(Icons.edit_note_rounded),
+                          label: const Text('Continue as creator'),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      stagger(
+                        TextButton(
+                          onPressed: () => context.go('/'),
+                          child: const Text('Continue as guest'),
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (!_isSignup && !_isAdmin) ...[
+                    const SizedBox(height: 12),
+                    stagger(TestLoginButtons(next: widget.next)),
+                  ],
                 ],
               ),
             ),
