@@ -17,7 +17,11 @@ class TripOverview extends StatelessWidget {
     this.onRoute,
     this.nextStep,
     this.toBook,
+    required this.onView,
   });
+
+  /// Opens the whole trip to read, day by day.
+  final VoidCallback onView;
   final PlanView plan;
   final ValueChanged<int> onDay;
   final ValueChanged<String> onTab;
@@ -43,6 +47,13 @@ class TripOverview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Hero(plan: plan),
+        const SizedBox(height: 12),
+        HueButton(
+          'View itinerary',
+          icon: Icons.menu_book_rounded,
+          secondary: true,
+          onPressed: onView,
+        ),
         const SizedBox(height: 14),
         ?nextStep,
         IntrinsicHeight(
@@ -101,12 +112,6 @@ class TripOverview extends StatelessWidget {
                 _DayLine(day: d, divider: i > 0, onTap: () => onDay(d.n)),
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-        HueButton(
-          'Open Day 1',
-          icon: Icons.arrow_forward_rounded,
-          onPressed: () => onDay(1),
         ),
         if (toBook != null) ...[
           const SizedBox(height: 22),
@@ -308,11 +313,7 @@ class _DayLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final names = [
-      for (final i in day.items)
-        if (i.kind != 'Note') i.title,
-    ];
-    final more = names.length - 3;
+    final planned = day.planned;
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -343,14 +344,14 @@ class _DayLine extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    names.isEmpty
+                    planned.isEmpty
                         ? 'Free so far. Tap to add something.'
-                        : '${names.take(3).join(', ')}${more > 0 ? ' and $more more' : ''}',
+                        : planned,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Hue.body(
                       13,
-                      color: names.isEmpty ? Hue.muted : Hue.ink2,
+                      color: planned.isEmpty ? Hue.muted : Hue.ink2,
                       height: 1.4,
                     ),
                   ),

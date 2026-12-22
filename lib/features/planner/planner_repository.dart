@@ -43,6 +43,11 @@ final dayOffersProvider = FutureProvider.autoDispose
           ref.watch(plannerRepositoryProvider).dayOffers(key.planId, key.day),
     );
 
+/// Creators' trips this person bought or had made for them.
+final boughtTripsProvider = FutureProvider.autoDispose<List<TripCard>>(
+  (ref) => ref.watch(plannerRepositoryProvider).boughtTrips(),
+);
+
 /// The open plan. Mutations return the whole plan, which replaces the state.
 final planProvider = AsyncNotifierProvider.autoDispose
     .family<PlanController, PlanView, String>(PlanController.new);
@@ -94,14 +99,33 @@ class PlanController extends AsyncNotifier<PlanView> {
     }
   }
 
-  /// Shows the new order at once, and the old one again if it does not save.
-  Future<void> reorder(int day, List<PlanItem> items, String moved) async {
+  /// Puts an item at position [at] of a day, its own or another. The page shows
+  /// it at once, and takes it back if it does not save.
+  Future<void> move(String itemId, int day, int at) async {
     final before = state.asData?.value;
-    if (before == null) return;
-    state = AsyncData(before.withOrder(day, items));
+    final from = before?.days
+        .where((d) => d.items.any((i) => i.id == itemId))
+        .firstOrNull;
+    final to = before?.days.where((d) => d.n == day).firstOrNull;
+    if (before == null || from == null || to == null) return;
+    final item = from.items.firstWhere((i) => i.id == itemId);
+    final rest = [
+      for (final i in to.items)
+        if (i.id != itemId) i,
+    ];
+    rest.insert(at.clamp(0, rest.length), item);
+    state = AsyncData(
+      before.withItems({
+        from.n: [
+          for (final i in from.items)
+            if (i.id != itemId) i,
+        ],
+        day: rest,
+      }),
+    );
     try {
       await _apply(
-        () => _repo.setOrder(id, day, [for (final i in items) i.id], moved),
+        () => _repo.setOrder(id, day, [for (final i in rest) i.id], itemId),
       );
     } catch (_) {
       if (ref.mounted) state = AsyncData(before);
@@ -351,13 +375,15 @@ class PlannerRepository {
           .map(DestinationPreset.fromJson)
           .toList();
 
-  Future<List<SeasonCard>> seasons() async => _list(
-    await _dio.get<dynamic>('/planner/seasons'),
-  ).map(SeasonCard.fromJson).toList();
+  Future<List<SeasonCard>> seasons() async =>
+      _list(await _dio.get<dynamic>('/planner/seasons'))
+          .map(SeasonCard.fromJson)
+          .toList();
 
-  Future<List<TripReel>> reels() async => _list(
-    await _dio.get<dynamic>('/planner/videos'),
-  ).map(TripReel.fromJson).toList();
+  Future<List<TripReel>> reels() async =>
+      _list(await _dio.get<dynamic>('/planner/videos'))
+          .map(TripReel.fromJson)
+          .toList();
 
   /// `play` or `open`, for the creator's numbers.
   Future<void> reelSeen(String id, String what) async =>
@@ -375,6 +401,26 @@ class PlannerRepository {
             const []))
       ThingToDo.fromJson((m as Map).cast<String, dynamic>()),
   ];
+
+  Future<TripReviewList> tripReviews(String id) async =>
+      TripReviewList.fromJson(
+        _map(await _dio.get<dynamic>('/planner/templates/$id/reviews')),
+      );
+
+  Future<TripReviewList> reviewTrip(String id, int rating, String text) async =>
+      TripReviewList.fromJson(
+        _map(
+          await _dio.put<dynamic>(
+            '/planner/templates/$id/review',
+            data: {'rating': rating, 'text': text},
+          ),
+        ),
+      );
+
+  Future<TripReviewList> removeTripReview(String id) async =>
+      TripReviewList.fromJson(
+        _map(await _dio.delete<dynamic>('/planner/templates/$id/review')),
+      );
 
   Future<TemplateDetail> template(String id) async => TemplateDetail.fromJson(
     _map(await _dio.get<dynamic>('/planner/templates/$id')),
@@ -688,6 +734,11 @@ class PlannerRepository {
           ),
         ),
       );
+
+  Future<List<TripCard>> boughtTrips() async =>
+      _list(await _dio.get<dynamic>('/me/bought-trips'))
+          .map(TripCard.fromJson)
+          .toList();
 
   Future<List<PlanSummary>> myPlans() async =>
       _list(await _dio.get<dynamic>('/me/plans'))

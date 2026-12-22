@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import 'add_to_day.dart';
 import 'book_with.dart';
 import 'deal_cards.dart';
 import 'place_about.dart';
@@ -32,9 +33,16 @@ class NearbyRail extends ConsumerWidget {
   final String title;
   final String tripId;
 
-  /// One tap into the trip, when there is one to add to.
+  /// Into the trip, when there is one to add to. Empty: it asks for the day
+  /// or the nights.
   final String addLabel;
   final Future<void> Function(NearbyPlace)? onAdd;
+
+  String get _add => addLabel.isNotEmpty
+      ? addLabel
+      : ask.stays
+      ? 'Add as my stay'
+      : 'Add to a day';
 
   String _title(NearbyPlaces found) {
     if (title.isNotEmpty) return title;
@@ -55,7 +63,7 @@ class NearbyRail extends ConsumerWidget {
               ask: ask,
               surface: surface,
               tripId: tripId,
-              addLabel: addLabel,
+              addLabel: _add,
               onAdd: onAdd,
             ),
             _places(ref),
@@ -150,7 +158,7 @@ class NearbyRail extends ConsumerWidget {
     footer: onAdd == null
         ? null
         : (sheetContext) => HueButton(
-            addLabel,
+            _add,
             icon: Icons.add_rounded,
             onPressed: () async {
               Navigator.of(sheetContext).pop();
@@ -265,18 +273,20 @@ class PlacesToBook extends StatefulWidget {
     required this.destination,
     required this.places,
     required this.surface,
-    this.stays = false,
+    this.stays,
     this.tripId = '',
-    this.addLabel,
     this.onAdd,
+    this.onStay,
   });
   final String destination;
   final List<String> places;
   final String surface;
-  final bool stays;
+
+  /// Where to show stays too. Never where someone has booked one.
+  final bool Function(String place)? stays;
   final String tripId;
-  final String Function(String place)? addLabel;
   final Future<void> Function(String place, NearbyPlace)? onAdd;
+  final Future<void> Function(String place, NearbyPlace)? onStay;
 
   @override
   State<PlacesToBook> createState() => _PlacesToBookState();
@@ -315,14 +325,16 @@ class _PlacesToBookState extends State<PlacesToBook> {
           ask: ask('do'),
           surface: '${widget.surface}-do',
           tripId: widget.tripId,
-          addLabel: widget.addLabel?.call(place) ?? '',
           onAdd: widget.onAdd == null ? null : (p) => widget.onAdd!(place, p),
         ),
-        if (widget.stays)
+        if (widget.stays?.call(place) ?? false)
           NearbyRail(
             ask: ask('stay'),
             surface: '${widget.surface}-stay',
             tripId: widget.tripId,
+            onAdd: widget.onStay == null
+                ? null
+                : (p) => widget.onStay!(place, p),
           ),
       ],
     );
@@ -331,19 +343,23 @@ class _PlacesToBookState extends State<PlacesToBook> {
 
 /// Stays while the night of [item] has no bed. Never another hotel for someone
 /// who has booked one.
-class StaysNear extends StatelessWidget {
+class StaysNear extends ConsumerWidget {
   const StaysNear({
     super.key,
     required this.plan,
     required this.item,
     required this.surface,
+    this.onAdded,
   });
   final PlanView plan;
   final PlanItem item;
   final String surface;
 
+  /// One of them is on the trip now.
+  final VoidCallback? onAdded;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final day = plan.days.where((d) => d.n == item.day).firstOrNull;
     if (day == null) return const SizedBox.shrink();
     final isStay = item.kind == 'Stay';
@@ -369,28 +385,37 @@ class StaysNear extends StatelessWidget {
       surface: '$surface-stay',
       title: isStay ? '' : 'You still need a stay in ${day.place}',
       tripId: plan.summary.id,
+      onAdd: !plan.canEdit
+          ? null
+          : (p) => addStay(
+              context,
+              ref,
+              plan.summary.id,
+              p,
+              place: day.place,
+              day: item.day,
+              onAdded: onAdded,
+            ),
     );
   }
 }
 
 /// More to do around one item of a trip, then stays if that night needs one.
-class NearbyItem extends StatelessWidget {
+class NearbyItem extends ConsumerWidget {
   const NearbyItem({
     super.key,
     required this.plan,
     required this.item,
     required this.surface,
-    this.onAdd,
+    this.onAdded,
   });
   final PlanView plan;
   final PlanItem item;
   final String surface;
-
-  /// Null: only looking.
-  final Future<void> Function(NearbyPlace)? onAdd;
+  final VoidCallback? onAdded;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     const kinds = {'Stay', 'Activity', 'Sight', 'Food'};
     final day = plan.days.where((d) => d.n == item.day).firstOrNull;
     if (!kinds.contains(item.kind) || day == null) {
@@ -407,29 +432,23 @@ class NearbyItem extends StatelessWidget {
               ? 'Things to do near your stay'
               : '',
           tripId: plan.summary.id,
-          addLabel: 'Add to day ${item.day}',
-          onAdd: onAdd,
+          onAdd: !plan.canEdit
+              ? null
+              : (p) => addToDay(
+                  context,
+                  ref,
+                  plan.summary.id,
+                  name: p.name,
+                  place: day.place,
+                  suggest: item.day,
+                  body: (n) => nearbyItemBody(n, p),
+                  onAdded: onAdded,
+                ),
         ),
         // A stay shows others like it beside its own partners.
-        if (!isStay) StaysNear(plan: plan, item: item, surface: surface),
+        if (!isStay)
+          StaysNear(plan: plan, item: item, surface: surface, onAdded: onAdded),
       ],
     );
   }
 }
-
-/// What to save when a card is added to a day.
-Map<String, dynamic> nearbyItemBody(int day, NearbyPlace p) => {
-  'day': day,
-  'kind': 'Activity',
-  'title': p.name,
-  'source': 'partner',
-  if (p.lat != null && p.lng != null && p.placeId.isNotEmpty)
-    'place': {
-      'placeId': p.placeId,
-      'lat': p.lat,
-      'lng': p.lng,
-      'address': p.address,
-      'mapsUrl': p.mapsUrl,
-      'photoName': p.photoName,
-    },
-};

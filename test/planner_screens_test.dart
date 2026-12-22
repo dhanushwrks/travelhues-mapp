@@ -11,7 +11,9 @@ import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_shop.dart';
 import 'package:travelhues_mapp/features/planner/plan_extras.dart';
+import 'package:travelhues_mapp/features/planner/day_drag.dart';
 import 'package:travelhues_mapp/features/planner/deal_cards.dart';
+import 'package:travelhues_mapp/features/planner/itinerary_view.dart';
 import 'package:travelhues_mapp/features/planner/nearby_rail.dart';
 import 'package:travelhues_mapp/features/planner/plan_screen.dart';
 import 'package:travelhues_mapp/features/planner/plan_sheets.dart';
@@ -21,6 +23,8 @@ import 'package:travelhues_mapp/features/planner/planner_repository.dart';
 import 'package:travelhues_mapp/features/planner/refer_sheet.dart';
 import 'package:travelhues_mapp/features/planner/share_trip_sheet.dart';
 import 'package:travelhues_mapp/features/planner/template_screen.dart';
+import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
+import 'package:travelhues_mapp/shared/hue/hue_pickers.dart';
 import 'package:travelhues_mapp/shared/widgets/route_map.dart';
 
 // Shapes copied from travelhues-api/src/planner responses.
@@ -238,6 +242,9 @@ class _FakePlanner extends PlannerRepository {
   final undone = <String>[];
   final saved = <FoundBooking>[];
   (List<String>, String)? order;
+  int orderDay = 0;
+  bool orderFails = false;
+  Map<String, dynamic>? patched;
 
   @override
   Future<({PlanView plan, String undo})> applyChanges(
@@ -261,7 +268,18 @@ class _FakePlanner extends PlannerRepository {
     List<String> ids,
     String moved,
   ) async {
+    if (orderFails) {
+      throw DioException(
+        requestOptions: RequestOptions(),
+        response: Response(
+          requestOptions: RequestOptions(),
+          statusCode: 409,
+          data: {'message': 'This day changed on another phone'},
+        ),
+      );
+    }
     order = (ids, moved);
+    orderDay = day;
     return plan(id);
   }
 
@@ -336,7 +354,8 @@ class _FakePlanner extends PlannerRepository {
     String itemId,
     Map<String, dynamic> body,
   ) async {
-    flight = body['booking'] as String;
+    patched = body;
+    flight = body['booking'] as String? ?? flight;
     return plan(id);
   }
 
@@ -766,6 +785,19 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// Holds [item] and carries it to [y] in small steps.
+Future<void> _dragTo(WidgetTester tester, Finder item, double y) async {
+  final from = tester.getCenter(item);
+  final hold = await tester.startGesture(from);
+  await tester.pump(const Duration(milliseconds: 700));
+  for (var i = 0; i < 8; i++) {
+    await hold.moveBy(Offset(0, (y - from.dy) / 8));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  await hold.up();
+  await _settle(tester);
+}
+
 void _phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -878,11 +910,7 @@ void main() {
     await tester.tap(find.text('Overview'));
     await _settle(tester);
     expect(find.text('Your route'), findsOneWidget);
-    final open = find.text('Open Day 1');
-    await tester.ensureVisible(open);
-    await tester.tap(open);
-    await _settle(tester);
-    expect(find.byTooltip('Add to day 1'), findsOneWidget);
+    expect(find.text('View itinerary'), findsOneWidget);
   });
 
   testWidgets('an activity shows Klook and GetYourGuide until it is booked', (
@@ -1117,8 +1145,11 @@ void main() {
   ) async {
     _phone(tester);
     final open = _FakePlanner();
-    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: open));
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: open),
+    );
     await _settle(tester);
+    open.asked.clear();
     showItemSheet(
       tester.element(find.byType(PlanScreen)),
       tester.state<ConsumerState>(find.byType(PlanScreen)).ref,
@@ -1146,6 +1177,21 @@ void main() {
     await _settle(tester);
     expect(open.opened, [('Booking.com', 'item-nearby-stay', 'p1')]);
 
+    // It can take the place of the one nobody booked.
+    await tester.tap(find.text('Add as my stay'));
+    await _settle(tester);
+    expect(find.text('Which nights?'), findsOneWidget);
+    expect(
+      find.text('Instead of Old quarter boutique hotel, not booked yet'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Add as my stay'));
+    await _settle(tester);
+    expect(open.added.single, containsPair('kind', 'Stay'));
+    expect(open.added.single, containsPair('replaces', 'i2'));
+    expect(open.added.single, containsPair('booking', 'to_book'));
+    expect(open.added.single['details'], {'nights': 1});
+
     await tester.pumpWidget(const SizedBox());
     final booked = _FakeThaiPlanner();
     await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: booked));
@@ -1171,6 +1217,111 @@ void main() {
     );
   });
 
+  testWidgets('between two stops: how to get there, and a note', (
+    tester,
+  ) async {
+    _phone(tester);
+    final json = _planJson();
+    final first = (json['days'] as List).first as Map<String, dynamic>;
+    first['hops'] = [
+      {
+        'from': 'i1',
+        'to': 'i2',
+        'options': [
+          for (final mode in ['Taxi', 'Public transport'])
+            {
+              'mode': mode,
+              'kind': 'Commute',
+              'title': '$mode to the hotel',
+              'sub': '27 km, about 45 min',
+              'url': 'https://www.google.com/maps/dir/',
+            },
+        ],
+      },
+    ];
+    final repo = _FixedPlanner(json);
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: repo),
+    );
+    await _settle(tester);
+    final way = find.text('Taxi, 27 km, about 45 min');
+    await tester.ensureVisible(way);
+    await _settle(tester);
+    await tester.tap(way);
+    await _settle(tester);
+    expect(
+      find.text('BLR to HAN to Old quarter boutique hotel'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Add Public transport to the hotel'));
+    await _settle(tester);
+    expect(repo.added.single, containsPair('kind', 'Commute'));
+    expect(repo.added.single, containsPair('at', 1));
+
+    await tester.tap(find.bySemanticsLabel('Add after BLR to HAN'));
+    await _settle(tester);
+    expect(find.text('After BLR to HAN'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Buy a SIM card');
+    await tester.pump();
+    await tester.tap(find.text('Add the note to day 1'));
+    await _settle(tester);
+    expect(repo.added.last, {
+      'day': 1,
+      'kind': 'Note',
+      'title': 'Buy a SIM card',
+      'time': '',
+      'source': 'note',
+      'at': 1,
+    });
+
+    // On another day the place between those two means nothing.
+    await tester.tap(find.text('Add a note'));
+    await _settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Day 2,')).last);
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'Sleep in');
+    await tester.pump();
+    await tester.tap(find.text('Add the note to day 2'));
+    await _settle(tester);
+    expect(repo.added.last, containsPair('day', 2));
+    expect(repo.added.last.containsKey('at'), isFalse);
+  });
+
+  testWidgets('the itinerary to read: every day, then one day at a time', (
+    tester,
+  ) async {
+    _phone(tester);
+    final repo = _FakePlanner();
+    await tester.pumpWidget(
+      _app(const ItineraryView(planId: 'p1'), planner: repo),
+    );
+    await _settle(tester);
+    expect(find.text('Your 2 days'), findsOneWidget);
+    expect(
+      find.text('2 nights in Hanoi, 1 night in Ha Long Bay'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Add to day 1'), findsNothing);
+    await tester.tap(find.text('Day 1'));
+    await _settle(tester);
+    expect(find.text('Day 1 of 2, Sat 6 Mar, Hanoi'), findsOneWidget);
+    expect(find.text('Flight, 06:40'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Tonight'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Carry cash for the night market'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.widgetWithText(HueButton, 'Day 2'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.widgetWithText(HueButton, 'Day 2'));
+    await _settle(tester);
+    expect(find.text('Free day in Hanoi'), findsOneWidget);
+  });
+
   testWidgets('the overview offers things to do at each stop', (tester) async {
     _phone(tester);
     final repo = _FakePlanner();
@@ -1187,13 +1338,16 @@ void main() {
     await tester.tap(card);
     await _settle(tester);
     expect(find.textContaining('may earn a commission'), findsOneWidget);
-    final add = find.text('Add to day 1');
-    await tester.ensureVisible(add);
+    await tester.tap(find.text('Add to a day'));
     await _settle(tester);
-    await tester.tap(add);
+    // Nothing is added before they say which day.
+    expect(repo.added, isEmpty);
+    expect(find.text('Which day?'), findsOneWidget);
+    await tester.tap(find.text('Day 2, Hanoi'));
     await _settle(tester);
+    expect(find.text('Added to day 2'), findsOneWidget);
     expect(repo.added.single, {
-      'day': 1,
+      'day': 2,
       'kind': 'Activity',
       'title': 'Temple of Literature',
       'source': 'partner',
@@ -1321,16 +1475,14 @@ void main() {
     await tester.ensureVisible(note);
     await _settle(tester);
 
-    final grip = await tester.startGesture(tester.getCenter(note));
-    await tester.pump(const Duration(milliseconds: 700));
-    for (var i = 0; i < 8; i++) {
-      await grip.moveBy(const Offset(0, -25));
-      await tester.pump(const Duration(milliseconds: 30));
-    }
-    await grip.up();
-    await _settle(tester);
+    await _dragTo(
+      tester,
+      note,
+      tester.getTopLeft(find.text('BLR to HAN')).dy - 30,
+    );
     expect(planner.order!.$1, ['i3', 'i1', 'i2']);
     expect(planner.order!.$2, 'i3');
+    expect(planner.orderDay, 1);
 
     await tester.ensureVisible(note);
     await tester.drag(note, const Offset(-330, 0));
@@ -1339,6 +1491,82 @@ void main() {
     await tester.tap(find.text('Undo'));
     await _settle(tester);
     expect(planner.undone, ['u1']);
+  });
+
+  testWidgets('an item goes to another day, and back with undo', (
+    tester,
+  ) async {
+    _phone(tester);
+    final planner = _FakePlanner();
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
+    );
+    await _settle(tester);
+    final note = find.text('Carry cash for the night market');
+    await tester.ensureVisible(note);
+    await _settle(tester);
+
+    final from = tester.getCenter(note).dy;
+    final hold = await tester.startGesture(tester.getCenter(note));
+    await tester.pump(const Duration(milliseconds: 700));
+    final to = tester.getCenter(find.textContaining('Day 2   Sun 7')).dy + 20;
+    for (var i = 0; i < 8; i++) {
+      await hold.moveBy(Offset(0, (to - from) / 8));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // It says where it would land before it is let go.
+    expect(find.text('Day 2'), findsWidgets);
+    expect(find.byKey(const ValueKey('drop here')), findsOneWidget);
+    await hold.up();
+    await _settle(tester);
+    expect(planner.orderDay, 2);
+    expect(planner.order!.$1, ['i3']);
+    expect(planner.order!.$2, 'i3');
+
+    await tester.tap(find.text('Undo'));
+    await _settle(tester);
+    expect(planner.orderDay, 1);
+    expect(planner.order!.$1, ['i1', 'i2', 'i3']);
+  });
+
+  testWidgets('a move that did not save goes back', (tester) async {
+    _phone(tester);
+    final planner = _FakePlanner()..orderFails = true;
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
+    );
+    await _settle(tester);
+    final note = find.text('Carry cash for the night market');
+    final flight = find.text('BLR to HAN');
+    await tester.ensureVisible(note);
+    await _settle(tester);
+    await _dragTo(tester, note, tester.getTopLeft(flight).dy - 30);
+    expect(find.textContaining('changed on another phone'), findsOneWidget);
+    expect(tester.getTopLeft(flight).dy, lessThan(tester.getTopLeft(note).dy));
+  });
+
+  testWidgets('a tap on the grip picks the day from a list', (tester) async {
+    _phone(tester);
+    final planner = _FakePlanner();
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
+    );
+    await _settle(tester);
+    final note = find.text('Carry cash for the night market');
+    await tester.ensureVisible(note);
+    await _settle(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: note, matching: find.byType(DragRow)),
+        matching: find.byIcon(Icons.drag_indicator_rounded),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(
+      find.descendant(of: find.byType(HueDayPicker), matching: find.text('7')),
+    );
+    await _settle(tester);
+    expect(planner.patched, {'day': 2});
   });
 
   testWidgets('a pasted email becomes bookings on the right day', (

@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/api_client.dart';
+import 'hue_motion.dart';
+
+export 'hue_motion.dart';
 
 /// The look of the website's landing page (`globals.css` in travelhues-app): a
 /// cool light ground, deep teal ink, Sora for everything, outlined cards, and
@@ -224,6 +227,7 @@ class StockArt extends StatelessWidget {
       fit: fit,
       width: double.infinity,
       height: double.infinity,
+      fadeInDuration: HueMotion.of(context, HueMotion.soft),
       errorWidget: (_, _, _) =>
           fallback ?? SvgPicture.asset('assets/stock/dunes.svg', fit: fit),
     );
@@ -396,21 +400,25 @@ class HueCard extends StatelessWidget {
                 : BorderSide.none)
           : BorderSide(color: border!, width: 2),
     );
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: color == Hue.white ? Hue.cardShadow : null,
-      ),
-      child: Material(
-        color: color,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null
-            ? Padding(padding: padding, child: child)
-            : InkWell(
-                onTap: onTap,
-                child: Padding(padding: padding, child: child),
-              ),
+    return HuePress(
+      scale: 0.985,
+      builder: (_, press) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: color == Hue.white ? Hue.cardShadow : null,
+        ),
+        child: Material(
+          color: color,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: onTap == null
+              ? Padding(padding: padding, child: child)
+              : InkWell(
+                  onTap: onTap,
+                  onHighlightChanged: press,
+                  child: Padding(padding: padding, child: child),
+                ),
+        ),
       ),
     );
   }
@@ -481,15 +489,19 @@ class HueButton extends StatelessWidget {
               Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
             ],
           );
-    return FilledButton(
-      style: style,
-      onPressed: busy || onPressed == null
-          ? null
-          : () {
-              HapticFeedback.selectionClick();
-              onPressed!();
-            },
-      child: child,
+    final enabled = !busy && onPressed != null;
+    return HuePress.around(
+      enabled: enabled,
+      child: FilledButton(
+        style: style,
+        onPressed: !enabled
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onPressed!();
+              },
+        child: HueSwap(id: busy, duration: HueMotion.quick, child: child),
+      ),
     );
   }
 }
@@ -512,29 +524,36 @@ class HueChip extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
-        color: selected ? Hue.brand : Hue.white,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? Hue.brand : Hue.line),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                label,
-                style: Hue.body(
-                  13,
-                  weight: FontWeight.w600,
-                  color: selected ? Colors.white : Hue.ink,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: selected ? 1 : 0),
+        duration: HueMotion.of(context),
+        curve: Curves.easeOut,
+        builder: (_, on, _) => Material(
+          color: Color.lerp(Hue.white, Hue.brand, on),
+          // The colours move here; the border must not follow behind them.
+          animationDuration: Duration.zero,
+          shape: StadiumBorder(
+            side: BorderSide(color: Color.lerp(Hue.line, Hue.brand, on)!),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  label,
+                  style: Hue.body(
+                    13,
+                    weight: FontWeight.w600,
+                    color: Color.lerp(Hue.ink, Colors.white, on)!,
+                  ),
                 ),
               ),
             ),
@@ -585,50 +604,77 @@ class HueSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final at = options.indexOf(value);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: Hue.sand,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          for (final o in options)
-            Expanded(
-              child: Semantics(
-                selected: o == value,
-                button: true,
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onChanged(o);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    height: 40,
-                    alignment: Alignment.center,
+          // The thumb slides to the chosen one.
+          Positioned.fill(
+            child: AnimatedOpacity(
+              opacity: at < 0 ? 0 : 1,
+              duration: HueMotion.of(context),
+              child: AnimatedAlign(
+                alignment: Alignment(
+                  options.length < 2 || at < 0
+                      ? -1
+                      : 2 * at / (options.length - 1) - 1,
+                  0,
+                ),
+                duration: HueMotion.of(context, HueMotion.soft),
+                curve: HueMotion.curve,
+                child: FractionallySizedBox(
+                  widthFactor: 1 / options.length,
+                  heightFactor: 1,
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: o == value
-                          ? (dark ? Hue.ink : Hue.white)
-                          : Colors.transparent,
+                      color: dark ? Hue.ink : Hue.white,
                       borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      o,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Hue.body(
-                        13,
-                        weight: FontWeight.w700,
-                        color: o == value
-                            ? (dark ? Colors.white : Hue.ink)
-                            : Hue.ink2,
-                      ),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
+          Row(
+            children: [
+              for (final (i, o) in options.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: i == at,
+                    button: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onChanged(o);
+                      },
+                      child: Container(
+                        height: 40,
+                        alignment: Alignment.center,
+                        child: AnimatedDefaultTextStyle(
+                          duration: HueMotion.of(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Hue.body(
+                            13,
+                            weight: FontWeight.w700,
+                            color: i == at
+                                ? (dark ? Colors.white : Hue.ink)
+                                : Hue.ink2,
+                          ),
+                          child: Text(o),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -745,7 +791,8 @@ class HueDots extends StatelessWidget {
       children: [
         for (var i = 0; i < count; i++)
           AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: HueMotion.of(context),
+            curve: HueMotion.curve,
             margin: const EdgeInsets.symmetric(horizontal: 3),
             width: i == at ? 20 : 6,
             height: 6,
@@ -775,11 +822,16 @@ class HueProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(999),
-    child: LinearProgressIndicator(
-      value: value.clamp(0, 1),
-      minHeight: height,
-      backgroundColor: track,
-      color: fill,
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(end: value.clamp(0, 1).toDouble()),
+      duration: HueMotion.of(context, const Duration(milliseconds: 420)),
+      curve: HueMotion.curve,
+      builder: (_, at, _) => LinearProgressIndicator(
+        value: at,
+        minHeight: height,
+        backgroundColor: track,
+        color: fill,
+      ),
     ),
   );
 }
@@ -798,7 +850,8 @@ class HueStepper extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
+              AnimatedContainer(
+                duration: HueMotion.of(context, HueMotion.soft),
                 height: 4,
                 decoration: BoxDecoration(
                   color: i <= current ? Hue.brand : Hue.sand,
@@ -905,7 +958,7 @@ class HueCounter extends StatelessWidget {
 
 /// Page frame: header with a back or brand row, a
 /// title, an optional sub line, and a scrolling body.
-class HuePage extends StatelessWidget {
+class HuePage extends StatefulWidget {
   const HuePage({
     super.key,
     required this.title,
@@ -918,7 +971,12 @@ class HuePage extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(20, 6, 20, 120),
     this.onRefresh,
     this.titleScrolls = false,
+    this.tab,
   });
+
+  /// What the [HueSegment] among [children] shows; the parts under it fade in
+  /// when this changes.
+  final String? tab;
 
   /// The title moves away with the page, for long pages.
   final bool titleScrolls;
@@ -932,31 +990,89 @@ class HuePage extends StatelessWidget {
   final EdgeInsets padding;
   final Future<void> Function()? onRefresh;
 
+  @override
+  State<HuePage> createState() => _HuePageState();
+}
+
+class _HuePageState extends State<HuePage> {
+  // Only true for the frame a change arrives in, so parts built later by
+  // scrolling are simply there.
+  bool _loaded = false;
+  bool _turned = false;
+  Set<Key> _fresh = const {};
+
+  static int _waiting(HuePage page) => page.children
+      .where((w) => (w is KeyedSubtree ? w.child : w) is HueLoading)
+      .length;
+
+  static Set<Key> _keys(HuePage page) => {
+    for (final w in page.children) ?_keyOf(w),
+  };
+
+  // A global key can only be used once, and stays on the part itself.
+  static Key? _keyOf(Widget w) => w.key is LocalKey ? w.key : null;
+
+  @override
+  void didUpdateWidget(HuePage old) {
+    super.didUpdateWidget(old);
+    _loaded = _waiting(widget) < _waiting(old);
+    _turned = widget.tab != old.tab;
+    _fresh = _keys(widget).difference(_keys(old));
+    if (!_loaded && !_turned && _fresh.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loaded = _turned = false;
+      _fresh = const {};
+    });
+  }
+
+  Widget _part(int i, int segment) {
+    final child = widget.children[i];
+    final key = _keyOf(child);
+    final below = segment >= 0 && i > segment;
+    return HueArrive(
+      key: key,
+      arriving: () => (
+        play: _loaded || (_turned && below) || _fresh.contains(key),
+        always: _turned && below,
+      ),
+      child: child,
+    );
+  }
+
   List<Widget> get _title => [
-    Text(title, style: Hue.display(27)),
-    if (sub != null && sub!.isNotEmpty) ...[
+    HueSwap(
+      id: widget.title,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(widget.title, style: Hue.display(27)),
+      ),
+    ),
+    if (widget.sub != null && widget.sub!.isNotEmpty) ...[
       const SizedBox(height: 2),
-      Text(sub!, style: Hue.body(13, color: Hue.muted)),
+      Text(widget.sub!, style: Hue.body(13, color: Hue.muted)),
     ],
   ];
 
   @override
   Widget build(BuildContext context) {
+    final segment = widget.children.indexWhere((w) => w is HueSegment);
     Widget list = ListView(
-      padding: footer == null ? padding : padding.copyWith(bottom: 24),
+      padding: widget.footer == null
+          ? widget.padding
+          : widget.padding.copyWith(bottom: 24),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        if (titleScrolls) ...[..._title, const SizedBox(height: 14)],
-        for (var i = 0; i < children.length; i++) ...[
+        if (widget.titleScrolls) ...[..._title, const SizedBox(height: 14)],
+        for (var i = 0; i < widget.children.length; i++) ...[
           if (i > 0) const SizedBox(height: 18),
-          children[i],
+          _part(i, segment),
         ],
       ],
     );
-    if (onRefresh != null) {
+    if (widget.onRefresh != null) {
       list = RefreshIndicator(
         color: Hue.brand,
-        onRefresh: onRefresh!,
+        onRefresh: widget.onRefresh!,
         child: list,
       );
     }
@@ -976,12 +1092,12 @@ class HuePage extends StatelessWidget {
                     height: 44,
                     child: Row(
                       children: [
-                        if (back)
+                        if (widget.back)
                           HueRoundButton(
                             icon: Icons.arrow_back_ios_new_rounded,
                             label: 'Back',
                             onTap:
-                                onBack ??
+                                widget.onBack ??
                                 () => context.canPop()
                                     ? context.pop()
                                     : context.go('/'),
@@ -989,16 +1105,19 @@ class HuePage extends StatelessWidget {
                         else
                           const HueWordmark(),
                         const Spacer(),
-                        ...actions,
+                        ...widget.actions,
                       ],
                     ),
                   ),
-                  if (!titleScrolls) ...[const SizedBox(height: 4), ..._title],
+                  if (!widget.titleScrolls) ...[
+                    const SizedBox(height: 4),
+                    ..._title,
+                  ],
                 ],
               ),
             ),
             Expanded(child: list),
-            if (footer != null)
+            if (widget.footer != null)
               Container(
                 padding: EdgeInsets.fromLTRB(
                   20,
@@ -1017,7 +1136,7 @@ class HuePage extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: footer,
+                child: widget.footer,
               ),
           ],
         ),
@@ -1048,18 +1167,26 @@ class HueRoundButton extends StatelessWidget {
     child: Stack(
       clipBehavior: Clip.none,
       children: [
-        Material(
-          color: dark ? Hue.ink : Hue.white,
-          shape: const CircleBorder(),
-          elevation: 0.5,
-          shadowColor: const Color(0x2212232A),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Icon(icon, size: 20, color: dark ? Colors.white : Hue.ink),
+        HuePress(
+          scale: 0.92,
+          builder: (_, press) => Material(
+            color: dark ? Hue.ink : Hue.white,
+            shape: const CircleBorder(),
+            elevation: 0.5,
+            shadowColor: const Color(0x2212232A),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              onHighlightChanged: press,
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: dark ? Colors.white : Hue.ink,
+                ),
+              ),
             ),
           ),
         ),
@@ -1263,16 +1390,53 @@ class HueError extends StatelessWidget {
   );
 }
 
-class HueLoading extends StatelessWidget {
+/// A quiet block where something is on its way; it breathes slowly.
+class HueLoading extends StatefulWidget {
   const HueLoading({super.key, this.height = 160});
   final double height;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    decoration: BoxDecoration(
-      color: Hue.sand.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(22),
+  State<HueLoading> createState() => _HueLoadingState();
+}
+
+class _HueLoadingState extends State<HueLoading>
+    with SingleTickerProviderStateMixin {
+  late final _breath = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+    value: 1,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (HueMotion.still(context)) {
+      _breath.value = 1;
+    } else if (!_breath.isAnimating) {
+      _breath.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading',
+    child: FadeTransition(
+      opacity: _breath.drive(
+        Tween(begin: 0.55, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)),
+      ),
+      child: Container(
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: Hue.sand.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(22),
+        ),
+      ),
     ),
   );
 }

@@ -10,6 +10,7 @@ import 'core/session_controller.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/trips/push_registration.dart';
+import 'features/reels/reels_repository.dart' show reelLink;
 import 'features/trips/share_intent.dart';
 import 'features/trips/shared_booking.dart';
 import 'shared/hue/hue_kit.dart' show hueToast;
@@ -40,6 +41,11 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
     _shareSub = sharedIn().listen((shared) {
       if (!mounted) return;
       final router = ref.read(routerProvider);
+      final reel = shared.file == null ? reelLink(shared.text) : '';
+      if (reel.isNotEmpty) {
+        router.go('/account/reels/add?url=${Uri.encodeQueryComponent(reel)}');
+        return;
+      }
       if (shared.isLink) {
         router.go('/plans/share?text=${Uri.encodeComponent(shared.text.trim())}');
         return;

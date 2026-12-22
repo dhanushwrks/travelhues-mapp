@@ -370,6 +370,51 @@ void main() {
     expect(planner.going, ['t1']);
   });
 
+  testWidgets('visa help up front, and the apps to download', (tester) async {
+    final repo = _Planner();
+    repo.checks['visa']!.addAll({
+      'partnersTitle': 'Get visa support',
+      'partners': [
+        {
+          'partner': 'Atlys',
+          'note': 'They apply for you, for a fee',
+          'affiliate': false,
+          'go': {'partner': 'atlys'},
+        },
+      ],
+    });
+    repo.checks['apps'] = _check('apps', 'Apps to download', {
+      'optional': true,
+      'apps': [
+        {
+          'name': 'Papago',
+          'why': 'Translates Korean',
+          'android': 'https://play.google.com/store/apps/details?id=a.b',
+          'ios': '',
+        },
+        {
+          'name': 'Only on iPhone',
+          'why': 'x',
+          'android': '',
+          'ios': 'https://apps.apple.com/app/id1',
+        },
+      ],
+    });
+    await _open(tester, repo);
+    expect(find.text('GET VISA SUPPORT'), findsOneWidget);
+    expect(find.text('Atlys'), findsOneWidget);
+    // Not a partner that pays us: no commission line.
+    expect(find.textContaining('commission'), findsNothing);
+    expect(find.text('Apps to download'), findsOneWidget);
+    expect(find.text('Papago'), findsOneWidget);
+    expect(find.text('Only on iPhone'), findsNothing);
+    await tester.ensureVisible(find.text('I have these'));
+    await tester.tap(find.text('I have these'));
+    await tester.pumpAndSettle();
+    expect(find.text('Papago'), findsNothing);
+    expect(find.text('You have the apps: Papago'), findsOneWidget);
+  });
+
   testWidgets('people who can only look see no buttons', (tester) async {
     await _open(tester, _Planner(canEdit: false));
     await _tap(tester, find.text('Get your e-visa'));

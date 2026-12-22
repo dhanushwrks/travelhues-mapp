@@ -1051,6 +1051,7 @@ class _BrowseTripsScreenState extends ConsumerState<BrowseTripsScreen> {
       back: true,
       title: 'Trips for ${a.destination}',
       sub: 'Pick one. Your dates and people carry over.',
+      tab: source,
       children: [
         HueSegment(
           options: const ['All', 'TravelHues', 'Creators'],

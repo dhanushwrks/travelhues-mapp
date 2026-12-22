@@ -211,6 +211,10 @@ class CreatorListItem {
     this.spots = 0,
     this.itineraries = 0,
     this.blogs = 0,
+    this.trips = 0,
+    this.rating,
+    this.reviews = 0,
+    this.instagram = '',
   });
 
   final String username;
@@ -224,6 +228,16 @@ class CreatorListItem {
   final int spots;
   final int itineraries;
   final int blogs;
+
+  /// Live trips travelers can plan from.
+  final int trips;
+
+  /// The average of [reviews], from travelers who used their trips.
+  final double? rating;
+  final int reviews;
+
+  /// Their Instagram name, from the link on their profile.
+  final String instagram;
 
   bool get hasIntro => introVideoUrl.trim().isNotEmpty;
 
@@ -240,6 +254,10 @@ class CreatorListItem {
       spots: (json['spots'] as num?)?.toInt() ?? 0,
       itineraries: (json['itineraries'] as num?)?.toInt() ?? 0,
       blogs: (json['blogs'] as num?)?.toInt() ?? 0,
+      trips: (json['trips'] as num?)?.toInt() ?? 0,
+      rating: (json['rating'] as num?)?.toDouble(),
+      reviews: (json['reviews'] as num?)?.toInt() ?? 0,
+      instagram: json['instagram'] as String? ?? '',
     );
   }
 }

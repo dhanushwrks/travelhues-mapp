@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
+import 'apps_to_download.dart';
 import 'attachments.dart';
 import 'book_with.dart';
 import 'nearby_rail.dart';
@@ -306,17 +307,16 @@ Future<void> showItemSheet(
   String itemId, {
   bool booking = false,
 }) {
-  final item = ref
-      .read(planProvider(planId))
-      .asData
-      ?.value
-      .days
+  final plan = ref.read(planProvider(planId)).asData?.value;
+  final item = plan?.days
       .expand((d) => d.items)
       .where((i) => i.id == itemId)
       .firstOrNull;
   return showHueSheet<void>(
     context,
-    title: item?.title ?? 'Details',
+    title: item?.kind == 'Note' && plan!.canEdit
+        ? 'Your note'
+        : item?.title ?? 'Details',
     sub: item?.sub ?? '',
     builder: (sheetContext, _) =>
         _ItemSheet(planId: planId, itemId: itemId, booking: booking),
@@ -363,6 +363,9 @@ class _ItemSheet extends ConsumerStatefulWidget {
 class _ItemSheetState extends ConsumerState<_ItemSheet> {
   TextEditingController? _code;
   TextEditingController? _note;
+
+  /// The words of a note.
+  TextEditingController? _text;
   bool _busy = false;
   late bool _onBooking = widget.booking;
 
@@ -383,6 +386,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
   void dispose() {
     _code?.dispose();
     _note?.dispose();
+    _text?.dispose();
     super.dispose();
   }
 
@@ -485,49 +489,61 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           onChanged: (v) => setState(() => _onBooking = v == second),
         ),
         const SizedBox(height: 16),
-        if (_onBooking)
-          ..._booking(plan, item)
-        else ...[
-          InkWell(
-            onTap: () => setState(() => _onBooking = true),
-            child: Row(
-              children: [
-                Icon(
-                  item.done ? Icons.check_circle_rounded : Icons.event_rounded,
-                  size: 20,
-                  color: item.done ? Hue.green : Hue.muted,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    [
-                      when,
-                      if (item.done) 'booked',
-                    ].where((e) => e.isNotEmpty).join(', '),
-                    style: Hue.body(14, weight: FontWeight.w600),
+        HueSwap(
+          id: _onBooking,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_onBooking)
+                ..._booking(plan, item)
+              else ...[
+                InkWell(
+                  onTap: () => setState(() => _onBooking = true),
+                  child: Row(
+                    children: [
+                      Icon(
+                        item.done
+                            ? Icons.check_circle_rounded
+                            : Icons.event_rounded,
+                        size: 20,
+                        color: item.done ? Hue.green : Hue.muted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          [
+                            when,
+                            if (item.done) 'booked',
+                          ].where((e) => e.isNotEmpty).join(', '),
+                          style: Hue.body(14, weight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                ...details,
+                if (item.bookAt.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _bookWith(item),
+                ],
+                if (item.kind == 'Stay')
+                  StaysNear(
+                    plan: plan,
+                    item: item,
+                    surface: 'item-nearby',
+                    onAdded: Navigator.of(context).pop,
+                  ),
+                NearbyItem(
+                  plan: plan,
+                  item: item,
+                  surface: 'item-nearby',
+                  onAdded: Navigator.of(context).pop,
+                ),
               ],
-            ),
+            ],
           ),
-          const SizedBox(height: 12),
-          ...details,
-          if (item.bookAt.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            _bookWith(item),
-          ],
-          if (item.kind == 'Stay')
-            StaysNear(plan: plan, item: item, surface: 'item-nearby'),
-          NearbyItem(
-            plan: plan,
-            item: item,
-            surface: 'item-nearby',
-            onAdd: (p) => _run(
-              () => _plan.addItem(nearbyItemBody(item.day, p)),
-              'Added to day ${item.day}',
-            ),
-          ),
-        ],
+        ),
       ],
     );
   }
@@ -543,6 +559,30 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       _ => item.kind == 'Activity' ? 'Not booked yet' : 'Nothing to book',
     };
     return [
+      if (item.kind == 'Note') ...[
+        TextField(
+          controller: _text ??= TextEditingController(text: item.title),
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 160,
+          textCapitalization: TextCapitalization.sentences,
+          style: Hue.body(15, height: 1.4),
+          decoration: _field('What to remember'),
+        ),
+        HueButton(
+          'Save the note',
+          busy: _busy,
+          onPressed: () {
+            final text = _text!.text.trim();
+            if (text.isEmpty) return;
+            _run(() async {
+              await _plan.patchItem(item.id, {'title': text});
+              if (mounted) Navigator.of(context).pop();
+            });
+          },
+        ),
+        const SizedBox(height: 18),
+      ],
       HueDayPicker(
         days: planDayOptions(plan.days),
         value: item.day,
@@ -975,7 +1015,23 @@ class EntryChecklist extends StatelessWidget {
                 style: Hue.body(14, weight: FontWeight.w700),
               ),
               subtitle: Text(c.sub, style: Hue.body(12, color: Hue.muted)),
-              children: [CheckSteps(check: c)],
+              children: [
+                if (c.partners.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: BookWith(
+                      links: c.partners,
+                      title: c.partnersTitle.isEmpty
+                          ? 'Get it from'
+                          : c.partnersTitle,
+                      surface: 'entry-rules',
+                    ),
+                  ),
+                if (appsFor(c).isNotEmpty)
+                  AppList(check: c)
+                else
+                  CheckSteps(check: c),
+              ],
             ),
           ),
         ],

@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../features/account/account_screen.dart';
 import '../features/account/account_settings_screen.dart';
 import '../features/account/edit_profile_screen.dart';
+import '../features/account/how_it_works_screen.dart';
+import '../features/account/me_screen.dart';
 import '../features/account/saved_screen.dart';
+import '../features/reels/reel_screen.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/auth/login_screens.dart';
 import '../features/creator/creator_account_screen.dart';
@@ -30,6 +33,7 @@ import '../features/planner/ai_plan_screen.dart';
 import '../features/planner/new_trip_screen.dart';
 import '../features/planner/share_trip_sheet.dart';
 import '../features/trips/shared_booking.dart';
+import '../features/planner/itinerary_view.dart';
 import '../features/planner/packing.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
@@ -103,6 +107,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       )) {
         return '/intro';
       }
+      // Settings are nothing without an account; Me has the sign-in.
+      if (session == null && path == '/account') return '/me';
       if (session == null && needsSession) {
         final login = creatorPath
             ? '/login/tcc'
@@ -388,6 +394,35 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const SavedScreen(),
       ),
+      // A reel shared from another app: keeps it, then shows its places.
+      GoRoute(
+        path: '/account/reels/add',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final link = state.uri.queryParameters['url'] ?? '';
+          return ReelScreen(key: ValueKey(link), link: link);
+        },
+      ),
+      GoRoute(
+        path: '/account/reels/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => ReelScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/how',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const HowItWorksScreen(),
+      ),
+      GoRoute(
+        path: '/account',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AccountScreen(),
+      ),
+      GoRoute(
+        path: '/account/bought',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const BoughtTripsScreen(),
+      ),
       GoRoute(
         path: '/account/travelers',
         parentNavigatorKey: _rootKey,
@@ -430,6 +465,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           add: state.uri.queryParameters['add'] == '1',
         ),
         routes: [
+          GoRoute(path: 'view', parentNavigatorKey: _rootKey, builder: (_, state) => ItineraryView(planId: state.pathParameters['id']!, day: int.tryParse(state.uri.queryParameters['day'] ?? '') ?? 0)),
           GoRoute(path: 'packing', parentNavigatorKey: _rootKey, builder: (_, state) => PackingScreen(planId: state.pathParameters['id']!)),
         ],
       ),
@@ -535,7 +571,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(path: '/me', builder: (_, _) => const MeScreen()),
-              GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
             ],
           ),
         ],

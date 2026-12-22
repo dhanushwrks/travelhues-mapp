@@ -219,6 +219,50 @@ void main() {
     expect(repo.items.last.packed, isTrue);
   });
 
+  testWidgets('packed things can be hidden, a group folded or added to', (
+    tester,
+  ) async {
+    final repo = _Repo([
+      _item('Hat', packed: true),
+      _item('Book'),
+      const PackingItem(
+        id: 'tickets',
+        title: 'Tickets',
+        group: 'Documents',
+        packed: true,
+      ),
+    ]);
+    await _open(tester, repo);
+    // All of it was packed before: it starts folded.
+    expect(find.text('All 1 in the bag'), findsOneWidget);
+    expect(find.text('Tickets'), findsNothing);
+    await tester.tap(find.text('Documents'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tickets'), findsOneWidget);
+
+    await tester.tap(find.text('Hide packed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hat'), findsNothing);
+    expect(find.text('Documents'), findsNothing);
+    expect(find.text('Book'), findsOneWidget);
+    await tester.tap(find.text('Show packed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hat'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Add to Documents'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adding to Documents'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Photos');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(repo.items.last.group, 'Documents');
+
+    await tester.drag(find.text('Book'), const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(repo.items.map((i) => i.title), isNot(contains('Book')));
+    expect(find.text('Removed: Book'), findsOneWidget);
+  });
+
   testWidgets('the card on a trip shows how far you are', (tester) async {
     await _open(
       tester,
