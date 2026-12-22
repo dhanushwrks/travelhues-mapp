@@ -73,6 +73,26 @@ class PlanController extends AsyncNotifier<PlanView> {
       _apply(() => _repo.removeItem(id, itemId));
   Future<void> setCheck(String checkId, bool done) =>
       _apply(() => _repo.setCheck(id, checkId, done));
+  Future<void> setRoute(List<Map<String, dynamic>> stops) =>
+      _apply(() => _repo.setRoute(id, stops));
+  Future<void> setDates(DateTime start) =>
+      _apply(() => _repo.setDates(id, start));
+
+  /// Adds several items; returns what could not be added.
+  Future<List<String>> addItems(List<Map<String, dynamic>> items) async {
+    final failed = <String>[];
+    for (final body in items) {
+      try {
+        await addItem(body);
+      } on DioException catch (e) {
+        // One duplicate should not stop the rest; a lost connection should.
+        if (e.response?.statusCode != 400) rethrow;
+        failed.add('${body['title']}');
+      }
+    }
+    return failed;
+  }
+
   Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
       _apply(() => _repo.patchItem(id, itemId, body));
   Future<void> addFile(String itemId, String fileName, String dataUrl) =>
@@ -123,12 +143,153 @@ class PlannerRepository {
     _map(await _dio.post<dynamic>('/planner/templates/$id/unlock')),
   );
 
-  Future<Draft> draft(Answers answers, {List<int>? nights}) async =>
-      Draft.fromJson(
+  /// The agent can take most of a minute when it is busy.
+  static final _slow = Options(receiveTimeout: const Duration(seconds: 90));
+
+  Future<List<TripArea>> areas(String destination) async {
+    final m = _map(
+      await _dio.get<dynamic>(
+        '/planner/areas',
+        queryParameters: {'destination': destination},
+      ),
+    );
+    return (m['areas'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => TripArea.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// A new itinerary, or [current] with one [change] made to it.
+  Future<Draft> draft(
+    Answers answers, {
+    Draft? current,
+    String change = '',
+  }) async => Draft.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/planner/drafts',
+        data: {
+          'answers': answers.toJson(),
+          if (current != null && change.isNotEmpty) ...{
+            'change': change,
+            'previous': [
+              for (final d in current.days)
+                {
+                  'place': d.place,
+                  'items': [for (final i in d.items) i.title],
+                },
+            ],
+          },
+        },
+        options: _slow,
+      ),
+    ),
+  );
+
+  Future<ReadBooking> readBooking(
+    String kind, {
+    String text = '',
+    String? dataUrl,
+  }) async => ReadBooking.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/planner/read-booking',
+        data: {'kind': kind, 'text': text, 'dataUrl': ?dataUrl},
+        options: _slow.copyWith(sendTimeout: const Duration(minutes: 1)),
+      ),
+    ),
+  );
+
+  Future<FlightOptions> flightOptions(Answers answers, String from) async =>
+      FlightOptions.fromJson(
         _map(
           await _dio.post<dynamic>(
-            '/planner/drafts',
-            data: {'answers': answers.toJson(), 'nights': ?nights},
+            '/planner/flight-options',
+            data: {'answers': answers.toJson(), 'from': from},
+          ),
+        ),
+      );
+
+  Future<List<StayOption>> stayOptions(
+    Answers answers,
+    String place,
+    int day,
+    int nights,
+  ) async {
+    final checkIn = answers.dateOf(day);
+    final m = _map(
+      await _dio.post<dynamic>(
+        '/planner/stay-options',
+        data: {
+          'answers': answers.toJson(),
+          'place': place,
+          'nights': nights,
+          if (checkIn != null) 'checkIn': ymd(checkIn),
+        },
+      ),
+    );
+    return (m['options'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => StayOption.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  /// Place search without a plan.
+  Future<PlaceSearchResult> searchAround(
+    String destination,
+    String place,
+    String q,
+  ) async => PlaceSearchResult.fromJson(
+    _map(
+      await _dio.get<dynamic>(
+        '/planner/search',
+        queryParameters: {'destination': destination, 'place': place, 'q': q},
+      ),
+    ),
+  );
+
+  Future<({bool fromAi, List<DraftItem> ideas})> dayIdeas(
+    String id,
+    int day,
+    String ask,
+  ) async {
+    final m = _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/days/$day/ideas',
+        data: {'ask': ask},
+        options: _slow,
+      ),
+    );
+    return (
+      fromAi: m['source'] == 'ai',
+      ideas: (m['ideas'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => DraftItem.fromJson(e.cast<String, dynamic>()))
+          .toList(),
+    );
+  }
+
+  Future<List<CommuteGroup>> commutes(String id, int day) async {
+    final m = _map(await _dio.get<dynamic>('/plans/$id/days/$day/commutes'));
+    return (m['groups'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => CommuteGroup.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<PlanView> setRoute(
+    String id,
+    List<Map<String, dynamic>> stops,
+  ) async => PlanView.fromJson(
+    _map(await _dio.put<dynamic>('/plans/$id/route', data: {'stops': stops})),
+  );
+
+  Future<PlanView> setDates(String id, DateTime start) async =>
+      PlanView.fromJson(
+        _map(
+          await _dio.put<dynamic>(
+            '/plans/$id/dates',
+            data: {'startDate': ymd(start)},
           ),
         ),
       );
@@ -142,9 +303,8 @@ class PlannerRepository {
     required Answers answers,
     required String mode,
     String? templateId,
-    List<int>? nights,
-    String? flights,
-    List<int> attachedStays = const [],
+    List<RouteStop>? route,
+    List<Map<String, dynamic>>? items,
   }) async => PlanView.fromJson(
     _map(
       await _dio.post<dynamic>(
@@ -153,10 +313,13 @@ class PlannerRepository {
           'answers': answers.toJson(),
           'mode': mode,
           'templateId': ?templateId,
-          'nights': ?nights,
-          'flights': ?flights,
-          'attachedStays': attachedStays,
+          if (route != null)
+            'route': [
+              for (final s in route) {'place': s.place, 'nights': s.nights},
+            ],
+          'items': ?items,
         },
+        options: _slow,
       ),
     ),
   );

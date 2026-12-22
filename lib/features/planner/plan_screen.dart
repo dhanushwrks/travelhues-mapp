@@ -7,10 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/widgets/route_map.dart';
+import 'new_trip_screen.dart' show areasProvider;
 import 'plan_extras.dart';
+import 'plan_sheets.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'travel_booking.dart';
 
 const _itemKinds = {
   'Flight',
@@ -84,6 +87,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               tooltip: 'More',
               icon: const Icon(Icons.more_horiz_rounded, color: Hue.ink),
               onSelected: (v) async {
+                if (v == 'route') return _editRoute(plan);
+                if (v == 'dates') return _setDates(plan);
                 if (v != 'delete') return;
                 final ok = await showDialog<bool>(
                   context: context,
@@ -112,8 +117,17 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 ref.invalidate(myPlansProvider);
                 if (context.mounted) context.go('/trips');
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'delete', child: Text('Delete plan')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'route',
+                  child: Text('Places and nights'),
+                ),
+                if (plan.summary.flexible)
+                  const PopupMenuItem(value: 'dates', child: Text('Set dates')),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('Delete plan'),
+                ),
               ],
             ),
           ],
@@ -133,6 +147,67 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     );
   }
 
+  Future<void> _editRoute(PlanView plan) async {
+    List<TripArea> known;
+    try {
+      known = await ref.read(areasProvider(plan.summary.destination).future);
+    } catch (_) {
+      // Typing a place still works.
+      known = const [];
+    }
+    if (!mounted) return;
+    final stops = await showRouteSheet(context, plan, known);
+    if (stops != null) await _run(() => _plan.setRoute(stops), 'Places saved');
+  }
+
+  Future<void> _setDates(PlanView plan) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = await showDatePicker(
+      context: context,
+      firstDate: today,
+      lastDate: DateTime(now.year + 2, now.month, now.day),
+      helpText: 'Which date is Day 1?',
+    );
+    if (start != null) await _run(() => _plan.setDates(start), 'Dates set');
+  }
+
+  Future<void> _addFlights(PlanView plan) async {
+    final bookings = await showFlightSheet(context, plan);
+    if (bookings != null) {
+      await _run(() => saveBookings(ref, widget.id, bookings), 'Flights added');
+    }
+  }
+
+  Future<void> _addStay(
+    PlanView plan,
+    String place,
+    int day,
+    int nights,
+  ) async {
+    final stay = await showStaySheet(
+      context,
+      plan,
+      place: place,
+      day: day,
+      nights: nights,
+    );
+    if (stay != null) {
+      await _run(() => saveBookings(ref, widget.id, [stay]), 'Stay added');
+    }
+  }
+
+  void _sort(PlanView plan, PlanTodo t) {
+    switch (t.kind) {
+      case 'Flight':
+        _addFlights(plan);
+      case 'Stay':
+        _addStay(plan, t.place, t.day, t.nights);
+      default:
+        _addSheet(plan.days[t.day - 1], 'Get around');
+    }
+  }
+
   // ── Plan tab ──
 
   List<Widget> _planTab(PlanView plan, List<PlanDay> days) {
@@ -147,6 +222,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final d = days[day - 1];
     final toBook = d.items.where((i) => i.bookable && !i.done).length;
     final stop = plan.stops.where((s) => s.place == d.place).firstOrNull;
+    final noStay = plan.todo
+        .where(
+          (t) => t.kind == 'Stay' && d.n >= t.day && d.n < t.day + t.nights,
+        )
+        .firstOrNull;
     return [
       _MapCard(
         plan: plan,
@@ -208,16 +288,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         children: [
           Text('Day ${d.n} · ${d.place}', style: Hue.display(22)),
           Text(
-            toBook == 0
-                ? '${d.label} · nothing left to book'
-                : '${d.label} · $toBook to book on this day',
+            [
+              if (plan.summary.flexible) 'No date yet' else d.label,
+              if (d.items.isEmpty)
+                'nothing planned'
+              else if (toBook > 0)
+                '$toBook to book on this day',
+            ].join(' · '),
             style: Hue.body(13, color: Hue.muted),
           ),
         ],
       ),
       HueCard(
-        color: Hue.hair,
+        color: noStay == null ? Hue.hair : Hue.blush,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        onTap: noStay == null
+            ? null
+            : () => _addStay(plan, noStay.place, noStay.day, noStay.nights),
         child: Row(
           children: [
             const KindMark('Stay', size: 34),
@@ -227,11 +314,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    d.last ? 'Flying home' : d.stay,
+                    d.last
+                        ? 'Last day'
+                        : d.stay.isEmpty
+                        ? 'No stay yet'
+                        : d.stay,
                     style: Hue.body(14, weight: FontWeight.w700),
                   ),
                   Text(
-                    d.last ? 'Check out in the morning' : 'Stay in ${d.place}',
+                    d.last
+                        ? 'Check out and head home'
+                        : noStay != null
+                        ? 'Tap to add one in ${d.place}'
+                        : 'Stay in ${d.place}',
                     style: Hue.body(12, color: Hue.muted),
                   ),
                 ],
@@ -258,10 +353,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         child: d.items.isEmpty
             ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'Nothing planned yet. Add a place or a partner pick.',
-                  style: Hue.body(13, color: Hue.muted),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'This day is empty. Add a place, or get a few ideas and pick what you like.',
+                      style: Hue.body(13, color: Hue.muted, height: 1.4),
+                    ),
+                    const SizedBox(height: 10),
+                    HueButton(
+                      'Ideas for this day',
+                      icon: Icons.auto_awesome_rounded,
+                      secondary: true,
+                      onPressed: () => _addSheet(d, 'Ideas'),
+                    ),
+                  ],
                 ),
               )
             : Column(
@@ -274,32 +381,31 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       onBook: () => _bookSheet(d.items[i]),
                       onTap: () =>
                           showItemSheet(context, ref, widget.id, d.items[i].id),
-                      onRemove:
-                          const {
-                            'search',
-                            'note',
-                            'partner',
-                            'ai',
-                            'reel',
-                          }.contains(d.items[i].source)
-                          ? () => _run(
-                              () => _plan.removeItem(d.items[i].id),
-                              'Removed ${d.items[i].title}',
-                            )
-                          : null,
+                      onRemove: () => _run(
+                        () => _plan.removeItem(d.items[i].id),
+                        'Removed ${d.items[i].title}',
+                      ),
                     ),
                 ],
               ),
       ),
       Row(
         children: [
-          Expanded(
-            child: HueButton(
-              'Add to this day',
-              icon: Icons.add_rounded,
-              onPressed: () => _addSheet(d),
+          for (final (i, (label, icon, tab)) in const [
+            ('Place', Icons.add_location_alt_outlined, 'Search'),
+            ('Text', Icons.edit_note_rounded, 'Note'),
+            ('Get around', Icons.directions_transit_outlined, 'Get around'),
+            ('Ideas', Icons.auto_awesome_rounded, 'Ideas'),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _QuickAdd(
+                label: label,
+                icon: icon,
+                onTap: () => _addSheet(d, tab),
+              ),
             ),
-          ),
+          ],
         ],
       ),
       _Picks(planId: widget.id, day: d, onAdd: (o) => _addOffer(d, o)),
@@ -319,13 +425,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     'Added to day ${d.n}',
   );
 
-  Future<void> _addSheet(PlanDay d) async {
-    var tab = 'Search';
+  Future<void> _addSheet(PlanDay d, [String start = 'Search']) async {
+    var tab = start;
+    var time = '';
     final note = TextEditingController();
     await showHueSheet<void>(
       context,
       title: 'Add to day ${d.n}',
-      sub: '${d.place} · ${d.label}',
+      sub: [d.place, if (d.date.isNotEmpty) d.label].join(' · '),
       builder: (sheetContext, setSheet) {
         final offers = ref.watch(
           dayOffersProvider((planId: widget.id, day: d.n)),
@@ -365,12 +472,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 children: [
                   for (final t in const [
                     'Search',
-                    'Saved reels',
-                    'Stays',
+                    'Note',
+                    'Get around',
+                    'Ideas',
                     'Activities',
                     'Food',
-                    'Commute',
-                    'Note',
+                    'Saved reels',
                   ]) ...[
                     HueChip(
                       t,
@@ -388,12 +495,33 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 planId: widget.id,
                 day: d.n,
                 place: d.place,
-                onPick: (p) async {
+                onPick: (p) => _plan.addItem(placeItemBody(d.n, p)),
+              ),
+            if (tab == 'Get around')
+              GettingAround(
+                planId: widget.id,
+                day: d,
+                onAdd: (item) async {
                   Navigator.of(sheetContext).pop();
-                  await _run(
-                    () => _plan.addItem(placeItemBody(d.n, p)),
-                    'Added ${p.name}',
-                  );
+                  await _run(() => _plan.addItem(item), 'Added to day ${d.n}');
+                },
+              ),
+            if (tab == 'Ideas')
+              DayIdeas(
+                planId: widget.id,
+                day: d,
+                onAdd: (items) async {
+                  await _run(() async {
+                    final left = await _plan.addItems(items);
+                    if (!mounted) return;
+                    hueToast(
+                      context,
+                      left.isEmpty
+                          ? 'Added to day ${d.n}'
+                          : 'Not added: ${left.join(', ')}',
+                    );
+                  });
+                  if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                 },
               ),
             if (tab == 'Saved reels')
@@ -423,10 +551,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   ],
                 ),
               ),
-            if (tab == 'Stays') offerList('Stays'),
             if (tab == 'Activities') offerList('Activities'),
             if (tab == 'Food') offerList('Food'),
-            if (tab == 'Commute') offerList('Commute'),
             if (tab == 'Note') ...[
               TextField(
                 controller: note,
@@ -434,7 +560,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 maxLength: 160,
                 style: Hue.body(14),
                 decoration: InputDecoration(
-                  hintText: 'Carry cash for the night market',
+                  hintText: 'Anything you want to remember: "Meet Riya for lunch", "Carry cash for the night market"',
                   filled: true,
                   fillColor: Hue.white,
                   border: OutlineInputBorder(
@@ -443,8 +569,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   ),
                 ),
               ),
+              TimeField(
+                label: 'Time (optional)',
+                value: time,
+                onChanged: (v) => setSheet(() => time = v),
+              ),
+              const SizedBox(height: 10),
               HueButton(
-                'Add note',
+                'Add to this day',
                 onPressed: () async {
                   final text = note.text.trim();
                   if (text.isEmpty) return;
@@ -454,9 +586,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       'day': d.n,
                       'kind': 'Note',
                       'title': text,
+                      'time': time,
                       'source': 'note',
                     }),
-                    'Note added',
+                    'Added to day ${d.n}',
                   );
                 },
               ),
@@ -470,7 +603,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
 
   Future<void> _bookSheet(PlanItem item) async {
     if (item.done) return showItemSheet(context, ref, widget.id, item.id);
-    final quotes = await _safeQuotes(item);
+    // Picked from Skyscanner or Booking.com: book it there, then add the code.
+    final quotes = item.url.isNotEmpty
+        ? const <Quote>[]
+        : await _safeQuotes(item);
     if (!mounted) return;
     var pick = 0;
     final code = TextEditingController(text: item.confirmation);
@@ -526,6 +662,17 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (item.url.isNotEmpty) ...[
+              const SampleNote(
+                'The price in your plan is a sample. The live price is on their site.',
+              ),
+              const SizedBox(height: 10),
+              HueButton(
+                'Search on ${item.partner}',
+                icon: Icons.open_in_new_rounded,
+                onPressed: () => openExternal(sheetContext, item.url),
+              ),
+            ],
             for (var i = 0; i < quotes.length; i++) ...[
               HueCard(
                 border: pick == i ? Hue.ink : null,
@@ -643,6 +790,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final open = items.where((i) => !i.done).toList();
     final done = items.where((i) => i.done).toList();
     final b = plan.summary.bookings;
+    // Nights and flights with nothing added yet still count as open.
+    final total = b.total + plan.todo.where((t) => t.kind != 'Move').length;
     Widget group(String label, List<PlanItem> list) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -667,37 +816,55 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       ],
     );
     return [
-      HueCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${b.done} of ${b.total} booked',
-                    style: Hue.display(20),
+      if (total > 0)
+        HueCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${b.done} of $total booked',
+                      style: Hue.display(20),
+                    ),
                   ),
-                ),
-                Text(
-                  formatInr(b.spent),
-                  style: Hue.body(14, weight: FontWeight.w700),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            HueProgress(b.pct / 100),
-            const SizedBox(height: 6),
-            Text(
-              'Numbers on the left are day numbers.',
-              style: Hue.body(11, color: Hue.muted),
-            ),
-          ],
+                  Text(
+                    formatInr(b.spent),
+                    style: Hue.body(14, weight: FontWeight.w700),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              HueProgress(b.done / total),
+              const SizedBox(height: 6),
+              Text(
+                'Numbers on the left are day numbers.',
+                style: Hue.body(11, color: Hue.muted),
+              ),
+            ],
+          ),
         ),
-      ),
+      if (plan.todo.isNotEmpty) ...[
+        Text('STILL TO SORT', style: Hue.label()),
+        HueCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Column(
+            children: [
+              for (final (i, t) in plan.todo.indexed)
+                _TodoRow(
+                  todo: t,
+                  label: plan.answers.dayLabel(t.day),
+                  divider: i > 0,
+                  onTap: () => _sort(plan, t),
+                ),
+            ],
+          ),
+        ),
+      ],
       if (open.isNotEmpty) group('TO BOOK', open),
       if (done.isNotEmpty) group('BOOKED', done),
-      if (items.isEmpty)
+      if (items.isEmpty && plan.todo.isEmpty)
         Text(
           'Nothing to book in this plan.',
           style: Hue.body(13, color: Hue.muted),
@@ -724,6 +891,94 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       style: Hue.body(11, color: Hue.muted),
     ),
   ];
+}
+
+class _QuickAdd extends StatelessWidget {
+  const _QuickAdd({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: HueCard(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Icon(icon, color: Hue.green, size: 24),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: Hue.body(12, weight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// One thing the trip still needs, with the button that sorts it.
+class _TodoRow extends StatelessWidget {
+  const _TodoRow({
+    required this.todo,
+    required this.label,
+    required this.divider,
+    required this.onTap,
+  });
+  final PlanTodo todo;
+  final String label;
+  final bool divider;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = todo;
+    final (title, sub) = switch (t.kind) {
+      'Flight' when t.place == 'home' => ('Flight home', label),
+      'Flight' => ('Flight to ${t.place}', label),
+      'Stay' => (
+        'Stay in ${t.place}',
+        '${t.nights} ${t.nights == 1 ? 'night' : 'nights'} from $label',
+      ),
+      _ => ('${t.from} to ${t.place}', 'How to get there, $label'),
+    };
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          border: divider
+              ? const Border(top: BorderSide(color: Hue.hair))
+              : null,
+        ),
+        child: Row(
+          children: [
+            KindMark(t.kind == 'Move' ? 'Commute' : t.kind, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Hue.body(14, weight: FontWeight.w700)),
+                  Text(sub, style: Hue.body(12, color: Hue.muted)),
+                ],
+              ),
+            ),
+            Text(
+              'Add',
+              style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _OfferRow extends StatelessWidget {

@@ -614,7 +614,7 @@ class TripsTabScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Book stays through partners',
+                      'Flights and stays in one plan',
                       style: Hue.body(
                         14,
                         weight: FontWeight.w700,
@@ -622,7 +622,7 @@ class TripsTabScreen extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      'Each stay in a plan shows three partner prices.',
+                      'Add the ones you booked, or see options for the rest.',
                       style: Hue.body(12, color: Hue.rust),
                     ),
                   ],
@@ -736,7 +736,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
     if (question.startsWith('What is left')) {
       answer = next == null
           ? 'You have no upcoming trip yet. Start one from Trips and I will keep track of what is left to book.'
-          : '${next.title}: ${next.bookings.text}. Open the plan and tap Book on any item to compare three partner prices.';
+          : '${next.title}: ${next.bookings.text}. Open the plan and look at Bookings to see what is left.';
     } else if (question.startsWith('Do I need')) {
       answer = 'Open the e-Visa checklist from Home. It lists the usual documents; always confirm on the official site.';
     } else if (question.startsWith('Change a day')) {

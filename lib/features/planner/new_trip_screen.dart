@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'travel_booking.dart';
 
-/// The answers to the five questions. Kept alive so they survive sign-in
+/// The answers to the questions. Kept alive so they survive sign-in
 /// and the hop to a creator trip.
 final newTripProvider = NotifierProvider<NewTripController, Answers>(
   NewTripController.new,
@@ -22,60 +22,59 @@ class NewTripController extends Notifier<Answers> {
   void set(Answers next) => state = next;
 }
 
-const _months = [
-  'Jan 2027',
-  'Feb 2027',
-  'Mar 2027',
-  'Apr 2027',
-  'May 2027',
-  'Jun 2027',
-];
-const _lengths = [
-  '3 to 4 days',
-  '5 to 7 days',
-  '8 to 10 days',
-  '11 days or more',
-];
 const _whos = ['Solo', 'Couple', 'Friends', 'Family'];
-const _questions = ['Place', 'Dates', 'People', 'Style', 'How'];
-const _presetNames = {
-  'Vietnam',
-  'Japan',
-  'Bali',
-  'Thailand',
-  'Andaman',
-  'Kerala',
-  'Korea',
-};
+const _questions = ['Place', 'Areas', 'Dates', 'People', 'Style', 'How'];
 
-/// Creates a plan, asking the guest to sign in first. Returns the plan id.
+final areasProvider = FutureProvider.autoDispose.family<List<TripArea>, String>(
+  (ref, destination) => ref.watch(plannerRepositoryProvider).areas(destination),
+);
+
+/// Creates a plan, asking the guest to sign in first. Tickets are uploaded once
+/// their item exists. Returns the plan id.
 Future<String?> createPlan(
   BuildContext context,
   WidgetRef ref, {
   required String mode,
   String? templateId,
-  List<int>? nights,
-  String? flights,
-  List<int> attachedStays = const [],
+  List<RouteStop>? route,
+  List<Map<String, dynamic>> drafted = const [],
+  List<TripBooking> bookings = const [],
 }) async {
   if (ref.read(sessionProvider).value == null) {
-    final here = GoRouterState.of(context).uri.toString();
-    context.push('/login/user?next=${Uri.encodeComponent(here)}');
+    signInFirst(context);
     return null;
   }
+  final repo = ref.read(plannerRepositoryProvider);
   try {
-    final plan = await ref
-        .read(plannerRepositoryProvider)
-        .create(
-          answers: ref.read(newTripProvider),
-          mode: mode,
-          templateId: templateId,
-          nights: nights,
-          flights: flights,
-          attachedStays: attachedStays,
-        );
+    final plan = await repo.create(
+      answers: ref.read(newTripProvider),
+      mode: mode,
+      templateId: templateId,
+      route: route,
+      items: templateId != null
+          ? null
+          : [for (final b in bookings) b.body, ...drafted],
+    );
+    final id = plan.summary.id;
+    var failed = 0;
+    for (final b in bookings) {
+      final itemId = plan.created['${b.body['key']}'];
+      for (final f in b.files) {
+        try {
+          await repo.addFile(id, itemId!, f.fileName, f.dataUrl);
+        } catch (_) {
+          failed++;
+        }
+      }
+    }
     ref.invalidate(myPlansProvider);
-    return plan.summary.id;
+    if (failed > 0 && context.mounted) {
+      hueToast(
+        context,
+        'Your plan is saved, but $failed ${failed == 1 ? 'file' : 'files'} did not upload. Open the booking to add it again.',
+      );
+    }
+    return id;
   } catch (e) {
     if (context.mounted) hueToast(context, hueError(e));
     return null;
@@ -100,17 +99,11 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     final start = widget.destination.isNotEmpty
         ? widget.destination
         : ref.read(newTripProvider).destination;
-    if (start.isNotEmpty && !_presetNames.contains(start)) _place.text = start;
+    _place.text = start;
     if (widget.destination.isNotEmpty) {
-      Future.microtask(
-        () => ref
-            .read(newTripProvider.notifier)
-            .set(
-              ref
-                  .read(newTripProvider)
-                  .copyWith(destination: widget.destination),
-            ),
-      );
+      Future.microtask(() {
+        if (mounted) _setPlace(widget.destination);
+      });
     }
   }
 
@@ -122,14 +115,55 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
 
   void _update(Answers a) => ref.read(newTripProvider.notifier).set(a);
 
+  /// Areas belong to a country, so a new place clears them.
+  void _setPlace(String place) {
+    final a = ref.read(newTripProvider);
+    if (a.destination == place) return;
+    _update(a.copyWith(destination: place, areas: const []));
+  }
+
+  String get _blocked {
+    final a = ref.read(newTripProvider);
+    return switch (step) {
+      0 when a.destination.isEmpty => 'Pick a place',
+      2 when !a.datesReady => a.specific ? 'Pick your dates' : 'Pick a month',
+      2 => a.datesProblem,
+      3 when a.countsPeople && a.travellers < 2 => 'Add at least two people',
+      _ => '',
+    };
+  }
+
+  Future<void> _pickDates(Answers a) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final keep = a.start != null && !a.start!.isBefore(today);
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: today,
+      lastDate: DateTime(now.year + 2, now.month, now.day),
+      initialDateRange: keep && a.end != null
+          ? DateTimeRange(start: a.start!, end: a.end!)
+          : null,
+      helpText: 'First and last day of the trip',
+      saveText: 'Done',
+    );
+    if (range == null || !mounted) return;
+    _update(
+      ref
+          .read(newTripProvider)
+          .copyWith(dateMode: 'specific', start: range.start, end: range.end),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = ref.watch(newTripProvider);
     final presets = ref.watch(destinationsProvider);
-    final canNext = step != 0 || a.destination.trim().isNotEmpty;
+    final blocked = _blocked;
     final titles = [
       'Where do you want to go?',
-      'When, and for how long?',
+      'Which part of ${a.destination}?',
+      'When are you going?',
       'Who is going?',
       'What kind of trip?',
       'How do you want to plan it?',
@@ -140,21 +174,32 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           ? (context.canPop() ? context.pop() : context.go('/'))
           : setState(() => step--),
       title: titles[step],
-      sub: step == 4
-          ? '${a.destination} · ${a.month} · ${a.lengthLabel} · ${a.people}'
+      sub: step == 5
+          ? '${a.destination} · ${a.when} · ${a.people}'
           : 'Question ${step + 1} of 5',
-      footer: step == 4
+      footer: step == 5
           ? null
-          : HueButton(
-              step == 3 ? 'See ways to plan' : 'Next',
-              onPressed: canNext ? () => setState(() => step++) : null,
+          : SkipFooter(
+              label: 'Not sure yet, suggest places',
+              onSkip: step == 1 && a.areas.isEmpty
+                  ? () => setState(() => step++)
+                  : null,
+              child: HueButton(
+                step == 4 ? 'See ways to plan' : 'Next',
+                onPressed: blocked.isEmpty && !(step == 1 && a.areas.isEmpty)
+                    ? () {
+                        FocusScope.of(context).unfocus();
+                        setState(() => step++);
+                      }
+                    : null,
+              ),
             ),
       children: [
         HueStepper(steps: _questions, current: step),
         if (step == 0) ...[
           TextField(
             controller: _place,
-            onChanged: (v) => _update(a.copyWith(destination: v.trim())),
+            onChanged: (v) => _setPlace(v.trim()),
             style: Hue.body(15),
             decoration: InputDecoration(
               hintText: 'Type a country or a city',
@@ -191,71 +236,171 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                     preset: d,
                     selected: a.destination == d.name,
                     onTap: () {
-                      _place.clear();
-                      _update(a.copyWith(destination: d.name));
+                      _place.text = d.name;
+                      _setPlace(d.name);
                     },
                   ),
               ],
             ),
           ),
         ],
-        if (step == 1) ...[
-          Text('MONTH', style: Hue.label()),
-          HueChipWrap(
-            options: _months,
-            isSelected: (m) => a.month == m,
-            onTap: (m) => _update(a.copyWith(month: m)),
+        if (step == 1)
+          _AreaPicker(
+            answers: a,
+            onChanged: (areas) =>
+                _update(ref.read(newTripProvider).copyWith(areas: areas)),
           ),
-          Text('LENGTH', style: Hue.label()),
-          HueChipWrap(
-            options: _lengths,
-            isSelected: (m) => a.lengthLabel == m,
-            onTap: (m) => _update(a.copyWith(lengthLabel: m)),
-          ),
-        ],
         if (step == 2) ...[
+          BigChoice(
+            value: a.dateMode,
+            options: const [
+              (
+                'specific',
+                Icons.event_available_rounded,
+                'Specific dates',
+                'I know when I leave and come back',
+              ),
+              (
+                'flexible',
+                Icons.date_range_rounded,
+                'Flexible',
+                'I know the month and how many days',
+              ),
+            ],
+            onChanged: (v) {
+              _update(a.copyWith(dateMode: v));
+              if (v == 'specific' && a.start == null) {
+                _pickDates(a.copyWith(dateMode: v));
+              }
+            },
+          ),
+          if (a.specific)
+            HueCard(
+              onTap: () => _pickDates(a),
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_month_rounded, color: Hue.green),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: a.datesReady
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${shortDate(a.start!)} to ${shortDate(a.end!)} ${a.end!.year}',
+                                style: Hue.body(15, weight: FontWeight.w700),
+                              ),
+                              Text(
+                                '${a.tripDays} days, ${a.nights} ${a.nights == 1 ? 'night' : 'nights'}',
+                                style: Hue.body(12, color: Hue.muted),
+                              ),
+                            ],
+                          )
+                        : Text(
+                            'Pick your first and last day',
+                            style: Hue.body(15, weight: FontWeight.w700),
+                          ),
+                  ),
+                  Text(
+                    a.datesReady ? 'Change' : 'Open',
+                    style: Hue.body(
+                      13,
+                      weight: FontWeight.w700,
+                      color: Hue.green,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (a.dateMode == 'flexible') ...[
+            HueCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'How many days?',
+                      style: Hue.body(15, weight: FontWeight.w700),
+                    ),
+                  ),
+                  HueCounter(
+                    text: '${a.days} days',
+                    lessLabel: 'Fewer days',
+                    moreLabel: 'More days',
+                    onLess: a.days > 2
+                        ? () => _update(a.copyWith(days: a.days - 1))
+                        : null,
+                    onMore: a.days < Answers.maxDays
+                        ? () => _update(a.copyWith(days: a.days + 1))
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+            Text('WHICH MONTH?', style: Hue.label()),
+            HueChipWrap(
+              options: monthsFrom(DateTime.now()),
+              isSelected: (m) => a.month == m,
+              onTap: (m) => _update(a.copyWith(month: m)),
+            ),
+          ],
+          if (a.datesProblem.isNotEmpty)
+            HueCard(
+              color: Hue.blush,
+              child: Text(
+                a.datesProblem,
+                style: Hue.body(13, color: Hue.rust, height: 1.4),
+              ),
+            ),
+        ],
+        if (step == 3) ...[
           HueChipWrap(
             options: _whos,
             isSelected: (m) => a.who == m,
-            onTap: (m) => _update(
-              a.copyWith(
-                who: m,
-                travellers: m == 'Solo'
-                    ? 1
-                    : (m == 'Couple'
-                          ? 2
-                          : (a.travellers < 3 ? 4 : a.travellers)),
+            onTap: (m) => _update(a.copyWith(who: m)),
+          ),
+          if (a.countsPeople) ...[
+            HueCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(
+                children: [
+                  _PeopleRow(
+                    title: 'Adults',
+                    sub: '12 and older',
+                    count: a.adults,
+                    min: 1,
+                    full: a.travellers >= Answers.maxPeople,
+                    onChanged: (n) => _update(a.copyWith(adults: n)),
+                  ),
+                  _PeopleRow(
+                    title: 'Children',
+                    sub: '2 to 11 years',
+                    count: a.children,
+                    full: a.travellers >= Answers.maxPeople,
+                    onChanged: (n) => _update(a.copyWith(children: n)),
+                  ),
+                  _PeopleRow(
+                    title: 'Infants',
+                    sub: 'Under 2, on a lap in the plane',
+                    count: a.infants,
+                    // One lap each.
+                    full:
+                        a.travellers >= Answers.maxPeople ||
+                        a.infants >= a.adults,
+                    onChanged: (n) => _update(a.copyWith(infants: n)),
+                  ),
+                ],
               ),
             ),
-          ),
-          HueCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Travellers',
-                    style: Hue.body(15, weight: FontWeight.w700),
-                  ),
-                ),
-                HueCounter(
-                  text: '${a.travellers}',
-                  lessLabel: 'Fewer travellers',
-                  moreLabel: 'More travellers',
-                  onLess: a.travellers > 1
-                      ? () => _update(a.copyWith(travellers: a.travellers - 1))
-                      : null,
-                  onMore: a.travellers < 12
-                      ? () => _update(a.copyWith(travellers: a.travellers + 1))
-                      : null,
-                ),
-              ],
+            Text(
+              '${a.travellers} ${a.travellers == 1 ? 'person' : 'people'} in all',
+              style: Hue.body(13, color: Hue.muted),
             ),
-          ),
+          ],
         ],
-        if (step == 3) ...[
+        if (step == 4) ...[
           Text('BUDGET', style: Hue.label()),
           HueSegment(
-            options: const ['Budget', 'Comfort', 'Splurge'],
+            options: const ['Budget', 'Comfort', 'Luxury'],
             value: a.budget,
             onChanged: (v) => _update(a.copyWith(budget: v)),
           ),
@@ -283,7 +428,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
             },
           ),
         ],
-        if (step == 4) ...[
+        if (step == 5) ...[
           _WayCard(
             mark: 'TRIPS',
             title: 'Use a trip for ${a.destination}',
@@ -295,7 +440,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           _WayCard(
             mark: 'AI',
             title: 'Plan with AI',
-            sub: 'A day-by-day draft from your answers. Change anything after.',
+            sub: 'Tell us the trip you have in mind. You get a day-by-day plan to change as you like.',
             bg: Hue.mint,
             fg: Hue.green,
             onTap: () => context.push('/trips/new/ai'),
@@ -303,7 +448,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           _WayCard(
             mark: 'SELF',
             title: 'Plan it myself',
-            sub: 'Flights, then stays, then days. Add bookings you already have.',
+            sub: 'Add your flights and stays, then fill the days your way. Ask for ideas any time.',
             bg: Hue.white,
             fg: Hue.ink,
             onTap: () => context.push('/trips/new/self'),
@@ -312,6 +457,215 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       ],
     );
   }
+}
+
+/// Parts of the country, numbered in the order they are tapped.
+class _AreaPicker extends ConsumerStatefulWidget {
+  const _AreaPicker({required this.answers, required this.onChanged});
+  final Answers answers;
+  final ValueChanged<List<TripArea>> onChanged;
+
+  @override
+  ConsumerState<_AreaPicker> createState() => _AreaPickerState();
+}
+
+class _AreaPickerState extends ConsumerState<_AreaPicker> {
+  final _own = TextEditingController();
+
+  @override
+  void dispose() {
+    _own.dispose();
+    super.dispose();
+  }
+
+  /// Read fresh, so two quick taps both count.
+  List<TripArea> get _picked => ref.read(newTripProvider).areas;
+
+  void _toggle(TripArea area) {
+    final at = _picked.indexWhere((a) => a.name == area.name);
+    if (at >= 0) return widget.onChanged([..._picked]..removeAt(at));
+    if (_picked.length == 8) return hueToast(context, 'Up to 8 places a trip');
+    widget.onChanged([..._picked, area]);
+  }
+
+  void _addOwn() {
+    final name = _own.text.trim();
+    if (name.isEmpty) return;
+    if (!_picked.any((a) => a.name.toLowerCase() == name.toLowerCase())) {
+      _toggle(TripArea(name: name));
+    }
+    _own.clear();
+    FocusScope.of(context).unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final destination = widget.answers.destination;
+    final areas = ref.watch(areasProvider(destination));
+    final known = areas.asData?.value ?? const <TripArea>[];
+    final own = _picked.where((p) => !known.any((k) => k.name == p.name));
+    final regions = <String, List<TripArea>>{};
+    for (final a in known) {
+      regions.putIfAbsent(a.region, () => []).add(a);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Tap the places in the order you want to visit them.',
+          style: Hue.body(14, color: Hue.ink2, height: 1.4),
+        ),
+        const SizedBox(height: 14),
+        if (areas.isLoading) const HueLoading(height: 260),
+        for (final r in regions.entries) ...[
+          Text(r.key.toUpperCase(), style: Hue.label()),
+          const SizedBox(height: 8),
+          for (final a in r.value) ...[
+            _AreaRow(
+              area: a,
+              order: _picked.indexWhere((p) => p.name == a.name) + 1,
+              onTap: () => _toggle(a),
+            ),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 10),
+        ],
+        if (own.isNotEmpty) ...[
+          Text('YOUR OWN', style: Hue.label()),
+          const SizedBox(height: 8),
+          for (final a in own) ...[
+            _AreaRow(
+              area: a,
+              order: _picked.indexOf(a) + 1,
+              onTap: () => _toggle(a),
+            ),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 10),
+        ],
+        if (!areas.isLoading)
+          TextField(
+            controller: _own,
+            maxLength: 80,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _addOwn(),
+            style: Hue.body(14),
+            decoration:
+                tripInput(
+                  known.isEmpty
+                      ? 'Type a town, city or island'
+                      : 'Somewhere else? Type it here',
+                ).copyWith(
+                  suffixIcon: IconButton(
+                    tooltip: 'Add this place',
+                    icon: const Icon(Icons.add_rounded, color: Hue.green),
+                    onPressed: _addOwn,
+                  ),
+                ),
+          ),
+      ],
+    );
+  }
+}
+
+class _AreaRow extends StatelessWidget {
+  const _AreaRow({
+    required this.area,
+    required this.order,
+    required this.onTap,
+  });
+  final TripArea area;
+
+  /// 1 for the first place picked; 0 when it is not picked.
+  final int order;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: order > 0,
+    child: HueCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: order > 0 ? Hue.ink : null,
+      onTap: onTap,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(area.name, style: Hue.body(15, weight: FontWeight.w700)),
+                if (area.sub.isNotEmpty)
+                  Text(area.sub, style: Hue.body(12, color: Hue.muted)),
+              ],
+            ),
+          ),
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: order > 0 ? Hue.ink : Hue.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: order > 0 ? Hue.ink : Hue.faint),
+            ),
+            child: order > 0
+                ? Text(
+                    '$order',
+                    style: Hue.body(
+                      13,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  )
+                : null,
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _PeopleRow extends StatelessWidget {
+  const _PeopleRow({
+    required this.title,
+    required this.sub,
+    required this.count,
+    required this.full,
+    required this.onChanged,
+    this.min = 0,
+  });
+  final String title;
+  final String sub;
+  final int count;
+  final int min;
+  final bool full;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Hue.body(15, weight: FontWeight.w700)),
+              Text(sub, style: Hue.body(12, color: Hue.muted)),
+            ],
+          ),
+        ),
+        HueCounter(
+          text: '$count',
+          lessLabel: 'Fewer ${title.toLowerCase()}',
+          moreLabel: 'More ${title.toLowerCase()}',
+          onLess: count > min ? () => onChanged(count - 1) : null,
+          onMore: full ? null : () => onChanged(count + 1),
+        ),
+      ],
+    ),
+  );
 }
 
 class _DestTile extends StatelessWidget {
@@ -514,418 +868,6 @@ class _BrowseTripsScreenState extends ConsumerState<BrowseTripsScreen> {
                   ],
                 ),
         ),
-      ],
-    );
-  }
-}
-
-// ───────────────────────────── AI draft ─────────────────────────────
-
-class AiDraftScreen extends ConsumerStatefulWidget {
-  const AiDraftScreen({super.key});
-
-  @override
-  ConsumerState<AiDraftScreen> createState() => _AiDraftScreenState();
-}
-
-class _AiDraftScreenState extends ConsumerState<AiDraftScreen> {
-  Draft? draft;
-  Object? error;
-  bool busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load([List<int>? nights]) async {
-    setState(() => error = null);
-    try {
-      final d = await ref
-          .read(plannerRepositoryProvider)
-          .draft(ref.read(newTripProvider), nights: nights);
-      if (mounted) setState(() => draft = d);
-    } catch (e) {
-      if (mounted) setState(() => error = e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final d = draft;
-    return HuePage(
-      back: true,
-      title: d?.headline ?? 'Drafting your trip',
-      sub: d == null ? null : 'Draft from your answers',
-      footer: d == null
-          ? null
-          : HueButton(
-              'Use this plan',
-              busy: busy,
-              onPressed: () async {
-                setState(() => busy = true);
-                final id = await createPlan(
-                  context,
-                  ref,
-                  mode: 'ai',
-                  nights: d.nights,
-                );
-                if (!mounted) return;
-                setState(() => busy = false);
-                if (id != null && context.mounted) {
-                  context.go('/trips/plan/$id');
-                }
-              },
-            ),
-      children: [
-        if (error != null) HueError(error: error!, onRetry: _load),
-        if (d == null && error == null) const HueLoading(height: 300),
-        if (d != null) ...[
-          HueCard(
-            color: Hue.mint,
-            child: Text(
-              d.summary,
-              style: Hue.body(14, color: Hue.green, height: 1.5),
-            ),
-          ),
-          Text('NIGHTS IN EACH PLACE', style: Hue.label()),
-          HueCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Column(
-              children: [
-                for (var i = 0; i < d.stops.length; i++)
-                  Container(
-                    decoration: BoxDecoration(
-                      border: i == 0
-                          ? null
-                          : const Border(top: BorderSide(color: Hue.hair)),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                d.stops[i].place,
-                                style: Hue.body(15, weight: FontWeight.w700),
-                              ),
-                              Text(
-                                d.stops[i].stay,
-                                style: Hue.body(12, color: Hue.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        HueCounter(
-                          text:
-                              '${d.nights[i]} ${d.nights[i] == 1 ? 'night' : 'nights'}',
-                          lessLabel: 'Fewer nights in ${d.stops[i].place}',
-                          moreLabel: 'More nights in ${d.stops[i].place}',
-                          onLess: d.nights[i] > 1
-                              ? () => _load([
-                                  for (var k = 0; k < d.nights.length; k++)
-                                    k == i ? d.nights[k] - 1 : d.nights[k],
-                                ])
-                              : null,
-                          onMore: d.nights[i] < 10
-                              ? () => _load([
-                                  for (var k = 0; k < d.nights.length; k++)
-                                    k == i ? d.nights[k] + 1 : d.nights[k],
-                                ])
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Text('DAY BY DAY', style: Hue.label()),
-          for (final day in d.days) _DraftDayRow(day: day),
-        ],
-      ],
-    );
-  }
-}
-
-class _DraftDayRow extends StatelessWidget {
-  const _DraftDayRow({required this.day});
-  final DraftDay day;
-
-  @override
-  Widget build(BuildContext context) => HueCard(
-    padding: const EdgeInsets.all(14),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 48,
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: Hue.hair,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            children: [
-              Text(
-                day.dow.toUpperCase(),
-                style: Hue.body(10, weight: FontWeight.w700, color: Hue.muted),
-              ),
-              Text(day.num, style: Hue.display(19)),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Day ${day.n} · ${day.place}',
-                style: Hue.body(14, weight: FontWeight.w700),
-              ),
-              const SizedBox(height: 2),
-              Text(day.what, style: Hue.body(13, color: Hue.ink2, height: 1.4)),
-              const SizedBox(height: 4),
-              Text(day.stay, style: Hue.body(12, color: Hue.muted)),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-// ───────────────────────────── Plan it myself ─────────────────────────────
-
-class SelfPlanScreen extends ConsumerStatefulWidget {
-  const SelfPlanScreen({super.key});
-
-  @override
-  ConsumerState<SelfPlanScreen> createState() => _SelfPlanScreenState();
-}
-
-class _SelfPlanScreenState extends ConsumerState<SelfPlanScreen> {
-  int step = 0;
-  String flights = '';
-  String attachHow = 'Email';
-  String fare = '';
-  final Set<int> attached = {};
-  Draft? draft;
-  Object? error;
-  bool busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load([List<int>? nights]) async {
-    try {
-      final d = await ref
-          .read(plannerRepositoryProvider)
-          .draft(ref.read(newTripProvider), nights: nights);
-      if (mounted) setState(() => draft = d);
-    } catch (e) {
-      if (mounted) setState(() => error = e);
-    }
-  }
-
-  String get _flightState => switch (flights) {
-    'yes' => 'attached',
-    'no' => 'to_book',
-    _ => 'skip',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final a = ref.watch(newTripProvider);
-    final d = draft;
-    final airports = d?.airports ?? const ['', ''];
-    final canNext = step != 0 || flights.isNotEmpty;
-    return HuePage(
-      back: true,
-      onBack: () => step == 0 ? context.pop() : setState(() => step--),
-      title: const ['Your flights', 'Where you stay', 'Your days'][step],
-      sub: '${a.destination} · ${a.month} · ${a.people}',
-      footer: HueButton(
-        step == 2 ? 'Create my plan' : 'Next',
-        busy: busy,
-        onPressed: !canNext || d == null
-            ? null
-            : step < 2
-            ? () => setState(() => step++)
-            : () async {
-                setState(() => busy = true);
-                final id = await createPlan(
-                  context,
-                  ref,
-                  mode: 'self',
-                  nights: d.nights,
-                  flights: _flightState,
-                  attachedStays: attached.toList(),
-                );
-                if (!mounted) return;
-                setState(() => busy = false);
-                if (id != null && context.mounted) {
-                  context.go('/trips/plan/$id');
-                }
-              },
-      ),
-      children: [
-        HueStepper(steps: const ['Flights', 'Stays', 'Days'], current: step),
-        if (error != null) HueError(error: error!, onRetry: _load),
-        if (step == 0) ...[
-          Text(
-            'Have you booked flights to ${a.destination}?',
-            style: Hue.body(15, weight: FontWeight.w700),
-          ),
-          HueSegment(
-            options: const ['Yes, booked', 'Not yet', 'Skip'],
-            value: switch (flights) {
-              'yes' => 'Yes, booked',
-              'no' => 'Not yet',
-              'skip' => 'Skip',
-              _ => '',
-            },
-            onChanged: (v) => setState(
-              () => flights = v == 'Yes, booked'
-                  ? 'yes'
-                  : (v == 'Not yet' ? 'no' : 'skip'),
-            ),
-          ),
-          if (flights == 'yes') ...[
-            Text('ADD YOUR BOOKING', style: Hue.label()),
-            HueChipWrap(
-              options: const ['Email', 'Upload', 'Booking code'],
-              isSelected: (v) => v == attachHow,
-              onTap: (v) => setState(() => attachHow = v),
-            ),
-            HueCard(
-              color: Hue.mint,
-              child: Text(
-                'Your flights are marked as attached. Forward the airline email or add the PDF later from Bookings.',
-                style: Hue.body(13, color: Hue.green, height: 1.4),
-              ),
-            ),
-          ],
-          if (flights == 'no') ...[
-            Text(
-              'PARTNER FARES · ${airports.first} RETURN',
-              style: Hue.label(),
-            ),
-            for (final f in const [
-              ('Flight partner A', 'Cheapest, 1 stop', 18400),
-              ('Flight partner B', 'Fastest, non-stop', 23900),
-              ('Flight partner C', 'Free date change', 21200),
-            ])
-              HueCard(
-                border: fare == f.$1 ? Hue.ink : null,
-                onTap: () => setState(() => fare = f.$1),
-                child: Row(
-                  children: [
-                    const KindMark('Flight'),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            f.$1,
-                            style: Hue.body(14, weight: FontWeight.w700),
-                          ),
-                          Text(f.$2, style: Hue.body(12, color: Hue.muted)),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      '${formatInr(f.$3 * a.travellers)}*',
-                      style: Hue.body(14, weight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-            Text(
-              '*Sample fares for ${a.people}. You book on the partner\'s site from your plan.',
-              style: Hue.body(12, color: Hue.muted),
-            ),
-          ],
-        ],
-        if (step == 1 && d != null)
-          for (var i = 0; i < d.stops.length; i++)
-            HueCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(d.stops[i].place, style: Hue.display(19)),
-                      ),
-                      HueCounter(
-                        text:
-                            '${d.nights[i]} ${d.nights[i] == 1 ? 'night' : 'nights'}',
-                        lessLabel: 'Fewer nights in ${d.stops[i].place}',
-                        moreLabel: 'More nights in ${d.stops[i].place}',
-                        onLess: d.nights[i] > 1
-                            ? () => _load([
-                                for (var k = 0; k < d.nights.length; k++)
-                                  k == i ? d.nights[k] - 1 : d.nights[k],
-                              ])
-                            : null,
-                        onMore: d.nights[i] < 10
-                            ? () => _load([
-                                for (var k = 0; k < d.nights.length; k++)
-                                  k == i ? d.nights[k] + 1 : d.nights[k],
-                              ])
-                            : null,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    attached.contains(i)
-                        ? 'Your own booking'
-                        : '${d.stops[i].stay} · from ${formatInr(d.stops[i].nightly)} a night',
-                    style: Hue.body(13, color: Hue.ink2),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      HueChip(
-                        'I booked it',
-                        selected: attached.contains(i),
-                        onTap: () => setState(
-                          () => attached.contains(i)
-                              ? attached.remove(i)
-                              : attached.add(i),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      HueChip(
-                        'Partner deals',
-                        selected: !attached.contains(i),
-                        onTap: () => setState(() => attached.remove(i)),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-        if (step == 2 && d != null) ...[
-          HueCard(
-            color: Hue.blush,
-            child: Text(
-              'You can add places, food and transfers to each day once the plan is made.',
-              style: Hue.body(13, color: Hue.rust),
-            ),
-          ),
-          for (final day in d.days) _DraftDayRow(day: day),
-        ],
       ],
     );
   }

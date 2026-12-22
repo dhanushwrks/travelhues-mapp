@@ -67,6 +67,32 @@ ThemeData buildTravelhuesTheme() {
     ),
     scaffoldBackgroundColor: ThColors.background,
     splashFactory: InkSparkle.splashFactory,
+    // Same warm palette as the Hue screens; the default range band was dark on
+    // dark.
+    datePickerTheme: const DatePickerThemeData(
+      backgroundColor: Color(0xFFF6F3EE),
+      headerForegroundColor: Color(0xFF191613),
+      rangePickerBackgroundColor: Color(0xFFF6F3EE),
+      rangePickerHeaderForegroundColor: Color(0xFF191613),
+      rangeSelectionBackgroundColor: Color(0xFFDCEFE6),
+      dayForegroundColor: WidgetStateProperty.fromMap({
+        WidgetState.selected: Colors.white,
+        WidgetState.disabled: Color(0xFFA89F93),
+        WidgetState.any: Color(0xFF191613),
+      }),
+      dayBackgroundColor: WidgetStateProperty.fromMap({
+        WidgetState.selected: Color(0xFF1F3D35),
+      }),
+      todayForegroundColor: WidgetStateProperty.fromMap({
+        WidgetState.selected: Colors.white,
+        WidgetState.disabled: Color(0xFFA89F93),
+        WidgetState.any: Color(0xFF1F3D35),
+      }),
+      todayBackgroundColor: WidgetStateProperty.fromMap({
+        WidgetState.selected: Color(0xFF1F3D35),
+      }),
+      todayBorder: BorderSide(color: Color(0xFF1F3D35)),
+    ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
@@ -96,7 +122,11 @@ ThemeData buildTravelhuesTheme() {
         shape: stadium,
         minimumSize: const Size.fromHeight(52),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        textStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
+        ),
         animationDuration: const Duration(milliseconds: 200),
       ),
     ),
@@ -107,14 +137,21 @@ ThemeData buildTravelhuesTheme() {
         shape: stadium,
         minimumSize: const Size.fromHeight(52),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-        textStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: ThColors.foreground,
         shape: stadium,
-        textStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600),
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -126,11 +163,15 @@ ThemeData buildTravelhuesTheme() {
       errorBorder: inputBorder(ThColors.primary),
       focusedErrorBorder: inputBorder(ThColors.primary, 1.6),
       labelStyle: TextStyle(fontFamily: fontFamily, color: ThColors.muted),
-      floatingLabelStyle: TextStyle(fontFamily: fontFamily, 
+      floatingLabelStyle: TextStyle(
+        fontFamily: fontFamily,
         color: ThColors.primary,
         fontWeight: FontWeight.w600,
       ),
-      hintStyle: TextStyle(fontFamily: fontFamily, color: ThColors.muted.withValues(alpha: 0.7)),
+      hintStyle: TextStyle(
+        fontFamily: fontFamily,
+        color: ThColors.muted.withValues(alpha: 0.7),
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     ),
     textSelectionTheme: TextSelectionThemeData(
@@ -150,12 +191,14 @@ ThemeData buildTravelhuesTheme() {
       side: const BorderSide(color: ThColors.border),
       shape: stadium,
       showCheckmark: false,
-      labelStyle: TextStyle(fontFamily: fontFamily, 
+      labelStyle: TextStyle(
+        fontFamily: fontFamily,
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: ThColors.foreground,
       ),
-      secondaryLabelStyle: TextStyle(fontFamily: fontFamily, 
+      secondaryLabelStyle: TextStyle(
+        fontFamily: fontFamily,
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: Colors.white,
@@ -190,7 +233,10 @@ ThemeData buildTravelhuesTheme() {
       unselectedLabelColor: ThColors.muted,
       indicatorColor: ThColors.primary,
       dividerColor: ThColors.border,
-      labelStyle: TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600),
+      labelStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontWeight: FontWeight.w600,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: ThColors.card,
@@ -200,7 +246,8 @@ ThemeData buildTravelhuesTheme() {
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
-        return TextStyle(fontFamily: fontFamily, 
+        return TextStyle(
+          fontFamily: fontFamily,
           fontSize: 11,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           color: selected ? ThColors.primary : ThColors.muted,
