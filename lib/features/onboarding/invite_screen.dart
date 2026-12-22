@@ -5,11 +5,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
-import '../../core/theme.dart';
 import '../../shared/models/people.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
+import '../../shared/hue/hue_kit.dart';
 import '../../shared/widgets/motion.dart';
+import '../account/account_kit.dart';
 import 'onboarding_kit.dart';
 import 'waitlist_screen.dart';
 
@@ -334,7 +335,7 @@ class CreatorWelcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AmbientBackdrop(
+      body: HueStage(
         child: SafeArea(
           child: Stack(
             children: [
@@ -365,7 +366,7 @@ class CreatorWelcome extends StatelessWidget {
                           child: Text(
                             '@${session.username} is yours. Next, set up what travellers can book and see. It takes about five minutes, and you can skip any part.',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: ThColors.muted, height: 1.55),
+                            style: Hue.body(14, color: Hue.muted, height: 1.5),
                           ),
                         ),
                         const Spacer(flex: 3),

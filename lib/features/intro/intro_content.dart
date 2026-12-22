@@ -8,9 +8,9 @@ class IntroFlags {
   static const assistantLive = false;
   static const remindersLive = false;
 
-  /// TEMPORARY while the tour is being reviewed: show it after every login.
-  /// Set to false to go back to showing it only on the first login.
-  static const showAfterEveryLogin = true;
+  /// True shows the tour after every login, for reviewing it. Otherwise only
+  /// the first login gets it.
+  static const showAfterEveryLogin = false;
 }
 
 class IntroSlide {

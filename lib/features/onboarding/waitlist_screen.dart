@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
-import '../../core/theme.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
+import '../../shared/hue/hue_kit.dart';
 import '../../shared/widgets/motion.dart';
+import '../account/account_kit.dart';
 import 'onboarding_kit.dart';
 
 final allCountriesProvider = FutureProvider<List<CountryItem>>((ref) {
@@ -73,7 +74,7 @@ class _WaitlistScreenState extends ConsumerState<WaitlistScreen> {
   void _back() {
     setState(() => _error = '');
     if (_step == 0) {
-      context.go('/login/tcc');
+      context.canPop() ? context.pop() : context.go('/login/tcc');
       return;
     }
     setState(() => _step -= 1);
@@ -284,7 +285,7 @@ class RequestReceivedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = name.isEmpty ? "We've taken your request" : "$name, we've taken your request";
     return Scaffold(
-      body: AmbientBackdrop(
+      body: HueStage(
         child: SafeArea(
           child: Stack(
             children: [
@@ -304,19 +305,16 @@ class RequestReceivedScreen extends StatelessWidget {
                           child: Text(
                             title,
                             textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.25,
-                                ),
+                            style: Hue.display(26, height: 1.2),
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const FadeSlideIn(
-                          delay: Duration(milliseconds: 650),
+                        FadeSlideIn(
+                          delay: const Duration(milliseconds: 650),
                           child: Text(
                             "You're on the list to join as a creator. Our team will follow up with an invite link. Explore whenever you're ready.",
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: ThColors.muted, height: 1.55),
+                            style: TextStyle(color: Hue.muted, height: 1.55),
                           ),
                         ),
                         const Spacer(flex: 3),

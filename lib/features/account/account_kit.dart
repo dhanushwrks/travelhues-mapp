@@ -44,6 +44,12 @@ class HueFormTheme extends StatelessWidget {
           vertical: 16,
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: Hue.link,
+          textStyle: Hue.body(14, weight: FontWeight.w700),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: Hue.brand,
@@ -212,5 +218,61 @@ class HueProblem extends StatelessWidget {
               ),
             ),
           ),
+  );
+}
+
+/// The plain ground under sign-in and sign-up, with fields in the same look.
+class HueStage extends StatelessWidget {
+  const HueStage({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => HueFormTheme(
+    child: ColoredBox(
+      color: Hue.ground,
+      child: DefaultTextStyle.merge(style: Hue.body(15), child: child),
+    ),
+  );
+}
+
+/// One thing worth doing next. The whole card is the button.
+class HueNote extends StatelessWidget {
+  const HueNote({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    color: Hue.blush,
+    onTap: onTap,
+    child: Row(
+      children: [
+        Icon(icon, color: Hue.rust),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Hue.body(15, weight: FontWeight.w700, color: Hue.rust),
+              ),
+              const SizedBox(height: 2),
+              Text(sub, style: Hue.body(13, color: Hue.rust, height: 1.4)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Icon(Icons.chevron_right_rounded, color: Hue.rust),
+      ],
+    ),
   );
 }
