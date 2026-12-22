@@ -131,6 +131,22 @@ class CreatorAccountScreen extends ConsumerWidget {
                   ),
                   stagger(
                     _Tile(
+                      icon: Icons.sell_outlined,
+                      title: 'Services and prices',
+                      subtitle: 'DMs, calls, custom itineraries',
+                      onTap: () => context.push('/creator/services'),
+                    ),
+                  ),
+                  stagger(
+                    _Tile(
+                      icon: Icons.schedule_rounded,
+                      title: 'Call hours',
+                      subtitle: 'When you take calls, and time off',
+                      onTap: () => context.push('/creator/hours'),
+                    ),
+                  ),
+                  stagger(
+                    _Tile(
                       icon: Icons.storefront_outlined,
                       title: 'My storefront',
                       subtitle: 'See your page the way travelers do',

@@ -13,6 +13,8 @@ import '../../shared/people_repository.dart';
 import '../../shared/stock_covers.dart';
 import '../../shared/widgets/motion.dart';
 import '../onboarding/waitlist_screen.dart';
+import '../orders/orders_repository.dart';
+import 'creator_shelves.dart';
 
 final profileProvider =
     FutureProvider.autoDispose.family<Person?, String>((ref, username) {
@@ -86,7 +88,10 @@ class CreatorProfileScreen extends ConsumerWidget {
             person: person,
             isOwn: isOwn,
             embedded: embedded,
-            onRefresh: () async => ref.invalidate(profileProvider(username)),
+            onRefresh: () async {
+              ref.invalidate(profileProvider(username));
+              ref.invalidate(creatorPageProvider(username));
+            },
           );
         },
       ),
@@ -243,6 +248,7 @@ class _ProfileBody extends ConsumerWidget {
                                         ? '?'
                                         : person.displayName[0].toUpperCase(),
                                     style: const TextStyle(
+                                      color: ThColors.foreground,
                                       fontSize: 30,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -368,7 +374,13 @@ class _ProfileBody extends ConsumerWidget {
                             ),
                           ),
                         ],
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
+                      if (person.isCreator)
+                        CreatorShelves(
+                          username: person.username,
+                          name: person.displayName,
+                          isOwn: isOwn,
+                        ),
                       Text(
                         'Stories',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(

@@ -3,14 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import 'promo_sheet.dart';
 import 'studio_api.dart';
 
 const _sectionNames = {
   'feat': 'Featured trip',
   'group': 'Group trips',
   'trips': 'All trips',
-  'gear': 'Gear I use',
-  'help': 'Calls and DMs',
+  'gear': 'Promo items',
+  'help': 'Services',
   'reels': 'Reels',
 };
 
@@ -122,8 +123,12 @@ class StudioShopScreen extends ConsumerStatefulWidget {
   ConsumerState<StudioShopScreen> createState() => _StudioShopScreenState();
 }
 
+/// Older links and the API still say Marketplace.
+String _tabOf(String tab) =>
+    tab == 'Marketplace' || tab == 'Promo items' ? 'Promo items' : 'Storefront';
+
 class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
-  late String tab = widget.tab == 'Marketplace' ? 'Marketplace' : 'Storefront';
+  late String tab = _tabOf(widget.tab);
   List<String>? sections;
   Set<String> hidden = {};
   String? featured;
@@ -143,9 +148,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
   void didUpdateWidget(covariant StudioShopScreen old) {
     super.didUpdateWidget(old);
     if (old.tab != widget.tab) {
-      setState(
-        () => tab = widget.tab == 'Marketplace' ? 'Marketplace' : 'Storefront',
-      );
+      setState(() => tab = _tabOf(widget.tab));
     }
     if (widget.add && !old.add) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _addProduct());
@@ -194,7 +197,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
       title: 'Shop',
       sub: tab == 'Storefront'
           ? 'How your page looks to travellers'
-          : 'Products you link and brand offers',
+          : 'Things you use, with your own affiliate links',
       onRefresh: () async {
         ref.invalidate(studioLayoutProvider);
         ref.invalidate(studioProductsProvider);
@@ -213,18 +216,18 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                 ? HueButton('Save storefront', busy: saving, onPressed: _save)
                 : null)
           : HueButton(
-              'Add a product',
+              'Add a promo item',
               icon: Icons.add_rounded,
               onPressed: _addProduct,
             ),
       children: [
         HueSegment(
-          options: const ['Storefront', 'Marketplace'],
+          options: const ['Storefront', 'Promo items'],
           value: tab,
           onChanged: (v) => setState(() => tab = v),
         ),
         if (tab == 'Storefront') ..._storefront(),
-        if (tab == 'Marketplace') ..._market(),
+        if (tab == 'Promo items') ..._market(),
       ],
     );
   }
@@ -461,6 +464,8 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
   List<Widget> _market() {
     final products = ref.watch(studioProductsProvider);
     final offers = ref.watch(studioOffersProvider);
+    final paymentsOpen =
+        ref.watch(studioSetupProvider).asData?.value.b('paymentsOpen') ?? false;
     final list = products.asData?.value ?? const <Json>[];
     return [
       Row(
@@ -468,7 +473,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
           for (final x in [
             (l: 'Listed', v: list.where((p) => p.b('listed')).length),
             (l: 'Clicks', v: list.fold<int>(0, (a, p) => a + p.i('clicks'))),
-            (l: 'Sold', v: list.fold<int>(0, (a, p) => a + p.i('sales'))),
+            (l: 'Hidden', v: list.where((p) => !p.b('listed')).length),
           ]) ...[
             Expanded(
               child: HueCard(
@@ -481,9 +486,108 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                 ),
               ),
             ),
-            if (x.l != 'Sold') const SizedBox(width: 10),
+            if (x.l != 'Hidden') const SizedBox(width: 10),
           ],
         ],
+      ),
+      const HueSectionHeader('Your promo items'),
+      products.when(
+        loading: () => const HueLoading(height: 120),
+        error: (e, _) => HueError(
+          error: e,
+          onRetry: () => ref.invalidate(studioProductsProvider),
+        ),
+        data: (list) => list.isEmpty
+            ? HueCard(
+                child: Text(
+                  'Paste an affiliate link to gear, sunscreen or an eSIM you use. The shop pays you when someone buys.',
+                  style: Hue.body(13, color: Hue.muted),
+                ),
+              )
+            : Column(
+                children: [
+                  for (final p in list) ...[
+                    HueCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const KindMark('Buy', size: 40),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      p.s('title'),
+                                      style: Hue.body(
+                                        14,
+                                        weight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${p.s('category')} · ${p.s('partner')}${p.d('commissionPct') > 0 ? ' · ${p.d('commissionPct').toStringAsFixed(0)}%' : ''}',
+                                      style: Hue.body(12, color: Hue.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit ${p.s('title')}',
+                                onPressed: () =>
+                                    showPromoSheet(context, ref, item: p),
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: Hue.muted,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Remove ${p.s('title')}',
+                                onPressed: () => _product(p, null),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 20,
+                                  color: Hue.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              HueChip(
+                                p.b('listed') ? 'Listed' : 'Hidden',
+                                selected: p.b('listed'),
+                                onTap: () =>
+                                    _product(p, {'listed': !p.b('listed')}),
+                              ),
+                              if (p.b('boosted'))
+                                HueBadge(
+                                  'Boosted to ${p.s('boostedUntil').split('T').first}',
+                                  bg: Hue.blush,
+                                  fg: Hue.rust,
+                                )
+                              else if (paymentsOpen)
+                                HueChip(
+                                  'Boost ₹999 for 7 days',
+                                  selected: false,
+                                  onTap: () => _boost(p),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
       ),
       HueSectionHeader(
         'Brand offers',
@@ -549,95 +653,6 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
           ],
         ),
       ),
-      const HueSectionHeader('Your products'),
-      products.when(
-        loading: () => const HueLoading(height: 120),
-        error: (e, _) => HueError(
-          error: e,
-          onRetry: () => ref.invalidate(studioProductsProvider),
-        ),
-        data: (list) => list.isEmpty
-            ? HueCard(
-                child: Text(
-                  'Link gear, toiletries, snacks or an eSIM you use. You earn when travellers buy.',
-                  style: Hue.body(13, color: Hue.muted),
-                ),
-              )
-            : Column(
-                children: [
-                  for (final p in list) ...[
-                    HueCard(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              const KindMark('Buy', size: 40),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      p.s('title'),
-                                      style: Hue.body(
-                                        14,
-                                        weight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${p.s('category')} · ${p.s('partner')}${p.d('commissionPct') > 0 ? ' · ${p.d('commissionPct').toStringAsFixed(0)}%' : ''}',
-                                      style: Hue.body(12, color: Hue.muted),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Remove ${p.s('title')}',
-                                onPressed: () => _product(p, null),
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 20,
-                                  color: Hue.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              HueChip(
-                                p.b('listed') ? 'Listed' : 'Hidden',
-                                selected: p.b('listed'),
-                                onTap: () =>
-                                    _product(p, {'listed': !p.b('listed')}),
-                              ),
-                              if (p.b('boosted'))
-                                HueBadge(
-                                  'Boosted to ${p.s('boostedUntil').split('T').first}',
-                                  bg: Hue.blush,
-                                  fg: Hue.rust,
-                                )
-                              else
-                                HueChip(
-                                  'Boost ₹999 for 7 days',
-                                  selected: false,
-                                  onTap: () => _boost(p),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ],
-              ),
-      ),
     ];
   }
 
@@ -686,104 +701,5 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
     if (ok == true) await _product(p, {'boost': true});
   }
 
-  Future<void> _addProduct() async {
-    final link = TextEditingController();
-    final name = TextEditingController();
-    var category = 'Gear';
-    final chosen = <String>{};
-    final trips =
-        (ref.read(studioTripsProvider).asData?.value ?? const <Json>[])
-            .where((t) => t.s('status') != 'archived')
-            .toList();
-    await showHueSheet<void>(
-      context,
-      title: 'Add a product',
-      sub: 'Paste a product or affiliate link',
-      builder: (sheetContext, setSheet) {
-        InputDecoration deco(String hint) => InputDecoration(
-          hintText: hint,
-          filled: true,
-          fillColor: Hue.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Hue.line),
-          ),
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: link,
-              keyboardType: TextInputType.url,
-              onChanged: (_) => setSheet(() {}),
-              style: Hue.body(14),
-              decoration: deco('https://'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: name,
-              style: Hue.body(14),
-              decoration: deco('Name (optional)'),
-            ),
-            const SizedBox(height: 14),
-            Text('CATEGORY', style: Hue.label()),
-            const SizedBox(height: 8),
-            HueChipWrap(
-              options: const [
-                'Gear',
-                'Toiletries',
-                'Snacks',
-                'SIM and data',
-                'Clothing',
-              ],
-              isSelected: (v) => v == category,
-              onTap: (v) => setSheet(() => category = v),
-            ),
-            if (trips.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text('SHOW ON TRIPS', style: Hue.label()),
-              const SizedBox(height: 8),
-              HueChipWrap(
-                options: [for (final t in trips) t.s('title')],
-                isSelected: (v) => trips.any(
-                  (t) => t.s('title') == v && chosen.contains(t.s('id')),
-                ),
-                onTap: (v) => setSheet(() {
-                  final id = trips.firstWhere((t) => t.s('title') == v).s('id');
-                  chosen.contains(id) ? chosen.remove(id) : chosen.add(id);
-                }),
-              ),
-            ],
-            const SizedBox(height: 16),
-            HueButton(
-              'Add product',
-              onPressed: Uri.tryParse(link.text.trim())?.hasScheme != true
-                  ? null
-                  : () async {
-                      try {
-                        await ref.read(studioApiProvider).addProduct({
-                          'url': link.text.trim(),
-                          if (name.text.trim().isNotEmpty)
-                            'title': name.text.trim(),
-                          'category': category,
-                          'templateIds': chosen.toList(),
-                        });
-                        ref.invalidate(studioProductsProvider);
-                        if (sheetContext.mounted) {
-                          Navigator.of(sheetContext).pop();
-                        }
-                      } catch (e) {
-                        if (sheetContext.mounted) {
-                          hueToast(sheetContext, hueError(e));
-                        }
-                      }
-                    },
-            ),
-          ],
-        );
-      },
-    );
-    link.dispose();
-    name.dispose();
-  }
+  Future<void> _addProduct() => showPromoSheet(context, ref);
 }

@@ -378,6 +378,19 @@ class _FakeStudio extends StudioApi {
   };
 
   @override
+  Future<Json> setup() async => {
+    'status': 'onboarding',
+    'seen': '',
+    'steps': [
+      {'key': 'page', 'done': true},
+      {'key': 'services', 'done': false},
+    ],
+    'done': 1,
+    'total': 2,
+    'paymentsOpen': false,
+  };
+
+  @override
   Future<List<Json>> presets() async => [
     {
       'name': 'Vietnam',
@@ -600,6 +613,10 @@ void main() {
     );
     await _settle(tester);
     expect(find.text('Hi Aarav'), findsOneWidget);
+    expect(find.textContaining('Next: Services and prices'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await _settle(tester);
+    expect(find.text('Not taking bookings'), findsOneWidget);
     expect(find.text('2 brand offers'), findsOneWidget);
     expect(find.text('Slow Vietnam is a draft'), findsOneWidget);
   });
@@ -635,7 +652,7 @@ void main() {
     await tester.tap(find.byTooltip('Move down').first);
     await _settle(tester);
     expect(find.text('Save storefront'), findsOneWidget);
-    await tester.tap(find.text('Marketplace'));
+    await tester.tap(find.text('Promo items').first);
     await _settle(tester);
     expect(find.text('Reef-safe sunscreen'), findsOneWidget);
     expect(find.text('₹8,000 for one reel'), findsOneWidget);

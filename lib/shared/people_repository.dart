@@ -103,9 +103,20 @@ class PeopleRepository {
       final response = await _dio.get<Map<String, dynamic>>(
         '/invites/${Uri.encodeComponent(token)}',
       );
-      final prefill = response.data?['prefill'];
+      // Waitlist answers, with what the desk typed for this invite on top.
+      final waitlist = response.data?['prefill'];
+      final desk = response.data?['creator'];
+      final prefill = {
+        if (waitlist is Map) ...waitlist,
+        if (desk is Map) ...{
+          if ('${desk['displayName'] ?? ''}'.isNotEmpty)
+            'name': desk['displayName'],
+          if ('${desk['handle'] ?? ''}'.isNotEmpty) 'handle': desk['handle'],
+          if (desk['social'] is Map) 'socials': [desk['social']],
+        },
+      };
       return InviteLookup.open(
-        prefill is Map
+        prefill.isNotEmpty
             ? InvitePrefill.fromJson(prefill.cast<String, dynamic>())
             : null,
       );

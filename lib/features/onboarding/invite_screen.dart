@@ -69,7 +69,9 @@ class _ClosedInvite extends StatelessWidget {
   }
 }
 
-const _inviteSteps = 11;
+/// Only what an account needs. Bio, photo and the rest are in the guided
+/// setup that follows (`/creator/setup`), where they can be skipped.
+const _inviteSteps = 4;
 
 class _InviteStepper extends ConsumerStatefulWidget {
   const _InviteStepper({required this.token, required this.prefill});
@@ -92,8 +94,6 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
   final _password = TextEditingController();
   late final _name = TextEditingController(text: widget.prefill?.name ?? '');
   late final _handle = TextEditingController(text: widget.prefill?.handle ?? '');
-  final _headline = TextEditingController();
-  late final _bio = TextEditingController(text: widget.prefill?.bio ?? '');
   late final _link = TextEditingController(
     text: (widget.prefill?.socials.isNotEmpty ?? false) ? widget.prefill!.socials.first.url : '',
   );
@@ -102,14 +102,10 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
       : 'instagram';
   late var _country = widget.prefill?.country ?? '';
   late var _dob = widget.prefill?.dateOfBirth ?? '';
-  late var _hobbies = [...?widget.prefill?.hobbies];
-  late var _countriesTraveled = [...?widget.prefill?.countriesTraveled];
-  var _avatar = '';
-  var _cover = '';
 
   @override
   void dispose() {
-    for (final c in [_email, _password, _name, _handle, _headline, _bio, _link]) {
+    for (final c in [_email, _password, _name, _handle, _link]) {
       c.dispose();
     }
     super.dispose();
@@ -123,16 +119,12 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
         }
         if (!_consent) return consentMessage;
       case 1:
+        if (_name.text.trim().isEmpty) return 'Add your name';
         if (!isValidHandle(_handle.text)) return handleHint;
       case 2:
-        if (_name.text.trim().isEmpty) return 'Add your name';
-      case 3:
-        if (_bio.text.trim().length < 20) return 'Write at least a sentence';
-      case 4:
         if (_country.isEmpty) return 'Choose your country';
-      case 5:
         if (_dob.isEmpty) return 'Add your date of birth';
-      case 6:
+      case 3:
         if (webAddress(_link.text).isEmpty) return 'Add a link we can open';
     }
     return '';
@@ -177,6 +169,7 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
       _pending = true;
       _error = '';
     });
+    final bio = widget.prefill?.bio.trim() ?? '';
     try {
       final session = await ref.read(peopleRepositoryProvider).redeemInvite(widget.token, {
         'email': _email.text.trim(),
@@ -185,15 +178,13 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
         'country': _country,
         'dateOfBirth': _dob,
         'handle': _handle.text.trim(),
-        'headline': _headline.text.trim(),
-        'bio': _bio.text.trim(),
-        'hobbies': _hobbies,
-        'countriesTraveled': _countriesTraveled,
+        // Answers from the waitlist form come along; new creators add these later.
+        'bio': bio.length < 20 ? '' : bio,
+        'hobbies': widget.prefill?.hobbies ?? const <String>[],
+        'countriesTraveled': widget.prefill?.countriesTraveled ?? const <String>[],
         'socials': [
           {'platform': _platform, 'url': webAddress(_link.text)},
         ],
-        if (_avatar.isNotEmpty) 'avatarDataUrl': _avatar,
-        if (_cover.isNotEmpty) 'coverDataUrl': _cover,
       });
       if (!mounted) return;
       setState(() => _created = session);
@@ -251,122 +242,60 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
         ),
       ),
       (
-        title: 'Your handle',
-        lead: 'This is the address of your page. Travelers find you here.',
-        body: StepField(
-          controller: _handle,
-          label: 'Handle',
-          hint: 'your-name',
-          prefixText: '@',
-          onSubmitted: _advance,
-          inputFormatters: [_LowerNoSpaces()],
+        title: 'Your name and handle',
+        lead: 'Your handle is the address of your page. Travelers find you there.',
+        body: Column(
+          children: [
+            StepField(
+              controller: _name,
+              label: 'Your name',
+              autofillHints: const [AutofillHints.name],
+              textCapitalization: TextCapitalization.words,
+            ),
+            const SizedBox(height: 12),
+            StepField(
+              controller: _handle,
+              label: 'Handle',
+              hint: 'your-name',
+              prefixText: '@',
+              onSubmitted: _advance,
+              inputFormatters: [_LowerNoSpaces()],
+            ),
+          ],
         ),
       ),
       (
-        title: 'Your name',
-        lead: 'This is the name on your page.',
-        body: StepField(
-          controller: _name,
-          label: 'Your name',
-          autofillHints: const [AutofillHints.name],
-          textCapitalization: TextCapitalization.words,
-          onSubmitted: _advance,
+        title: 'Where you live, and your birthday',
+        lead: 'Creators need to be 13 or older. Only your country shows on your page.',
+        body: Column(
+          children: [
+            CountryPickerField(
+              countries: countries,
+              value: _country,
+              onChanged: (v) => setState(() {
+                _country = v;
+                _error = '';
+              }),
+            ),
+            const SizedBox(height: 12),
+            DateOfBirthField(
+              value: _dob,
+              onChanged: (v) => setState(() {
+                _dob = v;
+                _error = '';
+              }),
+            ),
+          ],
         ),
       ),
       (
-        title: 'A sentence about your trips',
-        lead: 'Tell travelers what you write about.',
-        body: StepField(
-          controller: _bio,
-          label: 'About you',
-          maxLines: 5,
-          minLines: 4,
-          maxLength: 600,
-          keyboardType: TextInputType.multiline,
-          textInputAction: TextInputAction.newline,
-          textCapitalization: TextCapitalization.sentences,
-        ),
-      ),
-      (
-        title: 'Where you live',
-        lead: 'The country you write from.',
-        body: CountryPickerField(
-          countries: countries,
-          value: _country,
-          onChanged: (v) => setState(() {
-            _country = v;
-            _error = '';
-          }),
-        ),
-      ),
-      (
-        title: 'When were you born',
-        lead: 'Creator accounts are for people 13 and older.',
-        body: DateOfBirthField(
-          value: _dob,
-          onChanged: (v) => setState(() {
-            _dob = v;
-            _error = '';
-          }),
-        ),
-      ),
-      (
-        title: 'A link we can check',
-        lead: 'The public profile the desk already looked at. You can correct it.',
+        title: 'Your main channel',
+        lead: 'The profile where people follow you. You can add more later.',
         body: SocialLinkField(
           platform: _platform,
           controller: _link,
           onPlatformChanged: (v) => setState(() => _platform = v),
           onSubmitted: _advance,
-        ),
-      ),
-      (
-        title: 'A short headline',
-        lead: 'One line under your name. You can add it later.',
-        body: StepField(
-          controller: _headline,
-          label: 'Headline',
-          hint: 'Slow routes through cities',
-          maxLength: 80,
-          textInputAction: TextInputAction.done,
-          onSubmitted: _next,
-        ),
-      ),
-      (
-        title: 'What do you go for',
-        lead: 'The kinds of stops you like to write about.',
-        body: HobbyChips(value: _hobbies, onChanged: (v) => setState(() => _hobbies = v)),
-      ),
-      (
-        title: 'Countries you have been',
-        lead: 'Add the places you already know.',
-        body: CountryMultiField(
-          countries: countries,
-          value: _countriesTraveled,
-          onChanged: (v) => setState(() => _countriesTraveled = v),
-        ),
-      ),
-      (
-        title: 'How you appear',
-        lead: 'A profile photo and a cover. Both can wait.',
-        body: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: PhotoPickerTile(
-                label: 'Profile photo',
-                round: true,
-                dataUrl: _avatar,
-                onChanged: (v) => setState(() => _avatar = v),
-              ),
-            ),
-            const SizedBox(height: 20),
-            PhotoPickerTile(
-              label: 'Cover',
-              dataUrl: _cover,
-              onChanged: (v) => setState(() => _cover = v),
-            ),
-          ],
         ),
       ),
     ];
@@ -381,7 +310,6 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
       onContinue: _advance,
       continueLabel: last ? 'Create account' : 'Continue',
       pendingLabel: 'Creating account',
-      onSkip: _step >= 7 ? _next : null,
       pending: _pending,
       error: _error,
       child: screen.body,
@@ -435,7 +363,7 @@ class CreatorWelcome extends StatelessWidget {
                         FadeSlideIn(
                           delay: const Duration(milliseconds: 650),
                           child: Text(
-                            'Your creator page is live at @${session.username}. Start with a story: pin your finds, then build the day-by-day plan.',
+                            '@${session.username} is yours. Next, set up what travellers can book and see. It takes about five minutes, and you can skip any part.',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: ThColors.muted, height: 1.55),
                           ),
@@ -446,13 +374,13 @@ class CreatorWelcome extends StatelessWidget {
                           child: Column(
                             children: [
                               FilledButton(
-                                onPressed: () => context.go('/studio/new'),
-                                child: const Text('Write your first story'),
+                                onPressed: () => context.go('/creator/setup'),
+                                child: const Text('Set up my page'),
                               ),
                               const SizedBox(height: 8),
                               OutlinedButton(
                                 onPressed: () => context.go('/storefront'),
-                                child: const Text('Go to my home'),
+                                child: const Text('Later'),
                               ),
                             ],
                           ),

@@ -933,7 +933,7 @@ class MeScreen extends ConsumerWidget {
         label: 'Bookings',
         go: '/trips',
       ),
-      (icon: Icons.forum_outlined, label: 'Calls and DMs', go: '/help'),
+      (icon: Icons.forum_outlined, label: 'Calls and DMs', go: '/orders'),
       (icon: Icons.badge_outlined, label: 'Passports and visas', go: ''),
       (
         icon: Icons.settings_outlined,
@@ -990,7 +990,8 @@ class MeScreen extends ConsumerWidget {
                           context,
                           plans.firstOrNull?.destination ?? '',
                         )
-                      : rows[i].go.startsWith('/account')
+                      : rows[i].go.startsWith('/account') ||
+                            rows[i].go == '/orders'
                       ? context.push(rows[i].go)
                       : context.go(rows[i].go),
                 ),

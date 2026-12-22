@@ -45,13 +45,18 @@ final studioPresetsProvider = FutureProvider.autoDispose<List<Json>>(
 final studioCatalogProvider = FutureProvider.autoDispose.family<Json, String>(
   (ref, place) => ref.watch(studioApiProvider).catalog(place),
 );
+final studioSetupProvider = FutureProvider.autoDispose<Json>(
+  (ref) => ref.watch(studioApiProvider).setup(),
+);
+final studioServicesProvider = FutureProvider.autoDispose<List<Json>>(
+  (ref) => ref.watch(studioApiProvider).services(),
+);
+final studioHoursProvider = FutureProvider.autoDispose<Json>(
+  (ref) => ref.watch(studioApiProvider).availability(),
+);
 final studioInboxProvider = FutureProvider.autoDispose
     .family<List<Json>, String>(
       (ref, kind) => ref.watch(studioApiProvider).orders(kind),
-    );
-final orderMessagesProvider = FutureProvider.autoDispose
-    .family<List<Json>, String>(
-      (ref, id) => ref.watch(studioApiProvider).messages(id),
     );
 
 class StudioApi {
@@ -125,10 +130,23 @@ class StudioApi {
       queryParameters: {'kind': kind},
     ),
   );
-  Future<List<Json>> messages(String orderId) async =>
-      _l(await _dio.get<dynamic>('/orders/$orderId/messages'));
-  Future<void> send(String orderId, String body) async =>
-      _dio.post<dynamic>('/orders/$orderId/messages', data: {'body': body});
+
+  // Setup, services and call hours.
+  Future<Json> setup() async => _m(await _dio.get<dynamic>('/me/studio/setup'));
+  Future<void> patchSettings(Json body) async =>
+      _dio.patch<dynamic>('/me/creator/settings', data: body);
+  Future<List<Json>> services() async =>
+      _l(await _dio.get<dynamic>('/me/services'));
+  Future<void> putService(String kind, Json body) async =>
+      _dio.put<dynamic>('/me/services/$kind', data: body);
+  Future<Json> availability() async =>
+      _m(await _dio.get<dynamic>('/me/availability'));
+  Future<Json> putAvailability(Json body) async =>
+      _m(await _dio.put<dynamic>('/me/availability', data: body));
+  Future<Json> addBlock(Json body) async =>
+      _m(await _dio.post<dynamic>('/me/availability/blocks', data: body));
+  Future<void> removeBlock(String id) async =>
+      _dio.delete<dynamic>('/me/availability/blocks/$id');
 }
 
 /// Small typed reads over a JSON map.

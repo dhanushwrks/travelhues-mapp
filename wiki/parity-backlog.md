@@ -2,7 +2,7 @@
 
 Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons), auth (email + Google), Explore, story detail, Hues, Account, Search, Deals, Destinations, Creators, **My plans** list/desk, **itinerary planner** (Timeline/Map), and — added in this pass:
 
-- **Creator onboarding** — `/join` waitlist (8 steps, last two optional) → request received → admin accepts → `/join/:token` invite redemption (11 steps incl. photos) → creator welcome. Paste-an-invite dialog on creator login; `travelhues://open/join/<token>` deep link.
+- **Creator onboarding** — `/join` waitlist (8 steps, last two optional) → request received → admin accepts → `/join/:token` invite redemption (4 steps: account, name and handle, country and birthday, main channel) → guided setup at `/creator/setup`. Paste-an-invite dialog on creator login; `travelhues://open/join/<token>` deep link.
 - **Traveler onboarding** — signup → `/welcome` (interests + home airport).
 - **Public creator profile** `/u/:username`, creator **Storefront** tab (own profile), **Saved** (`/account/saved`), **Edit profile** (`/account/edit`).
 - **Creator shell** — Home (stats + "get your page ready" checklist), Stories (studio), Create hub, **New story** form.
@@ -33,4 +33,5 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 3. **Admin analytics / settings / manage** against `/admin/*` (waitlist + invites are done).
 4. **Guest hues limits** — persist guest shorts count like web cookie.
 5. **Handle availability pre-signup** — `/usernames/:u/available` currently requires auth.
-6. **Polish** — splash, HLS-tuned playback, place search in the pin picker.
+6. **Creator follow-ups** — push when a DM or call is booked (no sender in the API yet), group trip sign-up screen for travelers, payout details.
+7. **Polish** — splash, HLS-tuned playback, place search in the pin picker.

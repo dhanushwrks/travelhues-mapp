@@ -934,6 +934,8 @@ Future<T?> showHueSheet<T>(
   required Widget Function(BuildContext context, StateSetter setState) builder,
 }) {
   return showModalBottomSheet<T>(
+    // The kit draws its own handle; the app theme would add a second.
+    showDragHandle: false,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
