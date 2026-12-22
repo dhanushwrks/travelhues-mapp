@@ -287,6 +287,28 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     }
   }
 
+  Future<void> _remove(PlanItem item, PlanFile file) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Remove this file?'),
+        content: Text('${file.fileName} is deleted from your trip.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(() => _plan.removeFile(item.id, file.id), 'Removed');
+  }
+
   Future<void> _open(PlanFile file) async {
     try {
       final url = await ref
@@ -366,7 +388,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 ),
                 Text(
                   item.done
-                      ? 'Keep tickets and vouchers here: they open offline once downloaded.'
+                      ? 'Keep tickets and vouchers here. They need a connection to open, so save a copy on your phone too.'
                       : 'Booked it yourself? Add the code or the ticket and we will mark it booked.',
                   style: Hue.body(12, color: Hue.muted),
                 ),
@@ -400,12 +422,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                   Icons.delete_outline_rounded,
                   color: Hue.muted,
                 ),
-                onPressed: _busy
-                    ? null
-                    : () => _run(
-                        () => _plan.removeFile(item.id, f.id),
-                        'Removed',
-                      ),
+                onPressed: _busy ? null : () => _remove(item, f),
               ),
             ),
           HueButton(

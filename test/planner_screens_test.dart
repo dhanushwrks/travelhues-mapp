@@ -196,6 +196,13 @@ Map<String, dynamic> _thaiPlanJson() {
 
 class _FakeThaiPlanner extends _FakePlanner {
   final ticked = <String, bool>{};
+  final removedFiles = <String>[];
+
+  @override
+  Future<PlanView> removeFile(String id, String itemId, String fileId) async {
+    removedFiles.add(fileId);
+    return plan(id);
+  }
 
   @override
   Future<PlanView> plan(String id) async => PlanView.fromJson(_thaiPlanJson());
@@ -553,6 +560,20 @@ void main() {
       expect(find.text('hotel-voucher.pdf'), findsOneWidget);
       expect(find.text('Booked by you'), findsOneWidget);
       expect(find.text('Open in Google Maps'), findsOneWidget);
+
+      // Removing a ticket is permanent, so one stray tap must not do it.
+      final remove = find.byTooltip('Remove hotel-voucher.pdf');
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await _settle(tester);
+      await tester.tap(find.text('Keep'));
+      await _settle(tester);
+      expect(planner.removedFiles, isEmpty);
+      await tester.tap(remove);
+      await _settle(tester);
+      await tester.tap(find.text('Remove'));
+      await _settle(tester);
+      expect(planner.removedFiles, hasLength(1));
     },
   );
 

@@ -18,6 +18,7 @@ class RouteMapPoint {
     required this.lng,
     required this.label,
     this.type = 'activity',
+    this.number,
   });
 
   final String id;
@@ -25,6 +26,9 @@ class RouteMapPoint {
   final double lng;
   final String label;
   final String type;
+
+  /// The number on the pin. Without one, pins count up in visit order.
+  final int? number;
 
   LatLng get latLng => LatLng(lat, lng);
 
@@ -40,6 +44,7 @@ class RouteMap extends ConsumerStatefulWidget {
     required this.onSelect,
     this.connected = true,
     this.padding = EdgeInsets.zero,
+    this.fitMargin = 48,
   });
 
   final List<RouteMapPoint> points;
@@ -49,6 +54,9 @@ class RouteMap extends ConsumerStatefulWidget {
   /// Edges covered by other controls, so the Google logo and the pins stay clear.
   final EdgeInsets padding;
 
+  /// Space left around the stops when the map frames them. Small maps need less.
+  final double fitMargin;
+
   @override
   ConsumerState<RouteMap> createState() => _RouteMapState();
 }
@@ -56,7 +64,7 @@ class RouteMap extends ConsumerStatefulWidget {
 class _RouteMapState extends ConsumerState<RouteMap> {
   GoogleMapController? _controller;
   List<LatLng> _road = const [];
-  List<BitmapDescriptor> _pins = const [];
+  Map<int, BitmapDescriptor> _pins = const {};
   var _routeToken = 0;
   var _routeSettled = false;
 
@@ -89,7 +97,10 @@ class _RouteMapState extends ConsumerState<RouteMap> {
   bool _samePoints(List<RouteMapPoint> a, List<RouteMapPoint> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if (a[i].id != b[i].id || a[i].lat != b[i].lat || a[i].lng != b[i].lng) {
+      if (a[i].id != b[i].id ||
+          a[i].lat != b[i].lat ||
+          a[i].lng != b[i].lng ||
+          a[i].number != b[i].number) {
         return false;
       }
     }
@@ -117,12 +128,16 @@ class _RouteMapState extends ConsumerState<RouteMap> {
     _fit();
   }
 
-  /// Numbered pins, drawn once for as many stops as the map shows.
+  /// Numbered pins, each number drawn once.
   Future<void> _loadPins() async {
-    final count = _valid.length;
-    if (!mapsSupported || _pins.length >= count) return;
-    final pins = [for (var i = 0; i < count; i++) await _numberedPin(i + 1)];
-    if (mounted) setState(() => _pins = pins);
+    if (!mapsSupported) return;
+    final points = _valid;
+    final missing = {
+      for (var i = 0; i < points.length; i++) points[i].number ?? i + 1,
+    }.difference(_pins.keys.toSet());
+    if (missing.isEmpty) return;
+    final drawn = {for (final n in missing) n: await _numberedPin(n)};
+    if (mounted) setState(() => _pins = {..._pins, ...drawn});
   }
 
   Future<void> _fit() async {
@@ -139,7 +154,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
         ? CameraUpdate.newLatLngZoom(LatLng((north + south) / 2, (east + west) / 2), 15)
         : CameraUpdate.newLatLngBounds(
             LatLngBounds(southwest: LatLng(south, west), northeast: LatLng(north, east)),
-            48,
+            widget.fitMargin,
           );
     try {
       await controller.moveCamera(update);
@@ -189,8 +204,10 @@ class _RouteMapState extends ConsumerState<RouteMap> {
           Marker(
             markerId: MarkerId(points[i].id),
             position: points[i].latLng,
-            icon: i < _pins.length ? _pins[i] : BitmapDescriptor.defaultMarker,
-            anchor: i < _pins.length ? const Offset(0.5, 0.5) : const Offset(0.5, 1),
+            icon: _pins[points[i].number ?? i + 1] ?? BitmapDescriptor.defaultMarker,
+            anchor: _pins.containsKey(points[i].number ?? i + 1)
+                ? const Offset(0.5, 0.5)
+                : const Offset(0.5, 1),
             consumeTapEvents: true,
             onTap: () => widget.onSelect(points[i].id),
           ),
