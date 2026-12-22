@@ -92,8 +92,14 @@ class NewTripScreen extends ConsumerStatefulWidget {
     this.destination = '',
     this.wish = '',
     this.budget = '',
+    this.from,
+    this.until,
   });
   final String destination;
+
+  /// Suggested dates, from a season card.
+  final DateTime? from;
+  final DateTime? until;
 
   /// The comfort picked next to the place.
   final String budget;
@@ -129,6 +135,16 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
         _setPlace(widget.destination);
         if (const ['Budget', 'Comfort', 'Luxury'].contains(widget.budget)) {
           _update(ref.read(newTripProvider).copyWith(budget: widget.budget));
+        }
+        final (from, until) = (widget.from, widget.until);
+        if (from != null && until != null && !until.isBefore(from)) {
+          _update(
+            ref
+                .read(newTripProvider)
+                .copyWith(dateMode: 'specific', start: from, end: until),
+          );
+          // Open on the dates: they are ours, not yet theirs.
+          setState(() => open = 'when');
         }
       });
     } else if (widget.wish.isNotEmpty && a.brief.isEmpty) {

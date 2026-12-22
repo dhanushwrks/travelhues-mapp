@@ -351,6 +351,18 @@ class PlannerRepository {
           .map(DestinationPreset.fromJson)
           .toList();
 
+  Future<List<SeasonCard>> seasons() async => _list(
+    await _dio.get<dynamic>('/planner/seasons'),
+  ).map(SeasonCard.fromJson).toList();
+
+  Future<List<TripReel>> reels() async => _list(
+    await _dio.get<dynamic>('/planner/videos'),
+  ).map(TripReel.fromJson).toList();
+
+  /// `play` or `open`, for the creator's numbers.
+  Future<void> reelSeen(String id, String what) async =>
+      _dio.post<dynamic>('/planner/videos/$id/seen', data: {'what': what});
+
   Future<List<ThingToDo>> thingsToDo(String country) async => [
     for (final m
         in (_map(

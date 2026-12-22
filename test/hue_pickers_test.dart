@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/shared/hue/hue_pickers.dart';
+import 'package:travelhues_mapp/shared/widgets/nav_icons.dart';
 import 'package:travelhues_mapp/shared/widgets/pill_nav.dart';
 
 void main() {
@@ -116,10 +117,10 @@ void main() {
   testWidgets('the bar names every place and fits large text', (tester) async {
     final taps = <String>[];
     const items = [
-      PillNavItem(label: 'Home', icon: Icons.home, selected: Icons.home),
-      PillNavItem(label: 'Discover', icon: Icons.map, selected: Icons.map),
-      PillNavItem(label: 'Trips', icon: Icons.luggage, selected: Icons.luggage),
-      PillNavItem(label: 'Me', icon: Icons.person, selected: Icons.person),
+      PillNavItem(label: 'Home', icon: NavGlyph.home),
+      PillNavItem(label: 'Discover', icon: NavGlyph.discover),
+      PillNavItem(label: 'Trips', icon: NavGlyph.trips),
+      PillNavItem(label: 'Me', icon: NavGlyph.me),
     ];
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -133,11 +134,7 @@ void main() {
               items: items,
               index: 0,
               onSelected: (i) => taps.add(items[i].label),
-              action: const PillNavItem(
-                label: 'Plan',
-                icon: Icons.add,
-                selected: Icons.add,
-              ),
+              action: const PillNavItem(label: 'Plan', icon: NavGlyph.plus),
               onAction: () => taps.add('Plan'),
             ),
           ),
@@ -147,11 +144,12 @@ void main() {
     for (final label in ['Trips', 'Me', 'Discover', 'Plan']) {
       await tester.tap(find.text(label));
     }
-    await tester.tap(find.byIcon(Icons.add));
-    // The top of the button, above the bar itself.
+    // The icon itself, and the empty edge of a tab.
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is NavIcon && w.glyph == NavGlyph.plus),
+    );
     final bar = tester.getTopLeft(find.byType(PillNav));
-    await tester.tapAt(Offset(160, bar.dy - 8));
-    await tester.tapAt(Offset(60, bar.dy - 8));
+    await tester.tapAt(bar + const Offset(160, 6));
     expect(taps, ['Trips', 'Me', 'Discover', 'Plan', 'Plan', 'Plan']);
   });
 }

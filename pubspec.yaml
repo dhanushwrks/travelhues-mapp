@@ -26,10 +26,14 @@ dependencies:
   google_maps_flutter: ^2.20.1
   flutter_svg: ^2.6.0
   webview_flutter: ^4.14.1
+  video_compress: ^3.1.4
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.27.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  video_player_platform_interface: ^6.9.0
   flutter_lints: ^6.0.0
 
 flutter:

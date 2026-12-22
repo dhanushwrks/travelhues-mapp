@@ -67,7 +67,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a profile photo or cover for your Travelhues page.</string>
+	<string>Choose photos and videos for your Travelhues page and trips.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for your Travelhues page.</string>
 	<key>GMSApiKey</key>

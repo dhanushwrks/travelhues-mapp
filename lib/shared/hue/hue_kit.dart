@@ -160,6 +160,12 @@ class StockArt extends StatelessWidget {
     'mauritius',
     'kazakhstan',
     'macao',
+    'sakura',
+    'songkran',
+    'rhododendron',
+    'tulips',
+    'autumn',
+    'lanterns',
     'p1',
     'p2',
     'p3',
@@ -723,6 +729,33 @@ class HueSectionHeader extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+/// Which card of a swiped row is showing.
+class HueDots extends StatelessWidget {
+  const HueDots({super.key, required this.count, required this.at});
+  final int count;
+  final int at;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == at ? 20 : 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: i == at ? Hue.brand : Hue.faint,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+      ],
+    ),
   );
 }
 

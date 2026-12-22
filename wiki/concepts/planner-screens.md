@@ -27,7 +27,7 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | Path | Screen |
 |------|--------|
 | `/welcome` | First run for travelers: interests, passport country (sets `country`, used for visa rules), home airport; then "Plan my first trip" (`/trips/new`) |
-| `/` | `home_screen.dart`. With a trip: the hero and "Get ready" (what is still to book or prepare; checks tick off in place, with Undo). Without one: a box to type the trip (`/trips/new?wish=`). Then quick actions, mood buttons over a swipeable deck of trips, things to do (`GET /planner/activities`, booked on Klook or GetYourGuide or added to the next trip), destinations, Thai, Indonesian or Malay phrases to flip, creators, creators' trips side by side, then `home_destinations.dart`: what a trip costs in each country at Budget, Comfort or Luxury (a tap opens `/trips/new?to=&budget=`), and visa-free countries, shown only for an Indian or unset passport country; a tap says what to carry and links the official page. "Where to?" leaves out the visa-free ones then. Say that costs are our rough guide. The page title scrolls away. No sample deals |
+| `/` | `home_screen.dart`. With a trip: the hero and "Get ready" (what is still to book or prepare; checks tick off in place, with Undo). Without one: a box to type the trip (`/trips/new?wish=`). Then quick actions, season cards (`season_cards.dart`, `GET /planner/seasons`: a tap opens `/trips/new?to=&from=&until=&budget=` with it all filled in), mood buttons over a swipeable deck of trips, creators' trip videos (`trip_reels.dart`, below), things to do (`GET /planner/activities`, booked on Klook or GetYourGuide or added to the next trip), destinations, Thai, Indonesian or Malay phrases to flip, creators, creators' trips side by side, then `home_destinations.dart`: what a trip costs in each country at Budget, Comfort or Luxury (a tap opens `/trips/new?to=&budget=`), and visa-free countries, shown only for an Indian or unset passport country; a tap says what to carry and links the official page. "Where to?" leaves out the visa-free ones then. Say that costs are our rough guide. The page title scrolls away. No sample deals |
 | `/discover` | Search, source segment, mood chips, trip cards |
 | `/trips` | Plans with progress; plan a new trip |
 | `/trips/new` | One page. Say the trip in a sentence (`POST /planner/wish` fills the answers) or open Where, When, Who, Style. "Plan it with AI" reads an unread sentence first, so typing it is enough. "Start with empty days" saves at once. Ready-made trips are linked below. Answers live in `newTripProvider` so they survive sign-in and browsing ready-made trips; leaving the page or saving a trip clears them, so a new trip starts empty |
@@ -56,6 +56,7 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/creator/trips`, `/creator/trips/:id` | Itineraries and group trips; trip detail with price, links, publish |
 | `/creator/build` | Basics → stays (partner A / B / own link) → days (catalog, reels, tips) → price and publish |
 | `/creator/group`, `/creator/groups/:id` | Group trip form; manage seats, money and people |
+| `/creator/videos` | `studio_videos.dart`: own trip videos with plays and trip opens, whether each is on Home and why not. Add one by uploading (shrunk on the phone to about 540 by 960 and its first minute, `VideoPrep`) or with a public YouTube or Instagram link. `?trip=` picks the trip, `?add=1` opens the form |
 | `/creator/shop` | Storefront section order, featured trip, reel links; promo items (add, edit, hide), sample brand offers. Boost shows only when payments are open |
 | `/creator/earn` | Earnings by source |
 
@@ -97,11 +98,21 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 
 ## Tests
 
-`test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+`test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+
+## Trip videos on Home
+
+`TripReels` plays one video at a time, silent until the sound is turned on, then slides to the next and starts over after the last. Rules to keep:
+
+- Only the middle one plays, and only while the row is on the screen, its page is in front and the app is open. Players listen to one `live` switch: out of sight they are not laid out, so rebuilding them from the row does nothing.
+- YouTube plays in its own player (`youtube_stage.dart`) with **nothing laid over it**, as its terms ask. The strip under the video opens the trip.
+- Instagram shows the trip's picture and "Watch on Instagram": it does not let other apps play reels.
+- With less motion set on the phone nothing plays or moves until asked. With a screen reader the row does not move by itself.
+- Clips made by us say "Sample".
 
 ## The bar at the bottom
 
-`PillNav` (`lib/shared/widgets/pill_nav.dart`): four named tabs and a red button in the middle, like the website's. Travelers: Home, Discover, **Plan**, Trips, Me. Plan opens `showStartSheet`: new trip, add a booking (`/trips/plan/:id?tab=bookings&add=1`), ask the assistant, help from a creator. Help is a page (`/help?tab=Creator`), not a tab. Creators: Home, Trips, **Create**, Shop, Earn; Create is their page. Sheets open over the bar.
+`PillNav` (`lib/shared/widgets/pill_nav.dart`): four named tabs and a red button in the middle. The icons are our own thin lines (`nav_icons.dart`, one 1.5 stroke on a 24 square); the open page's is lightly filled and red. No boxes, shadow or raised button. Travelers: Home, Discover, **Plan**, Trips, Me. Plan opens `showStartSheet`: new trip, add a booking (`/trips/plan/:id?tab=bookings&add=1`), ask the assistant, help from a creator. Help is a page (`/help?tab=Creator`), not a tab. Creators: Home, Trips, **Create**, Shop, Earn; Create is their page. Sheets open over the bar.
 
 ## Dates and times
 

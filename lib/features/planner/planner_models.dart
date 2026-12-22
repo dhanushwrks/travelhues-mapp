@@ -231,6 +231,91 @@ class TripBudget {
   );
 }
 
+/// A reason to go now: blossoms, a festival, the clear months.
+class SeasonCard {
+  const SeasonCard({
+    required this.id,
+    required this.country,
+    required this.title,
+    required this.when,
+    required this.cover,
+    required this.startOn,
+    required this.endOn,
+    required this.days,
+    required this.from,
+  });
+  final String id;
+  final String country;
+  final String title;
+
+  /// "Usually late March to early April".
+  final String when;
+  final String cover;
+  final String startOn;
+  final String endOn;
+  final int days;
+
+  /// Our rough guide for one person at the Budget level.
+  final double from;
+
+  /// The new-trip page with all of this filled in.
+  String get start => Uri(
+    path: '/trips/new',
+    queryParameters: {
+      'to': country,
+      'from': startOn,
+      'until': endOn,
+      'budget': 'Budget',
+    },
+  ).toString();
+
+  factory SeasonCard.fromJson(Map<String, dynamic> m) => SeasonCard(
+    id: _s(m['id']),
+    country: _s(m['country']),
+    title: _s(m['title']),
+    when: _s(m['when']),
+    cover: _s(m['cover']),
+    startOn: _s(m['start']),
+    endOn: _s(m['end']),
+    days: _i(m['days']),
+    from: _d(m['from']),
+  );
+}
+
+/// A creator's short video. It always belongs to a trip.
+class TripReel {
+  const TripReel({
+    required this.id,
+    required this.source,
+    required this.url,
+    required this.poster,
+    required this.caption,
+    required this.sample,
+    required this.trip,
+  });
+  final String id;
+
+  /// `upload`, `youtube` or `instagram`.
+  final String source;
+  final String url;
+  final String poster;
+  final String caption;
+  final bool sample;
+  final TripCard trip;
+
+  String get videoId => Uri.tryParse(url)?.queryParameters['v'] ?? '';
+
+  factory TripReel.fromJson(Map<String, dynamic> m) => TripReel(
+    id: _s(m['id']),
+    source: _s(m['source']),
+    url: _s(m['url']),
+    poster: _s(m['poster']),
+    caption: _s(m['caption']),
+    sample: m['sample'] == true,
+    trip: TripCard.fromJson((m['trip'] as Map).cast<String, dynamic>()),
+  );
+}
+
 class VisaFree {
   const VisaFree({
     required this.label,

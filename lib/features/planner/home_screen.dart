@@ -13,7 +13,9 @@ import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'season_cards.dart';
 import 'traveler_tabs.dart';
+import 'trip_reels.dart';
 
 const _allTrips = (country: '', source: '', mood: '', q: '');
 
@@ -32,6 +34,9 @@ class PlannerHomeScreen extends ConsumerWidget {
     final country = next?.destination ?? 'Thailand';
     final trips = ref.watch(catalogProvider(_allTrips));
     final things = ref.watch(thingsProvider(country)).asData?.value ?? const [];
+    // Extras: when one does not load, Home simply goes without it.
+    final seasons = ref.watch(seasonsProvider).asData?.value ?? const [];
+    final reels = ref.watch(tripReelsProvider).asData?.value ?? const [];
     final places = ref.watch(destinationsProvider).asData?.value ?? const [];
     // Indian until the profile says otherwise, as everywhere in the app.
     final passport = session == null
@@ -51,6 +56,8 @@ class PlannerHomeScreen extends ConsumerWidget {
       ref.invalidate(thingsProvider);
       ref.invalidate(destinationsProvider);
       ref.invalidate(homeCreatorsProvider);
+      ref.invalidate(seasonsProvider);
+      ref.invalidate(tripReelsProvider);
       if (next != null) ref.invalidate(planProvider(next.id));
     }
 
@@ -86,6 +93,7 @@ class PlannerHomeScreen extends ConsumerWidget {
         else
           const _IdeaBox(),
         _QuickActions(next: next),
+        if (seasons.isNotEmpty) SeasonDeck(cards: seasons),
         trips.when(
           loading: () => const HueLoading(height: 320),
           error: (e, _) => HueError(
@@ -95,6 +103,7 @@ class PlannerHomeScreen extends ConsumerWidget {
           data: (list) =>
               list.isEmpty ? const SizedBox.shrink() : _MoodDeck(trips: list),
         ),
+        if (reels.isNotEmpty) TripReels(reels: reels),
         if (things.isNotEmpty) _ThingsToDo(country: country, items: things),
         if (places.isNotEmpty)
           _WhereTo(
@@ -584,24 +593,7 @@ class _MoodDeckState extends State<_MoodDeck> {
         ),
         if (trips.length > 1) ...[
           const SizedBox(height: 12),
-          ExcludeSemantics(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < trips.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: i == _at ? 20 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: i == _at ? Hue.brand : Hue.faint,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          HueDots(count: trips.length, at: _at),
         ],
       ],
     );
@@ -677,7 +669,7 @@ class _DeckCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     [
-                      '${trip.days} days',
+                      dayCount(trip.days),
                       trip.places.join(', '),
                     ].where((e) => e.isNotEmpty).join(' · '),
                     maxLines: 1,
