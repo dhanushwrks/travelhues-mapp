@@ -34,6 +34,9 @@ const _weekdays = [
 String _short(DateTime d) =>
     '${_weekdays[d.weekday - 1].substring(0, 3)} ${d.day} ${_months[d.month - 1].substring(0, 3)}';
 
+/// 12 March 2031
+String longDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
 String _two(int n) => '$n'.padLeft(2, '0');
 
 /// Something to pick: a small label, what is chosen, and one tap to change it.
@@ -332,6 +335,169 @@ class _TimeWheelsState extends State<_TimeWheels> {
             style: Hue.body(14, weight: FontWeight.w600, color: Hue.muted),
           ),
         ),
+    ],
+  );
+}
+
+// ───────────────────────────── A date years away ─────────────────────────────
+
+/// A date far from today, such as a passport's expiry: three wheels instead of
+/// scrolling through years of months.
+Future<DateTime?> showHueFarDate(
+  BuildContext context, {
+  required String title,
+  required DateTime value,
+  required int firstYear,
+  required int lastYear,
+}) => showHueSheet<DateTime>(
+  context,
+  title: title,
+  builder: (_, _) =>
+      _DateWheels(value: value, firstYear: firstYear, lastYear: lastYear),
+);
+
+class _DateWheels extends StatefulWidget {
+  const _DateWheels({
+    required this.value,
+    required this.firstYear,
+    required this.lastYear,
+  });
+  final DateTime value;
+  final int firstYear;
+  final int lastYear;
+
+  @override
+  State<_DateWheels> createState() => _DateWheelsState();
+}
+
+class _DateWheelsState extends State<_DateWheels> {
+  late int _day = widget.value.day;
+  late int _month = widget.value.month;
+  late int _year = widget.value.year.clamp(widget.firstYear, widget.lastYear);
+  late final _days = FixedExtentScrollController(initialItem: _day - 1);
+  late final _monthWheel = FixedExtentScrollController(initialItem: _month - 1);
+  late final _years = FixedExtentScrollController(
+    initialItem: _year - widget.firstYear,
+  );
+
+  /// 31 February is the last day of February.
+  DateTime get _date => DateTime(
+    _year,
+    _month,
+    math.min(_day, DateTime(_year, _month + 1, 0).day),
+  );
+
+  @override
+  void dispose() {
+    _days.dispose();
+    _monthWheel.dispose();
+    _years.dispose();
+    super.dispose();
+  }
+
+  Widget _wheel(
+    String name,
+    int flex,
+    FixedExtentScrollController controller,
+    List<String> values,
+    int selected,
+    ValueChanged<int> onChanged,
+  ) => Expanded(
+    flex: flex,
+    child: Semantics(
+      label: name,
+      value: values[selected],
+      increasedValue: values[math.min(selected + 1, values.length - 1)],
+      decreasedValue: values[math.max(selected - 1, 0)],
+      onIncrease: () =>
+          controller.jumpToItem(math.min(selected + 1, values.length - 1)),
+      onDecrease: () => controller.jumpToItem(math.max(selected - 1, 0)),
+      excludeSemantics: true,
+      child: CupertinoPicker(
+        scrollController: controller,
+        itemExtent: 48,
+        squeeze: 1.1,
+        diameterRatio: 1.6,
+        selectionOverlay: const SizedBox.shrink(),
+        onSelectedItemChanged: (i) {
+          HapticFeedback.selectionClick();
+          onChanged(i);
+        },
+        children: [
+          for (final (i, v) in values.indexed)
+            Center(
+              child: Text(
+                v,
+                maxLines: 1,
+                textScaler: TextScaler.noScaling,
+                style: Hue.body(
+                  20,
+                  weight: i == selected ? FontWeight.w700 : FontWeight.w500,
+                  color: i == selected ? Hue.ink : Hue.faint,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SizedBox(
+        height: 192,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              height: 52,
+              decoration: BoxDecoration(
+                color: Hue.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Hue.line),
+              ),
+            ),
+            Row(
+              children: [
+                _wheel(
+                  'Day',
+                  2,
+                  _days,
+                  [for (var d = 1; d <= 31; d++) '$d'],
+                  _day - 1,
+                  (i) => setState(() => _day = i + 1),
+                ),
+                _wheel(
+                  'Month',
+                  4,
+                  _monthWheel,
+                  _months,
+                  _month - 1,
+                  (i) => setState(() => _month = i + 1),
+                ),
+                _wheel(
+                  'Year',
+                  3,
+                  _years,
+                  [
+                    for (var y = widget.firstYear; y <= widget.lastYear; y++)
+                      '$y',
+                  ],
+                  _year - widget.firstYear,
+                  (i) => setState(() => _year = widget.firstYear + i),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      HueButton(
+        'Set ${longDate(_date)}',
+        onPressed: () => Navigator.of(context).pop(_date),
+      ),
     ],
   );
 }

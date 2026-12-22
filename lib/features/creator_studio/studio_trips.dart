@@ -334,6 +334,31 @@ class StudioTripScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            HueCard(
+              onTap: () => context.push('/creator/videos?trip=$id&add=1'),
+              child: Row(
+                children: [
+                  const Icon(Icons.smart_display_outlined, color: Hue.link),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Show it in a video',
+                          style: Hue.body(14, weight: FontWeight.w700),
+                        ),
+                        Text(
+                          'Plays on the traveller Home and opens this trip.',
+                          style: Hue.body(12, color: Hue.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                ],
+              ),
+            ),
             Text('DAYS', style: Hue.label()),
             for (final (i, d) in t.l('days').indexed)
               HueCard(

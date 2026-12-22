@@ -995,31 +995,36 @@ void main() {
     tester,
   ) async {
     _phone(tester);
-    final check = PlanCheck.fromJson({
-      'key': 'money-sim',
-      'title': 'Money for the trip',
-      'sub': 'Cash and card',
-      'spending': {'perDay': 4000, 'days': 7, 'people': 2},
-      'partners': [
+    final json = _planJson()
+      ..['checks'] = [
         {
-          'partner': 'BookMyForex',
-          'note': 'Forex card or cash',
-          'affiliate': true,
-          'go': {'partner': 'bookmyforex'},
+          'key': 'money-sim',
+          'title': 'Money for the trip',
+          'sub': 'Cash and card',
+          'spending': {'perDay': 4000, 'days': 7, 'people': 2},
+          'partnersTitle': 'Buy forex',
+          'partners': [
+            {
+              'partner': 'BookMyForex',
+              'note': 'Forex card or cash',
+              'affiliate': true,
+              'go': {'partner': 'bookmyforex'},
+            },
+          ],
         },
-      ],
-    });
+      ];
     await tester.pumpWidget(
       _app(
-        Scaffold(
-          body: SingleChildScrollView(child: EntryChecklist(checks: [check])),
-        ),
+        const PlanScreen(id: 'p1', tab: 'Before you go'),
+        planner: _FixedPlanner(json),
       ),
     );
     await _settle(tester);
     await tester.tap(find.text('Money for the trip'));
     await _settle(tester);
+    expect(find.text('BUY FOREX'), findsOneWidget);
     expect(find.text('About ₹56,000 to spend'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Spend more a day'));
     await tester.tap(find.byTooltip('Spend more a day'));
     await _settle(tester);
     expect(find.text('About ₹63,000 to spend'), findsOneWidget);
@@ -1476,9 +1481,16 @@ void main() {
         find.textContaining('up to 3 days before your arrival'),
         findsOneWidget,
       );
-      await tester.tap(find.byType(Checkbox).first);
+      await tester.tap(find.text('Mark as done'));
       await _settle(tester);
       expect(planner.ticked['tdac'], isTrue);
+      // The sheet closes by itself; the list has the same tick.
+      expect(find.text('HOW TO DO IT'), findsNothing);
+      await tester.tap(
+        find.byTooltip('Mark as done: Thailand Digital Arrival Card'),
+      );
+      await _settle(tester);
+      expect(find.text('Undo'), findsOneWidget);
 
       await tester.tap(find.text('Bookings'));
       await _settle(tester);

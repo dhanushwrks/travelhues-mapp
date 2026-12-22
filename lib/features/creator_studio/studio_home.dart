@@ -131,6 +131,11 @@ class StudioHomeScreen extends ConsumerWidget {
                 go: '/creator/group',
               ),
               (
+                icon: Icons.smart_display_outlined,
+                label: 'Trip video',
+                go: '/creator/videos',
+              ),
+              (
                 icon: Icons.add_shopping_cart_rounded,
                 label: 'Promo item',
                 go: '/creator/shop?tab=Promo%20items&add=1',

@@ -243,6 +243,26 @@ void main() {
     );
   });
 
+  testWidgets('a season card brings place, dates and comfort', (tester) async {
+    await _pump(
+      tester,
+      NewTripScreen(
+        destination: 'Thailand',
+        budget: 'Budget',
+        from: DateTime(2027, 4, 11),
+        until: DateTime(2027, 4, 17),
+      ),
+      _Planner(),
+    );
+    final answers = ProviderScope.containerOf(
+      tester.element(find.byType(NewTripScreen)),
+    ).read(newTripProvider);
+    expect(answers.destination, 'Thailand');
+    expect(answers.budget, 'Budget');
+    expect(answers.dateMode, 'specific');
+    expect(answers.tripDays, 7);
+  });
+
   testWidgets('one sentence fills in the answers', (tester) async {
     final planner = _Planner()
       ..wishes = {

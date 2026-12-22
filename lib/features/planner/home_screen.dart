@@ -6,13 +6,16 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
-import '../../shared/widgets/motion.dart';
+import '../account/account_screen.dart' show meProvider;
 import 'book_with.dart';
+import 'home_destinations.dart';
 import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'season_cards.dart';
 import 'traveler_tabs.dart';
+import 'trip_reels.dart';
 
 const _allTrips = (country: '', source: '', mood: '', q: '');
 
@@ -31,7 +34,15 @@ class PlannerHomeScreen extends ConsumerWidget {
     final country = next?.destination ?? 'Thailand';
     final trips = ref.watch(catalogProvider(_allTrips));
     final things = ref.watch(thingsProvider(country)).asData?.value ?? const [];
+    // Extras: when one does not load, Home simply goes without it.
+    final seasons = ref.watch(seasonsProvider).asData?.value ?? const [];
+    final reels = ref.watch(tripReelsProvider).asData?.value ?? const [];
     final places = ref.watch(destinationsProvider).asData?.value ?? const [];
+    // Indian until the profile says otherwise, as everywhere in the app.
+    final passport = session == null
+        ? ''
+        : ref.watch(meProvider).asData?.value?.country ?? '';
+    final indian = passport.isEmpty || passport.toUpperCase() == 'IN';
     final creators = ref.watch(homeCreatorsProvider).asData?.value ?? const [];
     final byCreators = [
       for (final t in trips.asData?.value ?? const <TripCard>[])
@@ -45,6 +56,8 @@ class PlannerHomeScreen extends ConsumerWidget {
       ref.invalidate(thingsProvider);
       ref.invalidate(destinationsProvider);
       ref.invalidate(homeCreatorsProvider);
+      ref.invalidate(seasonsProvider);
+      ref.invalidate(tripReelsProvider);
       if (next != null) ref.invalidate(planProvider(next.id));
     }
 
@@ -80,6 +93,7 @@ class PlannerHomeScreen extends ConsumerWidget {
         else
           const _IdeaBox(),
         _QuickActions(next: next),
+        if (seasons.isNotEmpty) SeasonDeck(cards: seasons),
         trips.when(
           loading: () => const HueLoading(height: 320),
           error: (e, _) => HueError(
@@ -89,9 +103,17 @@ class PlannerHomeScreen extends ConsumerWidget {
           data: (list) =>
               list.isEmpty ? const SizedBox.shrink() : _MoodDeck(trips: list),
         ),
+        if (reels.isNotEmpty) TripReels(reels: reels),
         if (things.isNotEmpty) _ThingsToDo(country: country, items: things),
-        if (places.isNotEmpty) _WhereTo(places: places),
-        if (country == 'Thailand') const _SayIt(),
+        if (places.isNotEmpty)
+          _WhereTo(
+            places: [
+              for (final p in places)
+                // The rest have a place of their own further down.
+                if (!indian || p.visaFree == null || p.name == 'Thailand') p,
+            ],
+          ),
+        if (_sayIt[country] case final words?) _SayIt(words),
         if (creators.isNotEmpty) ...[
           HueSectionHeader(
             'Creators to follow',
@@ -141,14 +163,24 @@ class PlannerHomeScreen extends ConsumerWidget {
             action: 'See all',
             onAction: () => context.go('/discover?source=Creators'),
           ),
-          for (final t in byCreators)
-            FadeSlideIn(
-              child: TripListCard(
-                trip: t,
-                onTap: () => openTemplate(context, t),
-              ),
-            ),
+          HueRail(
+            height: 268,
+            children: [
+              for (final t in byCreators)
+                SizedBox(
+                  width: 270,
+                  child: TripListCard(
+                    trip: t,
+                    titleLines: 2,
+                    onTap: () => openTemplate(context, t),
+                  ),
+                ),
+            ],
+          ),
         ],
+        if (places.any((p) => p.budget != null)) TripCosts(places: places),
+        if (indian && places.any((p) => p.visaFree != null))
+          VisaFreeRail(places: places),
       ],
     );
   }
@@ -286,7 +318,13 @@ class _GetReady extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = ref.watch(planProvider(planId)).asData?.value;
     if (plan == null || !plan.canEdit) return const SizedBox.shrink();
-    final checks = plan.checks.where((c) => !c.optional).toList();
+    // Flights and stays that are missing have their own rows.
+    final missing = {
+      for (final t in plan.todo) t.kind == 'Flight' ? 'flights' : 'stay',
+    };
+    final checks = plan.checks
+        .where((c) => !c.optional && !missing.contains(c.id))
+        .toList();
     final left = checks.where((c) => !c.done).toList();
     final stays = plan.todo.where((t) => t.kind == 'Stay').toList();
     final flights = plan.todo.where((t) => t.kind == 'Flight').toList();
@@ -331,7 +369,7 @@ class _GetReady extends ConsumerWidget {
           key: ValueKey(c.id),
           title: c.title,
           sub: c.sub,
-          onTick: () => tick(c, true),
+          onTick: c.id == 'passport' ? null : () => tick(c, true),
           onTap: () => open('checks'),
         ),
     ];
@@ -555,24 +593,7 @@ class _MoodDeckState extends State<_MoodDeck> {
         ),
         if (trips.length > 1) ...[
           const SizedBox(height: 12),
-          ExcludeSemantics(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < trips.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: i == _at ? 20 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: i == _at ? Hue.brand : Hue.faint,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          HueDots(count: trips.length, at: _at),
         ],
       ],
     );
@@ -648,7 +669,7 @@ class _DeckCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     [
-                      '${trip.days} days',
+                      dayCount(trip.days),
                       trip.places.join(', '),
                     ].where((e) => e.isNotEmpty).join(' · '),
                     maxLines: 1,
@@ -915,39 +936,78 @@ class _WhereTo extends StatelessWidget {
 }
 
 /// A few words of Thai. Tap a card to turn it over.
-class _SayIt extends StatelessWidget {
-  const _SayIt();
+typedef _Words = ({
+  String title,
+  String sub,
+  List<(String, String, String)> list,
+});
 
-  static const _words = [
-    ('Hello', 'สวัสดี', 'sa-wat-dee'),
-    ('Thank you', 'ขอบคุณ', 'khop-khun'),
-    ('How much?', 'เท่าไหร่', 'tao-rai'),
-    ('Not spicy', 'ไม่เผ็ด', 'mai phet'),
-    ('Delicious', 'อร่อย', 'a-roi'),
-    ('Where is the toilet?', 'ห้องน้ำอยู่ที่ไหน', 'hong-nam yoo tee-nai'),
-  ];
+const _indonesian = (
+  title: 'Say it in Indonesian',
+  sub: 'Tap a card. People answer a smile and a "terima kasih" everywhere.',
+  list: [
+    ('Hello', 'Halo', 'ha-lo'),
+    ('Thank you', 'Terima kasih', 'te-ree-ma ka-see'),
+    ('How much?', 'Berapa harganya?', 'be-ra-pa har-ga-nya'),
+    ('Not spicy', 'Tidak pedas', 'tee-dak pe-das'),
+    ('Delicious', 'Enak', 'eh-nak'),
+    ('Where is the toilet?', 'Di mana toilet?', 'dee ma-na toy-let'),
+  ],
+);
+
+const Map<String, _Words> _sayIt = {
+  'Thailand': (
+    title: 'Say it in Thai',
+    sub: 'Tap a card. End with kha if you are a woman, khrap if you are a man.',
+    list: [
+      ('Hello', 'สวัสดี', 'sa-wat-dee'),
+      ('Thank you', 'ขอบคุณ', 'khop-khun'),
+      ('How much?', 'เท่าไหร่', 'tao-rai'),
+      ('Not spicy', 'ไม่เผ็ด', 'mai phet'),
+      ('Delicious', 'อร่อย', 'a-roi'),
+      ('Where is the toilet?', 'ห้องน้ำอยู่ที่ไหน', 'hong-nam yoo tee-nai'),
+    ],
+  ),
+  'Indonesia': _indonesian,
+  'Bali': _indonesian,
+  'Malaysia': (
+    title: 'Say it in Malay',
+    sub: 'Tap a card. English works in most places, and Malay gets a smile.',
+    list: [
+      ('Hello', 'Helo', 'he-lo'),
+      ('Thank you', 'Terima kasih', 'te-ree-ma ka-see'),
+      ('How much?', 'Berapa harganya?', 'be-ra-pa har-ga-nya'),
+      ('Not spicy', 'Tak pedas', 'tak pe-das'),
+      ('Delicious', 'Sedap', 'se-dap'),
+      ('Where is the toilet?', 'Tandas di mana?', 'tan-das dee ma-na'),
+    ],
+  ),
+};
+
+class _SayIt extends StatelessWidget {
+  const _SayIt(this.words);
+  final _Words words;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const HueSectionHeader('Say it in Thai'),
+      HueSectionHeader(words.title),
       const SizedBox(height: 2),
-      Text(
-        'Tap a card. End with kha if you are a woman, khrap if you are a man.',
-        style: Hue.body(13, color: Hue.muted, height: 1.4),
-      ),
+      Text(words.sub, style: Hue.body(13, color: Hue.muted, height: 1.4)),
       const SizedBox(height: 10),
       HueRail(
         height: 104,
-        children: [for (final w in _words) _FlipCard(word: w)],
+        children: [
+          for (final w in words.list) _FlipCard(key: ValueKey(w.$2), word: w),
+        ],
       ),
     ],
   );
 }
 
 class _FlipCard extends StatefulWidget {
-  const _FlipCard({required this.word});
+  const _FlipCard({super.key, required this.word});
   final (String, String, String) word;
 
   @override
@@ -959,10 +1019,10 @@ class _FlipCardState extends State<_FlipCard> {
 
   @override
   Widget build(BuildContext context) {
-    final (english, thai, sound) = widget.word;
+    final (english, local, sound) = widget.word;
     return Semantics(
       button: true,
-      label: _thai ? '$english: $sound' : '$english. Tap for Thai',
+      label: _thai ? '$english: $sound' : '$english. Tap for how to say it',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: () {
@@ -1007,7 +1067,7 @@ class _FlipCardState extends State<_FlipCard> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            thai,
+                            local,
                             textAlign: TextAlign.center,
                             style: Hue.body(14, color: Hue.peach),
                           ),
@@ -1140,7 +1200,9 @@ class _QuickActions extends StatelessWidget {
       (
         icon: Icons.badge_outlined,
         label: 'Visa & entry',
-        go: () => showVisaSheet(context, next?.destination ?? ''),
+        go: () => next != null
+            ? context.push('/trips/plan/${next!.id}?tab=checks')
+            : context.push('/account/travelers'),
       ),
       (
         icon: Icons.confirmation_number_outlined,

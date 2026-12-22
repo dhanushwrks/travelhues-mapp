@@ -1,23 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../hue/hue_kit.dart';
+import 'nav_icons.dart';
 
 class PillNavItem {
-  const PillNavItem({
-    required this.label,
-    required this.icon,
-    required this.selected,
-  });
+  const PillNavItem({required this.label, required this.icon});
 
   final String label;
-  final IconData icon;
-  final IconData selected;
+  final NavGlyph icon;
 }
 
 /// The bar at the bottom: four places to go, always named, and one red button
-/// in the middle for what people came to do, like on the website.
+/// in the middle for what people came to do. Thin lines and no boxes: only
+/// colour and a light fill say where you are.
 class PillNav extends StatelessWidget {
   const PillNav({
     super.key,
@@ -41,8 +37,7 @@ class PillNav extends StatelessWidget {
   /// The button is itself the page that is open.
   final bool actionOn;
 
-  static const _height = 62.0;
-  static const _rise = 16.0;
+  static const _height = 60.0;
 
   @override
   Widget build(BuildContext context) {
@@ -56,39 +51,21 @@ class PillNav extends StatelessWidget {
         },
       ),
     );
-    final bar = DecoratedBox(
+    return DecoratedBox(
       decoration: const BoxDecoration(
         color: Hue.white,
         border: Border(top: BorderSide(color: Hue.hair)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1412232A),
-            blurRadius: 20,
-            offset: Offset(0, -6),
-            spreadRadius: -10,
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 4),
         child: SizedBox(
           height: _height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  tab(0),
-                  tab(1),
-                  const SizedBox(width: 76),
-                  tab(2),
-                  tab(3),
-                ],
-              ),
-              Positioned(
-                top: -_rise,
+              tab(0),
+              tab(1),
+              Expanded(
                 child: _Action(
                   item: action,
                   on: actionOn,
@@ -98,45 +75,12 @@ class PillNav extends StatelessWidget {
                   },
                 ),
               ),
+              tab(2),
+              tab(3),
             ],
           ),
         ),
       ),
-    );
-    return _RisenTaps(rise: _rise, width: 56, child: bar);
-  }
-}
-
-/// The button stands out above the bar, where taps would go to the page
-/// behind. Those on the button are handed to it.
-class _RisenTaps extends SingleChildRenderObjectWidget {
-  const _RisenTaps({
-    required this.rise,
-    required this.width,
-    required super.child,
-  });
-  final double rise;
-  final double width;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderRisenTaps(rise, width);
-}
-
-class _RenderRisenTaps extends RenderProxyBox {
-  _RenderRisenTaps(this.rise, this.width);
-  final double rise;
-  final double width;
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    final above =
-        position.dy < 0 &&
-        position.dy >= -rise &&
-        (position.dx - size.width / 2).abs() <= width / 2;
-    return super.hitTest(
-      result,
-      position: above ? Offset(size.width / 2, 1) : position,
     );
   }
 }
@@ -168,31 +112,30 @@ class _ActionState extends State<_Action> {
       onTapUp: (_) => setState(() => _down = false),
       onTap: widget.onTap,
       child: SizedBox(
-        width: 76,
+        height: PillNav._height,
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedScale(
-              scale: _down ? 0.92 : 1,
+              scale: _down ? 0.9 : 1,
               duration: const Duration(milliseconds: 120),
               child: Container(
-                width: 56,
-                height: 56,
+                width: 46,
+                height: 30,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: Hue.brand,
-                  shape: BoxShape.circle,
-                  // A white ring, so it reads as resting on the bar.
-                  border: Border.all(color: Hue.white, width: 4),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x40E12E2F),
-                      blurRadius: 14,
-                      offset: Offset(0, 5),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(15),
                 ),
-                child: Icon(widget.item.icon, color: Colors.white, size: 26),
+                child: NavIcon(
+                  widget.item.icon,
+                  color: Colors.white,
+                  size: 22,
+                  stroke: 1.9,
+                ),
               ),
             ),
+            const SizedBox(height: 2),
             _Label(widget.item.label, active: widget.on),
           ],
         ),
@@ -222,24 +165,19 @@ class _Tab extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              width: active ? 52 : 32,
+            SizedBox(
               height: 30,
-              decoration: BoxDecoration(
-                color: active
-                    ? Hue.brandSoft
-                    : Hue.brandSoft.withValues(alpha: 0),
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: Icon(
-                active ? item.selected : item.icon,
-                size: 23,
-                color: active ? Hue.link : Hue.muted,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: NavIcon(
+                  item.icon,
+                  key: ValueKey(active),
+                  color: active ? Hue.link : Hue.muted,
+                  filled: active,
+                ),
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             _Label(item.label, active: active),
           ],
         ),
@@ -262,7 +200,7 @@ class _Label extends StatelessWidget {
     textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
     style: Hue.body(
       12,
-      weight: active ? FontWeight.w700 : FontWeight.w500,
+      weight: active ? FontWeight.w600 : FontWeight.w500,
       color: active ? Hue.link : Hue.muted,
       height: 1.25,
     ),

@@ -25,19 +25,23 @@ import '../features/creator_studio/build_trip_screen.dart';
 import '../features/creator_studio/studio_home.dart';
 import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
+import '../features/creator_studio/studio_videos.dart';
 import '../features/planner/ai_plan_screen.dart';
 import '../features/planner/new_trip_screen.dart';
 import '../features/planner/share_trip_sheet.dart';
 import '../features/trips/shared_booking.dart';
+import '../features/planner/packing.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
 import '../features/planner/home_screen.dart';
 import '../features/planner/traveler_tabs.dart';
+import '../features/planner/travelers.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stories/story_detail_screen.dart';
 import '../features/planner/start_sheet.dart';
+import '../shared/widgets/nav_icons.dart';
 import '../shared/widgets/pill_nav.dart';
 import '../features/studio/blog_form_screen.dart';
 import '../features/trips/expense_form_screen.dart';
@@ -385,6 +389,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SavedScreen(),
       ),
       GoRoute(
+        path: '/account/travelers',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const TravelersScreen(),
+      ),
+      GoRoute(
         path: '/account/edit',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const EditProfileScreen(),
@@ -401,6 +410,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => NewTripScreen(
           destination: state.uri.queryParameters['to'] ?? '',
           wish: state.uri.queryParameters['wish'] ?? '',
+          budget: state.uri.queryParameters['budget'] ?? '',
+          from: DateTime.tryParse(state.uri.queryParameters['from'] ?? ''),
+          until: DateTime.tryParse(state.uri.queryParameters['until'] ?? ''),
         ),
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
@@ -417,6 +429,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ask: state.uri.queryParameters['ask'],
           add: state.uri.queryParameters['add'] == '1',
         ),
+        routes: [
+          GoRoute(path: 'packing', parentNavigatorKey: _rootKey, builder: (_, state) => PackingScreen(planId: state.pathParameters['id']!)),
+        ],
       ),
       // Invite links: travelhues://open/trips/join/CODE
       GoRoute(
@@ -435,6 +450,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/creator/setup',
         parentNavigatorKey: _rootKey,
         builder: (_, state) => CreatorSetupScreen(start: state.uri.queryParameters['step'] ?? ''),
+      ),
+      GoRoute(
+        path: '/creator/videos',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => StudioVideosScreen(
+          tripId: state.uri.queryParameters['trip'] ?? '',
+          add: state.uri.queryParameters['add'] == '1',
+        ),
       ),
       GoRoute(path: '/creator/services', parentNavigatorKey: _rootKey, builder: (_, _) => const ServicesScreen()),
       GoRoute(path: '/creator/hours', parentNavigatorKey: _rootKey, builder: (_, _) => const HoursScreen()),
@@ -639,16 +662,16 @@ class RoleNavShell extends ConsumerWidget {
     final isTcc = creator || role == SessionRole.tcc;
 
     const creatorItems = [
-      PillNavItem(label: 'Home', icon: Icons.grid_view_outlined, selected: Icons.grid_view_rounded),
-      PillNavItem(label: 'Trips', icon: Icons.route_outlined, selected: Icons.route_rounded),
-      PillNavItem(label: 'Shop', icon: Icons.storefront_outlined, selected: Icons.storefront_rounded),
-      PillNavItem(label: 'Earn', icon: Icons.account_balance_wallet_outlined, selected: Icons.account_balance_wallet_rounded),
+      PillNavItem(label: 'Home', icon: NavGlyph.home),
+      PillNavItem(label: 'Trips', icon: NavGlyph.route),
+      PillNavItem(label: 'Shop', icon: NavGlyph.shop),
+      PillNavItem(label: 'Earn', icon: NavGlyph.earn),
     ];
     const travelerItems = [
-      PillNavItem(label: 'Home', icon: Icons.home_outlined, selected: Icons.home_rounded),
-      PillNavItem(label: 'Discover', icon: Icons.explore_outlined, selected: Icons.explore_rounded),
-      PillNavItem(label: 'Trips', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
-      PillNavItem(label: 'Me', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
+      PillNavItem(label: 'Home', icon: NavGlyph.home),
+      PillNavItem(label: 'Discover', icon: NavGlyph.discover),
+      PillNavItem(label: 'Trips', icon: NavGlyph.trips),
+      PillNavItem(label: 'Me', icon: NavGlyph.me),
     ];
 
     // The creator's red button is their Create page, the third branch.
@@ -675,8 +698,8 @@ class RoleNavShell extends ConsumerWidget {
             : at,
         onSelected: (i) => goTo(isTcc && i >= create ? i + 1 : i),
         action: isTcc
-            ? const PillNavItem(label: 'Create', icon: Icons.add_rounded, selected: Icons.add_rounded)
-            : const PillNavItem(label: 'Plan', icon: Icons.add_rounded, selected: Icons.add_rounded),
+            ? const PillNavItem(label: 'Create', icon: NavGlyph.plus)
+            : const PillNavItem(label: 'Plan', icon: NavGlyph.plus),
         actionOn: isTcc && at == create,
         onAction: () => isTcc ? goTo(create) : showStartSheet(context),
       ),

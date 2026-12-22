@@ -93,7 +93,7 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
       ),
       (
         title: 'Which passport do you travel on?',
-        lead: 'Visa rules depend on it. We start with Thailand: we will show exactly what you need and by when.',
+        lead: 'Visa rules depend on it. For Thailand, Indonesia and Malaysia we show exactly what you need and by when.',
         body: Column(
           children: [
             for (var i = 0; i < _passports.length; i++)
@@ -274,8 +274,8 @@ class _TravelerReady extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               FilledButton(
-                                onPressed: () => context.go('/trips/new?to=Thailand'),
-                                child: const Text('Plan a Thailand trip'),
+                                onPressed: () => context.go('/trips/new'),
+                                child: const Text('Plan my first trip'),
                               ),
                               const SizedBox(height: 8),
                               TextButton(
