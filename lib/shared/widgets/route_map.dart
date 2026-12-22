@@ -7,9 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../maps_repository.dart';
+import 'map_style.dart';
 import 'map_support.dart';
 
-const _routeBlue = Color(0xFF4285F4);
+const _routeRed = Color(0xFFC8321F);
 
 class RouteMapPoint {
   const RouteMapPoint({
@@ -194,6 +195,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
             : const <LatLng>[]);
 
     return LayoutBuilder(builder: (context, box) => GoogleMap(
+      style: mapStyle,
       initialCameraPosition: _startCamera(points, box.biggest),
       onMapCreated: (controller) {
         _controller = controller;
@@ -208,7 +210,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
           Polyline(
             polylineId: const PolylineId('route'),
             points: line,
-            color: _routeBlue.withValues(alpha: 0.9),
+            color: _routeRed.withValues(alpha: 0.9),
             width: 5,
           ),
       },
@@ -273,7 +275,7 @@ Future<BitmapDescriptor> _numberedPin(int number) async {
       text: '$number',
       style: TextStyle(
         fontFamily: GoogleFonts.sora().fontFamily,
-        color: _routeBlue,
+        color: _routeRed,
         fontWeight: FontWeight.w700,
         fontSize: 13,
       ),
