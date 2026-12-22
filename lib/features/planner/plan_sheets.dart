@@ -37,7 +37,7 @@ Future<void> saveBookings(
     final added = ids().difference(before).firstOrNull;
     if (added == null) continue;
     for (final f in b.files) {
-      await controller.addFile(added, f.fileName, f.dataUrl);
+      await controller.addFile('items/$added', f.fileName, f.dataUrl);
     }
   }
 }

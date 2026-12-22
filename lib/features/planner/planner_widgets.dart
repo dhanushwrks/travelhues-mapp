@@ -6,13 +6,15 @@ import 'planner_models.dart';
 
 String priceText(double price) => price > 0 ? formatInr(price) : 'Free';
 
+String dayCount(int n) => n == 1 ? '1 day' : '$n days';
+
 String tripMeta(TripCard t) {
   final tail = t.byCreator
       ? (t.rating != null
             ? ' · ★ ${t.rating!.toStringAsFixed(1)} (${t.buyers})'
             : ' · New')
       : (t.saves > 0 ? ' · ${_compact(t.saves)} saves' : '');
-  return '${t.days} days · ${t.where}$tail';
+  return '${dayCount(t.days)} · ${t.where}$tail';
 }
 
 String _compact(int n) =>
@@ -98,8 +100,16 @@ class TripRailCard extends StatelessWidget {
 
 /// Full-width card used in Discover and browse lists.
 class TripListCard extends StatelessWidget {
-  const TripListCard({super.key, required this.trip, required this.onTap});
+  const TripListCard({
+    super.key,
+    required this.trip,
+    required this.onTap,
+    this.titleLines,
+  });
   final TripCard trip;
+
+  /// Set where cards sit side by side at one height.
+  final int? titleLines;
   final VoidCallback onTap;
 
   @override
@@ -143,10 +153,17 @@ class TripListCard extends StatelessWidget {
               children: [
                 Text(
                   trip.title,
+                  maxLines: titleLines,
+                  overflow: titleLines == null ? null : TextOverflow.ellipsis,
                   style: Hue.body(16, weight: FontWeight.w700, height: 1.3),
                 ),
                 const SizedBox(height: 4),
-                Text(tripMeta(trip), style: Hue.body(12, color: Hue.muted)),
+                Text(
+                  tripMeta(trip),
+                  maxLines: titleLines == null ? null : 1,
+                  overflow: titleLines == null ? null : TextOverflow.ellipsis,
+                  style: Hue.body(12, color: Hue.muted),
+                ),
               ],
             ),
           ),

@@ -167,12 +167,20 @@ class DestinationPreset {
     required this.sub,
     required this.airports,
     required this.stops,
+    this.budget,
+    this.visaFree,
   });
   final String name;
   final String cover;
   final String sub;
   final List<String> airports;
   final List<DestStop> stops;
+
+  /// Our rough guide to what a trip costs there.
+  final TripBudget? budget;
+
+  /// For Indian passports only. Null: they need a visa.
+  final VisaFree? visaFree;
 
   factory DestinationPreset.fromJson(Map<String, dynamic> m) =>
       DestinationPreset(
@@ -190,7 +198,147 @@ class DestinationPreset {
               ),
             )
             .toList(),
+        budget: m['budget'] is Map
+            ? TripBudget.fromJson((m['budget'] as Map).cast<String, dynamic>())
+            : null,
+        visaFree: m['visaFree'] is Map
+            ? VisaFree.fromJson((m['visaFree'] as Map).cast<String, dynamic>())
+            : null,
       );
+}
+
+/// Rupees for one person.
+typedef TripCost = ({String level, double perDay, double total});
+
+class TripBudget {
+  const TripBudget({required this.days, required this.levels});
+  final int days;
+  final List<TripCost> levels;
+
+  TripCost? at(String level) =>
+      levels.where((c) => c.level == level).firstOrNull;
+
+  factory TripBudget.fromJson(Map<String, dynamic> m) => TripBudget(
+    days: _i(m['days']),
+    levels: [
+      for (final c in _maps(m['levels']))
+        (
+          level: _s(c['level']),
+          perDay: _d(c['perDay']),
+          total: _d(c['total']),
+        ),
+    ],
+  );
+}
+
+/// A reason to go now: blossoms, a festival, the clear months.
+class SeasonCard {
+  const SeasonCard({
+    required this.id,
+    required this.country,
+    required this.title,
+    required this.when,
+    required this.cover,
+    required this.startOn,
+    required this.endOn,
+    required this.days,
+    required this.from,
+  });
+  final String id;
+  final String country;
+  final String title;
+
+  /// "Usually late March to early April".
+  final String when;
+  final String cover;
+  final String startOn;
+  final String endOn;
+  final int days;
+
+  /// Our rough guide for one person at the Budget level.
+  final double from;
+
+  /// The new-trip page with all of this filled in.
+  String get start => Uri(
+    path: '/trips/new',
+    queryParameters: {
+      'to': country,
+      'from': startOn,
+      'until': endOn,
+      'budget': 'Budget',
+    },
+  ).toString();
+
+  factory SeasonCard.fromJson(Map<String, dynamic> m) => SeasonCard(
+    id: _s(m['id']),
+    country: _s(m['country']),
+    title: _s(m['title']),
+    when: _s(m['when']),
+    cover: _s(m['cover']),
+    startOn: _s(m['start']),
+    endOn: _s(m['end']),
+    days: _i(m['days']),
+    from: _d(m['from']),
+  );
+}
+
+/// A creator's short video. It always belongs to a trip.
+class TripReel {
+  const TripReel({
+    required this.id,
+    required this.source,
+    required this.url,
+    required this.poster,
+    required this.caption,
+    required this.sample,
+    required this.trip,
+  });
+  final String id;
+
+  /// `upload`, `youtube` or `instagram`.
+  final String source;
+  final String url;
+  final String poster;
+  final String caption;
+  final bool sample;
+  final TripCard trip;
+
+  String get videoId => Uri.tryParse(url)?.queryParameters['v'] ?? '';
+
+  factory TripReel.fromJson(Map<String, dynamic> m) => TripReel(
+    id: _s(m['id']),
+    source: _s(m['source']),
+    url: _s(m['url']),
+    poster: _s(m['poster']),
+    caption: _s(m['caption']),
+    sample: m['sample'] == true,
+    trip: TripCard.fromJson((m['trip'] as Map).cast<String, dynamic>()),
+  );
+}
+
+class VisaFree {
+  const VisaFree({
+    required this.label,
+    required this.stay,
+    required this.steps,
+    required this.sources,
+    required this.checkedOn,
+  });
+
+  /// "No visa", "Free visa on arrival", "Permit, no visa".
+  final String label;
+  final String stay;
+  final List<String> steps;
+  final List<EntryLink> sources;
+  final String checkedOn;
+
+  factory VisaFree.fromJson(Map<String, dynamic> m) => VisaFree(
+    label: _s(m['label']),
+    stay: _s(m['stay']),
+    steps: _strings(m['steps']),
+    sources: EntryLink.list(m['sources']),
+    checkedOn: _s(m['checkedOn']),
+  );
 }
 
 const _monthNames = [
@@ -1151,6 +1299,7 @@ class PlanItem {
     this.note = '',
     this.place,
     this.files = const [],
+    this.savedLinks = const [],
     this.nights = 0,
     this.url = '',
     this.addedBy = '',
@@ -1192,6 +1341,7 @@ class PlanItem {
 
   /// Tickets, vouchers and confirmations attached to this item.
   final List<PlanFile> files;
+  final List<SavedLink> savedLinks;
 
   bool get bookable => booking != 'none';
   bool get done => booking == 'booked' || booking == 'attached';
@@ -1212,7 +1362,8 @@ class PlanItem {
     place: m['place'] is Map
         ? PlacePin.fromJson((m['place'] as Map).cast<String, dynamic>())
         : null,
-    files: _maps(m['files']).map(PlanFile.fromJson).toList(),
+    files: PlanFile.list(m['files']),
+    savedLinks: SavedLink.list(m['savedLinks']),
     nights: _i((m['details'] as Map?)?['nights']),
     url: _s((m['details'] as Map?)?['url']),
     addedBy: _s(m['addedBy']),
@@ -1255,6 +1406,21 @@ class PlacePin {
   );
 }
 
+/// A link kept instead of a file: a ticket, a policy, an e-visa page.
+class SavedLink {
+  const SavedLink({required this.id, required this.url, required this.label});
+  final String id;
+  final String url;
+  final String label;
+
+  String get site => (Uri.tryParse(url)?.host ?? '').replaceFirst('www.', '');
+
+  static List<SavedLink> list(Object? v) => [
+    for (final m in _maps(v))
+      SavedLink(id: _s(m['id']), url: _s(m['url']), label: _s(m['label'])),
+  ];
+}
+
 class PlanFile {
   const PlanFile({
     required this.id,
@@ -1268,6 +1434,9 @@ class PlanFile {
   final int sizeBytes;
 
   bool get isPdf => mimeType == 'application/pdf';
+
+  static List<PlanFile> list(Object? v) =>
+      _maps(v).map(PlanFile.fromJson).toList();
 
   factory PlanFile.fromJson(Map<String, dynamic> m) => PlanFile(
     id: _s(m['id']),
@@ -1466,6 +1635,85 @@ class PlanStop {
   );
 }
 
+/// One way to settle a line, such as "Buy at the airport".
+typedef CheckChoice = ({String key, String label, String sub});
+
+/// One person's passport against the trip. The expiry date is empty for
+/// people someone else added.
+class PassportLine {
+  const PassportLine({
+    required this.id,
+    required this.name,
+    required this.mine,
+    required this.state,
+    this.expiry = '',
+  });
+  final String id;
+  final String name;
+  final bool mine;
+
+  /// ok, renew or missing.
+  final String state;
+  final String expiry;
+}
+
+/// Everyone's passports for a trip.
+class TripPassports {
+  const TripPassports({
+    required this.neededUntil,
+    required this.people,
+    required this.lines,
+  });
+
+  /// yyyy-mm-dd: six months after landing.
+  final String neededUntil;
+
+  /// How many people the trip is for.
+  final int people;
+  final List<PassportLine> lines;
+
+  factory TripPassports.fromJson(Map<String, dynamic> m) => TripPassports(
+    neededUntil: _s(m['neededUntil']),
+    people: _i(m['people']),
+    lines: [
+      for (final p in _maps(m['lines']))
+        PassportLine(
+          id: _s(p['id']),
+          name: _s(p['name']),
+          mine: _b(p['mine']),
+          state: _s(p['state']),
+          expiry: _s(p['passportExpiry']),
+        ),
+    ],
+  );
+}
+
+/// Someone the traveler goes with, or the traveler. Never a passport number.
+class TravelerProfile {
+  const TravelerProfile({
+    required this.id,
+    required this.name,
+    required this.passportCountry,
+    this.passportExpiry = '',
+    this.isMe = false,
+  });
+  final String id;
+  final String name;
+  final String passportCountry;
+
+  /// yyyy-mm-dd, or empty.
+  final String passportExpiry;
+  final bool isMe;
+
+  factory TravelerProfile.fromJson(Map<String, dynamic> m) => TravelerProfile(
+    id: _s(m['id']),
+    name: _s(m['name']),
+    passportCountry: _s(m['passportCountry']),
+    passportExpiry: _s(m['passportExpiry']),
+    isMe: _b(m['isMe']),
+  );
+}
+
 class PlanCheck {
   const PlanCheck({
     required this.id,
@@ -1479,7 +1727,15 @@ class PlanCheck {
     this.opensOn = '',
     this.dueOn = '',
     this.partners = const [],
+    this.partnersTitle = '',
     this.spending,
+    this.auto = false,
+    this.attach = '',
+    this.choices = const [],
+    this.choice = '',
+    this.files = const [],
+    this.savedLinks = const [],
+    this.passports,
   });
   final String id;
   final String title;
@@ -1496,6 +1752,20 @@ class PlanCheck {
 
   /// Who sells what this line asks for.
   final List<BookingLink> partners;
+  final String partnersTitle;
+
+  /// Done because of what is on the trip: there is nothing to untick.
+  final bool auto;
+
+  /// What to keep with it, such as "Visa or e-visa". Empty: nothing.
+  final String attach;
+  final List<CheckChoice> choices;
+  final String choice;
+  final List<PlanFile> files;
+  final List<SavedLink> savedLinks;
+
+  /// On the passport line, for people who can change the trip.
+  final TripPassports? passports;
 
   /// A starting point for how much money to take, on the money line only.
   final ({double perDay, int days, int people})? spending;
@@ -1512,6 +1782,19 @@ class PlanCheck {
     opensOn: _s(c['opensOn']),
     dueOn: _s(c['dueOn']),
     partners: BookingLink.list(c['partners']),
+    partnersTitle: _s(c['partnersTitle']),
+    auto: _b(c['auto']),
+    attach: _s(c['attach']),
+    choices: [
+      for (final m in _maps(c['choices']))
+        (key: _s(m['key']), label: _s(m['label']), sub: _s(m['sub'])),
+    ],
+    choice: _s(c['choice']),
+    files: PlanFile.list(c['files']),
+    savedLinks: SavedLink.list(c['savedLinks']),
+    passports: c['passports'] is Map<String, dynamic>
+        ? TripPassports.fromJson(c['passports'] as Map<String, dynamic>)
+        : null,
     spending: switch (c['spending']) {
       {'perDay': final num a, 'days': final num d, 'people': final num p} => (
         perDay: a.toDouble(),
@@ -2173,6 +2456,82 @@ class Referrals {
     items: [
       for (final r in _maps(m['items']))
         Referral(name: _s(r['name']), stage: _s(r['stage'])),
+    ],
+  );
+}
+
+typedef PackingIdea = ({String title, String group});
+
+class PackingItem {
+  const PackingItem({
+    required this.id,
+    required this.title,
+    required this.group,
+    required this.packed,
+  });
+  final String id;
+  final String title;
+  final String group;
+  final bool packed;
+
+  factory PackingItem.fromJson(Map<String, dynamic> m) => PackingItem(
+    id: _s(m['id']),
+    title: _s(m['title']),
+    group: _s(m['group']),
+    packed: m['packed'] == true,
+  );
+}
+
+/// What one person packs for one trip.
+class PackingList {
+  const PackingList({
+    required this.groups,
+    required this.items,
+    this.ideas = const [],
+    this.others = const [],
+  });
+  final List<String> groups;
+  final List<PackingItem> items;
+
+  /// Worked out from the trip, without what is on the list already.
+  final List<PackingIdea> ideas;
+
+  /// Lists of earlier trips, offered while this one is empty.
+  final List<({String planId, String title, int count})> others;
+
+  int get packed => items.where((i) => i.packed).length;
+
+  PackingList ticked(String id, bool packed) => PackingList(
+    groups: groups,
+    ideas: ideas,
+    others: others,
+    items: [
+      for (final i in items)
+        i.id == id
+            ? PackingItem(
+                id: i.id,
+                title: i.title,
+                group: i.group,
+                packed: packed,
+              )
+            : i,
+    ],
+  );
+
+  factory PackingList.fromJson(Map<String, dynamic> m) => PackingList(
+    groups: _strings(m['groups']),
+    items: _maps(m['items']).map(PackingItem.fromJson).toList(),
+    ideas: [
+      for (final i in _maps(m['ideas']))
+        (title: _s(i['title']), group: _s(i['group'])),
+    ],
+    others: [
+      for (final o in _maps(m['others']))
+        (
+          planId: _s(o['planId']),
+          title: _s(o['title']),
+          count: _i(o['count']),
+        ),
     ],
   );
 }

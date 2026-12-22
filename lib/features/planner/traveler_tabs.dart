@@ -580,7 +580,11 @@ class MeScreen extends ConsumerWidget {
         go: '/trips',
       ),
       (icon: Icons.forum_outlined, label: 'Calls and DMs', go: '/orders'),
-      (icon: Icons.badge_outlined, label: 'Passports and visas', go: ''),
+      (
+        icon: Icons.badge_outlined,
+        label: 'Travellers and passports',
+        go: '/account/travelers',
+      ),
       (icon: Icons.support_agent_outlined, label: 'Help', go: '/help'),
       (
         icon: Icons.settings_outlined,

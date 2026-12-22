@@ -12,9 +12,11 @@ import 'package:travelhues_mapp/features/account/edit_profile_screen.dart';
 import 'package:travelhues_mapp/features/account/saved_screen.dart';
 import 'package:travelhues_mapp/features/auth/auth_repository.dart';
 import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart';
+import 'package:travelhues_mapp/features/planner/home_destinations.dart';
 import 'package:travelhues_mapp/features/planner/home_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/features/planner/planner_widgets.dart';
 import 'package:travelhues_mapp/features/planner/traveler_tabs.dart';
 import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
 import 'package:travelhues_mapp/shared/models/people.dart';
@@ -31,6 +33,29 @@ Map<String, dynamic> _trip(String title, String mood, {String by = ''}) => {
   'days': 5,
   'price': 0,
   if (by.isNotEmpty) 'creator': {'id': by, 'displayName': by},
+};
+
+Map<String, dynamic> _place(String name, int perDay, {bool free = true}) => {
+  'name': name,
+  'cover': 'dunes',
+  'sub': 'Two places',
+  'budget': {
+    'days': 8,
+    'levels': [
+      for (final (i, l) in ['Budget', 'Comfort', 'Luxury'].indexed)
+        {'level': l, 'perDay': perDay * (i + 1), 'total': perDay * (i + 1) * 8},
+    ],
+  },
+  if (free)
+    'visaFree': {
+      'label': 'No visa',
+      'stay': 'Up to 30 days',
+      'steps': ['Carry your passport.'],
+      'sources': [
+        {'label': 'Official page', 'url': 'https://immigration.gov.np'},
+      ],
+      'checkedOn': '2026-12-22',
+    },
 };
 
 final _plan = {
@@ -108,7 +133,11 @@ class _Planner extends PlannerRepository {
     }),
   ];
   @override
-  Future<List<DestinationPreset>> destinations() async => [];
+  Future<List<DestinationPreset>> destinations() async => [
+    DestinationPreset.fromJson(_place('Thailand', 8000)),
+    DestinationPreset.fromJson(_place('Japan', 13500, free: false)),
+    DestinationPreset.fromJson(_place('Nepal', 4000)),
+  ];
 }
 
 class _NoAuth extends Fake implements AuthRepository {}
@@ -156,6 +185,7 @@ Future<List<String>> _open(
   Widget child, {
   _Planner? planner,
   _People? people,
+  Person me = _asha,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -175,7 +205,7 @@ Future<List<String>> _open(
         plannerRepositoryProvider.overrideWithValue(planner ?? _Planner()),
         peopleRepositoryProvider.overrideWithValue(people ?? _People()),
         homeCreatorsProvider.overrideWith((ref) async => []),
-        meProvider.overrideWith((ref) async => _asha),
+        meProvider.overrideWith((ref) async => me),
         allCountriesProvider.overrideWith((ref) async => []),
       ],
       child: MaterialApp.router(routerConfig: router),
@@ -334,5 +364,76 @@ void main() {
     await tester.tap(find.text('Itineraries (0)'));
     await _settle(tester);
     expect(find.text('No saved itineraries yet'), findsOneWidget);
+  });
+
+  testWidgets('home: what a trip costs follows the comfort you pick', (
+    tester,
+  ) async {
+    final went = await _open(tester, const PlannerHomeScreen());
+    await _scrollTo(tester, find.text('What will it cost?'));
+    await _scrollTo(tester, find.textContaining('Our rough guide'));
+    // Creators' trips sit side by side.
+    expect(
+      find.ancestor(
+        of: find.text('Slow Krabi', skipOffstage: false),
+        matching: find.byType(HueRail, skipOffstage: false),
+      ),
+      findsWidgets,
+    );
+    expect(find.text('About \u20B91,28,000'), findsOneWidget);
+    await tester.ensureVisible(find.text('Luxury'));
+    await _settle(tester);
+    await tester.tap(find.text('Luxury'));
+    await _settle(tester);
+    expect(find.text('About \u20B91,92,000'), findsOneWidget);
+    await tester.tap(find.text('About \u20B91,92,000'));
+    await _settle(tester);
+    expect(went.last, '/trips/new?to=Thailand&budget=Luxury');
+  });
+
+  testWidgets('home: visa-free countries say what to carry and who says so', (
+    tester,
+  ) async {
+    final went = await _open(tester, const PlannerHomeScreen());
+    await _scrollTo(tester, find.text('Visa-free for Indians'));
+    await _scrollTo(tester, find.text('Up to 30 days').first);
+    final rail = find.byType(VisaFreeRail);
+    expect(
+      find.descendant(of: rail, matching: find.text('Japan')),
+      findsNothing,
+    );
+    await tester.tap(
+      find.descendant(of: rail, matching: find.text('Thailand')),
+    );
+    await _settle(tester);
+    expect(find.text('Carry your passport.'), findsOneWidget);
+    expect(find.text('Official page'), findsOneWidget);
+    expect(find.textContaining('Checked on 22 Dec'), findsOneWidget);
+    await tester.tap(find.text('Plan a trip to Thailand'));
+    await _settle(tester);
+    expect(went.last, '/trips/new?to=Thailand');
+  });
+
+  testWidgets('home: other passports are not told they are visa-free', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const PlannerHomeScreen(),
+      me: const Person(
+        username: 'asha',
+        displayName: 'Asha Rao',
+        headline: '',
+        bio: '',
+        avatarUrl: '',
+        coverUrl: '',
+        role: 'traveler',
+        country: 'GB',
+      ),
+    );
+    await _scrollTo(tester, find.textContaining('Our rough guide'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await _settle(tester);
+    expect(find.text('Visa-free for Indians'), findsNothing);
   });
 }

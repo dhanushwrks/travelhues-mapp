@@ -64,7 +64,7 @@ Future<String?> createPlan(
       final itemId = plan.created['${b.body['key']}'];
       for (final f in b.files) {
         try {
-          await repo.addFile(id, itemId!, f.fileName, f.dataUrl);
+          await repo.addFile(id, 'items/${itemId!}', f.fileName, f.dataUrl);
         } catch (_) {
           failed++;
         }
@@ -87,8 +87,22 @@ Future<String?> createPlan(
 /// Plan a trip on one page: say it in a sentence, or tap through four short
 /// answers. The first missing answer is open; the rest show what is chosen.
 class NewTripScreen extends ConsumerStatefulWidget {
-  const NewTripScreen({super.key, this.destination = '', this.wish = ''});
+  const NewTripScreen({
+    super.key,
+    this.destination = '',
+    this.wish = '',
+    this.budget = '',
+    this.from,
+    this.until,
+  });
   final String destination;
+
+  /// Suggested dates, from a season card.
+  final DateTime? from;
+  final DateTime? until;
+
+  /// The comfort picked next to the place.
+  final String budget;
 
   /// Typed on Home: read into the answers right away.
   final String wish;
@@ -117,7 +131,21 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     open = widget.destination.isNotEmpty ? 'where' : _missing(a);
     if (widget.destination.isNotEmpty) {
       Future.microtask(() {
-        if (mounted) _setPlace(widget.destination);
+        if (!mounted) return;
+        _setPlace(widget.destination);
+        if (const ['Budget', 'Comfort', 'Luxury'].contains(widget.budget)) {
+          _update(ref.read(newTripProvider).copyWith(budget: widget.budget));
+        }
+        final (from, until) = (widget.from, widget.until);
+        if (from != null && until != null && !until.isBefore(from)) {
+          _update(
+            ref
+                .read(newTripProvider)
+                .copyWith(dateMode: 'specific', start: from, end: until),
+          );
+          // Open on the dates: they are ours, not yet theirs.
+          setState(() => open = 'when');
+        }
       });
     } else if (widget.wish.isNotEmpty && a.brief.isEmpty) {
       _wish.text = widget.wish;

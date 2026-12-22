@@ -154,6 +154,18 @@ class StockArt extends StatelessWidget {
     'dunes',
     'tea',
     'korea',
+    'malaysia',
+    'nepal',
+    'bhutan',
+    'mauritius',
+    'kazakhstan',
+    'macao',
+    'sakura',
+    'songkran',
+    'rhododendron',
+    'tulips',
+    'autumn',
+    'lanterns',
     'p1',
     'p2',
     'p3',
@@ -168,12 +180,20 @@ class StockArt extends StatelessWidget {
     if (p.contains('japan') || p.contains('kyoto') || p.contains('tokyo')) {
       return 'japan';
     }
-    if (p.contains('bali')) return 'bali';
+    if (p.contains(RegExp('langkawi|perhentian'))) return 'lagoon';
+    if (p.contains('cameron')) return 'tea';
+    if (p.contains(RegExp('malaysia|kuala|penang|malacca'))) return 'malaysia';
+    if (p.contains(RegExp('bali|indonesia|ubud|gili|lombok'))) return 'bali';
     // Before the country: "Krabi Thailand" is a beach, not Bangkok.
     if (p.contains(RegExp(r'krabi|phuket|\bphi phi\b|\bkoh '))) return 'krabi';
     if (p.contains('thai') || p.contains('bangkok')) return 'bangkok';
     if (p.contains('andaman') || p.contains('maldiv')) return 'lagoon';
     if (p.contains('kerala') || p.contains('munnar')) return 'tea';
+    if (p.contains(RegExp('nepal|kathmandu|pokhara'))) return 'nepal';
+    if (p.contains(RegExp('bhutan|thimphu|punakha'))) return 'bhutan';
+    if (p.contains(RegExp('mauritius|fiji'))) return 'mauritius';
+    if (p.contains(RegExp('kazakhstan|almaty'))) return 'kazakhstan';
+    if (p.contains('macao')) return 'macao';
     if (p.contains('georgia')) return 'georgia';
     if (p.contains('korea') || p.contains('seoul')) return 'korea';
     return 'dunes';
@@ -709,6 +729,33 @@ class HueSectionHeader extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+/// Which card of a swiped row is showing.
+class HueDots extends StatelessWidget {
+  const HueDots({super.key, required this.count, required this.at});
+  final int count;
+  final int at;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == at ? 20 : 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: i == at ? Hue.brand : Hue.faint,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
