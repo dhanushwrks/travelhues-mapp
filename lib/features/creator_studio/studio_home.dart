@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../orders/orders_screen.dart';
 import 'studio_api.dart';
 
 /// Where a to-do in the studio home leads.
@@ -34,7 +35,10 @@ class StudioHomeScreen extends ConsumerWidget {
     return HuePage(
       title: first.isEmpty ? 'Your studio' : 'Hi $first',
       sub: 'Trips, group trips, shop and earnings',
-      onRefresh: () async => ref.invalidate(studioSummaryProvider),
+      onRefresh: () async {
+        ref.invalidate(studioSummaryProvider);
+        ref.invalidate(studioSetupProvider);
+      },
       actions: [
         HueRoundButton(
           icon: Icons.notifications_none_rounded,
@@ -50,6 +54,7 @@ class StudioHomeScreen extends ConsumerWidget {
         ),
       ],
       children: [
+        const _SetupCard(),
         summary.when(
           loading: () => const HueLoading(height: 260),
           error: (e, _) => HueError(
@@ -122,13 +127,13 @@ class StudioHomeScreen extends ConsumerWidget {
               ),
               (
                 icon: Icons.groups_2_outlined,
-                label: 'Host a group trip',
+                label: 'Group trip',
                 go: '/creator/group',
               ),
               (
                 icon: Icons.add_shopping_cart_rounded,
-                label: 'Add a product',
-                go: '/creator/shop?tab=Marketplace&add=1',
+                label: 'Promo item',
+                go: '/creator/shop?tab=Promo%20items&add=1',
               ),
             ]) ...[
               Expanded(
@@ -154,7 +159,7 @@ class StudioHomeScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (a.label != 'Add a product') const SizedBox(width: 8),
+              if (a.label != 'Promo item') const SizedBox(width: 8),
             ],
           ],
         ),
@@ -162,12 +167,118 @@ class StudioHomeScreen extends ConsumerWidget {
         if (summary.hasValue && todos.isEmpty)
           HueCard(
             child: Text(
-              'All caught up. New DMs, calls and offers show up here.',
+              'All caught up. New DMs, calls and requests show up here.',
               style: Hue.body(13, color: Hue.muted),
             ),
           ),
         for (final t in todos) _TodoRow(todo: t),
+        const HueSectionHeader('Your page'),
+        const _Manage(),
       ],
+    );
+  }
+}
+
+/// Progress through the guided setup, until the page is live or the creator
+/// has finished it on purpose.
+class _SetupCard extends ConsumerWidget {
+  const _SetupCard();
+
+  static const _names = {
+    'page': 'Photo and bio',
+    'services': 'Services and prices',
+    'hours': 'Call hours',
+    'promo': 'A promo item',
+    'trip': 'Your first trip',
+    'live': 'Go live',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(studioSetupProvider).asData?.value;
+    if (s == null) return const SizedBox.shrink();
+    final open = s.l('steps').where((x) => !x.b('done')).toList();
+    if (open.isEmpty || s.s('seen') == 'done') return const SizedBox.shrink();
+    return HueCard(
+      onTap: () => context.push('/creator/setup'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            s.i('done') == 0 ? 'Set up your page' : 'Finish your page',
+            style: Hue.display(21),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Next: ${_names[open.first.s('key')] ?? ''}. ${s.i('done')} of ${s.i('total')} done.',
+            style: Hue.body(13, color: Hue.muted),
+          ),
+          const SizedBox(height: 12),
+          HueProgress(s.i('total') == 0 ? 0 : s.i('done') / s.i('total')),
+          const SizedBox(height: 14),
+          HueButton(
+            s.i('done') == 0 ? 'Start' : 'Continue',
+            onPressed: () => context.push('/creator/setup'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Everything set up once stays one tap away.
+class _Manage extends ConsumerWidget {
+  const _Manage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(studioSetupProvider).asData?.value.s('status');
+    final rows = [
+      (
+        icon: Icons.sell_outlined,
+        label: 'Services and prices',
+        note: switch (status) {
+          'live' => 'Taking bookings',
+          null => '',
+          _ => 'Not taking bookings',
+        },
+        go: '/creator/services',
+      ),
+      (
+        icon: Icons.schedule_rounded,
+        label: 'Call hours',
+        note: '',
+        go: '/creator/hours',
+      ),
+      (
+        icon: Icons.person_outline_rounded,
+        label: 'Profile',
+        note: '',
+        go: '/account/edit',
+      ),
+    ];
+    return HueCard(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Column(
+        children: [
+          for (final r in rows)
+            ListTile(
+              leading: Icon(r.icon, color: Hue.green),
+              title: Text(
+                r.label,
+                style: Hue.body(14, weight: FontWeight.w600),
+              ),
+              subtitle: r.note.isEmpty
+                  ? null
+                  : Text(r.note, style: Hue.body(12, color: Hue.muted)),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: Hue.muted,
+              ),
+              onTap: () => context.push(r.go),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -406,7 +517,7 @@ class _StudioInboxScreenState extends ConsumerState<StudioInboxScreen> {
 
   String get _kind => switch (tab) {
     'Calls' => 'call',
-    'Requests' => 'custom_plan',
+    'Requests' => 'custom_plan,plan_review',
     _ => 'dm',
   };
 
@@ -432,63 +543,16 @@ class _StudioInboxScreenState extends ConsumerState<StudioInboxScreen> {
           ),
           data: (list) => list.isEmpty
               ? HueCard(
-                  child: Text(
-                    'Nothing here yet.',
-                    style: Hue.body(13, color: Hue.muted),
-                  ),
+                  child: Text(switch (tab) {
+                    'Calls' => 'Booked calls show up here, with the time and a place for your meeting link.',
+                    'Requests' => 'When someone asks for an itinerary or a review, it shows up here.',
+                    _ => 'Paid questions show up here. Reply before the deadline to get paid.',
+                  }, style: Hue.body(13, color: Hue.muted)),
                 )
               : Column(
                   children: [
                     for (final o in list) ...[
-                      HueCard(
-                        padding: const EdgeInsets.all(12),
-                        onTap: () => _thread(o),
-                        child: Row(
-                          children: [
-                            HueAvatar(
-                              name: o.m('buyer').s('displayName'),
-                              image: o.m('buyer').s('avatarUrl'),
-                              size: 44,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    o.m('buyer').s('displayName').isEmpty
-                                        ? 'Traveller'
-                                        : o.m('buyer').s('displayName'),
-                                    style: Hue.body(
-                                      14,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    _preview(o),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Hue.body(12, color: Hue.muted),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  formatInr(o.d('youGetInr')),
-                                  style: Hue.body(13, weight: FontWeight.w700),
-                                ),
-                                HueBadge(
-                                  o.s('status').replaceAll('_', ' '),
-                                  bg: Hue.hair,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                      OrderTile(order: o),
                       const SizedBox(height: 10),
                     ],
                   ],
@@ -496,114 +560,5 @@ class _StudioInboxScreenState extends ConsumerState<StudioInboxScreen> {
         ),
       ],
     );
-  }
-
-  String _preview(Json o) {
-    final call = o.m('call');
-    if (call.isNotEmpty) {
-      final at = call.s('startsAt').replaceFirst('T', ' ');
-      return 'Call ${at.length > 16 ? at.substring(0, 16) : at}';
-    }
-    final details = o.m('details');
-    for (final v in details.values) {
-      if (v is String && v.trim().isNotEmpty) return v;
-    }
-    return 'Open to reply';
-  }
-
-  Future<void> _thread(Json order) async {
-    final reply = TextEditingController();
-    await showHueSheet<void>(
-      context,
-      title: order.m('buyer').s('displayName').isEmpty
-          ? 'Conversation'
-          : order.m('buyer').s('displayName'),
-      sub:
-          '${order.s('kind').replaceAll('_', ' ')} · ${formatInr(order.d('amountInr'))}',
-      builder: (sheetContext, setSheet) {
-        final messages = ref.watch(orderMessagesProvider(order.s('id')));
-        final me = order.m('creator').s('id');
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            messages.when(
-              loading: () => const HueLoading(height: 100),
-              error: (e, _) => HueError(
-                error: e,
-                onRetry: () => ref.invalidate(orderMessagesProvider),
-              ),
-              data: (list) => Column(
-                children: [
-                  if (list.isEmpty)
-                    Text(
-                      'No messages yet.',
-                      style: Hue.body(13, color: Hue.muted),
-                    ),
-                  for (final m in list)
-                    Align(
-                      alignment: m.s('senderId') == me
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        constraints: const BoxConstraints(maxWidth: 290),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: m.s('senderId') == me ? Hue.ink : Hue.white,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          m.s('body'),
-                          style: Hue.body(
-                            14,
-                            color: m.s('senderId') == me
-                                ? Colors.white
-                                : Hue.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: reply,
-              minLines: 1,
-              maxLines: 4,
-              style: Hue.body(14),
-              decoration: InputDecoration(
-                hintText: 'Write a reply',
-                filled: true,
-                fillColor: Hue.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Hue.line),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            HueButton(
-              'Send',
-              onPressed: () async {
-                final text = reply.text.trim();
-                if (text.isEmpty) return;
-                try {
-                  await ref.read(studioApiProvider).send(order.s('id'), text);
-                  reply.clear();
-                  ref.invalidate(orderMessagesProvider(order.s('id')));
-                } catch (e) {
-                  if (sheetContext.mounted) hueToast(sheetContext, hueError(e));
-                }
-              },
-            ),
-          ],
-        );
-      },
-    );
-    reply.dispose();
   }
 }

@@ -51,6 +51,10 @@ import '../features/studio/short_form_screen.dart';
 import '../features/studio/spot_form_screen.dart';
 import '../features/studio/story_desk_screen.dart';
 import '../features/studio/story_form_screen.dart';
+import '../features/creator_studio/services_screen.dart';
+import '../features/creator_studio/setup_screen.dart';
+import '../features/orders/order_screen.dart';
+import '../features/orders/orders_screen.dart';
 import '../shared/widgets/motion.dart';
 import 'env.dart';
 import 'session.dart';
@@ -79,6 +83,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path.startsWith('/admin') ||
           path == '/welcome' ||
           path == '/creator-account' ||
+          path.startsWith('/orders') ||
           path.startsWith('/account/');
 
       if (sessionAsync.isLoading) return null;
@@ -409,6 +414,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => TemplateScreen(id: state.pathParameters['id']!),
       ),
       // Creator studio screens outside the tabs.
+      GoRoute(
+        path: '/creator/setup',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => CreatorSetupScreen(start: state.uri.queryParameters['step'] ?? ''),
+      ),
+      GoRoute(path: '/creator/services', parentNavigatorKey: _rootKey, builder: (_, _) => const ServicesScreen()),
+      GoRoute(path: '/creator/hours', parentNavigatorKey: _rootKey, builder: (_, _) => const HoursScreen()),
+      // Bookings between a traveler and a creator; both sides open the same page.
+      GoRoute(path: '/orders', parentNavigatorKey: _rootKey, builder: (_, _) => const OrdersScreen()),
+      GoRoute(
+        path: '/orders/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => OrderScreen(id: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/creator/build', parentNavigatorKey: _rootKey, builder: (_, _) => const BuildTripScreen()),
       GoRoute(
         path: '/creator/group',

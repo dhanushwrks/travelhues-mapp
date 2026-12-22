@@ -40,13 +40,19 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 
 | Path | Screen |
 |------|--------|
-| `/storefront` | Earnings card, stats, quick actions, "needs you" to-dos |
-| `/creator/inbox` | DMs / calls / custom plan orders with a reply thread (commerce `/me/creator/orders`) |
+| `/creator/setup` | Guided setup, every step can be skipped and saves on its own: photo and bio, services, call hours (only with calls on), promo item, first trip, go live. `?step=` opens one step |
+| `/storefront` | Setup progress until finished, earnings card, stats, quick actions, "needs you" to-dos, links to services, hours and profile |
+| `/creator/services`, `/creator/hours` | Prices, reply times and the "Take bookings" switch; weekly hours and time off |
+| `/creator/inbox` | DMs / calls / custom plan orders (commerce `/me/creator/orders`); a row opens `/orders/:id` |
 | `/creator/trips`, `/creator/trips/:id` | Itineraries and group trips; trip detail with price, links, publish |
 | `/creator/build` | Basics → stays (partner A / B / own link) → days (catalog, reels, tips) → price and publish |
 | `/creator/group`, `/creator/groups/:id` | Group trip form; manage seats, money and people |
-| `/creator/shop` | Storefront section order, featured trip, reel links; marketplace products, boost, brand offers |
+| `/creator/shop` | Storefront section order, featured trip, reel links; promo items (add, edit, hide), sample brand offers. Boost shows only when payments are open |
 | `/creator/earn` | Earnings by source |
+
+## Bookings (`lib/features/orders/`)
+
+`/orders` lists a traveler's calls and DMs; `/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
 
 ## Thailand first
 
@@ -58,4 +64,4 @@ Partner prices, deals, brand offers, unlock payments and boosts are sample or mo
 
 ## Tests
 
-`test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories.
+`test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
