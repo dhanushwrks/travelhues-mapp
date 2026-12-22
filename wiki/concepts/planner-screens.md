@@ -66,6 +66,22 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 
 Thailand is the first destination preset. Visa and entry rules come from the API ([entry-rules.md](../../../travelhues-api/wiki/concepts/entry-rules.md)); the app shows the date they were checked and links only to official sites.
 
+## Partner cards
+
+`nearby_rail.dart` shows real places to book around what is on screen (`POST /planner/nearby`): Google photo, rating and distance. A card opens its own sheet with the partners, "Add to day" and Google Maps; nothing opens a partner from the card itself.
+
+| Where | Cards | Click name |
+|-------|-------|------------|
+| Item sheet, Book sheet | Stay not booked: similar stays. Then more to do nearby. Other items: also stays while that night has no bed | `item-nearby-*`, `bookings-nearby-*` |
+| Stay sheet for empty nights | Popular stays | `find-stay-nearby` |
+| Bookings tab | Stays for the first nights without a bed | `bookings-stay` |
+| Overview ("Worth booking") | Things to do, one chip per stop | `overview-do` |
+| Add to day, Activities | Popular in that place | `add-to-day-nearby` |
+| Activity sheet on Home | More to do, stays | `home-do`, `home-stay` |
+| Ready-made trip | Both, one chip per place | `ready-made-*` |
+
+Never show other hotels to someone who has booked one. The rail hides itself when there is nothing. Keep "Google Maps" and the photographer's name: Google requires both.
+
 ## Honest labels
 
 `FindFlights` and `FindStays` in `travel_booking.dart` show partners with the route, dates and people filled in, then "I booked it". There are no sample fares, stays or quotes. The money line in "Before you go" has `SpendingGuide`, a rough amount the traveler can change. Brand offers, unlock payments and boosts are still samples. Legal, creator and story links use `AppEnv.webBaseUrl`, the live website.

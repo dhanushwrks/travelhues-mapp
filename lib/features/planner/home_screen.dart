@@ -8,6 +8,7 @@ import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/widgets/motion.dart';
 import 'book_with.dart';
+import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -745,6 +746,22 @@ class _ThingsToDo extends ConsumerWidget {
             : context.push(
                 '/trips/new?wish=${Uri.encodeQueryComponent('A trip to ${t.place}, $country. I want to do: ${t.title}')}',
               ),
+        more: [
+          NearbyRail(
+            ask: NearbyAsk(
+              want: 'do',
+              destination: country,
+              place: t.place,
+              name: t.title,
+            ),
+            surface: 'home-do',
+            title: 'More to do in ${t.place}',
+          ),
+          NearbyRail(
+            ask: NearbyAsk(want: 'stay', destination: country, place: t.place),
+            surface: 'home-stay',
+          ),
+        ],
       );
     }
 
