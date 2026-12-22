@@ -286,6 +286,16 @@ class PlanItemRow extends StatelessWidget {
                         style: Hue.body(12, color: Hue.muted, height: 1.4),
                       ),
                     ),
+                  if (!item.done && (item.guide?.brief.isNotEmpty ?? false))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        item.guide!.brief,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Hue.body(12, color: Hue.ink2, height: 1.4),
+                      ),
+                    ),
                   if (item.addedBy.isNotEmpty && item.addedBy != 'You')
                     Text(
                       'Added by ${item.addedBy}',

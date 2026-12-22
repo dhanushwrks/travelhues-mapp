@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import 'studio_api.dart';
 
 /// Names and one-liners for the four things a creator can sell, in the order
@@ -185,7 +186,7 @@ class ServicesForm extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(info.icon, color: Hue.green),
+              Icon(info.icon, color: Hue.link),
               const SizedBox(width: 12),
               Expanded(
                 child: HueSwitchRow(
@@ -429,15 +430,13 @@ class HoursForm extends StatelessWidget {
     bool start,
   ) async {
     final w = draft.weekly[day]![index];
-    final now = _minutes(start ? w.start : w.end);
-    final picked = await showTimePicker(
-      context: context,
-      helpText: '${_days[day]}, ${start ? 'from' : 'until'}',
-      initialTime: TimeOfDay(hour: now ~/ 60, minute: now % 60),
+    final value = await showHueTime(
+      context,
+      title: '${_days[day]}, ${start ? 'from' : 'until'}',
+      value: start ? w.start : w.end,
+      clearable: false,
     );
-    if (picked == null) return;
-    final value =
-        '${'${picked.hour}'.padLeft(2, '0')}:${'${picked.minute}'.padLeft(2, '0')}';
+    if (value == null) return;
     draft.edit(
       () => draft.weekly[day]![index] = start
           ? (start: value, end: w.end)
@@ -561,7 +560,7 @@ class HoursForm extends StatelessWidget {
             label: '$name calls',
             child: Switch.adaptive(
               value: list.isNotEmpty,
-              activeTrackColor: Hue.green,
+              activeTrackColor: Hue.brand,
               onChanged: (v) => draft.edit(
                 () => draft.weekly[key] = v
                     ? [(start: '18:00', end: '21:00')]
@@ -584,12 +583,12 @@ class HoursForm extends StatelessWidget {
     style: TextButton.styleFrom(
       minimumSize: const Size(44, 44),
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      foregroundColor: Hue.green,
+      foregroundColor: Hue.link,
     ),
     onPressed: () => _pick(context, day, i, start),
     child: Text(
       clockLabel(value),
-      style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+      style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
     ),
   );
 }

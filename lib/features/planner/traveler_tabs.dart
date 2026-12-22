@@ -9,6 +9,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import 'plan_extras.dart';
 import 'planner_models.dart';
+import 'refer_sheet.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
 import 'share_trip_sheet.dart';
@@ -234,22 +235,13 @@ class TripsTabScreen extends ConsumerWidget {
       actions: [
         TextButton.icon(
           onPressed: () => showJoinTrip(context),
-          icon: const Icon(
-            Icons.group_add_outlined,
-            size: 20,
-            color: Hue.green,
-          ),
+          icon: const Icon(Icons.group_add_outlined, size: 20, color: Hue.link),
           label: Text(
             'Join with a code',
-            style: Hue.body(14, weight: FontWeight.w700, color: Hue.green),
+            style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
           ),
         ),
       ],
-      footer: HueButton(
-        'Plan a new trip',
-        icon: Icons.add_rounded,
-        onPressed: () => context.push('/trips/new'),
-      ),
       children: [
         plans.when(
           loading: () => const HueLoading(height: 220),
@@ -280,6 +272,13 @@ class TripsTabScreen extends ConsumerWidget {
                   ],
                 ),
         ),
+        // In the list, not pinned: the bar's raised button sits right below.
+        HueButton(
+          'Plan a new trip',
+          icon: Icons.add_rounded,
+          onPressed: () => context.push('/trips/new'),
+        ),
+        const SizedBox(height: 8),
         TextButton(
           onPressed: () => context.push('/plans'),
           child: Text(
@@ -378,14 +377,17 @@ class _SignInCard extends StatelessWidget {
 // ───────────────────────────── Help ─────────────────────────────
 
 class HelpScreen extends ConsumerStatefulWidget {
-  const HelpScreen({super.key});
+  const HelpScreen({super.key, this.tab = 'AI'});
+
+  /// AI, Creator or Community.
+  final String tab;
 
   @override
   ConsumerState<HelpScreen> createState() => _HelpScreenState();
 }
 
 class _HelpScreenState extends ConsumerState<HelpScreen> {
-  String tab = 'AI';
+  late String tab = widget.tab;
 
   @override
   Widget build(BuildContext context) {
@@ -400,6 +402,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
             '/trips/plan/${trips.first.id}?ask=${Uri.encodeQueryComponent(question)}',
           );
     return HuePage(
+      back: true,
       title: 'Help',
       sub: 'Quick answers, or ask a creator who has been there',
       children: [
@@ -516,6 +519,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
+                if (_signedIn(ref)) const ReferCard(),
               ],
             ),
           ),
@@ -577,6 +581,7 @@ class MeScreen extends ConsumerWidget {
       ),
       (icon: Icons.forum_outlined, label: 'Calls and DMs', go: '/orders'),
       (icon: Icons.badge_outlined, label: 'Passports and visas', go: ''),
+      (icon: Icons.support_agent_outlined, label: 'Help', go: '/help'),
       (
         icon: Icons.settings_outlined,
         label: 'Profile and settings',
@@ -618,7 +623,7 @@ class MeScreen extends ConsumerWidget {
                   shape: i == 0
                       ? null
                       : const Border(top: BorderSide(color: Hue.hair)),
-                  leading: Icon(rows[i].icon, color: Hue.green),
+                  leading: Icon(rows[i].icon, color: Hue.link),
                   title: Text(
                     rows[i].label,
                     style: Hue.body(14, weight: FontWeight.w600),
@@ -633,13 +638,15 @@ class MeScreen extends ConsumerWidget {
                           plans.firstOrNull?.destination ?? '',
                         )
                       : rows[i].go.startsWith('/account') ||
-                            rows[i].go == '/orders'
+                            rows[i].go == '/orders' ||
+                            rows[i].go == '/help'
                       ? context.push(rows[i].go)
                       : context.go(rows[i].go),
                 ),
             ],
           ),
         ),
+        const ReferCard(),
         if (session.role == SessionRole.traveler)
           HueCard(
             color: Hue.ink,
@@ -656,8 +663,8 @@ class MeScreen extends ConsumerWidget {
                 FilledButton(
                   onPressed: () => context.push('/join'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Hue.peach,
-                    foregroundColor: Hue.ink,
+                    backgroundColor: Hue.brand,
+                    foregroundColor: Colors.white,
                     textStyle: Hue.body(14, weight: FontWeight.w700),
                   ),
                   child: const Text('Apply to join'),

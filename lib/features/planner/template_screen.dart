@@ -284,7 +284,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                             Expanded(
                               child: Text(
                                 p,
-                                style: Hue.body(13, color: Hue.green),
+                                style: Hue.body(13, color: Hue.link),
                               ),
                             ),
                           ],

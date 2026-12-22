@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import 'service_forms.dart';
 import 'studio_api.dart';
 
@@ -161,12 +162,12 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
 
   Future<void> _timeOff() async {
     final now = DateTime.now();
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365)),
-      helpText: 'Days you are away',
-      saveText: 'Block',
+    final range = await showHueDates(
+      context,
+      title: 'Days you are away',
+      sub: 'Nobody can book a call on these days.',
+      first: now,
+      last: now.add(const Duration(days: 365)),
     );
     if (range == null || !mounted) return;
     final end = DateTime(range.end.year, range.end.month, range.end.day + 1);

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -130,6 +131,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
             day: widget.day,
           );
       _chat.add(AskMessage(me: false, text: r.answer, changes: r.changes));
+      ref.invalidate(aiAllowanceProvider);
       if (!mounted) return;
       setState(() => _thinking = false);
     } catch (e) {
@@ -137,11 +139,17 @@ class _AskTripState extends ConsumerState<_AskTrip> {
       setState(() {
         _thinking = false;
         _error = hueError(e);
-        _failed = text;
+        // Used up for today: asking again does not help.
+        _failed = _usedUp(e) ? '' : text;
       });
     }
     _toEnd();
   }
+
+  bool _usedUp(Object e) =>
+      e is DioException &&
+      e.response?.statusCode == 429 &&
+      hueError(e).contains('today');
 
   Future<void> _change(Future<void> Function() call) async {
     setState(() {
@@ -191,6 +199,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   Widget build(BuildContext context) {
     final plan = ref.watch(planProvider(_id)).asData?.value ?? widget.plan;
     final chat = _chat;
+    final left = ref.watch(aiAllowanceProvider).asData?.value.left;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -198,7 +207,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
           padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
           child: Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, color: Hue.green),
+              const Icon(Icons.auto_awesome_rounded, color: Hue.link),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -206,7 +215,11 @@ class _AskTripState extends ConsumerState<_AskTrip> {
                   children: [
                     Text('Trip assistant', style: Hue.display(21)),
                     Text(
-                      'It suggests, you decide.',
+                      left == null || left > 10
+                          ? 'It suggests, you decide.'
+                          : left == 0
+                          ? 'No questions left today'
+                          : '$left ${left == 1 ? 'question' : 'questions'} left today',
                       style: Hue.body(12, color: Hue.muted),
                     ),
                   ],
@@ -311,7 +324,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
             onPressed: () => _send(_failed, again: true),
             child: Text(
               'Try again',
-              style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+              style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
             ),
           ),
       ],
@@ -383,7 +396,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   Widget _changeRow(AskMessage m, int i, TripChange c) {
     final open = m.state.isEmpty && !_applying;
     final (icon, color) = switch (c.type) {
-      'add' => (Icons.add_circle_outline_rounded, Hue.green),
+      'add' => (Icons.add_circle_outline_rounded, Hue.link),
       'remove' => (Icons.remove_circle_outline_rounded, Hue.warn),
       'move' => (Icons.swap_vert_rounded, Hue.ink2),
       _ => (Icons.nights_stay_outlined, Hue.ink2),
@@ -415,7 +428,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
           if (m.changes.length > 1 && m.state.isEmpty)
             Checkbox(
               value: m.picked.contains(i),
-              activeColor: Hue.green,
+              activeColor: Hue.brand,
               semanticLabel: c.label,
               onChanged: open ? (_) => toggle() : null,
             ),
@@ -459,7 +472,7 @@ class _Thinking extends StatelessWidget {
       const SizedBox(
         width: 14,
         height: 14,
-        child: CircularProgressIndicator(strokeWidth: 2, color: Hue.green),
+        child: CircularProgressIndicator(strokeWidth: 2, color: Hue.brand),
       ),
       const SizedBox(width: 10),
       Text('Looking at your trip', style: Hue.body(13, color: Hue.ink2)),

@@ -12,14 +12,14 @@ class HueFormTheme extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
-    final family = GoogleFonts.plusJakartaSans().fontFamily;
+    final family = GoogleFonts.sora().fontFamily;
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: color, width: width),
         );
     final theme = base.copyWith(
-      colorScheme: base.colorScheme.copyWith(primary: Hue.green),
+      colorScheme: base.colorScheme.copyWith(primary: Hue.brand),
       textTheme: base.textTheme.apply(
         fontFamily: family,
         bodyColor: Hue.ink,
@@ -31,12 +31,12 @@ class HueFormTheme extends StatelessWidget {
         outlineBorder: const BorderSide(color: Hue.line),
         border: border(Hue.line),
         enabledBorder: border(Hue.line),
-        focusedBorder: border(Hue.green, 1.6),
+        focusedBorder: border(Hue.brand, 1.6),
         labelStyle: Hue.body(15, color: Hue.muted),
         floatingLabelStyle: Hue.body(
           14,
           weight: FontWeight.w600,
-          color: Hue.green,
+          color: Hue.link,
         ),
         hintStyle: Hue.body(15, color: Hue.muted),
         contentPadding: const EdgeInsets.symmetric(
@@ -46,7 +46,7 @@ class HueFormTheme extends StatelessWidget {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: Hue.ink,
+          backgroundColor: Hue.brand,
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(50),
           shape: const StadiumBorder(),
@@ -54,9 +54,9 @@ class HueFormTheme extends StatelessWidget {
         ),
       ),
       textSelectionTheme: const TextSelectionThemeData(
-        cursorColor: Hue.green,
-        selectionHandleColor: Hue.green,
-        selectionColor: Hue.mint,
+        cursorColor: Hue.brand,
+        selectionHandleColor: Hue.brand,
+        selectionColor: Hue.brandSoft,
       ),
     );
     return Theme(
@@ -130,7 +130,7 @@ class HueRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: warn ? Hue.warn : Hue.green),
+            Icon(icon, size: 22, color: warn ? Hue.warn : Hue.link),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

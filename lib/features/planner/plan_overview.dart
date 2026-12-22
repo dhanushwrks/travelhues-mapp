@@ -148,7 +148,7 @@ class TripOverview extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Hue.white,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Hue.green, width: 3),
+                          border: Border.all(color: Hue.brand, width: 3),
                         ),
                       ),
                       Expanded(
@@ -215,7 +215,7 @@ class _Hero extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xCC191613)],
+                  colors: [Colors.transparent, Color(0xCC12232A)],
                   stops: [0.3, 1],
                 ),
               ),

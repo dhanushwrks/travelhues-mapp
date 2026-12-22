@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
 import 'ask_sheet.dart';
@@ -36,8 +37,12 @@ class PlanScreen extends ConsumerStatefulWidget {
     this.tab = 'Plan',
     this.day,
     this.ask,
+    this.add = false,
   });
   final String id;
+
+  /// Opens "Add a booking" right away.
+  final bool add;
   final String tab;
 
   /// The day to open on. Null: the overview, or today during the trip.
@@ -141,6 +146,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           text: shared.text,
           file: shared.file,
         );
+      } else if (widget.add && plan.canEdit) {
+        showAddBooking(context, ref, plan);
       } else if (widget.ask != null && plan.canEdit) {
         showAskTrip(context, plan, day: _onDay, question: widget.ask!);
       }
@@ -266,7 +273,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             Expanded(
               key: _listKey,
               child: RefreshIndicator(
-                color: Hue.green,
+                color: Hue.link,
                 onRefresh: () => _plan.refreshQuietly(),
                 child: SingleChildScrollView(
                   key: ValueKey('$tab ${day == 0}'),
@@ -379,11 +386,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   Future<void> _setDates(PlanView plan) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final start = await showDatePicker(
-      context: context,
-      firstDate: today,
-      lastDate: DateTime(now.year + 2, now.month, now.day),
-      helpText: 'Which date is Day 1?',
+    final start = await showHueDate(
+      context,
+      title: 'Which date is Day 1?',
+      sub: 'The rest of your ${plan.days.length} days follow from it.',
+      first: today,
+      last: DateTime(now.year + 2, now.month, now.day),
+      value: DateTime.tryParse(plan.days.firstOrNull?.date ?? ''),
+      span: plan.days.length,
     );
     if (start != null) await _run(() => _plan.setDates(start), 'Dates set');
   }
@@ -487,7 +497,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           ])
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(icon, color: Hue.green),
+              leading: Icon(icon, color: Hue.link),
               title: Text(title, style: Hue.body(15, weight: FontWeight.w700)),
               subtitle: Text(sub, style: Hue.body(13, color: Hue.muted)),
               onTap: () => Navigator.of(c).pop(value),
@@ -591,8 +601,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     ];
   }
 
-  void _details(String itemId) =>
-      showItemSheet(context, ref, widget.id, itemId);
+  /// From Bookings it opens on the booking, elsewhere on the place.
+  void _details(String itemId) => showItemSheet(
+    context,
+    ref,
+    widget.id,
+    itemId,
+    booking: tab == 'Bookings',
+  );
 
   Widget _stopHeader(PlanView plan, PlanStop stop) {
     void nights(int n) => _run(() => _plan.setNights(stop.id, n));
@@ -666,7 +682,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             if (plan.canEdit)
               IconButton(
                 tooltip: 'Add to day ${d.n}',
-                icon: const Icon(Icons.add_rounded, color: Hue.green),
+                icon: const Icon(Icons.add_rounded, color: Hue.link),
                 onPressed: () {
                   setState(() => day = d.n);
                   _addMenu(plan);
@@ -694,7 +710,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   proxyDecorator: (child, _, _) => Material(
                     color: Hue.white,
                     elevation: 6,
-                    shadowColor: const Color(0x55191613),
+                    shadowColor: const Color(0x5512232A),
                     borderRadius: BorderRadius.circular(14),
                     child: child,
                   ),
@@ -853,12 +869,18 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               for (final row in o.offers.where((x) => x.tab == t))
                 _OfferRow(
                   offer: row,
+                  // Without a partner it is a general idea, not a place to describe.
                   onTap: row.bookAt.isEmpty
                       ? null
                       : () => showThingSheet(
                           context,
                           title: row.title,
-                          place: d.place,
+                          about: PlaceAsk(
+                            name: row.title,
+                            place: d.place,
+                            destination: country,
+                            kind: row.kind,
+                          ),
                           links: row.bookAt,
                           surface: 'add-to-day',
                           tripId: widget.id,
@@ -931,6 +953,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 planId: widget.id,
                 day: d.n,
                 place: d.place,
+                destination: country,
+                date: DateTime.tryParse(d.date),
                 onPick: (p) => _plan.addItem(placeItemBody(d.n, p)),
               ),
             if (tab == 'Get around')
@@ -946,6 +970,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               DayIdeas(
                 planId: widget.id,
                 day: d,
+                destination: country,
                 onAdd: (items) async {
                   await _run(() async {
                     final left = await _plan.addItems(items);
@@ -1011,7 +1036,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   Future<void> _bookSheet(PlanItem item) async {
-    if (item.done) return showItemSheet(context, ref, widget.id, item.id);
+    if (item.done) {
+      return showItemSheet(context, ref, widget.id, item.id, booking: true);
+    }
     final code = TextEditingController(text: item.confirmation);
     final plan = ref.read(planProvider(widget.id)).asData?.value;
     await showHueSheet<void>(
@@ -1068,7 +1095,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   ),
                 );
                 if (mounted) {
-                  await showItemSheet(context, ref, widget.id, item.id);
+                  await showItemSheet(
+                    context,
+                    ref,
+                    widget.id,
+                    item.id,
+                    booking: true,
+                  );
                 }
               },
             ),
@@ -1313,7 +1346,7 @@ class _TopBar extends StatelessWidget {
                           const Icon(
                             Icons.person_add_alt_1_outlined,
                             size: 20,
-                            color: Hue.green,
+                            color: Hue.link,
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -1321,7 +1354,7 @@ class _TopBar extends StatelessWidget {
                             style: Hue.body(
                               14,
                               weight: FontWeight.w700,
-                              color: Hue.green,
+                              color: Hue.link,
                             ),
                           ),
                         ],
@@ -1390,9 +1423,9 @@ class _DayStrip extends StatelessWidget {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
-                  color: on ? Hue.ink : Hue.white,
+                  color: on ? Hue.brand : Hue.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: on ? Hue.ink : Hue.line),
+                  border: Border.all(color: on ? Hue.brand : Hue.line),
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -1487,7 +1520,7 @@ class _BottomBar extends StatelessWidget {
                             const Icon(
                               Icons.auto_awesome_rounded,
                               size: 20,
-                              color: Hue.green,
+                              color: Hue.link,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1509,7 +1542,7 @@ class _BottomBar extends StatelessWidget {
                   tooltip: 'Add to your trip',
                   onPressed: onAdd,
                   style: IconButton.styleFrom(
-                    backgroundColor: Hue.ink,
+                    backgroundColor: Hue.brand,
                     fixedSize: const Size(50, 50),
                   ),
                   icon: const Icon(Icons.add_rounded, color: Colors.white),
@@ -1551,7 +1584,7 @@ class _StayGap extends StatelessWidget {
           ),
           Text(
             'Add',
-            style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+            style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
           ),
         ],
       ),
@@ -1567,7 +1600,7 @@ class _BookedActions extends ConsumerWidget {
 
   Future<void> _ticket(BuildContext context, WidgetRef ref) async {
     if (item.files.length > 1) {
-      return showItemSheet(context, ref, planId, item.id);
+      return showItemSheet(context, ref, planId, item.id, booking: true);
     }
     try {
       final url = await ref
@@ -1613,7 +1646,7 @@ class _BookedActions extends ConsumerWidget {
       if (item.files.isNotEmpty)
         IconButton(
           tooltip: 'Open the ticket for ${item.title}',
-          icon: const Icon(Icons.qr_code_2_rounded, color: Hue.green),
+          icon: const Icon(Icons.qr_code_2_rounded, color: Hue.link),
           onPressed: () => _ticket(context, ref),
         )
       else if (item.confirmation.isEmpty)
@@ -1677,7 +1710,7 @@ class _TodoRow extends StatelessWidget {
             if (onTap != null)
               Text(
                 'Add',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+                style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
               ),
           ],
         ),
@@ -1732,11 +1765,7 @@ class _OfferRow extends StatelessWidget {
                 onPressed: onAdd,
                 child: Text(
                   'Add',
-                  style: Hue.body(
-                    13,
-                    weight: FontWeight.w700,
-                    color: Hue.green,
-                  ),
+                  style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
                 ),
               ),
             ],

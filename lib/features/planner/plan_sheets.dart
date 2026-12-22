@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import 'plan_extras.dart';
 import 'nearby_rail.dart';
+import 'place_about.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart';
@@ -46,10 +48,12 @@ class DayIdeas extends ConsumerStatefulWidget {
     super.key,
     required this.planId,
     required this.day,
+    required this.destination,
     required this.onAdd,
   });
   final String planId;
   final PlanDay day;
+  final String destination;
   final Future<void> Function(List<Map<String, dynamic>> items) onAdd;
 
   @override
@@ -91,6 +95,32 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// What it is like there, before it is ticked.
+  void _look(DraftItem i) => showHueSheet<void>(
+    context,
+    title: i.title,
+    sub: widget.day.place,
+    builder: (_, _) => PlaceAbout(
+      ask: PlaceAsk(
+        name: i.title,
+        place: widget.day.place,
+        destination: widget.destination,
+        kind: i.kind,
+      ),
+      date: DateTime.tryParse(widget.day.date),
+    ),
+    footer: _ticked.contains(i)
+        ? null
+        : (sheetContext) => HueButton(
+            'Tick this one',
+            icon: Icons.check_rounded,
+            onPressed: () {
+              Navigator.of(sheetContext).pop();
+              setState(() => _ticked.add(i));
+            },
+          ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -144,10 +174,15 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
           for (final i in found.ideas)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              activeColor: Hue.green,
+              activeColor: Hue.brand,
               value: _ticked.contains(i),
               onChanged: (v) => setState(
                 () => v == true ? _ticked.add(i) : _ticked.remove(i),
+              ),
+              secondary: IconButton(
+                tooltip: 'About ${i.title}',
+                onPressed: () => _look(i),
+                icon: const Icon(Icons.info_outline_rounded, color: Hue.link),
               ),
               title: Text(
                 [if (i.time.isNotEmpty) i.time, i.title].join('  '),
@@ -287,7 +322,7 @@ class _GettingAroundState extends ConsumerState<GettingAround> {
                                 tooltip: 'Add ${o.title}',
                                 icon: const Icon(
                                   Icons.add_circle_outline_rounded,
-                                  color: Hue.green,
+                                  color: Hue.link,
                                 ),
                                 onPressed: () => widget.onAdd({
                                   'day': widget.day.n,
@@ -597,7 +632,7 @@ class _RouteEditorState extends State<_RouteEditor> {
           decoration: tripInput('Another town or island').copyWith(
             suffixIcon: IconButton(
               tooltip: 'Add this place',
-              icon: const Icon(Icons.add_rounded, color: Hue.green),
+              icon: const Icon(Icons.add_rounded, color: Hue.link),
               onPressed: () => _add(_own.text.trim(), 2),
             ),
           ),

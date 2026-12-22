@@ -693,7 +693,7 @@ class _IntroVideoTile extends StatelessWidget {
             children: [
               Icon(
                 has ? Icons.play_circle_fill_rounded : Icons.videocam_outlined,
-                color: has ? Hue.green : Hue.muted,
+                color: has ? Hue.link : Hue.muted,
               ),
               const SizedBox(width: 12),
               Expanded(

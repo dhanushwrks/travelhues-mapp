@@ -11,7 +11,7 @@ Built from the round 5 and 6 design mock. API contracts: `travelhues-api/wiki/co
 
 ## Look
 
-`lib/shared/hue/hue_kit.dart` holds the design's kit: cream ground `#F6F3EE`, ink `#191613`, green `#1F3D35`, peach `#F4B183`, Fraunces for headings and Plus Jakarta Sans for text (via `google_fonts`), white 22 px cards, pill chips (44 px tall), sand segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts. `HueWordmark` and `HueLogo` are the real red Travelhues logo from `assets/brand/`. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
+`lib/shared/hue/hue_kit.dart` holds the kit. It follows the website's landing page (`globals.css` in travelhues-app): ground `#F4F7F6`, ink `#12232A`, muted `#4A6168`, lines `#C9D8DB`, Sora for everything (via `google_fonts`), white 22 px cards with an outline, pill buttons and chips (44 px tall). Red `Hue.brand` `#E12E2F` is for buttons and what is chosen; `Hue.link`, slightly deeper, is for small words and icons you can tap. Green only means done or good. Segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts are in the same file. `HueWordmark` and `HueLogo` are the real red Travelhues logo from `assets/brand/`. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
 
 ## Tabs
 
@@ -70,6 +70,8 @@ Thailand is the first destination preset. Visa and entry rules come from the API
 
 `nearby_rail.dart` shows real places to book around what is on screen (`POST /planner/nearby`): Google photo, rating and distance. A card opens its own sheet with the partners, "Add to day" and Google Maps; nothing opens a partner from the card itself.
 
+`deal_cards.dart` adds prices, and only a partner's own. `DealRail` sits above every "things to do" row when `POST /planner/deals` has tours: photo, discount, "From ₹2,100". `PriceCard` is GetYourGuide's card in a web view inside `BookWith`, for links with a `card`; it takes no room until loaded, and a tap in it goes through `openPartner` so it is counted.
+
 | Where | Cards | Click name |
 |-------|-------|------------|
 | Item sheet, Book sheet | Stay not booked: similar stays. Then more to do nearby. Other items: also stays while that night has no bed | `item-nearby-*`, `bookings-nearby-*` |
@@ -89,3 +91,19 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 ## Tests
 
 `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+
+## The bar at the bottom
+
+`PillNav` (`lib/shared/widgets/pill_nav.dart`): four named tabs and a red button in the middle, like the website's. Travelers: Home, Discover, **Plan**, Trips, Me. Plan opens `showStartSheet`: new trip, add a booking (`/trips/plan/:id?tab=bookings&add=1`), ask the assistant, help from a creator. Help is a page (`/help?tab=Creator`), not a tab. Creators: Home, Trips, **Create**, Shop, Earn; Create is their page. Sheets open over the bar.
+
+## Dates and times
+
+Use `lib/shared/hue/hue_pickers.dart`, not Flutter's own dialogs: `HueDayPicker` for a day of a trip, `showHueDates` and `showHueDate` for the calendar, `TimeField` or `showHueTime` for `HH:MM` (empty means the time was removed). Only the date of birth still uses Flutter's, for its year list.
+
+## About a place
+
+`PlaceAbout` comes first wherever a place is opened: item sheet (tab About, then My booking or Day and notes), search results, nearby cards, things to do on Home and the activity list (`showThingSheet`), and the info button beside each AI idea, with adding pinned at the bottom. General food ideas without a partner stay plain: they are not a place. Google's part is loaded each time and never saved; our guide is saved with the item and its `brief` shows on the plan. Opened from Bookings, an item starts on the booking. Keep the authors, the note on the order of reviews and the links to Google Maps: their terms ask for them. Crowds are our estimate and must say so.
+
+## Referring a creator
+
+`showReferSheet`, from Me and Help › Creator.

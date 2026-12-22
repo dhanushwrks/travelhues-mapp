@@ -88,7 +88,7 @@ class CreatorShelves extends ConsumerWidget {
               ListTile(
                 leading: Icon(
                   serviceInfo[s.s('kind')]?.icon ?? Icons.forum_outlined,
-                  color: Hue.green,
+                  color: Hue.link,
                 ),
                 title: Text(
                   serviceName(s.s('kind')),
@@ -168,7 +168,7 @@ class CreatorShelves extends ConsumerWidget {
                   style: Hue.body(
                     13,
                     weight: FontWeight.w700,
-                    color: Hue.green,
+                    color: Hue.link,
                   ),
                 ),
               ],
@@ -200,7 +200,7 @@ class CreatorShelves extends ConsumerWidget {
                   const SizedBox(height: 4),
                   Text(
                     '${formatInr(g.d('price'))} a person · sign-up opens in the app soon',
-                    style: Hue.body(13, color: Hue.green),
+                    style: Hue.body(13, color: Hue.link),
                   ),
                 ],
               ),

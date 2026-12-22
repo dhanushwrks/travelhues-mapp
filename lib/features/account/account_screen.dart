@@ -432,7 +432,7 @@ class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Hue.green,
+                          color: Hue.link,
                         ),
                       )
                     else
@@ -442,7 +442,7 @@ class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
                             : Icons.circle_outlined,
                         size: 22,
                         color: widget.current == airport.$1
-                            ? Hue.green
+                            ? Hue.link
                             : Hue.faint,
                       ),
                   ],

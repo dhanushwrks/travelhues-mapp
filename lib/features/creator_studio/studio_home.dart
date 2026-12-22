@@ -68,7 +68,7 @@ class StudioHomeScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 HueCard(
-                  color: Hue.green,
+                  color: Hue.link,
                   onTap: () => context.go('/creator/earn'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,7 +148,7 @@ class StudioHomeScreen extends ConsumerWidget {
                       : context.push(a.go),
                   child: Column(
                     children: [
-                      Icon(a.icon, color: Hue.green),
+                      Icon(a.icon, color: Hue.link),
                       const SizedBox(height: 6),
                       Text(
                         a.label,
@@ -263,7 +263,7 @@ class _Manage extends ConsumerWidget {
         children: [
           for (final r in rows)
             ListTile(
-              leading: Icon(r.icon, color: Hue.green),
+              leading: Icon(r.icon, color: Hue.link),
               title: Text(
                 r.label,
                 style: Hue.body(14, weight: FontWeight.w600),

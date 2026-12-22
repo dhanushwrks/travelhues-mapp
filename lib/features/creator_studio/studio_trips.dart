@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/hue/hue_pickers.dart';
 import 'studio_api.dart';
 
 void _copy(BuildContext context, String link) {
@@ -527,17 +528,18 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
           HueCard(
             onTap: () async {
               final now = DateTime.now();
-              final picked = await showDateRangePicker(
-                context: context,
-                firstDate: now.add(const Duration(days: 14)),
-                lastDate: now.add(const Duration(days: 540)),
-                initialDateRange: dates,
+              final picked = await showHueDates(
+                context,
+                title: 'When does the group travel?',
+                first: now.add(const Duration(days: 14)),
+                last: now.add(const Duration(days: 540)),
+                value: dates,
               );
               if (picked != null) setState(() => dates = picked);
             },
             child: Row(
               children: [
-                const Icon(Icons.event_rounded, color: Hue.green),
+                const Icon(Icons.event_rounded, color: Hue.link),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -677,7 +679,7 @@ class GroupManageScreen extends ConsumerWidget {
           onRefresh: () async => ref.invalidate(studioGroupProvider(id)),
           children: [
             HueCard(
-              color: Hue.green,
+              color: Hue.link,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

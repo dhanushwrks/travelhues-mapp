@@ -841,10 +841,15 @@ class BookingLink {
     required this.note,
     required this.go,
     this.affiliate = false,
+    this.card = '',
   });
   final String partner;
   final String note;
   final Map<String, dynamic> go;
+
+  /// Our page with the partner's own card for this: today's price and dates.
+  /// Empty when there is none.
+  final String card;
 
   /// Travelhues earns when someone books through it, so it has to say so.
   final bool affiliate;
@@ -857,9 +862,87 @@ class BookingLink {
           note: _s(m['note']),
           go: (m['go'] as Map).cast<String, dynamic>(),
           affiliate: m['affiliate'] == true,
+          card: _s(m['card']),
         ),
   ];
 }
+
+/// A tour with the partner's own price for it.
+class Deal {
+  const Deal({
+    required this.title,
+    required this.price,
+    required this.link,
+    this.photo = '',
+    this.priceBefore = 0,
+    this.currency = 'INR',
+    this.rating,
+    this.ratingCount = 0,
+    this.duration = '',
+  });
+  final String title;
+  final String photo;
+
+  /// The lowest, for one person.
+  final double price;
+
+  /// Before a discount. 0 when there is none.
+  final double priceBefore;
+  final String currency;
+  final double? rating;
+  final int ratingCount;
+  final String duration;
+  final BookingLink link;
+
+  int get percentOff =>
+      priceBefore > price ? ((1 - price / priceBefore) * 100).floor() : 0;
+
+  /// "4.6 (606) · 7 hours"
+  String get facts => [
+    if (rating != null) ratingWords(rating!, ratingCount),
+    if (duration.isNotEmpty) duration,
+  ].join(' · ');
+}
+
+/// Priced tours for what is on screen, all from one partner.
+class Deals {
+  const Deals({this.items = const [], this.partner = ''});
+  final String partner;
+  final List<Deal> items;
+
+  factory Deals.fromJson(Map<String, dynamic> m) {
+    final partner = _s(m['partner']);
+    return Deals(
+      partner: partner,
+      items: [
+        for (final row in _maps(m['items']))
+          if (_s(row['title']).isNotEmpty &&
+              _d(row['price']) > 0 &&
+              row['go'] is Map)
+            Deal(
+              title: _s(row['title']),
+              photo: _s(row['photo']),
+              price: _d(row['price']),
+              priceBefore: _d(row['priceBefore']),
+              currency: _s(row['currency']),
+              rating: row['rating'] is num ? _d(row['rating']) : null,
+              ratingCount: _i(row['ratingCount']),
+              duration: _s(row['duration']),
+              link: BookingLink(
+                partner: partner,
+                note: 'Dates, details and booking',
+                go: (row['go'] as Map).cast<String, dynamic>(),
+                affiliate: m['affiliate'] == true,
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// "4.6 (1.2k)"
+String ratingWords(double rating, int count) =>
+    '${rating.toStringAsFixed(1)} (${count < 1000 ? count : '${(count / 1000).toStringAsFixed(count < 10000 ? 1 : 0)}k'})';
 
 /// Something to do in a place, before there is a trip.
 class ThingToDo {
@@ -1005,13 +1088,13 @@ class NearbyPlace {
 
   /// "4.6 (1.2k) · 800 m away"
   String get facts => [
-    if (rating != null)
-      '${rating!.toStringAsFixed(1)} (${ratingCount < 1000 ? ratingCount : '${(ratingCount / 1000).toStringAsFixed(ratingCount < 10000 ? 1 : 0)}k'})',
-    if (distanceM != null)
-      distanceM! < 1000
-          ? '${(distanceM! / 50).ceil() * 50} m away'
-          : '${(distanceM! / 1000).toStringAsFixed(1)} km away',
+    if (rating != null) ratingWords(rating!, ratingCount),
+    if (distanceM != null) distanceWords,
   ].join(' · ');
+
+  String get distanceWords => distanceM! < 1000
+      ? '${(distanceM! / 50).ceil() * 50} m away'
+      : '${(distanceM! / 1000).toStringAsFixed(1)} km away';
 
   factory NearbyPlace.fromJson(Map<String, dynamic> m) => NearbyPlace(
     placeId: _s(m['placeId']),
@@ -1072,10 +1155,14 @@ class PlanItem {
     this.url = '',
     this.addedBy = '',
     this.bookAt = const [],
+    this.guide,
   });
 
   /// Partners to book it with. Empty once booked, and for things nobody books.
   final List<BookingLink> bookAt;
+
+  /// What to expect there, saved with the trip. Null: not written yet.
+  final PlaceGuide? guide;
 
   /// First name, or "You". Empty when nobody else is on the trip.
   final String addedBy;
@@ -1130,6 +1217,7 @@ class PlanItem {
     url: _s((m['details'] as Map?)?['url']),
     addedBy: _s(m['addedBy']),
     bookAt: BookingLink.list(m['bookAt']),
+    guide: PlaceGuide.maybe((m['details'] as Map?)?['guide']),
   );
 }
 
@@ -1847,5 +1935,244 @@ class ReadBookings {
     bookings: _maps(m['bookings']).map(FoundBooking.fromJson).toList(),
     startDate: _s(m['startDate']),
     startLabel: _s(m['startLabel']),
+  );
+}
+
+/// A place to read about, on a trip or not.
+class PlaceAsk {
+  const PlaceAsk({
+    required this.name,
+    required this.destination,
+    this.placeId = '',
+    this.place = '',
+    this.kind = 'Sight',
+  });
+  final String placeId;
+  final String name;
+
+  /// The town.
+  final String place;
+  final String destination;
+  final String kind;
+
+  /// We write about places to go, not about hotels.
+  bool get hasGuide => const {'Sight', 'Activity', 'Food'}.contains(kind);
+
+  Map<String, dynamic> toJson() => {
+    'placeId': placeId,
+    'name': name,
+    'place': place,
+    'destination': destination,
+    'kind': kind,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlaceAsk &&
+      other.placeId == placeId &&
+      other.name == name &&
+      other.place == place &&
+      other.destination == destination &&
+      other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(placeId, name, place, destination, kind);
+}
+
+/// Our own words on a place, saved with the trip.
+class PlaceGuide {
+  const PlaceGuide({
+    this.about = '',
+    this.expect = const [],
+    this.crowd = '',
+    this.crowdNote = '',
+    this.best = '',
+    this.takes = '',
+    this.tips = const [],
+  });
+  final String about;
+  final List<String> expect;
+
+  /// quiet, moderate, busy or very busy. Empty when we do not know.
+  final String crowd;
+  final String crowdNote;
+  final String best;
+  final String takes;
+  final List<String> tips;
+
+  /// Written, but we do not know the place.
+  bool get isEmpty => about.isEmpty;
+
+  int get crowdLevel =>
+      const ['quiet', 'moderate', 'busy', 'very busy'].indexOf(crowd) + 1;
+
+  String get crowdWords => switch (crowd) {
+    'quiet' => 'Usually quiet',
+    'moderate' => 'Some crowds',
+    'busy' => 'Busy',
+    'very busy' => 'Very busy',
+    _ => '',
+  };
+
+  /// What matters most, for one line under a plan item.
+  String get brief => [
+    crowdWords,
+    if (best.isNotEmpty) 'best ${_lower(best)}',
+    takes,
+  ].where((e) => e.isNotEmpty).join(' · ');
+
+  static String _lower(String s) => s[0].toLowerCase() + s.substring(1);
+
+  static List<String> _lines(dynamic v) => [
+    if (v is List)
+      for (final e in v)
+        if (_s(e).isNotEmpty) _s(e),
+  ];
+
+  static PlaceGuide? maybe(dynamic v) {
+    if (v is! Map) return null;
+    return PlaceGuide(
+      about: _s(v['about']),
+      expect: _lines(v['expect']),
+      crowd: _s(v['crowd']),
+      crowdNote: _s(v['crowdNote']),
+      best: _s(v['best']),
+      takes: _s(v['takes']),
+      tips: _lines(v['tips']),
+    );
+  }
+}
+
+class PlacePhoto {
+  const PlacePhoto({required this.name, this.by = '', this.byUrl = ''});
+  final String name;
+  final String by;
+  final String byUrl;
+
+  String url(int width) =>
+      '/places/photo?name=${Uri.encodeQueryComponent(name)}&w=$width';
+}
+
+class PlaceReview {
+  const PlaceReview({
+    required this.by,
+    this.byUrl = '',
+    this.byPhoto = '',
+    this.rating = 0,
+    this.when = '',
+    this.text = '',
+    this.url = '',
+  });
+  final String by;
+  final String byUrl;
+  final String byPhoto;
+  final int rating;
+  final String when;
+  final String text;
+  final String url;
+}
+
+/// What Google Maps says right now. Shown, never saved.
+class GooglePlace {
+  const GooglePlace({
+    this.rating,
+    this.ratingCount = 0,
+    this.price = 0,
+    this.hours = const [],
+    this.phone = '',
+    this.website = '',
+    this.mapsUrl = '',
+    this.reviewsUrl = '',
+    this.photos = const [],
+    this.reviews = const [],
+  });
+  final double? rating;
+  final int ratingCount;
+
+  /// 1 to 4, or 0.
+  final int price;
+
+  /// Monday first.
+  final List<String> hours;
+  final String phone;
+  final String website;
+  final String mapsUrl;
+  final String reviewsUrl;
+  final List<PlacePhoto> photos;
+  final List<PlaceReview> reviews;
+
+  static GooglePlace? maybe(dynamic v) {
+    if (v is! Map) return null;
+    return GooglePlace(
+      rating: (v['rating'] as num?)?.toDouble(),
+      ratingCount: _i(v['ratingCount']),
+      price: _i(v['price']),
+      hours: PlaceGuide._lines(v['hours']),
+      phone: _s(v['phone']),
+      website: _s(v['website']),
+      mapsUrl: _s(v['mapsUrl']),
+      reviewsUrl: _s(v['reviewsUrl']),
+      photos: [
+        for (final p in _maps(v['photos']))
+          PlacePhoto(
+            name: _s(p['name']),
+            by: _s(p['by']),
+            byUrl: _s(p['byUrl']),
+          ),
+      ],
+      reviews: [
+        for (final r in _maps(v['reviews']))
+          PlaceReview(
+            by: _s(r['by']),
+            byUrl: _s(r['byUrl']),
+            byPhoto: _s(r['byPhoto']),
+            rating: _i(r['rating']),
+            when: _s(r['when']),
+            text: _s(r['text']),
+            url: _s(r['url']),
+          ),
+      ],
+    );
+  }
+}
+
+/// How many AI requests someone has today.
+class AiAllowance {
+  const AiAllowance({required this.limit, required this.left});
+  final int limit;
+  final int left;
+
+  factory AiAllowance.fromJson(Map<String, dynamic> m) =>
+      AiAllowance(limit: _i(m['limit']), left: _i(m['left']));
+}
+
+/// A creator someone told us about.
+class Referral {
+  const Referral({required this.name, required this.stage});
+  final String name;
+
+  /// sent, contacted, applied, joined or closed.
+  final String stage;
+
+  String get stageWords => switch (stage) {
+    'contacted' => 'We wrote to them',
+    'applied' => 'They applied',
+    'joined' => 'They joined',
+    'closed' => 'Not joining for now',
+    _ => 'On our list',
+  };
+}
+
+class Referrals {
+  const Referrals({this.shareUrl = '', this.items = const []});
+  final String shareUrl;
+  final List<Referral> items;
+
+  factory Referrals.fromJson(Map<String, dynamic> m) => Referrals(
+    shareUrl: _s(m['shareUrl']),
+    items: [
+      for (final r in _maps(m['items']))
+        Referral(name: _s(r['name']), stage: _s(r['stage'])),
+    ],
   );
 }

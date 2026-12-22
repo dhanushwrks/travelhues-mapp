@@ -25,6 +25,7 @@ dependencies:
   receive_sharing_intent: ^1.8.1
   google_maps_flutter: ^2.20.1
   flutter_svg: ^2.6.0
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:

@@ -8,6 +8,7 @@ import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../core/theme.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/purchase.dart';
@@ -217,11 +218,12 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final day = await showDatePicker(
-      context: context,
-      initialDate: _start ?? now,
-      firstDate: _past ? DateTime(now.year - 5) : DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 3),
+    final day = await showHueDate(
+      context,
+      title: 'First day of the trip',
+      first: _past ? DateTime(now.year - 5) : DateTime(now.year, now.month, now.day),
+      last: DateTime(now.year + 3),
+      value: _start ?? now,
     );
     if (day != null) setState(() => _start = day);
   }
