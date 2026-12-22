@@ -92,12 +92,16 @@ class _SettingsState extends ConsumerState<_Settings> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => _ConfirmLeave(
-        title: disabling ? 'Disable account?' : 'Delete account?',
-        body: disabling
+        title: disabling ? 'Pause account?' : 'Delete account?',
+        body: !widget.person.isCreator
+            ? disabling
+                  ? 'You are signed out. Your trips and bookings are kept, and come back when you sign in again.'
+                  : 'You lose your trips, bookings and tickets here, and you cannot sign in with this account again. Bookings made with other companies are not cancelled. This cannot be undone.'
+            : disabling
             ? 'Your profile and the stories, finds, plans, blogs, and hues you published stay hidden until you sign in again.'
             : 'Your account and the content that belongs to it are marked deleted. Sign-in stops working for this account. This cannot be undone from the app.',
-        confirmLabel: disabling ? 'Disable account' : 'Delete account',
-        pendingLabel: disabling ? 'Disabling' : 'Deleting',
+        confirmLabel: disabling ? 'Pause account' : 'Delete account',
+        pendingLabel: disabling ? 'Pausing' : 'Deleting',
         run: () async {
           final repo = ref.read(peopleRepositoryProvider);
           if (disabling) {
@@ -158,15 +162,15 @@ class _SettingsState extends ConsumerState<_Settings> {
           children: [
             HueRow(
               icon: Icons.pause_circle_outline_rounded,
-              title: 'Disable account',
-              sub: 'Hide everything until you sign in again',
+              title: 'Pause account',
+              sub: 'Everything is kept until you sign in again',
               warn: true,
               onTap: () => _leave(_AccountAction.disable),
             ),
             HueRow(
               icon: Icons.delete_outline_rounded,
               title: 'Delete account',
-              sub: 'Your account and content are marked deleted',
+              sub: 'For good. This cannot be undone',
               warn: true,
               onTap: () => _leave(_AccountAction.delete),
             ),

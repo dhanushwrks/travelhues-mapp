@@ -7,8 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/env.dart';
 import '../../core/theme.dart';
+import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import '../../shared/widgets/motion.dart';
+import '../account/account_kit.dart';
 
 // ─────────────────────────────── validation ───────────────────────────────
 
@@ -137,7 +139,6 @@ class _OnboardingFrameState extends State<OnboardingFrame> {
   @override
   Widget build(BuildContext context) {
     final progress = (widget.step + 1) / widget.total;
-    final textTheme = Theme.of(context).textTheme;
 
     return PopScope(
       canPop: false,
@@ -145,7 +146,7 @@ class _OnboardingFrameState extends State<OnboardingFrame> {
         if (!didPop) widget.onBack();
       },
       child: Scaffold(
-        body: AmbientBackdrop(
+        body: HueStage(
           child: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -153,14 +154,17 @@ class _OnboardingFrameState extends State<OnboardingFrame> {
                 child: Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                       child: Row(
                         children: [
-                          IconButton(
-                            tooltip: 'Back',
-                            onPressed: widget.pending ? null : widget.onBack,
-                            icon: const Icon(Icons.arrow_back_rounded),
+                          HueRoundButton(
+                            icon: Icons.arrow_back_ios_new_rounded,
+                            label: 'Back',
+                            onTap: () {
+                              if (!widget.pending) widget.onBack();
+                            },
                           ),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(99),
@@ -171,8 +175,8 @@ class _OnboardingFrameState extends State<OnboardingFrame> {
                                 builder: (context, value, _) => LinearProgressIndicator(
                                   value: value,
                                   minHeight: 6,
-                                  backgroundColor: Colors.white.withValues(alpha: 0.7),
-                                  valueColor: const AlwaysStoppedAnimation(ThColors.primary),
+                                  backgroundColor: Hue.sand,
+                                  valueColor: const AlwaysStoppedAnimation(Hue.brand),
                                 ),
                               ),
                             ),
@@ -180,11 +184,7 @@ class _OnboardingFrameState extends State<OnboardingFrame> {
                           const SizedBox(width: 12),
                           Text(
                             '${widget.step + 1}/${widget.total}',
-                            style: const TextStyle(
-                              color: ThColors.muted,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: Hue.body(12, color: Hue.muted),
                           ),
                         ],
                       ),
@@ -213,22 +213,18 @@ class _OnboardingFrameState extends State<OnboardingFrame> {
                         child: SingleChildScrollView(
                           key: ValueKey(widget.step),
                           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 widget.title,
-                                style: textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.3,
-                                  height: 1.2,
-                                ),
+                                style: Hue.display(27),
                               ),
                               const SizedBox(height: 8),
                               Text(
                                 widget.lead,
-                                style: const TextStyle(color: ThColors.muted, height: 1.5),
+                                style: Hue.body(14, color: Hue.muted, height: 1.45),
                               ),
                               const SizedBox(height: 24),
                               widget.child,
@@ -238,15 +234,15 @@ class _OnboardingFrameState extends State<OnboardingFrame> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                       child: Column(
                         children: [
-                          AnimatedMessage(message: widget.error),
-                          const SizedBox(height: 14),
-                          PendingButton(
-                            label: widget.continueLabel,
-                            pendingLabel: widget.pendingLabel,
-                            pending: widget.pending,
+                          HueProblem(widget.error),
+                          HueButton(
+                            widget.pending
+                                ? widget.pendingLabel ?? widget.continueLabel
+                                : widget.continueLabel,
+                            busy: widget.pending,
                             onPressed: widget.onContinue,
                           ),
                           AnimatedSize(
@@ -479,7 +475,7 @@ class ConsentRow extends StatelessWidget {
   }
 }
 
-/// Wrap of toggle chips that pop when selected.
+/// What someone travels for, up to twelve.
 class HobbyChips extends StatelessWidget {
   const HobbyChips({super.key, required this.value, required this.onChanged});
 
@@ -489,86 +485,13 @@ class HobbyChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     bool has(String hobby) => value.any((e) => e.toLowerCase() == hobby.toLowerCase());
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (var i = 0; i < hobbyChoices.length; i++)
-          FadeSlideIn.index(
-            i,
-            offset: const Offset(0, 0.3),
-            child: _ChoiceChip(
-              label: hobbyChoices[i],
-              selected: has(hobbyChoices[i]),
-              onTap: () {
-                final hobby = hobbyChoices[i];
-                HapticFeedback.selectionClick();
-                onChanged(
-                  has(hobby)
-                      ? value.where((e) => e.toLowerCase() != hobby.toLowerCase()).toList()
-                      : [...value, hobby].take(12).toList(),
-                );
-              },
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _ChoiceChip extends StatelessWidget {
-  const _ChoiceChip({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      haptic: false,
-      scale: 0.93,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: ThMotion.medium,
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-        decoration: BoxDecoration(
-          color: selected ? ThColors.primary : ThColors.card,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? ThColors.primary : ThColors.border),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: ThColors.primary.withValues(alpha: 0.28),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : const [],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedSize(
-              duration: ThMotion.medium,
-              curve: ThMotion.spring,
-              child: selected
-                  ? const Padding(
-                      padding: EdgeInsets.only(right: 6),
-                      child: Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : ThColors.foreground,
-              ),
-            ),
-          ],
-        ),
+    return HueChipWrap(
+      options: hobbyChoices,
+      isSelected: has,
+      onTap: (hobby) => onChanged(
+        has(hobby)
+            ? value.where((e) => e.toLowerCase() != hobby.toLowerCase()).toList()
+            : [...value, hobby].take(12).toList(),
       ),
     );
   }
@@ -710,12 +633,20 @@ class _CountrySheet extends StatefulWidget {
 
 class _CountrySheetState extends State<_CountrySheet> {
   late final Set<String> _selected = {...widget.selected};
+
+  // What was chosen on opening comes first. Ticking more does not move rows.
+  late final _countries = [
+    ...widget.countries.where(_chosen),
+    ...widget.countries.where((c) => !_chosen(c)),
+  ];
   var _query = '';
+
+  bool _chosen(CountryItem c) => widget.selected.contains(c.code.toUpperCase());
 
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
-    final matches = widget.countries
+    final matches = _countries
         .where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || c.code.toLowerCase() == q)
         .toList();
     return Padding(

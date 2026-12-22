@@ -20,7 +20,7 @@ Built from the round 5 and 6 design mock. API contracts: `travelhues-api/wiki/co
 | Traveler | Home `/`, Discover `/discover`, Trips `/trips`, Help `/help`, Me `/me` |
 | Creator (`tcc`) | Home `/storefront`, Trips `/creator/trips`, Create `/creator/create`, Shop `/creator/shop`, Earn `/creator/earn` |
 
-Earlier tab screens stay reachable inside the new branches: `/explore`, `/search`, `/hues` (Discover), `/plans` (Trips), `/account` (Me); `/creator-account` (creator Home), `/studio` and `/storefront/new` (Create), `/storefront/profile` (Shop). `/creator/*` needs a creator session; travelers are sent home.
+Earlier tab screens stay reachable inside the new branches: `/explore`, `/search`, `/hues` (Discover), `/plans` (Trips); `/creator-account` (creator Home), `/studio` and `/storefront/new` (Create), `/storefront/profile` (Shop). `/creator/*` needs a creator session; travelers are sent home.
 
 ## Traveler screens (`lib/features/planner/`)
 
@@ -42,8 +42,13 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/t/:id` | Template detail with locked days and the mock UPI unlock sheet |
 | `/help` | Canned answers from saved trips, creators to ask, community placeholder |
 | (sheet) Activity | `book_with.dart`: an open item shows its partners first (`bookAt` from the API). `openPartner` is the only way out to a partner: it asks `POST /bookings/redirect` for the address and opens it in the in-app browser. Prices are only on their sites. The commission note and "How partner links work" show when a link earns |
-| `/me` | Stats and account rows, become a creator |
-| `/account` | Profile and settings (`lib/features/account/`): profile card, passport (saved in place; decides visa rules), home airport, account, more, sign out. `/account/edit`, `/account/settings` (password, hide, disable, delete) and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields. Creators and admins use the same pages |
+| `/me` | `lib/features/account/me_screen.dart`: photo and name (tap to edit), one next step (passport date, then home airport; gone once done), your things (calls and messages, `/account/bought`, saved), how you travel (all saved in place), help. Changing the passport also changes your own row in Travellers and drops its old expiry date |
+| `/account/bought` | Creators' trips the person bought or had made for them, from `GET /me/bought-trips` |
+| `/account` | Titled Settings, one step behind Me and Profile: email, `/account/settings` (password, hide, pause, delete), small print, sign out. A guest is sent to `/me`. `/account/edit` and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields |
+| `/how` | How Travelhues works, in the app's own look. `/intro` is only the first-run tour |
+| `/creator-account` | Titled Profile, from the person button on a creator's Home: edit card, one note (hidden page, or what the page lacks), see and share the page, services, call hours, passport |
+| `/u/:username` | Public page: header card, `CreatorShelves`, countries, stories. Same page for the creator's own Shop tab |
+| `/login`, `/login/*`, `/signup`, `/join`, `/welcome` | `HuePage`, or `OnboardingFrame` for the step by step ones |
 
 ## Creator screens (`lib/features/creator_studio/`)
 

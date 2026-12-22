@@ -5,9 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session_controller.dart';
-import '../../core/theme.dart';
 import '../../shared/people_repository.dart';
+import '../../shared/hue/hue_kit.dart';
 import '../../shared/widgets/motion.dart';
+import '../account/account_kit.dart';
 import '../account/account_screen.dart';
 import '../explore/explore_screen.dart';
 import 'onboarding_kit.dart';
@@ -181,10 +182,10 @@ class _AirportTile extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         decoration: BoxDecoration(
-          color: selected ? ThColors.primary.withValues(alpha: 0.08) : ThColors.card,
+          color: selected ? Hue.brand.withValues(alpha: 0.08) : Hue.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? ThColors.primary : ThColors.border,
+            color: selected ? Hue.brand : Hue.line,
             width: selected ? 1.6 : 1,
           ),
         ),
@@ -196,7 +197,7 @@ class _AirportTile extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: selected ? ThColors.primary : ThColors.background,
+                color: selected ? Hue.brand : Hue.sand,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -204,7 +205,7 @@ class _AirportTile extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
-                  color: selected ? Colors.white : ThColors.foreground,
+                  color: selected ? Colors.white : Hue.ink,
                 ),
               ),
             ),
@@ -216,7 +217,7 @@ class _AirportTile extends StatelessWidget {
               scale: selected ? 1 : 0,
               duration: ThMotion.medium,
               curve: ThMotion.spring,
-              child: const Icon(Icons.check_circle_rounded, color: ThColors.primary),
+              child: const Icon(Icons.check_circle_rounded, color: Hue.brand),
             ),
           ],
         ),
@@ -232,7 +233,7 @@ class _TravelerReady extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final first = ref.watch(sessionProvider).value?.firstName ?? 'there';
     return Scaffold(
-      body: AmbientBackdrop(
+      body: HueStage(
         child: SafeArea(
           child: Stack(
             children: [
@@ -252,19 +253,16 @@ class _TravelerReady extends ConsumerWidget {
                           child: Text(
                             "You're all set, $first",
                             textAlign: TextAlign.center,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                            style: Hue.display(26, height: 1.2),
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const FadeSlideIn(
-                          delay: Duration(milliseconds: 650),
+                        FadeSlideIn(
+                          delay: const Duration(milliseconds: 650),
                           child: Text(
                             'Plan a trip in five questions, keep every booking in one place, and see exactly what you need before you fly.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: ThColors.muted, height: 1.55),
+                            style: TextStyle(color: Hue.muted, height: 1.55),
                           ),
                         ),
                         const Spacer(flex: 3),

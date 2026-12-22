@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../features/account/account_screen.dart';
 import '../features/account/account_settings_screen.dart';
 import '../features/account/edit_profile_screen.dart';
+import '../features/account/how_it_works_screen.dart';
+import '../features/account/me_screen.dart';
 import '../features/account/saved_screen.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/auth/login_screens.dart';
@@ -103,6 +105,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       )) {
         return '/intro';
       }
+      // Settings are nothing without an account; Me has the sign-in.
+      if (session == null && path == '/account') return '/me';
       if (session == null && needsSession) {
         final login = creatorPath
             ? '/login/tcc'
@@ -389,6 +393,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SavedScreen(),
       ),
       GoRoute(
+        path: '/how',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const HowItWorksScreen(),
+      ),
+      GoRoute(
+        path: '/account',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AccountScreen(),
+      ),
+      GoRoute(
+        path: '/account/bought',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const BoughtTripsScreen(),
+      ),
+      GoRoute(
         path: '/account/travelers',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const TravelersScreen(),
@@ -535,7 +554,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(path: '/me', builder: (_, _) => const MeScreen()),
-              GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
             ],
           ),
         ],

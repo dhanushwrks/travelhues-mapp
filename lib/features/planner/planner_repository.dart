@@ -43,6 +43,11 @@ final dayOffersProvider = FutureProvider.autoDispose
           ref.watch(plannerRepositoryProvider).dayOffers(key.planId, key.day),
     );
 
+/// Creators' trips this person bought or had made for them.
+final boughtTripsProvider = FutureProvider.autoDispose<List<TripCard>>(
+  (ref) => ref.watch(plannerRepositoryProvider).boughtTrips(),
+);
+
 /// The open plan. Mutations return the whole plan, which replaces the state.
 final planProvider = AsyncNotifierProvider.autoDispose
     .family<PlanController, PlanView, String>(PlanController.new);
@@ -688,6 +693,11 @@ class PlannerRepository {
           ),
         ),
       );
+
+  Future<List<TripCard>> boughtTrips() async =>
+      _list(await _dio.get<dynamic>('/me/bought-trips'))
+          .map(TripCard.fromJson)
+          .toList();
 
   Future<List<PlanSummary>> myPlans() async =>
       _list(await _dio.get<dynamic>('/me/plans'))
