@@ -11,7 +11,7 @@ Built from the round 5 and 6 design mock. API contracts: `travelhues-api/wiki/co
 
 ## Look
 
-`lib/shared/hue/hue_kit.dart` holds the kit. It follows the website's landing page (`globals.css` in travelhues-app): ground `#F4F7F6`, ink `#12232A`, muted `#4A6168`, lines `#C9D8DB`, Sora for everything (via `google_fonts`), white 22 px cards with an outline, pill buttons and chips (44 px tall). Red `Hue.brand` `#E12E2F` is for buttons and what is chosen; `Hue.link`, slightly deeper, is for small words and icons you can tap. Green only means done or good. Segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts are in the same file. `HueWordmark` and `HueLogo` are the real red Travelhues logo from `assets/brand/`. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
+`lib/shared/hue/hue_kit.dart` holds the kit. It follows the website's landing page (`globals.css` in travelhues-app): ground `#F4F7F6`, ink `#12232A`, muted `#4A6168`, lines `#C9D8DB`, Sora for everything (via `google_fonts`), white 22 px cards with an outline, pill buttons and chips (44 px tall). Red `Hue.brand` `#E12E2F` is for buttons and what is chosen; `Hue.link`, slightly deeper, is for small words and icons you can tap. Green only means done or good. Segmented controls, kind marks (FLY, STAY, DO, EAT, SEE, GO…), sheets and toasts are in the same file. `HueWordmark` and `HueLogo` are the real red Travelhues logo from `assets/brand/`. `StockArt` draws the bundled illustrations in `assets/stock/*.svg` (krabi, bangkok, bali, japan, halong, lagoon, georgia, dunes, tea, korea, malaysia; p1–p3 are avatars) with `flutter_svg`; any other value is treated as a media URL.
 
 ## Tabs
 
@@ -26,13 +26,14 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 
 | Path | Screen |
 |------|--------|
-| `/welcome` | First run for travelers: interests, passport country (sets `country`, used for visa rules), home airport; then "Plan a Thailand trip" (`/trips/new?to=Thailand`) |
-| `/` | `home_screen.dart`. With a trip: the hero and "Get ready" (what is still to book or prepare; checks tick off in place, with Undo). Without one: a box to type the trip (`/trips/new?wish=`). Then quick actions, mood buttons over a swipeable deck of trips, things to do (`GET /planner/activities`, booked on Klook or GetYourGuide or added to the next trip), destinations, Thai phrases to flip, creators, creators' trips. The page title scrolls away. No sample deals |
+| `/welcome` | First run for travelers: interests, passport country (sets `country`, used for visa rules), home airport; then "Plan my first trip" (`/trips/new`) |
+| `/` | `home_screen.dart`. With a trip: the hero and "Get ready" (what is still to book or prepare; checks tick off in place, with Undo). Without one: a box to type the trip (`/trips/new?wish=`). Then quick actions, mood buttons over a swipeable deck of trips, things to do (`GET /planner/activities`, booked on Klook or GetYourGuide or added to the next trip), destinations, Thai, Indonesian or Malay phrases to flip, creators, creators' trips side by side, then `home_destinations.dart`: what a trip costs in each country at Budget, Comfort or Luxury (a tap opens `/trips/new?to=&budget=`), and visa-free countries, shown only for an Indian or unset passport country; a tap says what to carry and links the official page. "Where to?" leaves out the visa-free ones then. Say that costs are our rough guide. The page title scrolls away. No sample deals |
 | `/discover` | Search, source segment, mood chips, trip cards |
 | `/trips` | Plans with progress; plan a new trip |
 | `/trips/new` | One page. Say the trip in a sentence (`POST /planner/wish` fills the answers) or open Where, When, Who, Style. "Plan it with AI" reads an unread sentence first, so typing it is enough. "Start with empty days" saves at once. Ready-made trips are linked below. Answers live in `newTripProvider` so they survive sign-in and browsing ready-made trips; leaving the page or saving a trip clears them, so a new trip starts empty |
 | `/trips/new/ai` | `ai_plan_screen.dart`: the draft is written right away (one quiet retry when the agent is busy). Remove items, tap a change or say one, then "Save this trip". Says so when the standard plan is shown |
-| `/trips/plan/:id` | The trip, three tabs. **Plan** opens on the overview (`plan_overview.dart`): cover, one next step (flights, then each stay, then move; `plan_steps.dart`), bookings and checklist progress, route, map and every day in one line. The day strip starts with "Overview"; a day opens all days in one scroll, nights stepper per place, drag to reorder, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: entry rules and checklist. The bottom bar holds the assistant and "+". `?day=` opens a day (during the trip, today is the default), `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
+| `/trips/plan/:id/packing` | `packing.dart`: your own packing list, seen by nobody else on the trip. Starts from ideas for this trip or the list of an earlier one; type several things with commas; tap to tick; the dots rename, move or remove with Undo; "Untick all for the way home" when all is packed. `PackingCard` opens it from the overview and Before you go |
+| `/trips/plan/:id` | The trip, three tabs. **Plan** opens on the overview (`plan_overview.dart`): cover, one next step (flights, then each stay, then move; `plan_steps.dart`), bookings and checklist progress, route, map and every day in one line. The day strip starts with "Overview"; a day opens all days in one scroll, nights stepper per place, drag to reorder, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: see below. The bottom bar holds the assistant and "+". `?day=` opens a day (during the trip, today is the default), `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
 | (sheet) Add a booking | `add_booking_sheet.dart`: paste a message, upload a ticket, or type it. Shows what was found, with the day, before saving |
 | (sheet) Plan it together | `share_trip_sheet.dart`: invite link with "Can edit" or "Can only look", people, leave |
 | (sheet) Trip assistant | `ask_sheet.dart`: answers and proposed changes with checkboxes; applied changes can be undone |
@@ -62,9 +63,15 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 
 `/orders` lists a traveler's calls and DMs; `/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
 
-## Thailand first
+## Before you go
 
-Thailand is the first destination preset. Visa and entry rules come from the API ([entry-rules.md](../../../travelhues-api/wiki/concepts/entry-rules.md)); the app shows the date they were checked and links only to official sites.
+`before_you_go.dart`. The list counts only what is needed; money, eSIM and the like sit under "Good to have". The circle ticks a line in place with Undo; the row opens `showCheck`: ways to settle it, partners, "I booked it" for flights and the first stay, what to keep with it, then how to do it. "Mark as done" stays at the bottom. A line that is done because of the trip (`auto`) has nothing to untick, and a passport that runs out too soon cannot be ticked away.
+
+`attachments.dart` is the one place for files and links, used by bookings (`items/ID`) and the list (`checks/KEY`). Only https links.
+
+`travelers.dart`: `/account/travelers`, from Me. Name, passport country, expiry date. Never ask for a passport number. `showHueFarDate` has wheels for dates years away.
+
+Rules come from the API ([entry-rules.md](../../../travelhues-api/wiki/concepts/entry-rules.md)); the app shows the date they were checked and links only to official sites. Written rules: `entryCountries`.
 
 ## Partner cards
 
@@ -90,7 +97,7 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 
 ## Tests
 
-`test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+`test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
 
 ## The bar at the bottom
 

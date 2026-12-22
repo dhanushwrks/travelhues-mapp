@@ -29,10 +29,12 @@ import '../features/planner/ai_plan_screen.dart';
 import '../features/planner/new_trip_screen.dart';
 import '../features/planner/share_trip_sheet.dart';
 import '../features/trips/shared_booking.dart';
+import '../features/planner/packing.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
 import '../features/planner/home_screen.dart';
 import '../features/planner/traveler_tabs.dart';
+import '../features/planner/travelers.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
 import '../features/search/search_screen.dart';
@@ -385,6 +387,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SavedScreen(),
       ),
       GoRoute(
+        path: '/account/travelers',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const TravelersScreen(),
+      ),
+      GoRoute(
         path: '/account/edit',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const EditProfileScreen(),
@@ -401,6 +408,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => NewTripScreen(
           destination: state.uri.queryParameters['to'] ?? '',
           wish: state.uri.queryParameters['wish'] ?? '',
+          budget: state.uri.queryParameters['budget'] ?? '',
         ),
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
@@ -417,6 +425,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ask: state.uri.queryParameters['ask'],
           add: state.uri.queryParameters['add'] == '1',
         ),
+        routes: [
+          GoRoute(path: 'packing', parentNavigatorKey: _rootKey, builder: (_, state) => PackingScreen(planId: state.pathParameters['id']!)),
+        ],
       ),
       // Invite links: travelhues://open/trips/join/CODE
       GoRoute(

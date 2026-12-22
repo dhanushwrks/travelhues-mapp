@@ -20,6 +20,7 @@ import 'plan_map.dart';
 import 'plan_overview.dart';
 import 'plan_sheets.dart';
 import 'plan_steps.dart';
+import 'before_you_go.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -1264,23 +1265,17 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   // ── Before you go ──
 
   List<Widget> _checksTab(PlanView plan) => [
-    if (plan.entry != null) EntryHeader(entry: plan.entry!),
-    if (plan.checks.isEmpty)
-      Text(
-        'Nothing to prepare for this trip.',
-        style: Hue.body(13, color: Hue.muted),
-      )
-    else
-      EntryChecklist(
-        checks: plan.checks,
-        tripId: plan.summary.id,
-        onToggle: (c, done) => plan.canEdit
-            ? _run(() => _plan.setCheck(c.id, done))
-            : hueToast(context, 'Only people who can edit can tick this'),
-      ),
-    Text(
-      'Tap a line for the steps and official links.',
-      style: Hue.body(11, color: Hue.muted),
+    BeforeYouGo(
+      plan: plan,
+      onBooked: (kind) {
+        final open = plan.todo.where((t) => t.kind == kind).firstOrNull;
+        if (open != null) {
+          _sort(plan, open, booked: true);
+        } else {
+          // Already on the trip: its own page takes the ticket.
+          setState(() => tab = 'Bookings');
+        }
+      },
     ),
   ];
 }

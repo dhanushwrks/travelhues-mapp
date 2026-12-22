@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import 'packing.dart';
 import 'planner_models.dart';
 
 /// The whole trip on one page, before Day 1: where, how long, what is planned
@@ -78,6 +79,8 @@ class TripOverview extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        PackingCard(planId: s.id),
         const SizedBox(height: 22),
         _head('Your route', action: onRoute == null ? null : 'Change'),
         const SizedBox(height: 8),
