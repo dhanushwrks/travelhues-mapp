@@ -826,16 +826,19 @@ class _MapCard extends StatelessWidget {
   final ValueChanged<bool> onToggle;
   final ValueChanged<String> onSelect;
 
-  /// Items with a Google place, in visit order: the day, or the whole trip.
+  /// Items with a Google place, in visit order. Pins carry the item's number in
+  /// the day's list, or its day number for the whole trip.
   List<RouteMapPoint> get _points => [
-    for (final i in (whole ? plan.days.expand((d) => d.items) : day.items))
-      if (i.place?.hasPoint ?? false)
-        RouteMapPoint(
-          id: i.id,
-          lat: i.place!.lat!,
-          lng: i.place!.lng!,
-          label: i.title,
-        ),
+    for (final d in whole ? plan.days : [day])
+      for (final (n, i) in d.items.indexed)
+        if (i.place?.hasPoint ?? false)
+          RouteMapPoint(
+            id: i.id,
+            lat: i.place!.lat!,
+            lng: i.place!.lng!,
+            label: i.title,
+            number: whole ? d.n : n + 1,
+          ),
   ];
 
   @override
@@ -857,6 +860,7 @@ class _MapCard extends StatelessWidget {
                       onSelect: onSelect,
                       connected: !whole && points.length > 1,
                       padding: const EdgeInsets.only(top: 48),
+                      fitMargin: 22,
                     )
                   : CustomPaint(
                       painter: _MapPainter(
@@ -908,20 +912,24 @@ class _MapCard extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(
-              left: 10,
-              right: 10,
-              bottom: 10,
-              child: Text(
-                labels.isEmpty
-                    ? 'Nothing on the map yet'
-                    : labels.take(3).join(' · ') +
-                          (labels.length > 3 ? ' · +${labels.length - 3}' : ''),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Hue.body(12, weight: FontWeight.w600, color: Hue.ink2),
+            // Only on the drawn map: on a real one it would cover Google's logo.
+            if (points.isEmpty)
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Text(
+                  labels.isEmpty
+                      ? 'Nothing on the map yet'
+                      : labels.take(3).join(' · ') +
+                            (labels.length > 3
+                                ? ' · +${labels.length - 3}'
+                                : ''),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Hue.body(12, weight: FontWeight.w600, color: Hue.ink2),
+                ),
               ),
-            ),
           ],
         ),
       ),
