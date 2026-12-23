@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/where.dart';
 import '../account/account_screen.dart' show meProvider;
+import '../india/india_shapes.dart' show indiaMapProvider, myTownProvider;
 import '../onboarding/onboarding_kit.dart' show homeAirports;
 import 'add_booking_sheet.dart';
 import 'attachments.dart';
@@ -72,6 +74,22 @@ class _GettingFormState extends ConsumerState<GettingForm> {
     text: _chip(widget.value.from) ? '' : widget.value.from,
   );
 
+  /// The town they are in now, as where the trip starts.
+  Future<void> _here() async {
+    if (ref.read(whereProvider) == null && !await askWhere(context, ref)) {
+      return;
+    }
+    await ref.read(indiaMapProvider.future);
+    if (!mounted) return;
+    final town = ref.read(myTownProvider);
+    if (town.isEmpty) {
+      hueToast(context, 'We know no large town near you. Type yours below.');
+      return;
+    }
+    _town.text = _chip(town) ? '' : town;
+    widget.onChanged(widget.value.copyWith(from: town));
+  }
+
   static bool _chip(String town) => homeAirports.any((a) => a.$2 == town);
 
   @override
@@ -118,6 +136,23 @@ class _GettingFormState extends ConsumerState<GettingForm> {
           },
         ),
         const SizedBox(height: 8),
+        if (g.from.isEmpty || g.from != ref.watch(myTownProvider))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _here,
+              icon: const Icon(Icons.near_me_outlined, size: 18),
+              label: Text(
+                'Use my location',
+                style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: Hue.link,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(44, 44),
+              ),
+            ),
+          ),
         TextField(
           controller: _town,
           maxLength: 60,
@@ -246,11 +281,19 @@ class _ModeChip extends StatelessWidget {
   );
 }
 
-/// The town in their profile, so nobody types it twice.
+/// The town in their profile, or the one they are in, so nobody types it twice.
 Future<String> homeTown(WidgetRef ref) async {
   try {
-    final code = (await ref.read(meProvider.future))?.homeAirport ?? '';
-    return homeAirports.where((a) => a.$1 == code).firstOrNull?.$2 ?? '';
+    final me = await ref.read(meProvider.future);
+    final home = homeAirports
+        .where((a) => a.$1 == me?.homeAirport)
+        .firstOrNull;
+    if (home != null) return home.$2;
+    // Where they are, once they shared it.
+    if (ref.read(whereProvider) == null) return '';
+    await ref.read(indiaMapProvider.future);
+    final town = ref.read(myTownProvider);
+    return town;
   } catch (_) {
     return '';
   }

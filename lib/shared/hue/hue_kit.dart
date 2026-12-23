@@ -229,6 +229,7 @@ class StockArt extends StatelessWidget {
     }
     return CachedNetworkImage(
       imageUrl: url,
+      httpHeaders: photoHeaders(url),
       fit: fit,
       width: double.infinity,
       height: double.infinity,
@@ -1108,8 +1109,17 @@ class _HuePageState extends State<HuePage> {
                                     : context.go('/'),
                           )
                         else
-                          const HueWordmark(),
-                        const Spacer(),
+                          // Gives way to the buttons on a small phone.
+                          const Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: HueWordmark(),
+                              ),
+                            ),
+                          ),
+                        if (widget.back) const Spacer(),
                         ...widget.actions,
                       ],
                     ),

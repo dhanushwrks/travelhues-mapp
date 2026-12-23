@@ -30,7 +30,9 @@ import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
 import '../features/creator_studio/studio_videos.dart';
 import '../features/planner/ai_plan_screen.dart';
-import '../features/planner/month_guide_screen.dart';
+import '../features/india/india_screen.dart';
+import '../features/places/place_page_models.dart' show GuideKind;
+import '../features/places/place_page_screen.dart';
 import '../features/planner/new_trip_screen.dart';
 import '../features/planner/share_trip_sheet.dart';
 import '../features/trips/shared_booking.dart';
@@ -69,6 +71,8 @@ import '../features/studio/story_desk_screen.dart';
 import '../features/studio/story_form_screen.dart';
 import '../features/creator_studio/services_screen.dart';
 import '../features/creator_studio/setup_screen.dart';
+import '../features/notifications/notifications.dart';
+import '../features/notifications/notifications_screen.dart';
 import '../features/orders/order_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../shared/widgets/motion.dart';
@@ -109,6 +113,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == '/welcome' ||
           path == '/creator-account' ||
           path.startsWith('/orders') ||
+          path == '/notifications' ||
           path.startsWith('/found') ||
           path.startsWith('/account/');
 
@@ -418,7 +423,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/account/reels/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => ReelScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => Seen(topic: 'reel:${state.pathParameters['id']}', child: ReelScreen(id: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/how',
@@ -465,11 +470,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AccountSettingsScreen(),
       ),
+      // The guide of one month is part of the page of its place now.
       GoRoute(
         path: '/best/:id',
-        parentNavigatorKey: _rootKey,
-        builder: (_, state) => MonthGuideScreen(id: state.pathParameters['id']!),
+        redirect: (_, state) {
+          final id = state.pathParameters['id']!;
+          return '/place/${id.replaceFirst(RegExp(r'-\d{4}-\d{2}$'), '')}?month=${id.split('-').last}';
+        },
       ),
+      GoRoute(path: '/india', parentNavigatorKey: _rootKey, builder: (_, _) => const IndiaScreen()),
+      for (final kind in GuideKind.values)
+        GoRoute(
+          path: '/${kind.name}/:id',
+          parentNavigatorKey: _rootKey,
+          builder: (_, state) => PlacePageScreen(
+            // One page can open another of the same kind.
+            key: ValueKey(state.uri),
+            id: state.pathParameters['id']!,
+            kind: kind,
+            month: (int.tryParse(state.uri.queryParameters['month'] ?? '') ?? 0).clamp(0, 12),
+          ),
+        ),
       // Trip planner (traveler).
       GoRoute(
         path: '/trips/new',
@@ -491,12 +512,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/trips/plan/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => PlanScreen(
-          id: state.pathParameters['id']!,
-          tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
-          day: int.tryParse(state.uri.queryParameters['day'] ?? ''),
-          ask: state.uri.queryParameters['ask'],
-          add: state.uri.queryParameters['add'] == '1',
+        builder: (_, state) => Seen(
+          topic: 'trip:${state.pathParameters['id']}',
+          child: PlanScreen(
+            id: state.pathParameters['id']!,
+            tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
+            day: int.tryParse(state.uri.queryParameters['day'] ?? ''),
+            ask: state.uri.queryParameters['ask'],
+            add: state.uri.queryParameters['add'] == '1',
+          ),
         ),
         routes: [
           GoRoute(path: 'view', parentNavigatorKey: _rootKey, builder: (_, state) => ItineraryView(planId: state.pathParameters['id']!, day: int.tryParse(state.uri.queryParameters['day'] ?? '') ?? 0)),
@@ -518,13 +542,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) {
           final id = state.pathParameters['id']!;
           // Another email is another page, also when one is open.
-          return FoundBookingScreen(key: ValueKey(id), id: id, planId: state.uri.queryParameters['plan'] ?? '');
+          return Seen(key: ValueKey(id), topic: 'found:$id', child: FoundBookingScreen(id: id, planId: state.uri.queryParameters['plan'] ?? ''));
         },
       ),
       GoRoute(
         path: '/t/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => TemplateScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => Seen(topic: 'template:${state.pathParameters['id']}', child: TemplateScreen(id: state.pathParameters['id']!)),
       ),
       // Creator studio screens outside the tabs.
       GoRoute(
@@ -542,12 +566,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/creator/services', parentNavigatorKey: _rootKey, builder: (_, _) => const ServicesScreen()),
       GoRoute(path: '/creator/hours', parentNavigatorKey: _rootKey, builder: (_, _) => const HoursScreen()),
+      // The bell on Home and in the studio.
+      GoRoute(path: '/notifications', parentNavigatorKey: _rootKey, builder: (_, _) => const NotificationsScreen()),
       // Bookings between a traveler and a creator; both sides open the same page.
       GoRoute(path: '/orders', parentNavigatorKey: _rootKey, builder: (_, _) => const OrdersScreen()),
       GoRoute(
         path: '/orders/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => OrderScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => Seen(topic: 'order:${state.pathParameters['id']}', child: OrderScreen(id: state.pathParameters['id']!)),
       ),
       GoRoute(path: '/creator/build', parentNavigatorKey: _rootKey, builder: (_, _) => const BuildTripScreen()),
       GoRoute(
@@ -563,7 +589,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/creator/trips/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => StudioTripScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => Seen(topic: 'template:${state.pathParameters['id']}', child: StudioTripScreen(id: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/creator/inbox',

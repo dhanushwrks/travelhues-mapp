@@ -1,0 +1,1289 @@
+{
+ "place": {
+  "id": "hanoi",
+  "place": "Hanoi",
+  "country": "Vietnam",
+  "lat": 21.0285,
+  "lng": 105.8542,
+  "beach": false,
+  "full": true,
+  "tagline": "Old streets, lakes, temples and street food in Vietnam's capital",
+  "best": "November to April",
+  "countryId": "vietnam",
+  "cover": "halong",
+  "climate": {
+   "rain": [
+    1,
+    0.8,
+    1.6,
+    2.6,
+    5.8,
+    6.7,
+    9.7,
+    10.4,
+    7.4,
+    4,
+    1.7,
+    0.8
+   ],
+   "high": [
+    20.3,
+    23.4,
+    26.6,
+    30.4,
+    31.8,
+    31.9,
+    31.7,
+    31,
+    30.2,
+    27.7,
+    24.7,
+    20.8
+   ],
+   "low": [
+    10.6,
+    13,
+    16.2,
+    19.9,
+    23.3,
+    25,
+    25,
+    24.8,
+    23.2,
+    19.8,
+    15.8,
+    11.2
+   ]
+  },
+  "months": [
+   "best",
+   "best",
+   "best",
+   "best",
+   "good",
+   "fair",
+   "poor",
+   "poor",
+   "fair",
+   "good",
+   "best",
+   "best"
+  ],
+  "budget": [
+   {
+    "level": "Budget",
+    "perDay": 2700,
+    "total": 19000
+   },
+   {
+    "level": "Comfort",
+    "perDay": 5700,
+    "total": 40000
+   },
+   {
+    "level": "Luxury",
+    "perDay": 14000,
+    "total": 98000
+   }
+  ],
+  "trending": [],
+  "disclosure": "Travelhues may earn a commission when you book through partner links, at no extra cost to you.",
+  "checkedOn": "2026-12-23",
+  "intro": "A busy, walkable old centre wrapped around Hoan Kiem Lake, with temples, museums and a great deal to eat. It suits travellers who like history and food, and who do not mind traffic, crowds and cool grey skies in winter.",
+  "days": {
+   "from": 2,
+   "to": 3,
+   "text": "Two days cover the lake, Old Quarter, Temple of Literature, mausoleum and West Lake. Add a third for a day trip.",
+   "source": {
+    "label": "Vietnam Travel: a weekend in Ha Noi",
+    "url": "https://vietnam.travel/things-to-do/perfect-weekend-ha-noi/"
+   }
+  },
+  "sights": [
+   {
+    "name": "Hoan Kiem Lake",
+    "text": "The heart of the city, with a turtle legend, morning tai chi and an easy lakeside stroll.",
+    "area": "Hoan Kiem",
+    "wiki": "Hoàn Kiếm Lake",
+    "ahead": false,
+    "source": {
+     "label": "Vietnam Travel: must see attractions in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/11-must-see-attractions-ha-noi/"
+    },
+    "lat": 21.02889,
+    "lng": 105.8525
+   },
+   {
+    "name": "Old Quarter",
+    "text": "A maze of 36 historic streets, many named after the crafts once sold on them.",
+    "area": "Hoan Kiem",
+    "wiki": "Old Quarter, Hanoi",
+    "ahead": false,
+    "source": {
+     "label": "Vietnam Travel (tourism board): Ha Noi",
+     "url": "https://vietnam.travel/places-to-go/northern-vietnam/ha-noi"
+    },
+    "lat": null,
+    "lng": null
+   },
+   {
+    "name": "Ngoc Son Temple",
+    "text": "A small temple on an island in Hoan Kiem Lake, reached by a red bridge.",
+    "area": "Hoan Kiem",
+    "wiki": "Ngọc Sơn Temple",
+    "ahead": false,
+    "source": {
+     "label": "Vietnam Travel: must see attractions in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/11-must-see-attractions-ha-noi/"
+    },
+    "lat": 21.0307,
+    "lng": 105.852
+   },
+   {
+    "name": "Temple of Literature",
+    "text": "Courtyards built from 1070 for Confucius and scholars, home of the first national university.",
+    "area": "Dong Da",
+    "wiki": "Temple of Literature, Hanoi",
+    "ahead": false,
+    "source": {
+     "label": "VnExpress: Temple of Literature",
+     "url": "https://e.vnexpress.net/news/travel/places/temple-of-literature-4820154.html"
+    },
+    "lat": 21.02861,
+    "lng": 105.83556
+   },
+   {
+    "name": "Ho Chi Minh Mausoleum",
+    "text": "Solemn memorial on Ba Dinh Square. Mornings only, shut Mondays and Fridays. Cover knees and shoulders.",
+    "area": "Ba Dinh",
+    "wiki": "Ho Chi Minh Mausoleum",
+    "ahead": false,
+    "source": {
+     "label": "Jungle Boss: Ho Chi Minh Mausoleum",
+     "url": "https://junglebosstours.com/explorer/tourism-blog/ho-chi-minh-mausoleum"
+    },
+    "lat": 21.03667,
+    "lng": 105.83472
+   },
+   {
+    "name": "Hoa Lo Prison",
+    "text": "A colonial era jail, later used for captured American pilots, now a sobering museum.",
+    "area": "Hoan Kiem",
+    "wiki": "Hỏa Lò Prison",
+    "ahead": false,
+    "source": {
+     "label": "VnExpress: Hoa Lo Prison",
+     "url": "https://e.vnexpress.net/news/travel/places/hoa-lo-prison-relic-4835280.html"
+    },
+    "lat": 21.0257,
+    "lng": 105.8461
+   },
+   {
+    "name": "Imperial Citadel of Thang Long",
+    "text": "UNESCO listed seat of emperors from the 11th century, with a flag tower and old gates.",
+    "area": "Ba Dinh",
+    "wiki": "Imperial Citadel of Thăng Long",
+    "ahead": false,
+    "source": {
+     "label": "VnExpress: Thang Long Imperial Citadel",
+     "url": "https://e.vnexpress.net/news/travel/places/imperial-citadel-of-thang-long-hanoi-s-ancient-political-hub-and-unesco-treasure-4820210.html"
+    },
+    "lat": 21.03944,
+    "lng": 105.83722
+   },
+   {
+    "name": "Vietnam Museum of Ethnology",
+    "text": "Life of the country's 54 ethnic groups, with full size houses outdoors. Shut Mondays.",
+    "area": "Cau Giay",
+    "wiki": "Vietnam Museum of Ethnology",
+    "ahead": false,
+    "source": {
+     "label": "Vietnam Travel: must see attractions in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/11-must-see-attractions-ha-noi/"
+    },
+    "lat": 21.0406,
+    "lng": 105.7987
+   },
+   {
+    "name": "Vietnamese Women's Museum",
+    "text": "A modern museum on the part women have played in the last century of the country's history.",
+    "area": "Hoan Kiem",
+    "wiki": "Vietnamese Women's Museum",
+    "ahead": false,
+    "source": {
+     "label": "Vietnam Travel: must see attractions in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/11-must-see-attractions-ha-noi/"
+    },
+    "lat": null,
+    "lng": null
+   }
+  ],
+  "areas": [
+   {
+    "name": "Old Quarter",
+    "text": "Narrow streets full of cafes, street food and night markets. Lively but noisy, so light sleepers should ask for a back room.",
+    "goodFor": "First visits, food, nightlife",
+    "source": {
+     "label": "In Your Pocket: Hanoi neighbourhoods",
+     "url": "https://www.inyourpocket.com/hanoi/hanoi-neighborhood-guide_81950f"
+    }
+   },
+   {
+    "name": "French Quarter",
+    "text": "Tree lined boulevards, old villas and smarter hotels. Calmer and greener than the Old Quarter, yet still central.",
+    "goodFor": "Couples, a quieter central stay",
+    "source": {
+     "label": "In Your Pocket: Hanoi neighbourhoods",
+     "url": "https://www.inyourpocket.com/hanoi/hanoi-neighborhood-guide_81950f"
+    }
+   },
+   {
+    "name": "Ba Dinh",
+    "text": "Wide avenues, parks and big landmarks, with cafes and street food near Truc Bach Lake. Little nightlife.",
+    "goodFor": "History, a quiet base",
+    "source": {
+     "label": "In Your Pocket: Hanoi neighbourhoods",
+     "url": "https://www.inyourpocket.com/hanoi/hanoi-neighborhood-guide_81950f"
+    }
+   }
+  ],
+  "food": [
+   {
+    "name": "Vegetarian chay dishes",
+    "text": "Places marked chay serve only vegetarian food. Elsewhere fish sauce often hides in broths and dips, so ask.",
+    "veg": true,
+    "source": {
+     "label": "Jungle Boss: Vietnam from India",
+     "url": "https://junglebosstours.com/explorer/tourism-blog/vietnam-trip-from-india"
+    }
+   },
+   {
+    "name": "Banh mi chay",
+    "text": "The vegetarian version of the filled baguette. Say chay, as the usual one has meat.",
+    "veg": true,
+    "source": {
+     "label": "Where Tara Went: vegetarian food in Hanoi",
+     "url": "https://wheretarawent.com/blog/best-vegetarian-food-in-hanoi"
+    }
+   },
+   {
+    "name": "Che",
+    "text": "A sweet soup or pudding with beans, jelly, fruit and coconut milk, served hot or cold.",
+    "veg": true,
+    "source": {
+     "label": "In Your Pocket: what to eat in Hanoi",
+     "url": "https://www.inyourpocket.com/hanoi/what-to-eat-in-hanoi_81958f"
+    }
+   }
+  ],
+  "eatAt": [
+   {
+    "name": "Giang Cafe", "lat": 21.0335, "lng": 105.8541,
+    "text": "Egg coffee made to the original recipe.",
+    "source": {
+     "label": "The Common Wanderer: Old Quarter guide",
+     "url": "https://www.thecommonwanderer.com/blog/hanoi-old-quarter-guide"
+    }
+   },
+   {
+    "name": "Ta Hien beer corner",
+    "text": "Bia hoi and night street food in the Old Quarter.",
+    "source": {
+     "label": "Vietnam Travel: must see attractions in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/11-must-see-attractions-ha-noi/"
+    }
+   },
+   {
+    "name": "Truc Bach Lake and Ngu Xa",
+    "text": "Pho cuon, fresh noodle rolls, in a neighbourhood known for them. The usual filling is meat.",
+    "source": {
+     "label": "Vietnam Travel: a weekend in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/perfect-weekend-ha-noi/"
+    }
+   }
+  ],
+  "activities": [
+   {
+    "name": "Old Quarter street food walk",
+    "text": "Walk the lanes with a guide and taste small dishes at several stalls. Tell the operator early if you eat no meat or fish sauce.",
+    "takes": "About 3 hours",
+    "ahead": false,
+    "source": {
+     "label": "Vietnam Travel: must see attractions in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/11-must-see-attractions-ha-noi/"
+    },
+    "partners": [
+     {
+      "partner": "GetYourGuide",
+      "note": "This kind of tour, on its own page",
+      "affiliate": true,
+      "go": {
+       "partner": "getyourguide",
+       "vertical": "activity",
+       "tour": "hanoi-l205/hanoi-small-group-street-food-walking-tour-t28056/",
+       "words": "Hanoi Old Quarter street food walk",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "Viator",
+      "note": "This kind of tour, on its own page",
+      "affiliate": false,
+      "go": {
+       "partner": "viator",
+       "vertical": "activity",
+       "tour": "tours/Hanoi/Hanoi-Street-Food-Walking-Tour-3-hours/d351-100245P1",
+       "words": "Hanoi Old Quarter street food walk",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "Klook",
+      "note": "Results for “Hanoi Old Quarter street food”",
+      "affiliate": false,
+      "go": {
+       "partner": "klook",
+       "vertical": "activity",
+       "words": "Hanoi Old Quarter street food",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     }
+    ]
+   },
+   {
+    "name": "Water puppet show",
+    "text": "Watch puppets act out short scenes on water, with several shows each evening.",
+    "takes": "About 1 hour",
+    "ahead": true,
+    "source": {
+     "label": "Vietnam Tourism: Thang Long Water Puppet Theatre",
+     "url": "https://www.vietnamtourism.com/en/thang-long-water-puppet-theatre-in-hanoi-showtimes-tickets-and-how-long-it-lasts"
+    },
+    "partners": [
+     {
+      "partner": "Klook",
+      "note": "Results for “Hanoi Water puppet show”",
+      "affiliate": false,
+      "go": {
+       "partner": "klook",
+       "vertical": "activity",
+       "words": "Hanoi Water puppet show",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "GetYourGuide",
+      "note": "Tours and tickets in Hanoi",
+      "affiliate": true,
+      "go": {
+       "partner": "getyourguide",
+       "vertical": "activity",
+       "words": "Hanoi Water puppet show",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "Viator",
+      "note": "Results for “Hanoi Water puppet show”",
+      "affiliate": false,
+      "go": {
+       "partner": "viator",
+       "vertical": "activity",
+       "words": "Hanoi Water puppet show",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     }
+    ]
+   },
+   {
+    "name": "Cooking class with a market visit",
+    "text": "Shop for ingredients at a local market, cook several dishes, try egg coffee and eat what you made.",
+    "takes": "Half a day",
+    "ahead": false,
+    "source": {
+     "label": "Full Time Explorer: Hanoi cooking class",
+     "url": "https://fulltimeexplorer.com/vietnamese-cooking-class-hanoi/"
+    },
+    "partners": [
+     {
+      "partner": "Viator",
+      "note": "This kind of tour, on its own page",
+      "affiliate": false,
+      "go": {
+       "partner": "viator",
+       "vertical": "activity",
+       "tour": "tours/Hanoi/Hanoi-Home-Cooking-Class/d351-67853P4",
+       "words": "Hanoi Cooking class with a market visit",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "Klook",
+      "note": "Results for “Hanoi Cooking class market”",
+      "affiliate": false,
+      "go": {
+       "partner": "klook",
+       "vertical": "activity",
+       "words": "Hanoi Cooking class market",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "GetYourGuide",
+      "note": "Tours and tickets in Hanoi",
+      "affiliate": true,
+      "go": {
+       "partner": "getyourguide",
+       "vertical": "activity",
+       "words": "Hanoi Cooking class market",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     }
+    ]
+   },
+   {
+    "name": "Cyclo ride through the Old Quarter",
+    "text": "Sit back in a pedal cart as it threads the old trading streets. Agree the fare first.",
+    "takes": "About 1 hour",
+    "ahead": false,
+    "source": {
+     "label": "Vietnam Travel: a weekend in Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/perfect-weekend-ha-noi/"
+    },
+    "partners": [
+     {
+      "partner": "Klook",
+      "note": "Results for “Hanoi Cyclo ride through Old”",
+      "affiliate": false,
+      "go": {
+       "partner": "klook",
+       "vertical": "activity",
+       "words": "Hanoi Cyclo ride through Old",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "GetYourGuide",
+      "note": "Tours and tickets in Hanoi",
+      "affiliate": true,
+      "go": {
+       "partner": "getyourguide",
+       "vertical": "activity",
+       "words": "Hanoi Cyclo ride through Old",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     },
+     {
+      "partner": "Viator",
+      "note": "Results for “Hanoi Cyclo ride through Old”",
+      "affiliate": false,
+      "go": {
+       "partner": "viator",
+       "vertical": "activity",
+       "words": "Hanoi Cyclo ride through Old",
+       "place": "Hanoi",
+       "destination": "Vietnam"
+      }
+     }
+    ]
+   }
+  ],
+  "around": [
+   {
+    "mode": "Walking",
+    "title": "On foot in the centre",
+    "text": "The lake, Old Quarter and French Quarter are close enough to explore on foot, which is often the best way.",
+    "when": "",
+    "source": {
+     "label": "Vietnam Travel: walking tours of Ha Noi",
+     "url": "https://vietnam.travel/things-to-do/3-walking-tours-ha-noi/"
+    }
+   },
+   {
+    "mode": "Ride app",
+    "title": "Grab and Be",
+    "text": "Book a car or motorbike taxi and see the fare before you ride. Cash and cards are accepted.",
+    "when": "",
+    "source": {
+     "label": "In Your Pocket: getting around Hanoi",
+     "url": "https://www.inyourpocket.com/vietnam/hanoi/articles/getting-around-hanoi"
+    }
+   },
+   {
+    "mode": "Taxi",
+    "title": "Metered taxis",
+    "text": "Use a known firm such as Mai Linh or an electric taxi and check the meter is running. Carry cash.",
+    "when": "",
+    "source": {
+     "label": "In Your Pocket: getting around Hanoi",
+     "url": "https://www.inyourpocket.com/vietnam/hanoi/articles/getting-around-hanoi"
+    }
+   }
+  ],
+  "arriving": [
+   {
+    "mode": "Flight",
+    "title": "Flights from India",
+    "text": "IndiGo flies non stop from Delhi and Mumbai, and Akasa Air from Mumbai. Check current days before booking.",
+    "when": "",
+    "source": {
+     "label": "Esquire India: flights to Hanoi",
+     "url": "https://www.esquireindia.co.in/lifestyle/travel/mumbai-to-hanoi-in-55-hours-indigo-and-akasa-air-to-make-hanoi-a-non-stop-travel-destination-in-2026"
+    }
+   },
+   {
+    "mode": "Ride app",
+    "title": "Noi Bai airport to the city",
+    "text": "The airport is about 30 km north of the Old Quarter. Book Grab or Be, take a metered taxi or ask your hotel for a pickup.",
+    "when": "40 minutes to an hour",
+    "source": {
+     "label": "In Your Pocket: getting around Hanoi",
+     "url": "https://www.inyourpocket.com/vietnam/hanoi/articles/getting-around-hanoi"
+    }
+   },
+   {
+    "mode": "Bus",
+    "title": "Airport bus 86",
+    "text": "A public bus from the airport to the Old Quarter and Hanoi Railway Station for a small fare paid on board.",
+    "when": "",
+    "source": {
+     "label": "In Your Pocket: getting around Hanoi",
+     "url": "https://www.inyourpocket.com/vietnam/hanoi/articles/getting-around-hanoi"
+    }
+   }
+  ],
+  "ease": {
+   "level": "Easy",
+   "text": "The old centre is walkable and ride apps cover the rest. The hard part is crossing streets full of motorbikes.",
+   "source": {
+    "label": "In Your Pocket: getting around Hanoi",
+    "url": "https://www.inyourpocket.com/vietnam/hanoi/articles/getting-around-hanoi"
+   }
+  },
+  "know": [
+   {
+    "title": "Dress for the mausoleum",
+    "text": "Cover shoulders and knees, take your hat off and keep quiet. No photos or talking inside, and large bags go to storage.",
+    "source": {
+     "label": "Jungle Boss: Ho Chi Minh Mausoleum",
+     "url": "https://junglebosstours.com/explorer/tourism-blog/ho-chi-minh-mausoleum"
+    }
+   },
+   {
+    "title": "Train Street is officially closed",
+    "text": "The track side cafe lanes have been officially shut since 2022 and police have cleared visitors from them. Do not count on going.",
+    "source": {
+     "label": "VnExpress: Train Street clearance",
+     "url": "https://e.vnexpress.net/news/travel/places/hundreds-of-tourists-forced-to-leave-hanoi-s-train-street-over-safety-concerns-4865403.html"
+    }
+   },
+   {
+    "title": "Do not drink tap water",
+    "text": "Drink bottled or filtered water. A filter bottle cuts down on plastic.",
+    "source": {
+     "label": "Nomadic Matt: Hanoi travel guide",
+     "url": "https://www.nomadicmatt.com/travel-guides/vietnam-travel-tips/hanoi/"
+    }
+   }
+  ],
+  "scams": [
+   {
+    "title": "The fast taxi meter",
+    "text": "Some taxis run a rigged meter. Use a ride app or a known firm, and photograph the meter and number plate.",
+    "source": {
+     "label": "Vietnam Tourism: common scams",
+     "url": "https://www.vietnamtourism.com/en/common-scams-in-vietnam-12-tourist-traps-to-avoid-in-2025"
+    }
+   },
+   {
+    "title": "The swapped banknote",
+    "text": "A driver swaps your large note for a small one and says you underpaid. Say the amount aloud as you hand it over.",
+    "source": {
+     "label": "Vietnam Tourism: common scams",
+     "url": "https://www.vietnamtourism.com/en/common-scams-in-vietnam-12-tourist-traps-to-avoid-in-2025"
+    }
+   },
+   {
+    "title": "The cyclo price that grows",
+    "text": "A fare quoted as 100 turns into far more at the end. Agree the full figure first and show it on your phone.",
+    "source": {
+     "label": "Vietnam Tourism: common scams",
+     "url": "https://www.vietnamtourism.com/en/common-scams-in-vietnam-12-tourist-traps-to-avoid-in-2025"
+    }
+   }
+  ],
+  "safety": [
+   {
+    "title": "Crossing the road",
+    "text": "Wait for a gap, then walk at a steady pace without stopping or stepping back so riders can steer round you.",
+    "source": {
+     "label": "Grantourismo: how to cross the road",
+     "url": "https://grantourismotravels.com/how-to-cross-the-road-in-vietnam/"
+    }
+   },
+   {
+    "title": "Bags and pockets",
+    "text": "Violent crime against visitors is rare but theft happens. Watch for bag snatchers on motorbikes and count your change.",
+    "source": {
+     "label": "Nomadic Matt: Hanoi travel guide",
+     "url": "https://www.nomadicmatt.com/travel-guides/vietnam-travel-tips/hanoi/"
+    }
+   },
+   {
+    "title": "Winter air",
+    "text": "Air quality can be poor on grey winter days. Carry a mask if your chest is sensitive.",
+    "source": {
+     "label": "In Your Pocket: Hanoi's four seasons",
+     "url": "https://www.inyourpocket.com/hanoi/hanois-four-seasons-when-to-visit_81964f"
+    }
+   }
+  ],
+  "tips": [
+   {
+    "title": "Stay central",
+    "text": "A room in or near the Old Quarter saves long rides through traffic.",
+    "source": {
+     "label": "The Common Wanderer: Old Quarter guide",
+     "url": "https://www.thecommonwanderer.com/blog/hanoi-old-quarter-guide"
+    }
+   },
+   {
+    "title": "Say you eat vegetarian",
+    "text": "Say toi an chay, meaning I eat vegetarian, and still check for fish sauce.",
+    "source": {
+     "label": "Jungle Boss: Vietnam from India",
+     "url": "https://junglebosstours.com/explorer/tourism-blog/vietnam-trip-from-india"
+    }
+   },
+   {
+    "title": "Jain meals",
+    "text": "Many Indian restaurants in big cities will cook without onion and garlic if asked ahead. Tell tour operators about a week early.",
+    "source": {
+     "label": "Jungle Boss: Vietnam from India",
+     "url": "https://junglebosstours.com/explorer/tourism-blog/vietnam-trip-from-india"
+    }
+   }
+  ],
+  "seasons": [
+   {
+    "month": 1,
+    "why": [
+     {
+      "title": "Cool, grey winter",
+      "text": "Expect about 10 to 18 degrees, colder in a cold snap, often under grey skies. Pack warm layers.",
+      "source": {
+       "label": "In Your Pocket: Hanoi's four seasons",
+       "url": "https://www.inyourpocket.com/hanoi/hanois-four-seasons-when-to-visit_81964f"
+      }
+     },
+     {
+      "title": "Drizzle later in the month",
+      "text": "Total rain is low, but a fine drizzle tends to start in the second half of the month.",
+      "source": {
+       "label": "Vietnam Tourism: Hanoi weather month by month",
+       "url": "https://www.vietnamtourism.com/en/best-time-to-visit-hanoi-weather-month-by-month-seasons"
+      }
+     },
+     {
+      "title": "Hazy air",
+      "text": "Air quality can be poor in winter, so views are often dull.",
+      "source": {
+       "label": "In Your Pocket: Hanoi's four seasons",
+       "url": "https://www.inyourpocket.com/hanoi/hanois-four-seasons-when-to-visit_81964f"
+      }
+     }
+    ],
+    "festivals": [
+     {
+      "title": "Kitchen Gods Day",
+      "text": "A household ritual that opens the run up to Tet. Flower markets and shopping start to build.",
+      "source": {
+       "label": "In Your Pocket: Hanoi events",
+       "url": "https://www.inyourpocket.com/hanoi/events"
+      },
+      "when": "30 January 2027"
+     }
+    ]
+   },
+   {
+    "month": 2,
+    "why": [
+     {
+      "title": "Cool and often overcast",
+      "text": "It stays roughly 10 to 18 degrees with grey days and fine drizzle. Little rain falls in total, but many days are damp.",
+      "source": {
+       "label": "In Your Pocket: Hanoi's four seasons",
+       "url": "https://www.inyourpocket.com/hanoi/hanois-four-seasons-when-to-visit_81964f"
+      }
+     },
+     {
+      "title": "Tet closures",
+      "text": "Lunar New Year brings shut shops and stalls and full trains. Plan limited options for the first three days.",
+      "source": {
+       "label": "In Your Pocket: Tet in Hanoi 2027",
+       "url": "https://www.inyourpocket.com/hanoi/tet-in-hanoi_31735e"
+      }
+     },
+     {
+      "title": "Flowers before Tet",
+      "text": "The week before the holiday is lively, with peach blossom, kumquat trees and a flower market on Hang Luoc Street.",
+      "source": {
+       "label": "In Your Pocket: Tet in Hanoi 2027",
+       "url": "https://www.inyourpocket.com/hanoi/tet-in-hanoi_31735e"
+      }
+     }
+    ],
+    "festivals": [
+     {
+      "title": "Tet, Lunar New Year",
+      "text": "New Year's Eve fireworks draw crowds around Hoan Kiem Lake, then the city goes quiet for family time.",
+      "source": {
+       "label": "In Your Pocket: Tet in Hanoi 2027",
+       "url": "https://www.inyourpocket.com/hanoi/tet-in-hanoi_31735e"
+      },
+      "when": "6 February 2027"
+     },
+     {
+      "title": "Giong Festival at Soc Temple",
+      "text": "A spring festival at the Soc Temple, outside the city centre.",
+      "source": {
+       "label": "In Your Pocket: Hanoi events",
+       "url": "https://www.inyourpocket.com/hanoi/events"
+      },
+      "when": "11 to 13 February 2027"
+     },
+     {
+      "title": "Perfume Pagoda Festival opens",
+      "text": "The start of a long pilgrimage season to the cave shrines southwest of the city.",
+      "source": {
+       "label": "In Your Pocket: Perfume Pagoda Festival 2027",
+       "url": "https://www.inyourpocket.com/hanoi/perfume-pagoda-festival_31737e"
+      },
+      "when": "11 February to 1 May 2027"
+     },
+     {
+      "title": "First full moon and Poetry Day",
+      "text": "The first full moon of the lunar year, marked with Hanoi's Poetry Day.",
+      "source": {
+       "label": "In Your Pocket: Hanoi events",
+       "url": "https://www.inyourpocket.com/hanoi/events"
+      },
+      "when": "20 February 2027"
+     }
+    ]
+   }
+  ],
+  "sources": [
+   {
+    "label": "Vietnam Travel: a weekend in Ha Noi",
+    "url": "https://vietnam.travel/things-to-do/perfect-weekend-ha-noi/"
+   },
+   {
+    "label": "Vietnam Travel: must see attractions in Ha Noi",
+    "url": "https://vietnam.travel/things-to-do/11-must-see-attractions-ha-noi/"
+   },
+   {
+    "label": "Vietnam Travel (tourism board): Ha Noi",
+    "url": "https://vietnam.travel/places-to-go/northern-vietnam/ha-noi"
+   },
+   {
+    "label": "VnExpress: Temple of Literature",
+    "url": "https://e.vnexpress.net/news/travel/places/temple-of-literature-4820154.html"
+   },
+   {
+    "label": "Jungle Boss: Ho Chi Minh Mausoleum",
+    "url": "https://junglebosstours.com/explorer/tourism-blog/ho-chi-minh-mausoleum"
+   }
+  ]
+ },
+ "country": {
+  "id": "vietnam",
+  "country": "Vietnam",
+  "cover": "halong",
+  "checkedOn": "2026-12-23",
+  "tagline": "A long, green country of old towns, limestone bays and busy coffee streets",
+  "intro": "Vietnam stretches from misty northern hills to the Mekong Delta, with old trading towns and beaches between. It suits food lovers and travellers who enjoy moving from place to place.",
+  "days": {
+   "from": 10,
+   "to": 14,
+   "text": "Ten days can take in Hanoi, the north, Hoi An, Hue and Ho Chi Minh City at a quick pace. Two weeks covers the length of the country more fully.",
+   "source": {
+    "label": "Rough Guides: Vietnam itineraries",
+    "url": "https://www.roughguides.com/vietnam/itineraries/"
+   }
+  },
+  "months": [
+   "good",
+   "good",
+   "best",
+   "best",
+   "good",
+   "good",
+   "fair",
+   "poor",
+   "poor",
+   "best",
+   "best",
+   "good"
+  ],
+  "best": "March to April and October to November",
+  "bestText": {
+   "months": [
+    3,
+    4,
+    10,
+    11
+   ],
+   "text": "Spring and autumn are kindest in the north. The south stays hot, with rain from May to November, and the central coast can be wet and windy from September to February.",
+   "source": {
+    "label": "Wikivoyage: Vietnam",
+    "url": "https://en.wikivoyage.org/wiki/Vietnam"
+   }
+  },
+  "climate": {
+   "rain": [
+    1.5,
+    0.8,
+    1.4,
+    2.3,
+    4.6,
+    5.6,
+    7,
+    8,
+    9.7,
+    10.2,
+    6.7,
+    3.6
+   ],
+   "high": [
+    23.5,
+    25.6,
+    27.9,
+    30.3,
+    31,
+    30.9,
+    30.6,
+    30.2,
+    29.4,
+    27.8,
+    26.1,
+    23.8
+   ],
+   "low": [
+    16.5,
+    17.5,
+    19.6,
+    22.2,
+    24.3,
+    25.1,
+    25,
+    24.8,
+    24,
+    22.3,
+    20.1,
+    17.4
+   ]
+  },
+  "budget": {
+   "days": 7,
+   "levels": [
+    {
+     "level": "Budget",
+     "perDay": 2700,
+     "total": 19000
+    },
+    {
+     "level": "Comfort",
+     "perDay": 5700,
+     "total": 40000
+    },
+    {
+     "level": "Luxury",
+     "perDay": 14000,
+     "total": 98000
+    }
+   ]
+  },
+  "places": [
+   {
+    "id": "hanoi",
+    "place": "Hanoi",
+    "country": "Vietnam",
+    "lat": 21.0285,
+    "lng": 105.8542,
+    "beach": false,
+    "full": true,
+    "tagline": "Old streets, lakes, temples and street food in Vietnam's capital",
+    "best": "November to April"
+   },
+   {
+    "id": "hoi-an",
+    "place": "Hoi An",
+    "country": "Vietnam",
+    "lat": 15.8801,
+    "lng": 108.338,
+    "beach": false,
+    "full": true,
+    "tagline": "A lantern lit old trading town with rice fields and beaches close by",
+    "best": "January to June"
+   },
+   {
+    "id": "da-nang",
+    "place": "Da Nang",
+    "country": "Vietnam",
+    "lat": 16.0544,
+    "lng": 108.2022,
+    "beach": true,
+    "full": true,
+    "tagline": "A beach city with bridges, marble hills and easy day trips",
+    "best": "January to June"
+   },
+   {
+    "id": "ho-chi-minh-city",
+    "place": "Ho Chi Minh City",
+    "country": "Vietnam",
+    "lat": 10.7769,
+    "lng": 106.7009,
+    "beach": false,
+    "full": true,
+    "tagline": "Vietnam's busy southern city of war history, markets and street food",
+    "best": "December to January"
+   },
+   {
+    "id": "phu-quoc",
+    "place": "Phu Quoc",
+    "country": "Vietnam",
+    "lat": 10.227,
+    "lng": 103.964,
+    "beach": true,
+    "full": true,
+    "tagline": "Vietnam's big southern island of beaches, sunsets and boat trips",
+    "best": "December to March"
+   },
+   {
+    "id": "sapa",
+    "place": "Sapa",
+    "country": "Vietnam",
+    "lat": 22.3364,
+    "lng": 103.8438,
+    "beach": false,
+    "full": false,
+    "tagline": "",
+    "best": "March to April and October to November"
+   },
+   {
+    "id": "ninh-binh",
+    "place": "Ninh Binh",
+    "country": "Vietnam",
+    "lat": 20.2506,
+    "lng": 105.9745,
+    "beach": false,
+    "full": false,
+    "tagline": "",
+    "best": "March to April and October to November"
+   },
+   {
+    "id": "hue",
+    "place": "Hue",
+    "country": "Vietnam",
+    "lat": 16.4637,
+    "lng": 107.5909,
+    "beach": false,
+    "full": false,
+    "tagline": "",
+    "best": "March to April and October to November"
+   }
+  ],
+  "seasons": [],
+  "areas": [
+   {
+    "name": "The north",
+    "text": "Hanoi, Ha Long Bay, Ninh Binh and the hills around Sapa. Winters are cool and summers hot and rainy.",
+    "goodFor": "First visits, hills, bay cruises",
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   },
+   {
+    "name": "Central coast",
+    "text": "Hue, the old imperial capital, and the well kept trading port of Hoi An, with Da Nang as the gateway.",
+    "goodFor": "Heritage and beaches",
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   },
+   {
+    "name": "Central Highlands",
+    "text": "Forested hills that are home to many indigenous communities, with the old French hill station of Da Lat.",
+    "goodFor": "Cool air and coffee",
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   }
+  ],
+  "food": [
+   {
+    "name": "Pho",
+    "text": "The national dish, rice noodles in broth with beef, chicken, pork or seafood. Ask for pho chay for the vegetarian kind.",
+    "veg": false,
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   },
+   {
+    "name": "Banh mi",
+    "text": "A short baguette usually filled with pork, pâté and vegetables. Banh mi chay is the meat free version.",
+    "veg": false,
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   },
+   {
+    "name": "Com chay",
+    "text": "Vegetarian rice plates. The word chay on a sign or menu means meat free food.",
+    "veg": true,
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   }
+  ],
+  "around": [
+   {
+    "mode": "Flight",
+    "title": "Domestic flights",
+    "text": "The quickest way to cover long distances. Hanoi to Ho Chi Minh City takes about two hours.",
+    "when": "",
+    "source": {
+     "label": "Vietnam Tourism: transport within Vietnam",
+     "url": "https://vietnam.travel/plan-your-trip/transport-within-vietnam/"
+    }
+   },
+   {
+    "mode": "Train",
+    "title": "Reunification Express",
+    "text": "The line runs from Hanoi to Ho Chi Minh City through Hue, Da Nang and Nha Trang. It is slow and scenic, with sleeper cabins.",
+    "when": "Over 30 hours end to end",
+    "source": {
+     "label": "Vietnam Tourism: transport within Vietnam",
+     "url": "https://vietnam.travel/plan-your-trip/transport-within-vietnam/"
+    }
+   },
+   {
+    "mode": "Bus",
+    "title": "Sleeper and open tour buses",
+    "text": "Cheap buses with beds or reclining seats link the main stops. Lock your bags on overnight rides.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   }
+  ],
+  "know": [
+   {
+    "title": "Dress and temples",
+    "text": "Cover up at religious sites and take off shoes and hats. Shoes also come off before entering a home.",
+    "source": {
+     "label": "Vietnam Tourism: etiquette for travellers",
+     "url": "https://vietnam.travel/things-to-do/vietnamese-etiquette-travellers/"
+    }
+   },
+   {
+    "title": "Keep your cool",
+    "text": "Loud arguments and scolding cause loss of face. Public displays of affection are best avoided.",
+    "source": {
+     "label": "Vietnam Tourism: etiquette for travellers",
+     "url": "https://vietnam.travel/things-to-do/vietnamese-etiquette-travellers/"
+    }
+   },
+   {
+    "title": "Hands and gestures",
+    "text": "Pass things with the right hand or both hands, do not pat heads and never cross your fingers at someone, which is rude.",
+    "source": {
+     "label": "Vietnam Tourism: etiquette for travellers",
+     "url": "https://vietnam.travel/things-to-do/vietnamese-etiquette-travellers/"
+    }
+   }
+  ],
+  "tips": [
+   {
+    "title": "One region in a week",
+    "text": "The country is long and travel days take longer than expected, so stick to one region if you only have seven days.",
+    "source": {
+     "label": "Rough Guides: Vietnam itineraries",
+     "url": "https://www.roughguides.com/vietnam/itineraries/"
+    }
+   },
+   {
+    "title": "Book early around holidays",
+    "text": "Buy train and bus tickets a few days ahead, and at least two weeks ahead over public holidays.",
+    "source": {
+     "label": "Vietnam Tourism: transport within Vietnam",
+     "url": "https://vietnam.travel/plan-your-trip/transport-within-vietnam/"
+    }
+   },
+   {
+    "title": "Crossing the road",
+    "text": "Traffic rarely stops for people on foot. Walk at a steady pace so riders can steer around you, and let cars and buses pass first.",
+    "source": {
+     "label": "Wikivoyage: Vietnam",
+     "url": "https://en.wikivoyage.org/wiki/Vietnam"
+    }
+   }
+  ],
+  "sources": [
+   {
+    "label": "Wikivoyage: Vietnam",
+    "url": "https://en.wikivoyage.org/wiki/Vietnam"
+   },
+   {
+    "label": "Wikivoyage: Vietnamese cuisine",
+    "url": "https://en.wikivoyage.org/wiki/Vietnamese_cuisine"
+   },
+   {
+    "label": "Vietnam Tourism: transport within Vietnam",
+    "url": "https://vietnam.travel/plan-your-trip/transport-within-vietnam/"
+   },
+   {
+    "label": "Vietnam Tourism: etiquette for travellers",
+    "url": "https://vietnam.travel/things-to-do/vietnamese-etiquette-travellers/"
+   },
+   {
+    "label": "Rough Guides: Vietnam itineraries",
+    "url": "https://www.roughguides.com/vietnam/itineraries/"
+   },
+   {
+    "label": "Pickyourtrail: Vietnam etiquette for Indian travellers",
+    "url": "https://pickyourtrail.com/blog/vietnamese-etiquette-culture-guide-for-indian-travellers"
+   },
+   {
+    "label": "HDFC ERGO: vegetarian food in Vietnam",
+    "url": "https://www.hdfcergo.com/travel-insurance/travel-o-guide/vietnam/vegetarian-food-in-vietnam"
+   }
+  ]
+ },
+ "short": {
+  "id": "sapporo",
+  "place": "Sapporo",
+  "country": "Japan",
+  "lat": 43.0618,
+  "lng": 141.3545,
+  "beach": false,
+  "full": false,
+  "tagline": "",
+  "best": "",
+  "countryId": "japan",
+  "cover": "japan",
+  "climate": {
+   "rain": [
+    3.3,
+    3,
+    2.3,
+    2.1,
+    2.4,
+    2.8,
+    3.9,
+    5.2,
+    4.6,
+    3.8,
+    4.3,
+    4.2
+   ],
+   "high": [
+    -4,
+    -3.3,
+    0.4,
+    7.8,
+    14.9,
+    19.6,
+    23.1,
+    24,
+    20,
+    13.2,
+    5.3,
+    -2
+   ],
+   "low": [
+    -9.8,
+    -10,
+    -6.2,
+    -0.7,
+    5.1,
+    10.2,
+    14.5,
+    15.9,
+    11.9,
+    5.2,
+    -1,
+    -7.2
+   ]
+  },
+  "months": [
+   "poor",
+   "poor",
+   "poor",
+   "fair",
+   "good",
+   "good",
+   "good",
+   "good",
+   "good",
+   "fair",
+   "poor",
+   "poor"
+  ],
+  "budget": [
+   {
+    "level": "Budget",
+    "perDay": 7300,
+    "total": 58000
+   },
+   {
+    "level": "Comfort",
+    "perDay": 13500,
+    "total": 108000
+   },
+   {
+    "level": "Luxury",
+    "perDay": 26000,
+    "total": 208000
+   }
+  ],
+  "trending": [],
+  "disclosure": "Travelhues may earn a commission when you book through partner links, at no extra cost to you.",
+  "checkedOn": "",
+  "intro": "",
+  "days": null,
+  "sights": [],
+  "areas": [],
+  "food": [],
+  "eatAt": [],
+  "activities": [],
+  "around": [],
+  "arriving": [],
+  "ease": null,
+  "know": [],
+  "scams": [],
+  "safety": [],
+  "tips": [],
+  "seasons": [],
+  "sources": []
+ }
+}

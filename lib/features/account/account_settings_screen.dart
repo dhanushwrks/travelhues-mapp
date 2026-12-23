@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../features/auth/auth_repository.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/where.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
 import '../creators/creator_profile_screen.dart';
@@ -157,6 +158,19 @@ class _SettingsState extends ConsumerState<_Settings> {
         ],
         _PasswordForm(hasPassword: hasPassword),
         const SizedBox(height: 28),
+        HueCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: HueSwitchRow(
+            title: 'Use my location',
+            sub:
+                'For places near you and where your trips start. It stays on this phone.',
+            value: ref.watch(whereProvider) != null,
+            onChanged: (on) => on
+                ? askWhere(context, ref)
+                : ref.read(whereProvider.notifier).turnOff(),
+          ),
+        ),
+        const SizedBox(height: 22),
         HueGroup(
           title: 'Leave Travelhues',
           children: [

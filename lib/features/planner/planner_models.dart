@@ -3298,13 +3298,40 @@ class PlaceGuide {
 }
 
 class PlacePhoto {
-  const PlacePhoto({required this.name, this.by = '', this.byUrl = ''});
+  const PlacePhoto({
+    required this.name,
+    this.by = '',
+    this.byUrl = '',
+    this.link = '',
+    this.from = 'Google Maps',
+  });
   final String name;
   final String by;
   final String byUrl;
 
-  String url(int width) =>
-      '/places/photo?name=${Uri.encodeQueryComponent(name)}&w=$width';
+  /// Its own address, for a photo that is not from Google.
+  final String link;
+
+  /// "Google Maps", or the licence of a photo from Wikimedia Commons.
+  final String from;
+
+  String get credit => [by, from].where((s) => s.isNotEmpty).join(', ');
+
+  String url(int width) => link.isNotEmpty
+      ? link
+      : '/places/photo?name=${Uri.encodeQueryComponent(name)}&w=$width';
+
+  /// A photo that comes with a guide, free to use when we name who took it.
+  static PlacePhoto? free(Object? v) {
+    if (v is! Map || _s(v['url']).isEmpty) return null;
+    return PlacePhoto(
+      name: _s(v['url']),
+      link: _s(v['url']),
+      by: _s(v['by']),
+      byUrl: _s(v['page']),
+      from: _s(v['licence']),
+    );
+  }
 }
 
 class PlaceReview {

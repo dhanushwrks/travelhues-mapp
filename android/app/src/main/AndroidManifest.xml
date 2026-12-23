@@ -2,6 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Speaking to Niya. The phone turns it into text. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Which state and town they are in, for places nearby and where a trip
+         starts. Roughly is enough, and it does not leave the phone. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="Travelhues"

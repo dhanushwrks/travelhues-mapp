@@ -13,34 +13,58 @@ final monthGuidesProvider = FutureProvider<MonthGuides>(
   (ref) => ref.watch(plannerRepositoryProvider).monthGuides(),
 );
 
-final monthGuideProvider = FutureProvider.autoDispose
-    .family<MonthGuide, String>(
-      (ref, id) => ref.watch(plannerRepositoryProvider).monthGuide(id),
-    );
-
 PlaceAsk monthGuidePhoto(MonthGuideCard card) =>
     PlaceAsk(name: card.place, place: card.place, destination: card.country);
 
-/// Home: where to go in the coming month. New ones every week.
-class MonthGuidesRail extends StatelessWidget {
+/// Home: where to go in the coming months.
+class MonthGuidesRail extends StatefulWidget {
   const MonthGuidesRail({super.key, required this.month});
   final MonthGuides month;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      HueSectionHeader('Best places in ${month.name}'),
-      const SizedBox(height: 10),
-      HueRail(
-        height: 196 + MediaQuery.textScalerOf(context).scale(78),
-        children: [for (final card in month.guides) _Card(card)],
-      ),
-      PhotoCredits([
-        for (final card in month.guides) [monthGuidePhoto(card)],
-      ]),
-    ],
-  );
+  State<MonthGuidesRail> createState() => _MonthGuidesRailState();
+}
+
+class _MonthGuidesRailState extends State<MonthGuidesRail> {
+  var _name = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final months = widget.month.months;
+    final month =
+        months.where((m) => m.name == _name).firstOrNull ?? widget.month;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HueSectionHeader('Best places in ${month.name}'),
+        const SizedBox(height: 10),
+        if (months.length > 1) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in months)
+                HueChip(
+                  m.name,
+                  selected: m.name == month.name,
+                  onTap: () => setState(() => _name = m.name),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        HueRail(
+          // From the start again for another month.
+          key: ValueKey(month.name),
+          height: 196 + MediaQuery.textScalerOf(context).scale(78),
+          children: [for (final card in month.guides) _Card(card)],
+        ),
+        PhotoCredits([
+          for (final card in month.guides) [monthGuidePhoto(card)],
+        ]),
+      ],
+    );
+  }
 }
 
 class _Card extends StatelessWidget {
@@ -55,7 +79,9 @@ class _Card extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.push('/best/${Uri.encodeComponent(card.id)}'),
+        onTap: () => context.push(
+          '/place/${Uri.encodeComponent(card.placeId)}?month=${card.monthNumber}',
+        ),
         child: Stack(
           fit: StackFit.expand,
           children: [
