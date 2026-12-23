@@ -144,9 +144,9 @@ class _YourThings extends ConsumerWidget {
           onTap: () => context.push('/account/bought'),
         ),
         HueRow(
-          icon: Icons.bookmark_border_rounded,
+          icon: Icons.favorite_border_rounded,
           title: 'Saved',
-          sub: 'What you kept for later',
+          sub: 'Stays, food, places and reels for later',
           onTap: () => context.push('/account/saved'),
         ),
       ],

@@ -29,6 +29,7 @@ import 'plan_extras.dart';
 import 'plan_map.dart';
 import 'plan_overview.dart';
 import 'plan_sheets.dart';
+import 'saved_for_trip.dart';
 import 'plan_steps.dart';
 import 'before_you_go.dart';
 import 'found_bookings.dart';
@@ -533,6 +534,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               Icons.add_location_alt_outlined,
               'A place',
               'To see, eat or stay',
+            ),
+            (
+              'Saved',
+              Icons.favorite_border_rounded,
+              'From your saved',
+              'Stays, food and things to do you kept',
             ),
             (
               'Ideas',
@@ -1177,6 +1184,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 children: [
                   for (final t in const [
                     'Search',
+                    'Saved',
                     'Ideas',
                     'Note',
                     'Get around',
@@ -1202,6 +1210,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 destination: country(),
                 date: DateTime.tryParse(d.date),
                 onPick: (p) => _plan.addItem(here(placeItemBody(d.n, p))),
+              ),
+            if (tab == 'Saved')
+              SavedForTrip(
+                planId: widget.id,
+                day: d.n,
+                onAdd: (k) => _plan.addItem(here(keptItemBody(d.n, k))),
               ),
             if (tab == 'Get around')
               GettingAround(

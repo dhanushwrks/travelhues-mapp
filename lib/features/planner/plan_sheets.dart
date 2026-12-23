@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import '../../shared/hue/hue_pickers.dart';
+import '../reels/wishlist.dart';
 import 'add_to_day.dart';
 import 'between_items.dart';
 import 'nearby_rail.dart';
@@ -108,20 +109,21 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
     }
   }
 
+  PlaceAsk _about(DraftItem i) => PlaceAsk(
+    name: i.title,
+    place: widget.day.place,
+    destination: widget.destination,
+    kind: i.kind,
+  );
+
   /// What it is like there, before it is ticked.
   void _look(DraftItem i) => showHueSheet<void>(
     context,
     title: i.title,
     sub: widget.day.place,
-    builder: (_, _) => PlaceAbout(
-      ask: PlaceAsk(
-        name: i.title,
-        place: widget.day.place,
-        destination: widget.destination,
-        kind: i.kind,
-      ),
-      date: DateTime.tryParse(widget.day.date),
-    ),
+    mark: SaveHeart(Wish.ask(_about(i))),
+    builder: (_, _) =>
+        PlaceAbout(ask: _about(i), date: DateTime.tryParse(widget.day.date)),
     footer: _ticked.contains(i)
         ? null
         : (sheetContext) => HueButton(

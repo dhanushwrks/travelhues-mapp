@@ -120,6 +120,25 @@ class _Reels extends ReelsRepository {
         'savedReelId': 'r1',
       }),
   ];
+  final wished = <Map<String, dynamic>>[];
+  final dropped = <String>[];
+  bool offline = false;
+
+  @override
+  Future<KeptPlace> savePlace(Map<String, dynamic> wish) async {
+    if (offline) throw Exception('offline');
+    wished.add(wish);
+    return KeptPlace.fromJson({
+      ...wish,
+      'id': 'w${wished.length}',
+      'googlePlaceId': wish['placeId'] ?? '',
+      'city': wish['place'],
+      'countryName': wish['destination'],
+    });
+  }
+
+  @override
+  Future<void> removePlace(String id) async => dropped.add(id);
   @override
   Future<Reel> keep(String id, Map<String, String> picks) async {
     kept = {...picks};
@@ -366,11 +385,12 @@ void main() {
   testWidgets('saved: reels, their places, and a pasted link', (tester) async {
     final reels = _Reels([_reel()])..kept = {'a': 'g1'};
     final went = await _open(tester, const SavedScreen(), reels: reels);
+    expect(find.text('Railay Beach'), findsOneWidget);
+    expect(find.text('Sights 1'), findsOneWidget);
+    await tester.tap(find.text('Reels (1)'));
+    await _settle(tester);
     expect(find.text('Krabi'), findsOneWidget);
     expect(find.textContaining('3 places to look at'), findsOneWidget);
-    await tester.tap(find.text('Places (1)'));
-    await _settle(tester);
-    expect(find.text('Railay Beach'), findsOneWidget);
     await tester.tap(find.text('Itineraries'));
     await _settle(tester);
     expect(find.text('No saved itineraries yet'), findsOneWidget);
@@ -389,10 +409,10 @@ void main() {
 
   testWidgets('saved starts empty and says how to fill it', (tester) async {
     await _open(tester, const SavedScreen(), reels: _Reels([{}]));
-    expect(find.text('No reels yet'), findsOneWidget);
-    await tester.tap(find.text('Places'));
-    await _settle(tester);
     expect(find.text('No places yet'), findsOneWidget);
+    await tester.tap(find.text('Reels'));
+    await _settle(tester);
+    expect(find.text('No reels yet'), findsOneWidget);
   });
 
   testWidgets('the language follows the trip, and can be changed', (

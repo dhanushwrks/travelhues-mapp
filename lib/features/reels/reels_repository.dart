@@ -188,19 +188,25 @@ class Reel {
   }
 }
 
-/// A place kept from a reel.
+/// A place kept for later, from a card in the app or from a reel.
 class KeptPlace {
   const KeptPlace({
     required this.id,
     required this.category,
     required this.place,
     this.city = '',
+    this.country = '',
     this.reelId = '',
   });
   final String id;
   final String category;
   final ReelMatch place;
   final String city;
+
+  /// Our name for it: "Korea".
+  final String country;
+
+  /// Empty when it was not a reel.
   final String reelId;
 
   factory KeptPlace.fromJson(Map<String, dynamic> m) => KeptPlace(
@@ -208,6 +214,7 @@ class KeptPlace {
     category: _s(m['category']),
     place: ReelMatch.fromJson(m),
     city: _s(m['city']),
+    country: _s(m['countryName']),
     reelId: _s(m['savedReelId']),
   );
 }
@@ -220,13 +227,6 @@ final reelsRepositoryProvider = Provider<ReelsRepository>(
 final myReelsProvider = FutureProvider.autoDispose<List<Reel>>((ref) async {
   if (ref.watch(sessionProvider).value == null) return const [];
   return ref.watch(reelsRepositoryProvider).mine();
-});
-
-final keptPlacesProvider = FutureProvider.autoDispose<List<KeptPlace>>((
-  ref,
-) async {
-  if (ref.watch(sessionProvider).value == null) return const [];
-  return ref.watch(reelsRepositoryProvider).places();
 });
 
 class ReelsRepository {
@@ -252,6 +252,13 @@ class ReelsRepository {
       _maps((await _dio.get<dynamic>('/me/saved/places')).data)
           .map(KeptPlace.fromJson)
           .toList();
+
+  /// Keeps any place. One already kept comes back as it is.
+  Future<KeptPlace> savePlace(Map<String, dynamic> wish) async =>
+      KeptPlace.fromJson(
+        ((await _dio.post<dynamic>('/me/saved/places', data: wish)).data as Map)
+            .cast<String, dynamic>(),
+      );
 
   /// [picks]: which Google place each key of the reel is.
   Future<Reel> keep(String id, Map<String, String> picks) async => _one(

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'day_parts.dart';
 import 'day_strip.dart';
@@ -460,6 +461,10 @@ class _TemplateDays extends StatelessWidget {
         title: '${item['name'] ?? ''}',
         text: '${item['sub'] ?? ''}',
         photo: _ask(item),
+        wish: switch (_ask(item)) {
+          final ask? => Wish.ask(ask),
+          null => null,
+        },
         last: i == d.items.length - 1,
       ),
     if (d.n < days.length)

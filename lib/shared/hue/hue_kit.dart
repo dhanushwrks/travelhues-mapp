@@ -1230,6 +1230,9 @@ Future<T?> showHueSheet<T>(
   String sub = '',
   required Widget Function(BuildContext context, StateSetter setState) builder,
 
+  /// Beside Close, such as a heart to save it.
+  Widget? mark,
+
   /// Stays in reach while the body scrolls.
   Widget Function(BuildContext context)? footer,
 }) {
@@ -1290,6 +1293,7 @@ Future<T?> showHueSheet<T>(
                         ],
                       ),
                     ),
+                    ?mark,
                     IconButton(
                       tooltip: 'Close',
                       onPressed: () => Navigator.of(sheetContext).pop(),

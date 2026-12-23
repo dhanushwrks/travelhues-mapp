@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import '../../shared/voice.dart';
 import '../account/account_screen.dart' show meProvider;
 import 'book_with.dart';
@@ -827,27 +828,42 @@ class _ThingsToDo extends ConsumerWidget {
         HueSectionHeader('Things to do in $country'),
         const SizedBox(height: 10),
         HueRail(
-          height: 156,
+          height: 172,
           children: [
             for (final (i, t) in items.indexed)
               SizedBox(
                 width: 188,
                 child: HueCard(
                   color: colors[i % colors.length].$1,
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(14, 2, 4, 14),
                   onTap: () => open(t),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        t.place,
-                        style: Hue.body(
-                          13,
-                          weight: FontWeight.w600,
-                          color: colors[i % colors.length].$2,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.place,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Hue.body(
+                                13,
+                                weight: FontWeight.w600,
+                                color: colors[i % colors.length].$2,
+                              ),
+                            ),
+                          ),
+                          SaveHeart(
+                            Wish(
+                              name: t.title,
+                              category: 'activity',
+                              town: t.place,
+                              country: country,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
                       Expanded(
                         child: Text(
                           t.title,
