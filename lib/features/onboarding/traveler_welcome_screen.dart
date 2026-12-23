@@ -682,26 +682,11 @@ class _Ready extends StatelessWidget {
                 24,
                 6,
                 24,
-                8 + MediaQuery.paddingOf(context).bottom,
+                16 + MediaQuery.paddingOf(context).bottom,
               ),
-              child: Column(
-                children: [
-                  HueButton(
-                    'Plan my first trip',
-                    onPressed: () => context.go('/trips/new'),
-                  ),
-                  TextButton(
-                    onPressed: () => context.go('/'),
-                    child: Text(
-                      'Look around first',
-                      style: Hue.body(
-                        14,
-                        weight: FontWeight.w600,
-                        color: Hue.link,
-                      ),
-                    ),
-                  ),
-                ],
+              child: HueButton(
+                'Plan my first trip',
+                onPressed: () => context.go('/trips/new'),
               ),
             ),
           ],

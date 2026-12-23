@@ -349,13 +349,6 @@ class _Actions extends StatelessWidget {
         : signedIn
         ? ("Let's go", onDone)
         : ('Create account', onCreate);
-    TextButton link(String text, VoidCallback onTap) => TextButton(
-      onPressed: onTap,
-      child: Text(
-        text,
-        style: Hue.body(14, weight: FontWeight.w600, color: Hue.link),
-      ),
-    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -367,7 +360,7 @@ class _Actions extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           HueButton(label, onPressed: onPressed),
-          // The links have their room on every slide, so the button stays put.
+          // The link has its room on every slide, so the button stays put.
           if (signedIn)
             const SizedBox(height: 8)
           else
@@ -376,13 +369,19 @@ class _Actions extends StatelessWidget {
               child: last
                   ? ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          link('I have an account', onSignIn),
-                          link('Look around first', onDone),
-                        ],
+                      child: Center(
+                        heightFactor: 1,
+                        child: TextButton(
+                          onPressed: onSignIn,
+                          child: Text(
+                            'I have an account',
+                            style: Hue.body(
+                              14,
+                              weight: FontWeight.w600,
+                              color: Hue.link,
+                            ),
+                          ),
+                        ),
                       ),
                     )
                   : const SizedBox(height: 48, width: double.infinity),
