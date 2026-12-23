@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -337,7 +338,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             HueButton(
-              'Plan it with AI',
+              'Plan it with Niya, our AI',
               icon: Icons.auto_awesome_rounded,
               busy: reading,
               onPressed: creating ? null : _withAi,
@@ -715,9 +716,17 @@ class _WishBox extends StatelessWidget {
           maxLength: 1500,
           textCapitalization: TextCapitalization.sentences,
           style: Hue.body(14, height: 1.45),
-          decoration: tripInput(
-            'A week in Krabi and Phuket in March with my wife. Beaches, good food, nothing rushed.',
-          ).copyWith(hintMaxLines: 3),
+          decoration:
+              tripInput(
+                'A week in Krabi and Phuket in March with my wife. Beaches, good food, nothing rushed.',
+              ).copyWith(
+                hintMaxLines: 3,
+                suffixIcon: VoiceButton(
+                  controller: controller,
+                  maxLength: 1500,
+                  onChanged: onChanged,
+                ),
+              ),
         ),
         if (controller.text.trim().isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -1075,12 +1084,12 @@ class _BrowseTripsScreenState extends ConsumerState<BrowseTripsScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Plan it with AI instead, or build it yourself.',
+                        'Plan it with Niya, our AI, or build it yourself.',
                         style: Hue.body(13, color: Hue.muted),
                       ),
                       const SizedBox(height: 12),
                       HueButton(
-                        'Plan with AI',
+                        'Plan with Niya',
                         onPressed: () =>
                             context.pushReplacement('/trips/new/ai'),
                       ),

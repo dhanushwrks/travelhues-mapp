@@ -10,6 +10,7 @@ import 'package:travelhues_mapp/features/planner/plan_extras.dart'
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
 import 'package:travelhues_mapp/features/planner/travelers.dart';
+import 'package:travelhues_mapp/features/planner/visas.dart' show visaNote;
 import 'package:travelhues_mapp/features/account/account_screen.dart'
     show meProvider;
 import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart'
@@ -186,6 +187,7 @@ class _Planner extends PlannerRepository {
         passportCountry: t.passportCountry,
         passportExpiry: t.passportExpiry,
         isMe: t.isMe,
+        visas: t.visas,
       ),
     );
     return id;
@@ -413,6 +415,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Papago'), findsNothing);
     expect(find.text('You have the apps: Papago'), findsOneWidget);
+  });
+
+  testWidgets('a visa they hold: added from the trip, and shown with them', (
+    tester,
+  ) async {
+    final planner = _Planner();
+    planner.checks['visa']!['visas'] = {
+      'country': 'MY',
+      'people': 2,
+      'lines': [
+        {'id': 't1', 'name': 'Asha', 'mine': true, 'state': 'none'},
+        {'id': 'x9', 'name': 'Meera', 'mine': false, 'state': 'ok'},
+      ],
+    };
+    await _open(tester, planner);
+    await _tap(tester, find.text('Get your e-visa'));
+    expect(find.text('ALREADY HAVE A VISA?'), findsOneWidget);
+    expect(find.text('Visa fine for this trip'), findsOneWidget);
+    await _tap(tester, find.text('No visa saved'));
+    // The country of the trip is filled in; the last day is asked for.
+    await _tap(tester, find.text('Add the visa'));
+    expect(find.text('Add the last day on the visa'), findsOneWidget);
+    await _tap(tester, find.text('Many entries'));
+    await _tap(tester, find.text('Valid until'));
+    await _tap(tester, find.textContaining('Set '));
+    await _tap(tester, find.text('Add the visa'));
+    final visa = planner.people.firstWhere((p) => p.id == 't1').visas.single;
+    expect((visa.country, visa.many, visa.from), ('MY', true, ''));
+
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, planner, const TravelersScreen());
+    expect(find.text('Visa: MY'), findsOneWidget);
+    await _tap(tester, find.text('Asha (you)'));
+    await _tap(tester, find.byTooltip('Remove the MY visa'));
+    await _tap(tester, find.text('Save'));
+    expect(planner.people.firstWhere((p) => p.id == 't1').visas, isEmpty);
+  });
+
+  test('a visa says when it ended, and when it has not started', () {
+    final day = DateTime(2027, 3, 1);
+    const old = HeldVisa(country: 'JP', until: '2027-02-28');
+    expect(visaNote(old, day), (text: 'Ended 28 February 2027', warn: true));
+    const later = HeldVisa(country: 'JP', from: '2027-04-01', until: '2027-06-30', many: true);
+    expect(visaNote(later, day).text, '1 April 2027 to 30 June 2027, many entries');
+    expect(visaNote(const HeldVisa(country: 'JP', until: '2027-03-01'), day).warn, isFalse);
   });
 
   testWidgets('people who can only look see no buttons', (tester) async {

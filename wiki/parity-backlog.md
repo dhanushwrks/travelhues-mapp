@@ -16,7 +16,7 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 - **Purchases** — public story detail shows locked finds/plans/blogs with ₹ price; `showPurchaseSheet` records the purchase (no payment, same as web); blog reader and itinerary lock gate.
 - **Trip setup** — `/plans/new` walks destination, a purchased or free itinerary (or scratch), dates, getting there, and friends. `POST /trips/:slug/apply-itinerary` clones the plan into the traveller's private trip. Resume from My plans when setup is still open. The web app does not have this.
 
-- **Intro tour** — `/intro` (`lib/features/intro/`): five slides (plan with creators, everything in one place, travel together and split costs, trip assistant, step-by-step day). One dashed route line runs under the pager and acts as the progress indicator. Shown once, only to signed-out first-timers landing on `/` (`shouldShowIntro`); deep links, sign-in and creator invites are never interrupted. Replay from Profile and My plans. Slide 4 (assistant) and slide 5 (reminders) carry a "Coming soon" tag controlled by `IntroFlags` in `intro_content.dart` — flip the flag when the feature ships.
+- **Intro tour** — `/intro`, five slides on the Hue kit; then `/welcome` for people without a passport country. See [planner screens](concepts/planner-screens.md).
 
 - **Creator profile and account** — `EditProfileScreen` matches web: username change with live availability check, date of birth, up to five social links, intro video (≤ 8 MB, add / replace / remove). `/account/settings` (`AccountSettingsScreen`): hide profile (creators), set or change password, disable, delete. The creator's profile is `CreatorAccountScreen`, from the person button on Home; see `concepts/planner-screens.md`.
 - **Story highlight** — story desk card backed by the newest hue linked to the story (same rule as API `highlightForStory`); replace posts a short with the story preselected, remove deletes that hue. The web form's highlight input is a mock.
@@ -26,7 +26,7 @@ Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons)
 
 ## Next
 
-0. **Intro follow-ups** — local reminders from itinerary commute times (then drop the slide 5 tag), AI booking import / trip assistant (needs an LLM endpoint), per-trip packing list, offline reservations. Copying a creator plan into a trip, and an invite link with an editor or viewer role, shipped on the Flutter app.
+0. **Follow-ups** — local reminders from itinerary commute times, offline reservations. Copying a creator plan into a trip, and an invite link with an editor or viewer role, shipped on the Flutter app.
 
 1. **Trip collaboration notes** — Trip-level reservations (flight, bus, train, drive, stay, event, with files), travellers, inbox, vault, chat, and shared expenses are done in `lib/features/trips`; the web app does not have them yet. Android accepts a shared text link, and the iOS Share Extension target opens the app with that link. The extension uses the app group `group.com.travelhues.travelhuesMapp`, which must be enabled on the Apple developer account before an iOS share can be signed. Chat registers this install for push; delivery starts when a Firebase token is sent to `POST /me/devices`.
 2. **Post** — omitted: the web Post flow is a local-only mock with no API.

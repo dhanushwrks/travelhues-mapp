@@ -70,6 +70,10 @@
 	<string>Choose photos and videos for your Travelhues page and trips.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for your Travelhues page.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Speak instead of typing when you plan a trip or ask Niya.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turns what you say into text for your trip.</string>
 	<key>GMSApiKey</key>
 	<string>$(GOOGLE_MAPS_IOS_KEY)</string>
 	<key>AppGroupId</key>

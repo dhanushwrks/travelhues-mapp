@@ -31,7 +31,7 @@ class HowItWorksScreen extends StatelessWidget {
     (
       icon: Icons.auto_awesome_outlined,
       title: 'Ask when you are stuck',
-      body: 'Ask the assistant to change the plan, or message a creator who has been there.',
+      body: 'Ask Niya, our AI assistant, to change the plan, or message a creator who has been there.',
     ),
   ];
 

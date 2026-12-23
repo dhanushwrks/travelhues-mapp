@@ -14,5 +14,13 @@ class SharedIn {
   bool get isLink => file == null && RegExp(r'^\S*https?://\S+$').hasMatch(text.trim());
 }
 
+/// The app's own addresses: invites, and the way back from a Google sign-in,
+/// which holds a key to the account. Android hands them over like a share, but
+/// they are never something to read as a booking.
+bool isOwnLink(String value) {
+  final scheme = Uri.tryParse(value.trim())?.scheme;
+  return scheme == 'travelhues' || scheme == 'io.supabase.travelhues';
+}
+
 /// Things shared from other apps, or an empty stream on web.
 Stream<SharedIn> sharedIn() => intent.sharedIn();

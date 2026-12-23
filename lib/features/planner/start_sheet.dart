@@ -44,8 +44,8 @@ class _Start extends ConsumerWidget {
         ),
         (
           icon: Icons.auto_awesome_rounded,
-          title: 'Ask the assistant',
-          sub: 'It knows ${trip.title} and can change the plan',
+          title: 'Ask Niya',
+          sub: 'Our AI knows ${trip.title} and can change the plan',
           go: '/trips/plan/${trip.id}?ask=',
         ),
       ],

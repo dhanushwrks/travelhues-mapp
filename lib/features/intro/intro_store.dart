@@ -38,6 +38,12 @@ class IntroSeenController extends AsyncNotifier<bool> {
   }
 }
 
+/// Where a sign-in leads: back to the page that asked for it, or on. A traveler
+/// goes past the first questions, which let known ones through to Home.
+String landingAfterLogin(SessionRole role, String? back) =>
+    back ??
+    (role == SessionRole.traveler ? '/welcome?new=1' : homeForRole(role));
+
 /// Where to send someone who has just signed in, or null to send them
 /// straight to [destination].
 ///

@@ -211,6 +211,8 @@ class PartnerMark extends StatelessWidget {
         'Skyscanner' => const Color(0xFF0B5FBF),
         'Aviasales' => const Color(0xFF1F5FD6),
         'Airalo' => const Color(0xFF9A4B00),
+        'Savaari' => const Color(0xFF8A4B00),
+        'Booking.com Taxi' => const Color(0xFF003B95),
         'BookMyForex' => const Color(0xFF7A3E00),
         _ => Hue.green,
       },

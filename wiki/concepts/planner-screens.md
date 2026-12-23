@@ -26,30 +26,35 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 
 | Path | Screen |
 |------|--------|
-| `/welcome` | First run for travelers: interests, passport country (sets `country`, used for visa rules), home airport; then "Plan my first trip" (`/trips/new`) |
+| `/intro` | First-run tour (`lib/features/intro/`): five slides, each a bundled scene with a small animated piece of the app over it (`intro_mocks.dart`). Show only what the app does today. Shown once per phone, for guests and after a first sign-in; ends in Create account, I have an account, or Look around first |
+| `/welcome` | First questions for a new traveler: interests, countries visited (`countriesTraveled`, only for them), passport country (sets `country`, used for visa rules), home airport; then "Plan my first trip" (`/trips/new`). Every traveler sign-in without a page to go back to lands on `/welcome?new=1`, which sends anyone who already has a `country` on to Home |
 | `/` | `home_screen.dart`. With a trip: the hero and "Get ready" (what is still to book or prepare; checks tick off in place, with Undo). Without one: a box to type the trip (`/trips/new?wish=`). Then quick actions, season cards (`season_cards.dart`, `GET /planner/seasons`: a tap opens `/trips/new?to=&from=&until=&budget=` with it all filled in), mood buttons over a swipeable deck of trips, creators' trip videos (`trip_reels.dart`, below), things to do (`GET /planner/activities`, booked on Klook or GetYourGuide or added to the next trip), destinations, Thai, Indonesian or Malay phrases to flip, creators, creators' trips side by side, then `home_destinations.dart`: what a trip costs in each country at Budget, Comfort or Luxury (a tap opens `/trips/new?to=&budget=`), and visa-free countries, shown only for an Indian or unset passport country; a tap says what to carry and links the official page. "Where to?" leaves out the visa-free ones then. Say that costs are our rough guide. The page title scrolls away. No sample deals |
 | `/discover` | Search, source segment, mood chips, trip cards |
 | `/trips` | Plans with progress; plan a new trip |
 | `/trips/new` | One page. Say the trip in a sentence (`POST /planner/wish` fills the answers) or open Where, When, Who, Style. "Plan it with AI" reads an unread sentence first, so typing it is enough. "Start with empty days" saves at once. Ready-made trips are linked below. Answers live in `newTripProvider` so they survive sign-in and browsing ready-made trips; leaving the page or saving a trip clears them, so a new trip starts empty |
 | `/trips/new/ai` | `ai_plan_screen.dart`: the draft is written right away (one quiet retry when the agent is busy). Remove items, tap a change or say one, then "Save this trip". Says so when the standard plan is shown |
 | `/trips/plan/:id/packing` | `packing.dart`: your own packing list, seen by nobody else on the trip. Starts from ideas for this trip or the list of an earlier one; type several things with commas in the field at the bottom; one card per group, folded when it was packed before, with + to add to it and its ideas as chips; tap to tick, swipe to remove with Undo, the dots rename or move; "Hide packed"; "Untick all for the way home" when all is packed. `PackingCard` opens it from the overview and Before you go |
-| `/trips/plan/:id` | The trip, three tabs. **Plan** opens on the overview (`plan_overview.dart`): cover, one next step (flights, then each stay, then move; `plan_steps.dart`), bookings and checklist progress, route, map and every day in one line. The day strip starts with "Overview"; a day opens all days in one scroll, nights stepper per place, drag to reorder, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: see below. The bottom bar holds the assistant and "+". `?day=` opens a day (during the trip, today is the default), `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
-| `/trips/plan/:id/view` | `itinerary_view.dart`: the trip to read, like the trip page on app.travelhues.in. Overview, then a page per day with numbered stops, how to get to the next one, notes, Book now and tonight's stay. `?day=` opens a day. Opened from the overview, the menu, or the book icon for viewers |
+| `/trips/plan/:id` | The trip, three tabs. **Plan** opens on the overview (`plan_overview.dart`): cover, one next step (flights, then each stay, then move; `plan_steps.dart`), bookings and checklist progress, route, map and every day in one line. The day strip starts with "Overview"; a day opens all days in one scroll under a map that stays in place and follows the day you scroll to (it can be hidden), nights stepper per place, drag to reorder or into another day, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: see below. The bottom bar holds the assistant and "+". `?day=` opens a day (during the trip, today is the default), `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
+| `/trips/plan/:id/view` | `itinerary_view.dart`: the trip to read, like an itinerary page on the website. Day chips and the map stay at the top; the overview has Dates, Places and People to set (`plan_edits.dart`), then a line per day; a day has numbered stops, how to get to the next one, notes, Book now, tonight's stay and the next day. Swipe between days. A pin and its stop light up together. "Edit day N" opens the same day in the plan and back. `?day=` opens a day. Opened from the book icon in the plan |
 | (sheet) Add a booking | `add_booking_sheet.dart`: paste a message, upload a ticket, or type it. Shows what was found, with the day, before saving |
 | (sheet) Plan it together | `share_trip_sheet.dart`: invite link with "Can edit" or "Can only look", people, leave |
 | (sheet) Trip assistant | `ask_sheet.dart`: answers and proposed changes with checkboxes; applied changes can be undone |
 | `/trips/join/:code` | See the invite, then join. Also reached from `travelhues://open/trips/join/CODE` and "Join with a code" in Trips |
-| `/trips/add` | A booking shared into the app (text, PDF or picture; files on Android only): choose the trip, then the Add a booking sheet. `MainActivity.kt` checks that Android lets the app read the file before the share plugin sees it, because the plugin crashes on one it cannot open, and drops an old share when the app is reopened from Recents |
-| `/t/:id` | Template detail with locked days and the mock UPI unlock sheet |
+| `/trips/add` | A booking shared into the app (text, PDF or picture; files on Android only): choose the trip, then the Add a booking sheet. `MainActivity.kt` checks that Android lets the app read the file before the share plugin sees it, because the plugin crashes on one it cannot open, and drops an old share when the app is reopened from Recents. The plugin also reports the app's own links (invites, the Google sign-in return with its tokens): `isOwnLink` keeps those out |
+| `/t/:id` | A creator's trip: day chips, an overview of the days, then a day's stops. No map: creators' trips have no coordinates. "Use this trip" asks when and who (`showMakeYours`) and copies it. Locked days and the mock UPI unlock sheet |
 | `/help` | Canned answers from saved trips, creators to ask, community placeholder |
 | (sheet) Activity | `book_with.dart`: an open item shows its partners first (`bookAt` from the API). `openPartner` is the only way out to a partner: it asks `POST /bookings/redirect` for the address and opens it in the in-app browser. Prices are only on their sites. The commission note and "How partner links work" show when a link earns |
 | `/me` | `lib/features/account/me_screen.dart`: photo and name (tap to edit), one next step (passport date, then home airport; gone once done), your things (calls and messages, `/account/bought`, saved), how you travel (all saved in place), help. Changing the passport also changes your own row in Travellers and drops its old expiry date |
 | `/account/bought` | Creators' trips the person bought or had made for them, from `GET /me/bought-trips` |
-| `/account` | Titled Settings, one step behind Me and Profile: email, `/account/settings` (password, hide, pause, delete), small print, sign out. A guest is sent to `/me`. `/account/edit` and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields |
+| `/account` | Titled Settings, one step behind Me and Profile: email (hidden until tapped), `/account/settings` (password, hide, pause, delete), small print, sign out. A guest is sent to `/me`. `/account/edit` and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields |
 | `/how` | How Travelhues works, in the app's own look. `/intro` is only the first-run tour |
 | `/creator-account` | Titled Profile, from the person button on a creator's Home: edit card, one note (hidden page, or what the page lacks), see and share the page, services, call hours, passport |
 | `/u/:username` | Public page: header card, `CreatorShelves`, countries, stories. Same page for the creator's own Shop tab |
-| `/login`, `/login/*`, `/signup`, `/join`, `/welcome` | `HuePage`, or `OnboardingFrame` for the step by step ones |
+| `/login`, `/login/*`, `/signup`, `/join` | `HuePage`, or `OnboardingFrame` for the step by step ones. Travellers get Google first, and Facebook as soon as it is on in Supabase (`social_sign_in.dart` asks `/auth/v1/settings`). Instagram has no sign-in for people any more: they use the Facebook account behind it. Without the ticked box, one sheet asks for the Terms |
+
+## The itinerary parts
+
+`day_strip.dart` (Overview and day chips) and `day_parts.dart` (day head, numbered stop, tonight, next day) are shared by the itinerary, the plan and creators' trips. `plan_map.dart` gives the points: day 0 is the places of the trip, named and numbered by the day you get there; a day is its pinned items, numbered as in the list. `RouteMap` draws the way in red by road and as a blue curve by train, ferry, flight or on foot (`byRoad`). The map is flat: the app's Google map has no 3D like the website's.
 
 ## Creator screens (`lib/features/creator_studio/`)
 
@@ -76,7 +81,7 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 
 `attachments.dart` is the one place for files and links, used by bookings (`items/ID`) and the list (`checks/KEY`). Only https links.
 
-`travelers.dart`: `/account/travelers`, from Me. Name, passport country, expiry date. Never ask for a passport number. `showHueFarDate` has wheels for dates years away.
+`travelers.dart`: `/account/travelers`, from Me. Name, passport country, expiry date, and the visas they hold (`visas.dart`; also straight from the visa line of a trip, `TripVisaList`). Never ask for a passport or visa number. `showHueFarDate` has wheels for dates years away.
 
 Rules come from the API ([entry-rules.md](../../../travelhues-api/wiki/concepts/entry-rules.md)); the app shows the date they were checked and links only to official sites. Written rules: `entryCountries`.
 
@@ -167,3 +172,17 @@ Short and soft, all from `lib/shared/hue/hue_motion.dart`:
 ## Map colours
 
 Trip maps use `mapStyle` (`lib/shared/widgets/map_style.dart`), the same colours as the web app, with a red route. The creator's pin picker keeps Google's own map, because landmarks help to place a pin. `google_maps_flutter` has no 3D map.
+
+## The ride to the airport
+
+`airport_ride.dart`. A flight with `ride` shows `AirportRideRow` above it (plan, itinerary, its own sheet): when to be at the airport. A tap opens `showAirportRide`: directions, partners to book a ride with, add it to the plan, or say it is booked. After a booking with a new flight is saved, the sheet opens on its own.
+
+## Niya and speaking
+
+The AI trip assistant is called **Niya** everywhere. Say that it is an AI where people meet it first (tour, new trip, Help, the head of the sheet), and "Google's AI" where a booking is read, because that is who gets the text.
+
+`lib/shared/voice.dart`: `VoiceButton` is the microphone in a text box, `Ear` the phone's own speech to text (`speech_to_text`). It writes in the phone's language after what is there already, and never sends: people read it first. We get words, never sound. Used on Home, in a new trip, in Niya's sheet and wherever Niya is told what to change. Android asks for the microphone only, not Bluetooth.
+
+## Photos of stops
+
+`stop_photo.dart`. `TripStop` and `DayRow` are cards. A stop to see, do or eat, and a stay that is booked, shows its Google photo with the photographer's name on it (Google's rule). No photo: the card has none, it never shows a drawing in place of a real spot. A day in the overview shows the first photo of its places, or our drawing of the town, and the names stand in one line under the days.

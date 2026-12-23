@@ -287,7 +287,7 @@ void main() {
     expect(find.textContaining('Budget'), findsOneWidget);
 
     // And straight on to a draft that knows the same sentence.
-    await _tap(tester, find.text('Plan it with AI'));
+    await _tap(tester, find.text('Plan it with Niya, our AI'));
     expect(planner.drafts.single.brief, contains('three friends'));
     expect(find.text('Slow Thailand'), findsOneWidget);
   });
@@ -302,7 +302,7 @@ void main() {
     await _pump(tester, const NewTripScreen(), planner);
     await tester.enterText(find.byType(TextField).first, 'five days thailand');
     await _settle(tester);
-    await _tap(tester, find.text('Plan it with AI'));
+    await _tap(tester, find.text('Plan it with Niya, our AI'));
     expect(find.text('Slow Thailand'), findsOneWidget);
   });
 
@@ -316,7 +316,7 @@ void main() {
       planner,
       answers: const Answers(destination: 'Thailand', areas: [_krabi]),
     );
-    await _tap(tester, find.text('Plan it with AI'));
+    await _tap(tester, find.text('Plan it with Niya, our AI'));
     expect(planner.drafts, isEmpty);
     expect(find.text('Pick when you are going'), findsOneWidget);
     expect(find.text('Specific dates'), findsOneWidget);

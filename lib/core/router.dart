@@ -69,6 +69,7 @@ import '../features/creator_studio/setup_screen.dart';
 import '../features/orders/order_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../shared/widgets/motion.dart';
+import '../shared/hue/hue_kit.dart';
 import 'env.dart';
 import 'session.dart';
 import 'session_controller.dart';
@@ -86,6 +87,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: _rootKey,
     initialLocation: start.isEmpty ? '/' : start,
     refreshListenable: refresh,
+    errorBuilder: (context, _) => HuePage(
+      title: 'This page is not here',
+      sub: 'The link may be old, or it was typed wrong.',
+      children: [
+        const SizedBox(height: 16),
+        HueButton('Go to Home', onPressed: () => context.go('/')),
+      ],
+    ),
     redirect: (context, state) {
       final sessionAsync = ref.read(sessionProvider);
       final session = sessionAsync.asData?.value;
@@ -118,14 +127,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '$login?next=${Uri.encodeComponent(state.uri.toString())}';
       }
       if (session != null && loggingIn) {
-        final back = safeReturnPath(state.uri.queryParameters['next']);
-        final destination = back ?? (path == '/signup' ? '/welcome' : homeForRole(session.role));
+        final destination = landingAfterLogin(session.role, safeReturnPath(state.uri.queryParameters['next']));
         return introRouteAfterLogin(
               seen: ref.read(introSeenProvider).asData?.value,
               role: session.role,
               destination: destination,
             ) ??
-            (path == '/signup' && back == null ? homeForRole(session.role) : destination);
+            destination;
       }
       if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
@@ -189,7 +197,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/welcome',
-        builder: (_, _) => const TravelerWelcomeScreen(),
+        builder: (_, state) => TravelerWelcomeScreen(onlyNew: state.uri.queryParameters['new'] == '1'),
       ),
       GoRoute(
         path: '/join',
@@ -540,7 +548,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, state) => StudioInboxScreen(tab: state.uri.queryParameters['tab'] ?? 'DMs'),
       ),
-      GoRoute(path: '/help', parentNavigatorKey: _rootKey, builder: (_, state) => HelpScreen(tab: state.uri.queryParameters['tab'] ?? 'AI')),
+      GoRoute(path: '/help', parentNavigatorKey: _rootKey, builder: (_, state) => HelpScreen(tab: state.uri.queryParameters['tab'] ?? 'Niya')),
       GoRoute(
         path: '/admin',
         parentNavigatorKey: _rootKey,

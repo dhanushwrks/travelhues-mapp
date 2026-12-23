@@ -82,11 +82,7 @@ class AccountScreen extends ConsumerWidget {
         title: 'Account',
         children: [
           if (person.email.isNotEmpty)
-            HueRow(
-              icon: Icons.mail_outline_rounded,
-              title: 'Email',
-              value: person.email,
-            ),
+            _EmailRow(person.email),
           if (!admin)
             HueRow(
               icon: Icons.lock_outline_rounded,
@@ -179,6 +175,34 @@ class AccountScreen extends ConsumerWidget {
   }
 }
 
+/// Hidden until tapped: settings get opened next to other people.
+class _EmailRow extends StatefulWidget {
+  const _EmailRow(this.email);
+  final String email;
+
+  @override
+  State<_EmailRow> createState() => _EmailRowState();
+}
+
+class _EmailRowState extends State<_EmailRow> {
+  bool _shown = false;
+
+  @override
+  Widget build(BuildContext context) => HueRow(
+    icon: Icons.mail_outline_rounded,
+    title: 'Email',
+    value: _shown ? widget.email : maskedEmail(widget.email),
+    sub: _shown ? 'Tap to hide' : 'Tap to show',
+    onTap: () => setState(() => _shown = !_shown),
+  );
+}
+
+/// "asha@example.com" as "as***@example.com".
+String maskedEmail(String email) => email.replaceFirstMapped(
+  RegExp(r'^([^@]{1,2})[^@]*'),
+  (m) => '${m[1]}***',
+);
+
 /// The sign-in ran out while the app still knows the person.
 class SignInAgain extends StatelessWidget {
   const SignInAgain({super.key, required this.next, this.creator = false});
@@ -232,7 +256,7 @@ class HowYouTravel extends ConsumerWidget {
             icon: Icons.group_outlined,
             title: 'Travellers',
             value: people == 0 ? 'Add' : '$people',
-            sub: 'Who you go with, and their passports',
+            sub: 'Who you go with, their passports and visas',
             onTap: () => context.push('/account/travelers'),
           ),
           HueRow(
@@ -244,6 +268,16 @@ class HowYouTravel extends ConsumerWidget {
                 showHomeLocationSheet(context, current: person.homeAirport),
           ),
         ],
+        if (!person.isCreator)
+          HueRow(
+            icon: Icons.public_rounded,
+            title: 'Countries visited',
+            value: person.countriesTraveled.isEmpty
+                ? 'Add'
+                : '${person.countriesTraveled.length}',
+            sub: 'Only you see them',
+            onTap: () => _pickVisited(context, ref),
+          ),
         HueRow(
           icon: Icons.favorite_border_rounded,
           title: 'What you go for',
@@ -284,6 +318,7 @@ class HowYouTravel extends ConsumerWidget {
                 passportCountry: code,
                 // The old passport's date says nothing about this one.
                 isMe: true,
+                visas: mine.visas,
               ),
             );
         ref.invalidate(travelersProvider);
@@ -298,6 +333,31 @@ class HowYouTravel extends ConsumerWidget {
             ? 'Passport saved. Add its expiry date too'
             : 'Passport saved',
       );
+    } catch (e) {
+      if (context.mounted) hueToast(context, hueError(e));
+    }
+  }
+
+  Future<void> _pickVisited(BuildContext context, WidgetRef ref) async {
+    try {
+      final list = ref.read(allCountriesProvider);
+      if (list.hasError) ref.invalidate(allCountriesProvider);
+      final countries = await ref.read(allCountriesProvider.future);
+      if (!context.mounted) return;
+      final picked = await showCountrySheet(
+        context,
+        countries: countries,
+        selected: {
+          for (final code in person.countriesTraveled) code.toUpperCase(),
+        },
+        multi: true,
+      );
+      if (picked == null) return;
+      await ref.read(peopleRepositoryProvider).updateMe({
+        'countriesTraveled': picked,
+      });
+      ref.invalidate(meProvider);
+      if (context.mounted) hueToast(context, 'Countries saved');
     } catch (e) {
       if (context.mounted) hueToast(context, hueError(e));
     }

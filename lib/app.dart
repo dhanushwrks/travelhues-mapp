@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/api_client.dart';
 import 'core/env.dart';
 import 'core/router.dart';
 import 'core/session_controller.dart';
@@ -70,8 +71,15 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
             token,
             refreshToken: state.session?.refreshToken ?? '',
           );
-    } catch (_) {
-      await Supabase.instance.client.auth.signOut();
+    } catch (e) {
+      try {
+        await Supabase.instance.client.auth.signOut();
+      } catch (_) {}
+      if (!mounted) return;
+      final context = ref.read(routerProvider).routerDelegate.navigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        hueToast(context, apiErrorMessage(e, 'Could not sign you in. Try again, or use your email.'));
+      }
     }
   }
 

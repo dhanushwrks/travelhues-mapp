@@ -175,7 +175,10 @@ class StockArt extends StatelessWidget {
   };
 
   /// Picks a stock key for a place name when nothing else is known.
-  static String forPlace(String place) {
+  static String forPlace(String place) => guess(place) ?? 'dunes';
+
+  /// The same, or null when the name says nothing.
+  static String? guess(String place) {
     final p = place.toLowerCase();
     if (p.contains('viet') || p.contains('hanoi') || p.contains('ha long')) {
       return 'halong';
@@ -199,7 +202,7 @@ class StockArt extends StatelessWidget {
     if (p.contains('macao')) return 'macao';
     if (p.contains('georgia')) return 'georgia';
     if (p.contains('korea') || p.contains('seoul')) return 'korea';
-    return 'dunes';
+    return null;
   }
 
   @override

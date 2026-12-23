@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
 import 'new_trip_screen.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -88,7 +89,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       final answers = ref.read(newTripProvider);
       final clock = Stopwatch()..start();
       var draft = await repo.draft(answers, current: current, change: change);
-      // The assistant is sometimes busy for a moment: ask once more before
+      // Niya is sometimes busy for a moment: ask once more before
       // settling for the standard plan, unless that already took long.
       if (!draft.fromAi && change.isEmpty && clock.elapsed.inSeconds < 15) {
         final again = await repo.draft(answers);
@@ -185,7 +186,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         child: Text(
           d.fromAi
               ? d.summary
-              : 'The trip assistant is not available right now, so this is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
+              : 'Niya is not available right now, so this is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
           style: Hue.body(
             14,
             color: d.fromAi ? Hue.green : Hue.rust,
@@ -194,11 +195,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         ),
       ),
       if (!d.fromAi)
-        HueButton(
-          'Try the assistant again',
-          secondary: true,
-          onPressed: () => _write(),
-        ),
+        HueButton('Ask Niya again', secondary: true, onPressed: () => _write()),
       if (d.fromAi)
         HueCard(
           child: Column(
@@ -222,7 +219,13 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
                 maxLines: 3,
                 maxLength: 500,
                 style: Hue.body(14),
-                decoration: tripInput('Or say it your way'),
+                decoration: tripInput('Or say it your way').copyWith(
+                  suffixIcon: VoiceButton(
+                    controller: _change,
+                    maxLength: 500,
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               HueButton(
@@ -241,7 +244,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         _DayCard(day: day, onRemove: (i) => _dropItem(d, day.n, i)),
       Text(
         d.fromAi
-            ? 'Written by AI. Check opening days and times before you go.'
+            ? 'Written by Niya, our AI. Check opening days and times before you go.'
             : 'Check opening days and times before you go.',
         style: Hue.body(12, color: Hue.muted),
       ),

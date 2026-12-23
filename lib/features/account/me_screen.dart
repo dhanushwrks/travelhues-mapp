@@ -65,7 +65,7 @@ class MeScreen extends ConsumerWidget {
             HueRow(
               icon: Icons.support_agent_outlined,
               title: 'Ask for help',
-              sub: 'The assistant, or a creator',
+              sub: 'Niya, our AI, or a creator',
               onTap: () => context.push('/help'),
             ),
             HueRow(
