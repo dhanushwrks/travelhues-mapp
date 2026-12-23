@@ -50,7 +50,7 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/how` | How Travelhues works, in the app's own look. `/intro` is only the first-run tour |
 | `/creator-account` | Titled Profile, from the person button on a creator's Home: edit card, one note (hidden page, or what the page lacks), see and share the page, services, call hours, passport |
 | `/u/:username` | Public page: header card, `CreatorShelves`, countries, stories. Same page for the creator's own Shop tab |
-| `/login`, `/login/*`, `/signup`, `/join` | `HuePage`, or `OnboardingFrame` for the step by step ones. Travellers get Google first, and Facebook as soon as it is on in Supabase (`social_sign_in.dart` asks `/auth/v1/settings`). Instagram has no sign-in for people any more: they use the Facebook account behind it. Without the ticked box, one sheet asks for the Terms |
+| `/login`, `/login/*`, `/signup`, `/join` | The sign-in pages sit in the middle of the screen under the logo (`_CenteredPage`). `/login` offers traveller or creator only: the team signs in on the admin website, or at `/login/admin`, which nothing links to. The rest: `HuePage`, or `OnboardingFrame` for the step by step ones. Travellers get Google first, and Facebook as soon as it is on in Supabase (`social_sign_in.dart` asks `/auth/v1/settings`). Instagram has no sign-in for people any more: they use the Facebook account behind it. Without the ticked box, one sheet asks for the Terms |
 
 ## The itinerary parts
 
@@ -186,3 +186,19 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 ## Photos of stops
 
 `stop_photo.dart`. `TripStop` and `DayRow` are cards. A stop to see, do or eat, and a stay that is booked, shows its Google photo with the photographer's name on it (Google's rule). No photo: the card has none, it never shows a drawing in place of a real spot. A day in the overview shows the first photo of its places, or our drawing of the town, and the names stand in one line under the days.
+
+## Bookings from forwarded emails
+
+`found_bookings.dart` and `found_booking_screen.dart`. People forward a confirmation to our address; the API reads it (`travelhues-api/wiki/concepts/booking-emails.md`) and it waits until they check it. **Nothing is added by itself.** All of it hides while the API has no address (404 or no `address`).
+
+| Where | What |
+|---|---|
+| Home, Trips, a trip's Bookings tab | `FoundBookingsCard`: "We found 2 bookings". On a trip only what may belong there. Looks again when the app comes back and every 6 seconds while an email is being read. Errors show nothing |
+| `/found` | Every email that waits |
+| `/found/:id?plan=` | Check one: trip, day, time, nights, code. States: one trip, several fit, no trip (starts one, then comes back here), on the trip already, changed (replaces the old one), cancelled (asks before removing), not readable (paste or upload) |
+| Bookings tab, `/found` | `ForwardCard`: the address with a copy button; a tap explains it and shows the code to send the first time, from an address we do not know |
+
+- Changing the trip asks the API for the days again; what was typed stays.
+- `foundWaitingProvider` remembers the email while a new trip is made (`/trips/new?found=`); opening a new trip any other way clears it.
+- Undo takes the bookings off and puts the email back (the API allows it for an hour).
+- `BookingCard` (`booking_card.dart`) is the same card as in the Add a booking sheet.

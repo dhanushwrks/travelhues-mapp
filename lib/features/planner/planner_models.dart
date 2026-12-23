@@ -2384,6 +2384,8 @@ class FoundBooking {
     this.carrier = '',
     this.number = '',
     this.day = 0,
+    this.duplicate = false,
+    this.existing,
   });
   String kind;
   String title;
@@ -2404,6 +2406,12 @@ class FoundBooking {
   /// 0 while the day is not known.
   int day;
 
+  /// Already on a trip, just like this.
+  final bool duplicate;
+
+  /// What a changed or cancelled booking is about.
+  final OnTrip? existing;
+
   factory FoundBooking.fromJson(Map<String, dynamic> m) => FoundBooking(
     kind: _s(m['kind']),
     title: _s(m['title']),
@@ -2419,6 +2427,8 @@ class FoundBooking {
     carrier: _s(m['carrier']),
     number: _s(m['number']),
     day: _i(m['day']),
+    duplicate: m['duplicate'] == true,
+    existing: OnTrip.maybe(m['existing']),
   );
 
   Map<String, dynamic> toJson() => {
@@ -2438,6 +2448,146 @@ class FoundBooking {
       'arrive': endTime,
     },
   };
+}
+
+/// A booking that is on a trip already.
+class OnTrip {
+  const OnTrip({
+    required this.planId,
+    required this.itemId,
+    required this.title,
+    required this.day,
+  });
+  final String planId;
+  final String itemId;
+  final String title;
+  final int day;
+
+  static OnTrip? maybe(Object? v) => v is Map
+      ? OnTrip(
+          planId: _s(v['planId']),
+          itemId: _s(v['itemId']),
+          title: _s(v['title']),
+          day: _i(v['day']),
+        )
+      : null;
+}
+
+/// A trip a forwarded booking could go on.
+typedef TripOption = ({String id, String title, bool fits});
+
+/// One forwarded email, waiting for the traveler to check what is in it.
+class FoundMail {
+  const FoundMail({
+    required this.id,
+    this.receivedAt,
+    this.unreadable = false,
+    this.change = '',
+    this.planId = '',
+    this.trips = const [],
+    this.newTrip,
+    this.startDate = '',
+    this.startLabel = '',
+    this.bookings = const [],
+    this.fileName = '',
+  });
+  final String id;
+  final DateTime? receivedAt;
+  final bool unreadable;
+
+  /// `changed`, `cancelled` or empty.
+  final String change;
+  bool get cancelled => change == 'cancelled';
+
+  /// The trip it belongs on, or empty when the traveler has to say.
+  final String planId;
+  final List<TripOption> trips;
+
+  /// To start a trip from, when none fits.
+  final ({String destination, String startDate, String endDate})? newTrip;
+  final String startDate;
+  final String startLabel;
+  final List<FoundBooking> bookings;
+
+  /// The ticket in the email, saved with the booking.
+  final String fileName;
+
+  String get tripTitle =>
+      trips.where((t) => t.id == planId).firstOrNull?.title ?? '';
+
+  /// It is on [plan], or may be.
+  bool isFor(String plan) => planId.isEmpty
+      ? trips.any((t) => t.id == plan && t.fits)
+      : planId == plan;
+
+  factory FoundMail.fromJson(Map<String, dynamic> m) {
+    final trip = m['newTrip'];
+    return FoundMail(
+      id: _s(m['id']),
+      receivedAt: DateTime.tryParse(_s(m['receivedAt']))?.toLocal(),
+      unreadable: _s(m['status']) == 'unreadable',
+      change: _s(m['change']),
+      planId: _s(m['planId']),
+      trips: [
+        for (final t in _maps(m['planOptions']))
+          (id: _s(t['id']), title: _s(t['title']), fits: t['fits'] == true),
+      ],
+      newTrip: trip is Map
+          ? (
+              destination: _s(trip['destination']),
+              startDate: _s(trip['startDate']),
+              endDate: _s(trip['endDate']),
+            )
+          : null,
+      startDate: _s(m['startDate']),
+      startLabel: _s(m['startLabel']),
+      bookings: _maps(m['bookings']).map(FoundBooking.fromJson).toList(),
+      fileName: _s(m['fileName']),
+    );
+  }
+}
+
+/// Everything about bookings by email. [address] is empty while it is off.
+class FoundInbox {
+  const FoundInbox({
+    this.address = '',
+    this.sendFrom = '',
+    this.proven = false,
+    this.code = '',
+    this.alsoFrom = const [],
+    this.reading = 0,
+    this.items = const [],
+  });
+  final String address;
+
+  /// The account's own email.
+  final String sendFrom;
+
+  /// False: the first email needs the [code], so nobody can pose as them.
+  final bool proven;
+  final String code;
+
+  /// Other addresses they showed to be theirs.
+  final List<String> alsoFrom;
+
+  /// Emails that are still being read.
+  final int reading;
+  final List<FoundMail> items;
+
+  bool get on => address.isNotEmpty;
+
+  factory FoundInbox.fromJson(Map<String, dynamic> m) => FoundInbox(
+    address: _s(m['address']),
+    sendFrom: _s(m['sendFrom']),
+    proven: m['proven'] == true,
+    code: _s(m['code']),
+    alsoFrom: [
+      for (final a in m['alsoFrom'] is List ? m['alsoFrom'] as List : const [])
+        _s(a),
+    ],
+    reading: _i(m['reading']),
+    items: _maps(m['items']).map(FoundMail.fromJson).toList(),
+  );
 }
 
 class ReadBookings {

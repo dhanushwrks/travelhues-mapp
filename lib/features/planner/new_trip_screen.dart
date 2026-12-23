@@ -6,6 +6,7 @@ import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import '../../shared/hue/hue_pickers.dart';
+import 'found_bookings.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -60,6 +61,7 @@ Future<String?> createPlan(
     );
     final id = plan.summary.id;
     ref.read(newTripProvider.notifier).clear();
+    ref.read(foundWaitingProvider.notifier).made(id);
     var failed = 0;
     for (final b in bookings) {
       final itemId = plan.created['${b.body['key']}'];
@@ -95,8 +97,12 @@ class NewTripScreen extends ConsumerStatefulWidget {
     this.budget = '',
     this.from,
     this.until,
+    this.found = '',
   });
   final String destination;
+
+  /// A forwarded email whose bookings go on this trip.
+  final String found;
 
   /// Suggested dates, from a season card.
   final DateTime? from;
@@ -127,6 +133,9 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
   @override
   void initState() {
     super.initState();
+    Future.microtask(() {
+      if (mounted) ref.read(foundWaitingProvider.notifier).wait(widget.found);
+    });
     final a = ref.read(newTripProvider);
     _wish.text = a.brief;
     open = widget.destination.isNotEmpty ? 'where' : _missing(a);
