@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show tripInput;
@@ -26,12 +28,14 @@ final askChatProvider = Provider.family<List<AskMessage>, String>(
   (ref, planId) => [],
 );
 
-/// The trip assistant: ask anything, or say what to change.
+/// Niya, the AI trip assistant: ask anything, or say what to change. [listen]
+/// opens the microphone right away.
 Future<void> showAskTrip(
   BuildContext context,
   PlanView plan, {
   int day = 0,
   String question = '',
+  bool listen = false,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: false,
@@ -46,7 +50,7 @@ Future<void> showAskTrip(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: FractionallySizedBox(
       heightFactor: 0.92,
-      child: _AskTrip(plan: plan, day: day, question: question),
+      child: _AskTrip(plan: plan, day: day, question: question, listen: listen),
     ),
   ),
 );
@@ -56,10 +60,12 @@ class _AskTrip extends ConsumerStatefulWidget {
     required this.plan,
     required this.day,
     required this.question,
+    required this.listen,
   });
   final PlanView plan;
   final int day;
   final String question;
+  final bool listen;
 
   @override
   ConsumerState<_AskTrip> createState() => _AskTripState();
@@ -69,6 +75,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   final _text = TextEditingController();
   final _scroll = ScrollController();
   bool _thinking = false;
+  bool _listening = false;
   bool _applying = false;
   String _error = '';
   String _failed = '';
@@ -130,6 +137,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
             day: widget.day,
           );
       _chat.add(AskMessage(me: false, text: r.answer, changes: r.changes));
+      ref.invalidate(aiAllowanceProvider);
       if (!mounted) return;
       setState(() => _thinking = false);
     } catch (e) {
@@ -137,7 +145,8 @@ class _AskTripState extends ConsumerState<_AskTrip> {
       setState(() {
         _thinking = false;
         _error = hueError(e);
-        _failed = text;
+        // Used up for today: asking again does not help.
+        _failed = askedOut(e) ? '' : text;
       });
     }
     _toEnd();
@@ -175,7 +184,9 @@ class _AskTripState extends ConsumerState<_AskTrip> {
     final d = plan.days.where((d) => d.n == widget.day).firstOrNull;
     final empty = plan.days
         .where(
-          (d) => d.items.every((i) => i.kind == 'Stay' || i.kind == 'Flight'),
+          (d) =>
+              !d.home &&
+              d.items.every((i) => i.kind == 'Stay' || i.kind == 'Flight'),
         )
         .firstOrNull;
     return [
@@ -191,6 +202,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   Widget build(BuildContext context) {
     final plan = ref.watch(planProvider(_id)).asData?.value ?? widget.plan;
     final chat = _chat;
+    final left = ref.watch(aiAllowanceProvider).asData?.value.left;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -198,15 +210,19 @@ class _AskTripState extends ConsumerState<_AskTrip> {
           padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
           child: Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, color: Hue.green),
-              const SizedBox(width: 10),
+              const NiyaMark(size: 40),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Trip assistant', style: Hue.display(21)),
+                    Text('Niya', style: Hue.display(21)),
                     Text(
-                      'It suggests, you decide.',
+                      left == null || left > 10
+                          ? 'Your AI trip assistant. You decide.'
+                          : left == 0
+                          ? 'No questions left today'
+                          : '$left ${left == 1 ? 'question' : 'questions'} left today',
                       style: Hue.body(12, color: Hue.muted),
                     ),
                   ],
@@ -227,7 +243,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             children: [
               if (_error.isNotEmpty) _problem(),
-              if (_thinking) const _Bubble(me: false, child: _Thinking()),
+              if (_thinking) const NiyaBubble(me: false, child: NiyaThinking()),
               for (final m in chat.reversed) _message(m),
               if (chat.isEmpty && !_thinking) _welcome(plan),
             ],
@@ -247,20 +263,35 @@ class _AskTripState extends ConsumerState<_AskTrip> {
               onSubmitted: _send,
               onChanged: (_) => setState(() {}),
               style: Hue.body(14),
-              decoration: tripInput('Ask or change anything').copyWith(
-                suffixIcon: IconButton(
-                  tooltip: 'Send',
-                  onPressed: _thinking || _text.text.trim().isEmpty
-                      ? null
-                      : () => _send(_text.text),
-                  icon: Icon(
-                    Icons.arrow_upward_rounded,
-                    color: _thinking || _text.text.trim().isEmpty
-                        ? Hue.faint
-                        : Hue.green,
-                  ),
-                ),
-              ),
+              decoration:
+                  tripInput(_listening ? 'Listening' : 'Ask or change anything')
+                      .copyWith(
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            VoiceButton(
+                              controller: _text,
+                              auto: widget.listen,
+                              maxLength: 600,
+                              onChanged: () => setState(() {}),
+                              onListening: (on) =>
+                                  setState(() => _listening = on),
+                            ),
+                            IconButton(
+                              tooltip: 'Send',
+                              onPressed: _thinking || _text.text.trim().isEmpty
+                                  ? null
+                                  : () => _send(_text.text),
+                              icon: Icon(
+                                Icons.arrow_upward_rounded,
+                                color: _thinking || _text.text.trim().isEmpty
+                                    ? Hue.faint
+                                    : Hue.green,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
             ),
           ),
         ),
@@ -272,7 +303,10 @@ class _AskTripState extends ConsumerState<_AskTrip> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 8),
-      Text('Try one of these', style: Hue.body(13, color: Hue.muted)),
+      Text(
+        'Hi, I am Niya. Type or speak, or try one of these.',
+        style: Hue.body(15, height: 1.4),
+      ),
       const SizedBox(height: 10),
       for (final q in _suggestions(plan)) ...[
         HueCard(
@@ -311,14 +345,14 @@ class _AskTripState extends ConsumerState<_AskTrip> {
             onPressed: () => _send(_failed, again: true),
             child: Text(
               'Try again',
-              style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+              style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
             ),
           ),
       ],
     ),
   );
 
-  Widget _message(AskMessage m) => _Bubble(
+  Widget _message(AskMessage m) => NiyaBubble(
     me: m.me,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -383,9 +417,11 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   Widget _changeRow(AskMessage m, int i, TripChange c) {
     final open = m.state.isEmpty && !_applying;
     final (icon, color) = switch (c.type) {
-      'add' => (Icons.add_circle_outline_rounded, Hue.green),
+      'add' => (Icons.add_circle_outline_rounded, Hue.link),
       'remove' => (Icons.remove_circle_outline_rounded, Hue.warn),
       'move' => (Icons.swap_vert_rounded, Hue.ink2),
+      'addPlace' => (Icons.add_location_alt_outlined, Hue.link),
+      'removePlace' => (Icons.wrong_location_outlined, Hue.warn),
       _ => (Icons.nights_stay_outlined, Hue.ink2),
     };
     void toggle() => setState(
@@ -415,7 +451,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
           if (m.changes.length > 1 && m.state.isEmpty)
             Checkbox(
               value: m.picked.contains(i),
-              activeColor: Hue.green,
+              activeColor: Hue.brand,
               semanticLabel: c.label,
               onChanged: open ? (_) => toggle() : null,
             ),
@@ -425,8 +461,8 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   }
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.me, required this.child});
+class NiyaBubble extends StatelessWidget {
+  const NiyaBubble({super.key, required this.me, required this.child});
   final bool me;
   final Widget child;
 
@@ -449,8 +485,33 @@ class _Bubble extends StatelessWidget {
   );
 }
 
-class _Thinking extends StatelessWidget {
-  const _Thinking();
+/// Used up for today: asking again does not help.
+bool askedOut(Object e) =>
+    e is DioException &&
+    e.response?.statusCode == 429 &&
+    hueError(e).contains('today');
+
+/// Niya's face in the app.
+class NiyaMark extends StatelessWidget {
+  const NiyaMark({super.key, this.size = 32});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: const BoxDecoration(color: Hue.brand, shape: BoxShape.circle),
+    child: Icon(
+      Icons.auto_awesome_rounded,
+      size: size * 0.52,
+      color: Colors.white,
+    ),
+  );
+}
+
+class NiyaThinking extends StatelessWidget {
+  const NiyaThinking({super.key, this.text = 'Looking at your trip'});
+  final String text;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -459,10 +520,10 @@ class _Thinking extends StatelessWidget {
       const SizedBox(
         width: 14,
         height: 14,
-        child: CircularProgressIndicator(strokeWidth: 2, color: Hue.green),
+        child: CircularProgressIndicator(strokeWidth: 2, color: Hue.brand),
       ),
       const SizedBox(width: 10),
-      Text('Looking at your trip', style: Hue.body(13, color: Hue.ink2)),
+      Text(text, style: Hue.body(13, color: Hue.ink2)),
     ],
   );
 }

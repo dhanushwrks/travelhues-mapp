@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../trips/attachment_picker.dart';
+import 'airport_ride.dart';
+import 'booking_card.dart';
 import 'plan_sheets.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -44,6 +46,25 @@ Future<void> showAddBooking(
     }
     return;
   }
+  // A new flight: offer the way to the airport while they think of it.
+  final known = {for (final d in plan.days) ...d.items.map((i) => i.id)};
+  final flight = ref
+      .read(planProvider(plan.summary.id))
+      .value
+      ?.days
+      .expand((d) => d.items)
+      .where((i) => !known.contains(i.id) && i.ride?.itemId == '')
+      .firstOrNull;
+  if (flight != null) {
+    final added = await showAirportRide(
+      context,
+      ref,
+      plan.summary.id,
+      flight,
+      justSaved: true,
+    );
+    if (added || !context.mounted) return;
+  }
   toastUndo(context, ref, plan.summary.id, done.message, done.undo);
 }
 
@@ -82,24 +103,6 @@ const _kinds = [
   'Food',
 ];
 
-String _kindName(String kind) => switch (kind) {
-  'Commute' => 'Transfer',
-  'Activity' => 'Tour or ticket',
-  'Food' => 'Restaurant',
-  _ => kind,
-};
-
-/// A booking on the review step: in or out, and open for changes or not.
-class _Row {
-  _Row(this.booking, {this.edit = false});
-  final FoundBooking booking;
-  bool keep = true;
-  bool edit;
-
-  /// The traveler picked the day, so the date on the ticket no longer decides.
-  bool ownDay = false;
-}
-
 class _AddBooking extends ConsumerStatefulWidget {
   const _AddBooking({
     required this.plan,
@@ -127,7 +130,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
   String _note = '';
   PendingAttachment? _file;
   ReadBookings? _read;
-  List<_Row> _rows = const [];
+  List<BookingDraft> _rows = const [];
   bool _moveStart = false;
 
   String get _id => widget.plan.summary.id;
@@ -171,7 +174,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
         }
         _read = read;
         _moveStart = read.startDate.isNotEmpty && widget.plan.summary.flexible;
-        _rows = [for (final b in read.bookings) _Row(b)];
+        _rows = [for (final b in read.bookings) BookingDraft(b)];
       });
     } catch (e) {
       if (!mounted) return;
@@ -213,7 +216,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
   void _type(String kind) {
     _typing = true;
     _rows = [
-      _Row(
+      BookingDraft(
         FoundBooking(
           kind: kind,
           day: widget.day,
@@ -225,7 +228,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
   }
 
   /// The day a booking lands on, or 0 when the traveler has to say.
-  int _dayOf(_Row r) =>
+  int _dayOf(BookingDraft r) =>
       _moveStart && !r.ownDay && r.booking.date.isNotEmpty ? -1 : r.booking.day;
 
   Future<void> _save() async {
@@ -304,7 +307,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
     padding: const EdgeInsets.symmetric(vertical: 28),
     child: Column(
       children: [
-        const CircularProgressIndicator(color: Hue.green, strokeWidth: 3),
+        const CircularProgressIndicator(color: Hue.brand, strokeWidth: 3),
         const SizedBox(height: 14),
         Text(
           'Reading your booking',
@@ -325,7 +328,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
       children: [
         Icon(
           f.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-          color: Hue.green,
+          color: Hue.link,
           size: 20,
         ),
         const SizedBox(width: 8),
@@ -361,10 +364,10 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
       Text('OR TYPE IT IN', style: Hue.label()),
       const SizedBox(height: 8),
       HueChipWrap(
-        options: [for (final k in _kinds) _kindName(k)],
+        options: [for (final k in _kinds) bookingKindName(k)],
         isSelected: (_) => false,
         onTap: (name) {
-          final kind = _kinds.firstWhere((k) => _kindName(k) == name);
+          final kind = _kinds.firstWhere((k) => bookingKindName(k) == name);
           if (kind == 'Stay') {
             Navigator.of(context)
                 .pop<_Done>((message: '', undo: '', stay: true));
@@ -443,7 +446,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
         const SizedBox(height: 10),
       ],
       for (final r in _rows) ...[
-        _BookingCard(
+        BookingCard(
           key: ObjectKey(r.booking),
           row: r,
           many: _rows.length > 1,
@@ -515,198 +518,4 @@ class _Way extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _BookingCard extends StatelessWidget {
-  const _BookingCard({
-    super.key,
-    required this.row,
-    required this.many,
-    required this.day,
-    required this.days,
-    required this.onChanged,
-  });
-  final _Row row;
-  final bool many;
-
-  /// -1: the date on the ticket decides. 0: not known.
-  final int day;
-  final List<PlanDay> days;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final b = row.booking;
-    final on = days.where((d) => d.n == day).firstOrNull;
-    final when = day < 0
-        ? b.dateLabel
-        : on == null
-        ? (b.dateLabel.isEmpty
-              ? 'Pick a day'
-              : days.first.date.isEmpty
-              ? '${b.dateLabel}: pick a day'
-              : '${b.dateLabel} is not on this trip: pick a day')
-        : on.date.isEmpty
-        ? 'Day ${on.n}'
-        : on.label;
-    final facts = [
-      when,
-      if (b.time.isNotEmpty)
-        b.endTime.isEmpty ? b.time : '${b.time} to ${b.endTime}',
-      if (b.kind == 'Stay')
-        '${b.nights < 1 ? 1 : b.nights} ${b.nights > 1 ? 'nights' : 'night'}',
-    ].where((e) => e.isNotEmpty).join(' · ');
-    void set(VoidCallback change) {
-      change();
-      onChanged();
-    }
-
-    return HueCard(
-      padding: const EdgeInsets.all(12),
-      border: row.keep && day == 0 ? Hue.warn : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              KindMark(b.kind, size: 40),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      b.title.isEmpty ? _kindName(b.kind) : b.title,
-                      style: Hue.body(15, weight: FontWeight.w700),
-                    ),
-                    Text(
-                      facts,
-                      style: Hue.body(
-                        13,
-                        color: day == 0 ? Hue.warn : Hue.ink2,
-                        height: 1.35,
-                      ),
-                    ),
-                    if (b.reference.isNotEmpty && !row.edit)
-                      Text(
-                        'Code ${b.reference}',
-                        style: Hue.body(13, color: Hue.green),
-                      ),
-                  ],
-                ),
-              ),
-              if (!row.edit)
-                IconButton(
-                  tooltip: 'Change ${b.title}',
-                  icon: const Icon(
-                    Icons.edit_outlined,
-                    size: 20,
-                    color: Hue.ink2,
-                  ),
-                  onPressed: () => set(() => row.edit = true),
-                ),
-              if (many)
-                Checkbox(
-                  value: row.keep,
-                  activeColor: Hue.green,
-                  semanticLabel: 'Save ${b.title}',
-                  onChanged: (v) => set(() => row.keep = v ?? true),
-                ),
-            ],
-          ),
-          if (row.edit) ...[
-            const SizedBox(height: 12),
-            TextFormField(
-              initialValue: b.title,
-              maxLength: 160,
-              textCapitalization: TextCapitalization.sentences,
-              style: Hue.body(14),
-              decoration: tripInput(switch (b.kind) {
-                'Flight' => 'Bengaluru to Bangkok, 6E 1055',
-                'Train' => 'Bangkok to Hua Hin',
-                'Ferry' => 'Krabi to Koh Phi Phi',
-                'Commute' => 'Airport pickup',
-                'Food' => 'Table at a restaurant',
-                _ => 'Name of the booking',
-              }, label: 'What is it?'),
-              onChanged: (v) => set(() => b.title = v),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<int>(
-                    initialValue: on?.n,
-                    isExpanded: true,
-                    decoration: tripInput(
-                      day < 0 ? b.dateLabel : 'Pick',
-                      label: 'Day',
-                    ),
-                    items: [
-                      for (final d in days)
-                        DropdownMenuItem(
-                          value: d.n,
-                          child: Text(
-                            d.date.isEmpty ? 'Day ${d.n}' : d.label,
-                            overflow: TextOverflow.ellipsis,
-                            style: Hue.body(14),
-                          ),
-                        ),
-                    ],
-                    onChanged: (v) => set(() {
-                      row.ownDay = true;
-                      b.day = v ?? 0;
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: TimeField(
-                    label: 'Time',
-                    value: b.time,
-                    onChanged: (v) => set(() => b.time = v),
-                  ),
-                ),
-              ],
-            ),
-            if (b.kind == 'Stay') ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Nights',
-                      style: Hue.body(14, weight: FontWeight.w700),
-                    ),
-                  ),
-                  HueCounter(
-                    text: '${b.nights < 1 ? 1 : b.nights}',
-                    lessLabel: 'Fewer nights',
-                    moreLabel: 'More nights',
-                    onLess: b.nights > 1 ? () => set(() => b.nights--) : null,
-                    onMore: b.nights < 30
-                        ? () => set(
-                            () => b.nights = b.nights < 1 ? 2 : b.nights + 1,
-                          )
-                        : null,
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 10),
-            TextFormField(
-              initialValue: b.reference,
-              maxLength: 60,
-              textCapitalization: TextCapitalization.characters,
-              style: Hue.body(14),
-              decoration: tripInput('Optional', label: 'Booking code or PNR'),
-              onChanged: (v) => set(() => b.reference = v),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }

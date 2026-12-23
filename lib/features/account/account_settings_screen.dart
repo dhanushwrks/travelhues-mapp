@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../features/auth/auth_repository.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/where.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
 import '../creators/creator_profile_screen.dart';
@@ -92,13 +93,15 @@ class _SettingsState extends ConsumerState<_Settings> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => _ConfirmLeave(
-        title: disabling ? 'Disable account?' : 'Delete account?',
+        title: disabling ? 'Pause account?' : 'Delete account?',
         body: disabling
-            ? 'Your profile and the stories, finds, plans, blogs, and hues you published stay hidden until you sign in again.'
-            : 'This cannot be undone. We delete your profile, trips, bookings, tickets and saved places${widget.person.isCreator ? ', and your page with everything on it' : ''}.\n\nTrips you own also disappear for people you shared them with. Finished orders stay as payment records, without your name.',
+            ? widget.person.isCreator
+                  ? 'Your profile and the stories, finds, plans, blogs, and hues you published stay hidden until you sign in again.'
+                  : 'You are signed out. Your trips and bookings are kept, and come back when you sign in again.'
+            : 'This cannot be undone. We delete your profile, trips, bookings, tickets and saved places${widget.person.isCreator ? ', and your page with everything on it' : ''}.\n\nTrips you own also disappear for people you shared them with. Bookings made with other companies are not cancelled. Finished orders stay as payment records, without your name.',
         typeToConfirm: disabling ? '' : 'DELETE',
-        confirmLabel: disabling ? 'Disable account' : 'Delete account',
-        pendingLabel: disabling ? 'Disabling' : 'Deleting',
+        confirmLabel: disabling ? 'Pause account' : 'Delete account',
+        pendingLabel: disabling ? 'Pausing' : 'Deleting',
         run: () async {
           final repo = ref.read(peopleRepositoryProvider);
           if (disabling) {
@@ -156,13 +159,26 @@ class _SettingsState extends ConsumerState<_Settings> {
         ],
         _PasswordForm(hasPassword: hasPassword),
         const SizedBox(height: 28),
+        HueCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: HueSwitchRow(
+            title: 'Use my location',
+            sub:
+                'For places near you and where your trips start. It stays on this phone.',
+            value: ref.watch(whereProvider) != null,
+            onChanged: (on) => on
+                ? askWhere(context, ref)
+                : ref.read(whereProvider.notifier).turnOff(),
+          ),
+        ),
+        const SizedBox(height: 22),
         HueGroup(
           title: 'Leave Travelhues',
           children: [
             HueRow(
               icon: Icons.pause_circle_outline_rounded,
-              title: 'Disable account',
-              sub: 'Hide everything until you sign in again',
+              title: 'Pause account',
+              sub: 'Everything is kept until you sign in again',
               warn: true,
               onTap: () => _leave(_AccountAction.disable),
             ),

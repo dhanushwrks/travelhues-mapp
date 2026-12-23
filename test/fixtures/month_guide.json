@@ -1,0 +1,451 @@
+{
+ "list": {
+  "month": "2027-01",
+  "label": "January 2027",
+  "name": "January",
+  "guides": [
+   {
+    "id": "hanoi-2027-01",
+    "place": "Hanoi",
+    "country": "Vietnam",
+    "month": "January 2027",
+    "cover": "halong",
+    "lat": 21.0285,
+    "lng": 105.8542,
+    "reason": "Dry, about 20° by day",
+    "high": 20,
+    "rain": 1.0,
+    "growth": 18,
+    "summary": "Hanoi is a historic capital blending colonial charm and bustling street life, perfect for curious travellers seeking culture and authentic cuisine."
+   }
+  ]
+ },
+ "guide": {
+  "id": "hanoi-2027-01",
+  "place": "Hanoi",
+  "country": "Vietnam",
+  "month": "January 2027",
+  "cover": "halong",
+  "lat": 21.0285,
+  "lng": 105.8542,
+  "reason": "Dry, about 20° by day",
+  "high": 20,
+  "rain": 1.0,
+  "growth": 18,
+  "summary": "Hanoi is a historic capital blending colonial charm and bustling street life, perfect for curious travellers seeking culture and authentic cuisine.",
+  "why": [
+   {
+    "title": "One of the driest months",
+    "text": "About 1 mm of rain a day in January, against 9.9 mm in August.",
+    "source": {
+     "label": "Weather: NASA POWER, averages of 2001 to 2025",
+     "url": "https://power.larc.nasa.gov/"
+    }
+   }
+  ],
+  "know": [
+   {
+    "title": "Modest Clothing",
+    "text": "Dress modestly by covering your shoulders and knees, especially when entering religious or cultural sites.",
+    "source": {
+     "label": "UK government travel advice",
+     "url": "https://www.gov.uk/foreign-travel-advice/vietnam/safety-and-security"
+    }
+   },
+   {
+    "title": "Official Currency Exchange",
+    "text": "Only change money at official counters displaying a clear status sign to avoid losing your funds.",
+    "source": {
+     "label": "UK government travel advice",
+     "url": "https://www.gov.uk/foreign-travel-advice/vietnam/safety-and-security"
+    }
+   },
+   {
+    "title": "Banned Vapes",
+    "text": "Vapes and related products are completely banned and cannot be brought into the country.",
+    "source": {
+     "label": "UK government travel advice",
+     "url": "https://www.gov.uk/foreign-travel-advice/vietnam/safety-and-security"
+    }
+   },
+   {
+    "title": "Severe Drug Penalties",
+    "text": "Possessing or using illegal drugs carries severe penalties including heavy fines and long jail sentences.",
+    "source": {
+     "label": "UK government travel advice",
+     "url": "https://www.gov.uk/foreign-travel-advice/vietnam/safety-and-security"
+    }
+   }
+  ],
+  "ease": {
+   "level": "Some planning",
+   "text": "Getting around without a vehicle is manageable using public buses and ride-hailing apps, but traffic and navigation can take some effort to understand.",
+   "source": {
+    "label": "Wikivoyage: Hanoi",
+    "url": "https://en.wikivoyage.org/wiki/Hanoi"
+   }
+  },
+  "arriving": [
+   {
+    "mode": "Bus",
+    "title": "Express Airport Bus",
+    "text": "Bus 86 runs non-stop from the airport to the city centre.",
+    "when": "06:20–22:00 every 25 min",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "mode": "Bus",
+    "title": "Public Bus",
+    "text": "Bus 90 connects the airport to the city centre and ends near the railway station.",
+    "when": "06:40–22:30, every 20 min",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "mode": "Ride app",
+    "title": "Ride Hailing",
+    "text": "Grab cars are available from the airport to take you directly into the city.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "mode": "Taxi",
+    "title": "Official Taxis",
+    "text": "Metered taxis from official stands outside terminal arrivals provide direct transport.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   }
+  ],
+  "around": [
+   {
+    "mode": "Bus",
+    "title": "Public Buses",
+    "text": "Local buses are comfortable and free within Ring Road 1.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "mode": "Metro",
+    "title": "Metro Lines",
+    "text": "Elevated metro lines connect suburban areas to destinations near the city centre.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "mode": "Ride app",
+    "title": "Ride Hailing Apps",
+    "text": "Using Grab is a quick way to get around with fixed fares and an English interface.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "mode": "Taxi",
+    "title": "Metered Taxis",
+    "text": "Reliable company taxis use meters for trips within the city.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "mode": "Walking",
+    "title": "Walking",
+    "text": "Walking is the best way to explore the narrow streets of the Old Quarter.",
+    "when": "",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   }
+  ],
+  "festivals": [
+   {
+    "title": "International New Year's Day",
+    "when": "1 January",
+    "text": "Public holiday. Banks and offices can be closed, and trains and hotels fill up.",
+    "source": {
+     "label": "Public holiday calendar",
+     "url": ""
+    }
+   }
+  ],
+  "food": [
+   {
+    "title": "Pho Soup",
+    "text": "Try the famous chicken or beef noodle soup available throughout the city.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "title": "Bun Cha",
+    "text": "Enjoy grilled fatty pork served over white rice noodles with fresh herbs and dipping sauce.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "title": "Banh Mi",
+    "text": "Sample delicious, crispy Vietnamese sandwiches from local street stalls and shops.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   }
+  ],
+  "scams": [
+   {
+    "title": "Luggage Theft Taxi Scam",
+    "text": "A driver removes some bags from the boot, and while you are distracted, drives off with the remaining luggage. Always keep your belongings close.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "title": "Friendly Student Pickpockets",
+    "text": "Thieves may approach you with friendly greetings like being a student to surround you and pick your pockets. Keep your distance and remain vigilant.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "title": "Bogus Taxi Touts",
+    "text": "Touts at arrival areas try to direct you into illegal taxis that overcharge. Head straight to official taxi stands instead.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   }
+  ],
+  "safety": [
+   {
+    "title": "Chaotic Traffic",
+    "text": "Navigating the streets filled with fast-moving motorbikes requires patience and steady movements. Never walk backwards.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "title": "Pickpocketing",
+    "text": "Crowded areas like the Old Quarter and night markets are hotspots for petty theft and pickpockets. Secure your belongings carefully.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "title": "Winter Air Pollution",
+    "text": "Pollution reaches high levels during winter due to seasonal weather patterns and waste burning. Hanoi has frequently ranked among the most polluted cities.",
+    "source": {
+     "label": "Wikivoyage: Hanoi",
+     "url": "https://en.wikivoyage.org/wiki/Hanoi"
+    }
+   },
+   {
+    "title": "Methanol Poisoning",
+    "text": "Cases of severe illness and death have occurred from alcoholic drinks containing methanol. Seek urgent medical attention if symptoms appear.",
+    "source": {
+     "label": "UK government travel advice",
+     "url": "https://www.gov.uk/foreign-travel-advice/vietnam/safety-and-security"
+    }
+   }
+  ],
+  "points": [
+   {
+    "name": "Hỏa Lò Prison",
+    "kind": "see",
+    "lat": 21.025278,
+    "lng": 105.846389
+   },
+   {
+    "name": "Hồ Chí Minh Mausoleum",
+    "kind": "see",
+    "lat": 21.036667,
+    "lng": 105.834722
+   },
+   {
+    "name": "Hanoi Train Street (North)",
+    "kind": "see",
+    "lat": 21.029478,
+    "lng": 105.843149
+   },
+   {
+    "name": "Temple of Literature",
+    "kind": "see",
+    "lat": 21.0291,
+    "lng": 105.8361
+   },
+   {
+    "name": "St. Joseph's Cathedral",
+    "kind": "see",
+    "lat": 21.0286,
+    "lng": 105.849
+   },
+   {
+    "name": "Hoàn Kiếm Lake",
+    "kind": "see",
+    "lat": 21.028889,
+    "lng": 105.8525
+   },
+   {
+    "name": "Trấn Quốc Pagoda",
+    "kind": "see",
+    "lat": 21.0479,
+    "lng": 105.837
+   },
+   {
+    "name": "Presidential Palace",
+    "kind": "see",
+    "lat": 21.039286,
+    "lng": 105.834586
+   },
+   {
+    "name": "Hanoi Opera House",
+    "kind": "do",
+    "lat": 21.024167,
+    "lng": 105.857778
+   },
+   {
+    "name": "VietClimb",
+    "kind": "do",
+    "lat": 21.054952,
+    "lng": 105.839904
+   },
+   {
+    "name": "Bánh Mì Dân Tổ",
+    "kind": "eat",
+    "lat": 21.0386153,
+    "lng": 105.8517403
+   },
+   {
+    "name": "Bun Cha Ta Hanoi",
+    "kind": "eat",
+    "lat": 21.03434,
+    "lng": 105.854423
+   },
+   {
+    "name": "Bánh Mì 25",
+    "kind": "eat",
+    "lat": 21.0361231,
+    "lng": 105.8486061
+   },
+   {
+    "name": "Little Hanoi Restaurant",
+    "kind": "eat",
+    "lat": 21.0334463,
+    "lng": 105.8537653
+   }
+  ],
+  "trending": [
+   {
+    "name": "Hanoi Train Street (North)",
+    "kind": "see",
+    "growth": 42,
+    "views": 5100,
+    "lat": 21.04,
+    "lng": 105.84,
+    "url": "https://en.wikipedia.org/wiki/Hanoi_Train_Street"
+   },
+   {
+    "name": "Temple of Literature",
+    "kind": "see",
+    "growth": -4,
+    "views": 9432,
+    "lat": 21.03,
+    "lng": 105.83,
+    "url": "https://en.wikipedia.org/wiki/Temple_of_Literature,_Hanoi"
+   }
+  ],
+  "climate": {
+   "rain": [
+    1.0,
+    1.2,
+    2.0,
+    3.4,
+    6.1,
+    8.0,
+    9.7,
+    9.9,
+    7.2,
+    4.4,
+    2.3,
+    1.1
+   ],
+   "high": [
+    20,
+    22,
+    25,
+    29,
+    33,
+    34,
+    32,
+    32,
+    31,
+    29,
+    25,
+    22
+   ],
+   "low": [
+    11,
+    14,
+    17,
+    21,
+    24,
+    26,
+    25,
+    25,
+    24,
+    20,
+    16,
+    12
+   ]
+  },
+  "sources": [
+   {
+    "label": "Wikivoyage: Hanoi",
+    "url": "https://en.wikivoyage.org/wiki/Hanoi"
+   },
+   {
+    "label": "Wikivoyage: Vietnam",
+    "url": "https://en.wikivoyage.org/wiki/Vietnam"
+   },
+   {
+    "label": "UK government travel advice",
+    "url": "https://www.gov.uk/foreign-travel-advice/vietnam/safety-and-security"
+   },
+   {
+    "label": "Weather: NASA POWER, averages of 2001 to 2025",
+    "url": "https://power.larc.nasa.gov/"
+   }
+  ],
+  "monthIndex": 0,
+  "name": "January",
+  "writtenAt": "2026-12-23T08:53:46.295Z"
+ }
+}

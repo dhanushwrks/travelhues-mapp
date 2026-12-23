@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import 'day_parts.dart';
 import 'planner_models.dart';
 
 String priceText(double price) => price > 0 ? formatInr(price) : 'Free';
 
+String dayCount(int n) => n == 1 ? '1 day' : '$n days';
+
 String tripMeta(TripCard t) {
   final tail = t.byCreator
       ? (t.rating != null
-            ? ' · ★ ${t.rating!.toStringAsFixed(1)} (${t.buyers})'
+            ? ' · ★ ${t.rating!.toStringAsFixed(1)} (${t.reviews})'
             : ' · New')
       : (t.saves > 0 ? ' · ${_compact(t.saves)} saves' : '');
-  return '${t.days} days · ${t.where}$tail';
+  return '${dayCount(t.days)} · ${t.where}$tail';
 }
 
 String _compact(int n) =>
@@ -98,8 +101,16 @@ class TripRailCard extends StatelessWidget {
 
 /// Full-width card used in Discover and browse lists.
 class TripListCard extends StatelessWidget {
-  const TripListCard({super.key, required this.trip, required this.onTap});
+  const TripListCard({
+    super.key,
+    required this.trip,
+    required this.onTap,
+    this.titleLines,
+  });
   final TripCard trip;
+
+  /// Set where cards sit side by side at one height.
+  final int? titleLines;
   final VoidCallback onTap;
 
   @override
@@ -143,10 +154,17 @@ class TripListCard extends StatelessWidget {
               children: [
                 Text(
                   trip.title,
+                  maxLines: titleLines,
+                  overflow: titleLines == null ? null : TextOverflow.ellipsis,
                   style: Hue.body(16, weight: FontWeight.w700, height: 1.3),
                 ),
                 const SizedBox(height: 4),
-                Text(tripMeta(trip), style: Hue.body(12, color: Hue.muted)),
+                Text(
+                  tripMeta(trip),
+                  maxLines: titleLines == null ? null : 1,
+                  overflow: titleLines == null ? null : TextOverflow.ellipsis,
+                  style: Hue.body(12, color: Hue.muted),
+                ),
               ],
             ),
           ),
@@ -211,6 +229,7 @@ class PlanItemRow extends StatelessWidget {
     final note = item.kind == 'Note';
     final meta = [
       when,
+      if (pin > 0) kindName(item.kind),
       item.time,
       if (item.kind == 'Stay' && item.nights > 0)
         '${item.nights} ${item.nights == 1 ? 'night' : 'nights'}'
@@ -231,35 +250,14 @@ class PlanItemRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                KindMark(item.kind, size: 38),
-                if (pin > 0)
-                  Positioned(
-                    right: -4,
-                    bottom: -4,
-                    child: Container(
-                      width: 18,
-                      height: 18,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Hue.ink,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Hue.white, width: 1.5),
-                      ),
-                      child: Text(
-                        '$pin',
-                        textScaler: TextScaler.noScaling,
-                        style: Hue.body(
-                          9,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            // As on the day's map, or what kind of thing it is.
+            SizedBox(
+              width: 38,
+              child: Center(
+                child: pin > 0
+                    ? NumberDisc('$pin')
+                    : KindMark(item.kind, size: 38),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -284,6 +282,16 @@ class PlanItemRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Hue.body(12, color: Hue.muted, height: 1.4),
+                      ),
+                    ),
+                  if (!item.done && (item.guide?.brief.isNotEmpty ?? false))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        item.guide!.brief,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Hue.body(12, color: Hue.ink2, height: 1.4),
                       ),
                     ),
                   if (item.addedBy.isNotEmpty && item.addedBy != 'You')

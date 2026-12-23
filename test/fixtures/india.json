@@ -1,0 +1,1045 @@
+{
+ "states": {
+  "states": [
+   {
+    "id": "kerala",
+    "name": "Kerala",
+    "region": "South",
+    "culture": "Kathakali, houseboats and Onam",
+    "next": "Theyyam in December",
+    "lat": 9.93,
+    "lng": 76.27,
+    "places": 7,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Kathakali_-Play_with_Kaurava.jpg/500px-Kathakali_-Play_with_Kaurava.jpg",
+     "by": "Bhoomi at Malayalam Wikipedia",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kathakali_-Play_with_Kaurava.jpg"
+    }
+   },
+   {
+    "id": "goa",
+    "name": "Goa",
+    "region": "West",
+    "culture": "Carnival, Portuguese churches and fish curry",
+    "next": "Feast of St Francis Xavier in December",
+    "lat": 15.5,
+    "lng": 73.83,
+    "places": 6,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Fugdi_Dancers_from_South_Goa.jpg/500px-Fugdi_Dancers_from_South_Goa.jpg",
+     "by": "Ramesh Lalwani",
+     "licence": "CC BY 2.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Fugdi_Dancers_from_South_Goa.jpg"
+    }
+   },
+   {
+    "id": "karnataka",
+    "name": "Karnataka",
+    "region": "South",
+    "culture": "Yakshagana, Hampi and Mysuru Dasara",
+    "next": "Kambala in December",
+    "lat": 12.98,
+    "lng": 77.59,
+    "places": 7,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Yakshaganads.jpg/500px-Yakshaganads.jpg",
+     "by": "The original uploader was Raguks at English Wikipedia .",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Yakshaganads.jpg"
+    }
+   },
+   {
+    "id": "nagaland",
+    "name": "Nagaland",
+    "region": "Northeast",
+    "culture": "Hornbill Festival, warriors and shawls",
+    "next": "Hornbill Festival in December",
+    "lat": 25.67,
+    "lng": 94.1,
+    "places": 6,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Angami_1863b.jpg/500px-Angami_1863b.jpg",
+     "by": "Yves Picq",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Angami_1863b.jpg"
+    }
+   },
+   {
+    "id": "rajasthan",
+    "name": "Rajasthan",
+    "region": "West",
+    "culture": "Ghoomar, desert forts and Pushkar's camels",
+    "next": "",
+    "lat": 26.91,
+    "lng": 75.82,
+    "places": 7,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Ghoomar_dancers_%28Rajasthan%2C_India%2C_2023%29.jpg/500px-Ghoomar_dancers_%28Rajasthan%2C_India%2C_2023%29.jpg",
+     "by": "Aali Jain",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Ghoomar_dancers_(Rajasthan,_India,_2023).jpg"
+    }
+   },
+   {
+    "id": "delhi",
+    "name": "Delhi",
+    "region": "North",
+    "culture": "Mughal tombs, bazaars and street food",
+    "next": "Republic Day Parade in January",
+    "lat": 28.61,
+    "lng": 77.21,
+    "places": 7,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Delhi_fort.jpg/500px-Delhi_fort.jpg",
+     "by": "PerSona77",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Delhi_fort.jpg"
+    }
+   }
+  ]
+ },
+ "places": {
+  "places": [
+   {
+    "stateId": "karnataka",
+    "state": "Karnataka",
+    "type": "Heritage",
+    "name": "Hampi",
+    "area": "Vijayanagara",
+    "text": "Ruins of the Vijayanagara capital among giant boulders.",
+    "lat": 15.33444,
+    "lng": 76.46222,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Wide_angle_of_Galigopuram_of_Virupaksha_Temple%2C_Hampi_%2804%29_%28cropped%29.jpg/500px-Wide_angle_of_Galigopuram_of_Virupaksha_Temple%2C_Hampi_%2804%29_%28cropped%29.jpg",
+     "by": "iMahesh",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Wide_angle_of_Galigopuram_of_Virupaksha_Temple,_Hampi_(04)_(cropped).jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Hampi",
+     "url": "https://en.wikipedia.org/wiki/Hampi"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "karnataka",
+    "state": "Karnataka",
+    "type": "Heritage",
+    "name": "Mysore Palace",
+    "area": "Mysuru",
+    "text": "The Wodeyar palace, lit by thousands of bulbs for the nights of Navaratri.",
+    "lat": 12.30389,
+    "lng": 76.65444,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Mysore_Palace_Morning.jpg/500px-Mysore_Palace_Morning.jpg",
+     "by": "Muhammad Mahdi Karim",
+     "licence": "GFDL 1.2",
+     "page": "https://commons.wikimedia.org/wiki/File:Mysore_Palace_Morning.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Mysore Palace",
+     "url": "https://en.wikipedia.org/wiki/Mysore_Palace"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "karnataka",
+    "state": "Karnataka",
+    "type": "Nature",
+    "name": "Coorg",
+    "area": "Kodagu",
+    "text": "Coffee estates and forest in the Western Ghats.",
+    "lat": 12.4208,
+    "lng": 75.7397,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Tadiandamol_Valley%2C_Western_Ghats.jpg/500px-Tadiandamol_Valley%2C_Western_Ghats.jpg",
+     "by": "Jyotirmoy",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Tadiandamol_Valley,_Western_Ghats.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Kodagu district",
+     "url": "https://en.wikipedia.org/wiki/Kodagu_district"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "karnataka",
+    "state": "Karnataka",
+    "type": "Heritage",
+    "name": "Badami",
+    "area": "Bagalkot",
+    "text": "Cave temples in red cliffs above a lake.",
+    "lat": 15.91833,
+    "lng": 75.68417,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Vishnu_image_inside_cave_number_3_in_Badami.jpg/500px-Vishnu_image_inside_cave_number_3_in_Badami.jpg",
+     "by": "Dineshkannambadi ( talk ) 03:35, 13 August 2008 (UTC)",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Vishnu_image_inside_cave_number_3_in_Badami.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Badami cave temples",
+     "url": "https://en.wikipedia.org/wiki/Badami_cave_temples"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "karnataka",
+    "state": "Karnataka",
+    "type": "Nature",
+    "name": "Gokarna",
+    "area": "Uttara Kannada",
+    "text": "A temple town with quiet beaches.",
+    "lat": 14.55,
+    "lng": 74.31667,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Delight_india.jpg/500px-Delight_india.jpg",
+     "by": "Aleksriis",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Delight_india.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Gokarna, Karnataka",
+     "url": "https://en.wikipedia.org/wiki/Gokarna%2C_Karnataka"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "karnataka",
+    "state": "Karnataka",
+    "type": "Heritage",
+    "name": "Belur",
+    "area": "Hassan",
+    "text": "The Hoysala temple of Chennakeshava, carved all over.",
+    "lat": 13.16293,
+    "lng": 75.86059,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/The_Courtyard_of_Chennakesava_Temple_-_Belur.jpg/500px-The_Courtyard_of_Chennakesava_Temple_-_Belur.jpg",
+     "by": "Bikashrd",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:The_Courtyard_of_Chennakesava_Temple_-_Belur.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Chennakeshava Temple, Belur",
+     "url": "https://en.wikipedia.org/wiki/Chennakeshava_Temple%2C_Belur"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "karnataka",
+    "state": "Karnataka",
+    "type": "Nature",
+    "name": "Bandipur National Park",
+    "area": "Chamarajanagar",
+    "text": "A tiger reserve since 1973, with elephants and gaur.",
+    "lat": 11.66167,
+    "lng": 76.62722,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Prince_in_the_Jungle_crop.jpg/500px-Prince_in_the_Jungle_crop.jpg",
+     "by": "User:Prasadchangarath",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Prince_in_the_Jungle_crop.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Bandipur National Park",
+     "url": "https://en.wikipedia.org/wiki/Bandipur_National_Park"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "kerala",
+    "state": "Kerala",
+    "type": "Nature",
+    "name": "Alappuzha",
+    "area": "Alappuzha",
+    "text": "Canals and lakes to cross by houseboat or canoe.",
+    "lat": 9.49,
+    "lng": 76.33,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Alappuzha_Boat_Beauty_W.jpg/500px-Alappuzha_Boat_Beauty_W.jpg",
+     "by": "Augustus Binu / facebook",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Alappuzha_Boat_Beauty_W.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Alappuzha",
+     "url": "https://en.wikipedia.org/wiki/Alappuzha"
+    },
+    "page": "alleppey"
+   },
+   {
+    "stateId": "kerala",
+    "state": "Kerala",
+    "type": "Town",
+    "name": "Fort Kochi",
+    "area": "Kochi",
+    "text": "Chinese fishing nets, old churches and spice lanes.",
+    "lat": 9.9658,
+    "lng": 76.2421,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Kochi%2C_Fishing_nets_at_sunset%2C_Kerala%2C_India.jpg/500px-Kochi%2C_Fishing_nets_at_sunset%2C_Kerala%2C_India.jpg",
+     "by": "Vyacheslav Argenberg",
+     "licence": "CC BY 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kochi,_Fishing_nets_at_sunset,_Kerala,_India.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Fort Kochi",
+     "url": "https://en.wikipedia.org/wiki/Fort_Kochi"
+    },
+    "page": "kochi"
+   },
+   {
+    "stateId": "kerala",
+    "state": "Kerala",
+    "type": "Nature",
+    "name": "Munnar",
+    "area": "Idukki",
+    "text": "Tea gardens in the hills at around 1,600 metres.",
+    "lat": 10.08917,
+    "lng": 77.05972,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Munnar_Overview.jpg/500px-Munnar_Overview.jpg",
+     "by": "Kondephy",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Munnar_Overview.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Munnar",
+     "url": "https://en.wikipedia.org/wiki/Munnar"
+    },
+    "page": "munnar"
+   },
+   {
+    "stateId": "kerala",
+    "state": "Kerala",
+    "type": "Nature",
+    "name": "Varkala Beach",
+    "area": "Thiruvananthapuram",
+    "text": "A beach below red cliffs, lined with cafes.",
+    "lat": 8.73326,
+    "lng": 76.70531,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Varkala_beach_from_above.jpg/500px-Varkala_beach_from_above.jpg",
+     "by": "Kondephy",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Varkala_beach_from_above.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Varkala Beach",
+     "url": "https://en.wikipedia.org/wiki/Varkala_Beach"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "kerala",
+    "state": "Kerala",
+    "type": "Nature",
+    "name": "Periyar National Park",
+    "area": "Thekkady",
+    "text": "Boat rides on a lake where elephants come to drink.",
+    "lat": 9.5775,
+    "lng": 77.18,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Periyar_National_Park.JPG/500px-Periyar_National_Park.JPG",
+     "by": "Wouter Hagens",
+     "licence": "Public domain",
+     "page": "https://commons.wikimedia.org/wiki/File:Periyar_National_Park.JPG"
+    },
+    "source": {
+     "label": "Wikipedia: Periyar National Park",
+     "url": "https://en.wikipedia.org/wiki/Periyar_National_Park"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "kerala",
+    "state": "Kerala",
+    "type": "Nature",
+    "name": "Wayanad",
+    "area": "Wayanad",
+    "text": "Misty hills, waterfalls and caves with old carvings.",
+    "lat": 11.6264,
+    "lng": 76.0889,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Blue%2C_Green_%26_White.jpg/500px-Blue%2C_Green_%26_White.jpg",
+     "by": "Karkiabhijeet",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Blue,_Green_%26_White.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Wayanad district",
+     "url": "https://en.wikipedia.org/wiki/Wayanad_district"
+    },
+    "page": ""
+   },
+   {
+    "stateId": "kerala",
+    "state": "Kerala",
+    "type": "Heritage",
+    "name": "Padmanabhaswamy Temple",
+    "area": "Thiruvananthapuram",
+    "text": "A richly carved Vishnu temple with a seven-tier gate; for Hindus only.",
+    "lat": 8.48278,
+    "lng": 76.94361,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Padmanabhaswamy_Temple_in_Trivandrum_India.jpg/500px-Padmanabhaswamy_Temple_in_Trivandrum_India.jpg",
+     "by": "arijitdas.x",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Padmanabhaswamy_Temple_in_Trivandrum_India.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Padmanabhaswamy Temple",
+     "url": "https://en.wikipedia.org/wiki/Padmanabhaswamy_Temple"
+    },
+    "page": ""
+   }
+  ]
+ },
+ "kerala": {
+  "id": "kerala",
+  "place": "Kerala",
+  "country": "India",
+  "region": "South",
+  "cover": "",
+  "checkedOn": "2026-12-23",
+  "tagline": "Backwaters, tea hills and long green beaches",
+  "culture": "Kathakali, houseboats and Onam",
+  "intro": "A thin strip between the sea and the Western Ghats, so backwaters, tea hills and beaches fit in one trip. It is easy for families and first trips.",
+  "capital": "Thiruvananthapuram",
+  "languages": "Malayalam",
+  "lat": 9.93,
+  "lng": 76.27,
+  "photo": {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Kathakali_-Play_with_Kaurava.jpg/500px-Kathakali_-Play_with_Kaurava.jpg",
+   "by": "Bhoomi at Malayalam Wikipedia",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Kathakali_-Play_with_Kaurava.jpg"
+  },
+  "months": [
+   "best",
+   "best",
+   "good",
+   "good",
+   "poor",
+   "poor",
+   "poor",
+   "poor",
+   "poor",
+   "poor",
+   "good",
+   "best"
+  ],
+  "best": "December to February",
+  "climate": {
+   "rain": [
+    0.4,
+    0.9,
+    1.8,
+    4.3,
+    9.2,
+    16.5,
+    14.2,
+    11.3,
+    9.8,
+    11.5,
+    5.8,
+    1.2
+   ],
+   "high": [
+    31.5,
+    32.8,
+    33,
+    31.6,
+    30,
+    28.3,
+    27.4,
+    27.3,
+    27.8,
+    28.3,
+    29.1,
+    30
+   ],
+   "low": [
+    23.2,
+    24.4,
+    25.8,
+    26.5,
+    26.5,
+    25.6,
+    24.8,
+    24.5,
+    24.6,
+    24.8,
+    24.5,
+    23.5
+   ]
+  },
+  "permit": null,
+  "sights": [
+   {
+    "type": "Nature",
+    "name": "Alappuzha",
+    "area": "Alappuzha",
+    "text": "Canals and lakes to cross by houseboat or canoe.",
+    "lat": 9.49,
+    "lng": 76.33,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Alappuzha_Boat_Beauty_W.jpg/500px-Alappuzha_Boat_Beauty_W.jpg",
+     "by": "Augustus Binu / facebook",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Alappuzha_Boat_Beauty_W.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Alappuzha",
+     "url": "https://en.wikipedia.org/wiki/Alappuzha"
+    },
+    "page": "alleppey"
+   },
+   {
+    "type": "Town",
+    "name": "Fort Kochi",
+    "area": "Kochi",
+    "text": "Chinese fishing nets, old churches and spice lanes.",
+    "lat": 9.9658,
+    "lng": 76.2421,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Kochi%2C_Fishing_nets_at_sunset%2C_Kerala%2C_India.jpg/500px-Kochi%2C_Fishing_nets_at_sunset%2C_Kerala%2C_India.jpg",
+     "by": "Vyacheslav Argenberg",
+     "licence": "CC BY 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kochi,_Fishing_nets_at_sunset,_Kerala,_India.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Fort Kochi",
+     "url": "https://en.wikipedia.org/wiki/Fort_Kochi"
+    },
+    "page": "kochi"
+   },
+   {
+    "type": "Nature",
+    "name": "Munnar",
+    "area": "Idukki",
+    "text": "Tea gardens in the hills at around 1,600 metres.",
+    "lat": 10.08917,
+    "lng": 77.05972,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Munnar_Overview.jpg/500px-Munnar_Overview.jpg",
+     "by": "Kondephy",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Munnar_Overview.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Munnar",
+     "url": "https://en.wikipedia.org/wiki/Munnar"
+    },
+    "page": "munnar"
+   }
+  ],
+  "food": [
+   {
+    "name": "Sadya",
+    "veg": true,
+    "text": "A feast of many small dishes on a banana leaf.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Sadhya_DSW.jpg/500px-Sadhya_DSW.jpg",
+     "by": "Augustus Binu / facebook",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Sadhya_DSW.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Sadya",
+     "url": "https://en.wikipedia.org/wiki/Sadya"
+    }
+   },
+   {
+    "name": "Appam",
+    "veg": true,
+    "text": "Lacy rice pancakes with a soft middle, eaten with stew.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Appam_-_%E0%AE%85%E0%AE%AA%E0%AF%8D%E0%AE%AA%E0%AE%AE%E0%AF%8D.jpg/500px-Appam_-_%E0%AE%85%E0%AE%AA%E0%AF%8D%E0%AE%AA%E0%AE%AE%E0%AF%8D.jpg",
+     "by": "VinPrasad",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Appam_-_%E0%AE%85%E0%AE%AA%E0%AF%8D%E0%AE%AA%E0%AE%AE%E0%AF%8D.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Appam",
+     "url": "https://en.wikipedia.org/wiki/Appam"
+    }
+   },
+   {
+    "name": "Puttu",
+    "veg": true,
+    "text": "Steamed cylinders of rice flour and coconut.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Puttu_%28Rice_Flour_steamed_cake%29.jpg/500px-Puttu_%28Rice_Flour_steamed_cake%29.jpg",
+     "by": "Mathew Jibin",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Puttu_(Rice_Flour_steamed_cake).jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Puttu",
+     "url": "https://en.wikipedia.org/wiki/Puttu"
+    }
+   }
+  ],
+  "festivals": [
+   {
+    "title": "Onam",
+    "when": "August or September",
+    "text": "Ten days of flower carpets, feasts and boat races for King Mahabali.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Onapookkalam.jpg/500px-Onapookkalam.jpg",
+     "by": "Challiyan at Malayalam Wikipedia",
+     "licence": "CC BY 2.5",
+     "page": "https://commons.wikimedia.org/wiki/File:Onapookkalam.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Onam",
+     "url": "https://en.wikipedia.org/wiki/Onam"
+    }
+   },
+   {
+    "title": "Thrissur Pooram",
+    "when": "April or May",
+    "text": "Decorated elephants, drums and fireworks.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Kudamatom_at_thrissur_pooram_2013_7618.JPG/500px-Kudamatom_at_thrissur_pooram_2013_7618.JPG",
+     "by": "Rameshng",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kudamatom_at_thrissur_pooram_2013_7618.JPG"
+    },
+    "source": {
+     "label": "Wikipedia: Thrissur Pooram",
+     "url": "https://en.wikipedia.org/wiki/Thrissur_Pooram"
+    }
+   },
+   {
+    "title": "Theyyam",
+    "when": "November to April",
+    "text": "Dancers become gods in the shrines of the north.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Kathivanoor_Veeran_Chemmarathi_Thara-Eripuram.jpg/500px-Kathivanoor_Veeran_Chemmarathi_Thara-Eripuram.jpg",
+     "by": "Uajith",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kathivanoor_Veeran_Chemmarathi_Thara-Eripuram.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Theyyam",
+     "url": "https://en.wikipedia.org/wiki/Theyyam"
+    }
+   }
+  ],
+  "history": [
+   {
+    "title": "Vasco da Gama",
+    "when": "1498",
+    "text": "He landed near Kozhikode and opened the sea route to India.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Ignoto_portoghese%2C_ritratto_di_un_cavaliere_dell%27ordine_di_cristo%2C_1525-50_ca._02.jpg/500px-Ignoto_portoghese%2C_ritratto_di_un_cavaliere_dell%27ordine_di_cristo%2C_1525-50_ca._02.jpg",
+     "by": "Sailko",
+     "licence": "CC BY 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Ignoto_portoghese,_ritratto_di_un_cavaliere_dell%27ordine_di_cristo,_1525-50_ca._02.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Vasco da Gama",
+     "url": "https://en.wikipedia.org/wiki/Vasco_da_Gama"
+    }
+   },
+   {
+    "title": "Battle of Colachel",
+    "when": "1741",
+    "text": "Marthanda Varma of Travancore beat the Dutch.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/De_Lannoy_Surrender.JPG/500px-De_Lannoy_Surrender.JPG",
+     "by": "Infocaster at English Wikipedia",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:De_Lannoy_Surrender.JPG"
+    },
+    "source": {
+     "label": "Wikipedia: Battle of Colachel",
+     "url": "https://en.wikipedia.org/wiki/Battle_of_Colachel"
+    }
+   },
+   {
+    "title": "A state",
+    "when": "1956",
+    "text": "Kerala was formed from Malayalam-speaking areas on 1 November.",
+    "photo": null,
+    "source": {
+     "label": "Wikipedia: Kerala",
+     "url": "https://en.wikipedia.org/wiki/Kerala"
+    }
+   }
+  ],
+  "arts": [
+   {
+    "title": "Kathakali",
+    "text": "Stories danced in painted faces and huge skirts.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Kathakali_-Play_with_Kaurava.jpg/500px-Kathakali_-Play_with_Kaurava.jpg",
+     "by": "Bhoomi at Malayalam Wikipedia",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kathakali_-Play_with_Kaurava.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Kathakali",
+     "url": "https://en.wikipedia.org/wiki/Kathakali"
+    }
+   },
+   {
+    "title": "Mohiniyattam",
+    "text": "A slow, graceful classical dance of women.",
+    "photo": {
+     "url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Mohiniyattom_performance.jpg",
+     "by": "Asterkv",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Mohiniyattom_performance.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Mohiniyattam",
+     "url": "https://en.wikipedia.org/wiki/Mohiniyattam"
+    }
+   },
+   {
+    "title": "Kalaripayattu",
+    "text": "One of the oldest martial arts still practised.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Kalari_Pattu.jpg/500px-Kalari_Pattu.jpg",
+     "by": "The pixelwriter2309",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kalari_Pattu.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Kalaripayattu",
+     "url": "https://en.wikipedia.org/wiki/Kalaripayattu"
+    }
+   }
+  ],
+  "sources": [
+   {
+    "label": "Facts checked against Wikipedia, one article for each line",
+    "url": "https://en.wikipedia.org/wiki/Kerala"
+   },
+   {
+    "label": "Weather: NASA POWER, averages of 2001 to 2025",
+    "url": "https://power.larc.nasa.gov/"
+   },
+   {
+    "label": "State outline and some map positions: OpenStreetMap contributors, ODbL",
+    "url": "https://www.openstreetmap.org/copyright"
+   }
+  ]
+ },
+ "nagaland": {
+  "id": "nagaland",
+  "place": "Nagaland",
+  "country": "India",
+  "region": "Northeast",
+  "cover": "",
+  "checkedOn": "2026-12-23",
+  "tagline": "Tribal villages and hills above the clouds",
+  "culture": "Hornbill Festival, warriors and shawls",
+  "intro": "Home of the Naga tribes, each with its own dress, dances and shawls. Most people come for the first ten days of December.",
+  "capital": "Kohima",
+  "languages": "English, Nagamese and Naga languages",
+  "lat": 25.67,
+  "lng": 94.1,
+  "photo": {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Angami_1863b.jpg/500px-Angami_1863b.jpg",
+   "by": "Yves Picq",
+   "licence": "CC BY-SA 3.0",
+   "page": "https://commons.wikimedia.org/wiki/File:Angami_1863b.jpg"
+  },
+  "months": [
+   "best",
+   "best",
+   "best",
+   "good",
+   "good",
+   "fair",
+   "fair",
+   "fair",
+   "good",
+   "best",
+   "best",
+   "best"
+  ],
+  "best": "October to March",
+  "climate": {
+   "rain": [
+    0.3,
+    0.7,
+    1.4,
+    3.5,
+    5.2,
+    6.7,
+    7.4,
+    6.2,
+    5.1,
+    3.1,
+    0.7,
+    0.4
+   ],
+   "high": [
+    18,
+    20.6,
+    23.8,
+    26,
+    27.2,
+    27.5,
+    27.1,
+    27.2,
+    26.2,
+    24,
+    21.2,
+    18.5
+   ],
+   "low": [
+    5,
+    6.4,
+    9.6,
+    13.1,
+    15.7,
+    17.9,
+    18.4,
+    18.4,
+    17.4,
+    14.9,
+    10.3,
+    6.7
+   ]
+  },
+  "permit": {
+   "title": "Inner Line Permit",
+   "text": "Visitors need an Inner Line Permit. Apply on the state's own site before you travel, and check the documents it asks for.",
+   "source": {
+    "label": "Government of Nagaland: Inner Line Permit",
+    "url": "https://ilp.nagaland.gov.in/"
+   }
+  },
+  "sights": [
+   {
+    "type": "Heritage",
+    "name": "Kisama Heritage Village",
+    "area": "Kohima",
+    "text": "Morungs of every tribe, and the ground of the Hornbill Festival.",
+    "lat": 25.61618,
+    "lng": 94.11463,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Kisama_main_arena_Hornbill_Festival_2019.jpg/500px-Kisama_main_arena_Hornbill_Festival_2019.jpg",
+     "by": "Aravind Manickam",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Kisama_main_arena_Hornbill_Festival_2019.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Kisama Heritage Village",
+     "url": "https://en.wikipedia.org/wiki/Kisama_Heritage_Village"
+    },
+    "page": ""
+   },
+   {
+    "type": "Nature",
+    "name": "Dzükou Valley",
+    "area": "Kohima",
+    "text": "A high green valley of lilies, reached on foot.",
+    "lat": 25.55333,
+    "lng": 94.06706,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Breathtaking_beauty_of_Dzukou_Valley_in_Manipur-Nagaland_border_%28edit%29.jpg/500px-Breathtaking_beauty_of_Dzukou_Valley_in_Manipur-Nagaland_border_%28edit%29.jpg",
+     "by": "Original: Samudra Bikash Hazarika Derivative work:…",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Breathtaking_beauty_of_Dzukou_Valley_in_Manipur-Nagaland_border_(edit).jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Dzukou Valley",
+     "url": "https://en.wikipedia.org/wiki/Dzukou_Valley"
+    },
+    "page": ""
+   },
+   {
+    "type": "Heritage",
+    "name": "Kohima War Cemetery",
+    "area": "Kohima",
+    "text": "Graves of the 1944 battle, on terraces above the town.",
+    "lat": 25.66761,
+    "lng": 94.10294,
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Cemetery_with_kohima.jpeg/500px-Cemetery_with_kohima.jpeg",
+     "by": "PP Yoonus",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Cemetery_with_kohima.jpeg"
+    },
+    "source": {
+     "label": "Wikipedia: Kohima War Cemetery",
+     "url": "https://en.wikipedia.org/wiki/Kohima_War_Cemetery"
+    },
+    "page": ""
+   }
+  ],
+  "food": [
+   {
+    "name": "Smoked pork with axone",
+    "veg": false,
+    "text": "Pork with strong fermented soybean.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Akhuni_2025.jpg/500px-Akhuni_2025.jpg",
+     "by": "Nux-vomica 1007",
+     "licence": "CC BY 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Akhuni_2025.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Akhuni",
+     "url": "https://en.wikipedia.org/wiki/Akhuni"
+    }
+   },
+   {
+    "name": "Galho",
+    "veg": false,
+    "text": "A soft rice and leaf stew, with or without meat.",
+    "photo": null,
+    "source": {
+     "label": "Wikipedia: Galho",
+     "url": "https://en.wikipedia.org/wiki/Galho"
+    }
+   },
+   {
+    "name": "Naga chilli",
+    "veg": true,
+    "text": "One of the hottest chillies in the world.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Bhut-Jolokia-pc.jpg/500px-Bhut-Jolokia-pc.jpg",
+     "by": "Chella p",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Bhut-Jolokia-pc.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Ghost pepper",
+     "url": "https://en.wikipedia.org/wiki/Ghost_pepper"
+    }
+   }
+  ],
+  "festivals": [
+   {
+    "title": "Hornbill Festival",
+    "when": "1 to 10 December",
+    "text": "All tribes meet for dance, food and games.",
+    "photo": null,
+    "source": {
+     "label": "Wikipedia: Hornbill Festival",
+     "url": "https://en.wikipedia.org/wiki/Hornbill_Festival"
+    }
+   },
+   {
+    "title": "Sekrenyi",
+    "when": "February",
+    "text": "The Angami festival of purification.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Angami_1863b.jpg/500px-Angami_1863b.jpg",
+     "by": "Yves Picq",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Angami_1863b.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Sekrenyi",
+     "url": "https://en.wikipedia.org/wiki/Sekrenyi"
+    }
+   },
+   {
+    "title": "Aoleang",
+    "when": "April",
+    "text": "The Konyak spring festival.",
+    "photo": null,
+    "source": {
+     "label": "Wikipedia: Aoleang",
+     "url": "https://en.wikipedia.org/wiki/Aoleang"
+    }
+   }
+  ],
+  "history": [
+   {
+    "title": "Battle of Kohima",
+    "when": "1944",
+    "text": "A turning point of the war in Burma.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/IND_003698_Garrison_Hill_Kohima.jpg/500px-IND_003698_Garrison_Hill_Kohima.jpg",
+     "by": "Official photographer of No.9 Army Film and Photographic…",
+     "licence": "Public domain",
+     "page": "https://commons.wikimedia.org/wiki/File:IND_003698_Garrison_Hill_Kohima.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Battle of Kohima",
+     "url": "https://en.wikipedia.org/wiki/Battle_of_Kohima"
+    }
+   },
+   {
+    "title": "A state",
+    "when": "1963",
+    "text": "Nagaland became the 16th state on 1 December.",
+    "photo": null,
+    "source": {
+     "label": "Wikipedia: Nagaland",
+     "url": "https://en.wikipedia.org/wiki/Nagaland"
+    }
+   },
+   {
+    "title": "The British at Khonoma",
+    "when": "1879",
+    "text": "The Angami fought the last great battle against them.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/View_of_Khonoma_%282024%29.jpg/500px-View_of_Khonoma_%282024%29.jpg",
+     "by": "Ly.n0m",
+     "licence": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:View_of_Khonoma_(2024).jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Khonoma",
+     "url": "https://en.wikipedia.org/wiki/Khonoma"
+    }
+   }
+  ],
+  "arts": [
+   {
+    "title": "Naga shawl",
+    "text": "Woven patterns that tell tribe and rank.",
+    "photo": null,
+    "source": {
+     "label": "Wikipedia: Naga shawl",
+     "url": "https://en.wikipedia.org/wiki/Naga_shawl"
+    }
+   },
+   {
+    "title": "Konyak people",
+    "text": "Tattooed faces of the last headhunters.",
+    "photo": {
+     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Koniak_0382b.jpg/500px-Koniak_0382b.jpg",
+     "by": "Yves Picq",
+     "licence": "CC BY-SA 3.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Koniak_0382b.jpg"
+    },
+    "source": {
+     "label": "Wikipedia: Konyak people",
+     "url": "https://en.wikipedia.org/wiki/Konyak_people"
+    }
+   }
+  ],
+  "sources": [
+   {
+    "label": "Facts checked against Wikipedia, one article for each line",
+    "url": "https://en.wikipedia.org/wiki/Nagaland"
+   },
+   {
+    "label": "Weather: NASA POWER, averages of 2001 to 2025",
+    "url": "https://power.larc.nasa.gov/"
+   },
+   {
+    "label": "State outline and some map positions: OpenStreetMap contributors, ODbL",
+    "url": "https://www.openstreetmap.org/copyright"
+   },
+   {
+    "label": "Government of Nagaland: Inner Line Permit",
+    "url": "https://ilp.nagaland.gov.in/"
+   }
+  ]
+ }
+}

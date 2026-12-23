@@ -1,1158 +1,724 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-import '../../core/theme.dart';
-import '../../shared/widgets/motion.dart';
+import '../../shared/hue/hue_kit.dart';
+import '../planner/day_parts.dart' show NumberDisc;
 
-/// Side length of the canvas every mock is drawn on. The intro scales it to
-/// whatever room the screen has.
-const mockSize = 320.0;
+/// Small pictures of the real app for the first-run tour. They are drawn at
+/// one width, [demoWidth], and scaled to fit.
+const demoWidth = 320.0;
 
-/// Eased 0..1 progress of [t] between [a] and [b].
-double seg(double t, double a, double b, [Curve curve = Curves.easeOutCubic]) =>
-    curve.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
-
-Widget _rise(double v, Widget child, {Offset from = const Offset(0, 22)}) {
-  return Opacity(
-    opacity: v.clamp(0.0, 1.0),
-    child: Transform.translate(
-      offset: Offset.lerp(from, Offset.zero, v)!,
-      child: child,
-    ),
-  );
-}
-
-/// Plays [builder] once each time the slide becomes active, and rests at the
-/// finished frame when the system asks for reduced motion.
-class MockStage extends StatefulWidget {
-  const MockStage({
-    super.key,
-    required this.active,
-    required this.builder,
-    this.duration = const Duration(milliseconds: 2400),
-  });
-
+/// Runs a clock from 0 to 1 each time [active] turns on. Without motion it
+/// stands at the end.
+class _Play extends StatefulWidget {
+  const _Play({required this.active, required this.builder});
   final bool active;
-  final Duration duration;
   final Widget Function(BuildContext context, double t) builder;
 
   @override
-  State<MockStage> createState() => _MockStageState();
+  State<_Play> createState() => _PlayState();
 }
 
-class _MockStageState extends State<MockStage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+class _PlayState extends State<_Play> with SingleTickerProviderStateMixin {
+  late final _clock = AnimationController(
     vsync: this,
-    duration: widget.duration,
+    duration: const Duration(milliseconds: 2400),
   );
-  var _started = false;
+  bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (ThMotion.reduced(context)) {
-      _controller.value = 1;
-    } else if (!_started && widget.active) {
-      _started = true;
-      _controller.forward(from: 0);
-    }
+    if (_started) return;
+    _started = true;
+    _sync();
   }
 
   @override
-  void didUpdateWidget(covariant MockStage old) {
+  void didUpdateWidget(_Play old) {
     super.didUpdateWidget(old);
-    if (widget.active == old.active) return;
-    if (ThMotion.reduced(context)) return;
-    if (widget.active) {
-      _controller.forward(from: 0);
-    } else {
-      _controller.value = 0;
+    if (old.active != widget.active) _sync();
+  }
+
+  void _sync() {
+    if (HueMotion.still(context)) {
+      _clock.value = 1;
+    } else if (widget.active) {
+      _clock.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _clock.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    // Decorative art uses fixed type sizes so large system text cannot break it.
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
-      child: SizedBox(
-        width: mockSize,
-        height: mockSize,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) => widget.builder(context, _controller.value),
-        ),
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
+    child: SizedBox(
+      width: demoWidth,
+      child: AnimatedBuilder(
+        animation: _clock,
+        builder: (context, _) => widget.builder(context, _clock.value),
       ),
-    );
-  }
+    ),
+  );
 }
 
-Widget _card({
-  required Widget child,
-  EdgeInsetsGeometry padding = const EdgeInsets.all(14),
-}) {
-  return Container(
+/// How far a part that starts at [from] and takes [span] of the clock is.
+double _part(double t, double from, [double span = 0.2]) =>
+    HueMotion.curve.transform(((t - from) / span).clamp(0.0, 1.0));
+
+/// Rises into place from [from] on.
+Widget _in(double t, double from, Widget child) {
+  final p = _part(t, from);
+  return Opacity(
+    opacity: p,
+    child: Transform.translate(offset: Offset(0, 18 * (1 - p)), child: child),
+  );
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.child, this.padding = const EdgeInsets.all(14)});
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
     padding: padding,
     decoration: BoxDecoration(
-      color: ThColors.card,
+      color: Hue.white,
       borderRadius: BorderRadius.circular(22),
-      boxShadow: ThShadows.soft,
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x2612232A),
+          blurRadius: 24,
+          offset: Offset(0, 10),
+        ),
+      ],
     ),
     child: child,
   );
 }
 
-const _ink = ThColors.foreground;
-const _muted = ThColors.muted;
+Widget _line(Widget leading, String title, String sub, {Widget? trailing}) =>
+    Row(
+      children: [
+        leading,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Hue.body(14.5, weight: FontWeight.w700),
+              ),
+              Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Hue.body(12.5, color: Hue.muted),
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing],
+      ],
+    );
 
-TextStyle _t(
-  double size, {
-  FontWeight weight = FontWeight.w600,
-  Color color = _ink,
-  double? height,
-}) =>
-    TextStyle(fontSize: size, fontWeight: weight, color: color, height: height);
-
-// ───────────────────────── 1 · plan with experts ─────────────────────────
-
-class ExpertsMock extends StatelessWidget {
-  const ExpertsMock({super.key, required this.active, required this.accent});
-
+/// A sentence turns into days.
+class PlanDemo extends StatelessWidget {
+  const PlanDemo({super.key, required this.active});
   final bool active;
-  final Color accent;
+
+  static const _wish = '6 days in Japan, food and temples';
+  static const _days = [
+    ('Old Tokyo to neon Tokyo', 'Tokyo'),
+    ('Fish market and gardens', 'Tokyo'),
+    ('Bullet train to Kyoto', 'Kyoto'),
+  ];
 
   @override
-  Widget build(BuildContext context) {
-    return MockStage(
-      active: active,
-      builder: (context, t) {
-        final press = math.sin(math.pi * seg(t, 0.52, 0.64, Curves.linear));
-        final saved = seg(t, 0.58, 0.66, Curves.linear) > 0.5;
-        const stops = [
-          ('07:00', 'Fushimi Inari at sunrise'),
-          ('12:30', 'Lunch at Nishiki Market'),
-          ('18:00', 'Evening walk in Gion'),
-        ];
-        return Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 22,
-              right: 22,
-              height: 136,
-              child: _rise(
-                seg(t, 0.0, 0.3),
-                from: const Offset(46, 0),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: ThColors.card,
-                      boxShadow: ThShadows.soft,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: 70,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [accent.withValues(alpha: 0.55), accent],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                          child: Stack(
-                            children: [
-                              const Positioned(
-                                left: 14,
-                                bottom: 12,
-                                child: Icon(
-                                  Icons.place_rounded,
-                                  color: Colors.white,
-                                  size: 26,
-                                ),
-                              ),
-                              Positioned(
-                                right: 12,
-                                top: 12,
-                                child: _chip(
-                                  'Itinerary',
-                                  Colors.white.withValues(alpha: 0.25),
-                                  Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                          child: Text(
-                            'Kyoto in 4 days',
-                            style: _t(15, weight: FontWeight.w700),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 9,
-                                backgroundColor: accent.withValues(alpha: 0.18),
-                                child: Text(
-                                  'A',
-                                  style: _t(
-                                    10,
-                                    weight: FontWeight.w700,
-                                    color: accent,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Aanya · Creator',
-                                style: _t(
-                                  12,
-                                  weight: FontWeight.w500,
-                                  color: _muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 146,
-              left: 0,
-              right: 0,
-              child: _rise(
-                seg(t, 0.3, 0.46),
-                Center(
-                  child: Transform.scale(
-                    scale: 1 + 0.08 * press,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: saved ? accent : ThColors.primary,
-                        borderRadius: BorderRadius.circular(99),
-                        boxShadow: [
-                          BoxShadow(
-                            color: ThColors.primary.withValues(alpha: 0.3),
-                            blurRadius: 14,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            saved
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_border_rounded,
-                            size: 16,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            saved ? 'Saved' : 'Save itinerary',
-                            style: _t(13, color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 192,
-              left: 22,
-              right: 22,
-              child: _rise(
-                seg(t, 0.56, 0.7),
-                from: const Offset(0, 14),
-                _card(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Day 1 · Kyoto',
-                        style: _t(12, weight: FontWeight.w700, color: accent),
-                      ),
-                      const SizedBox(height: 6),
-                      for (var i = 0; i < stops.length; i++)
-                        _rise(
-                          seg(t, 0.6 + i * 0.1, 0.76 + i * 0.1),
-                          from: const Offset(0, 10),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 3),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 42,
-                                  child: Text(
-                                    stops[i].$1,
-                                    style: _t(11, color: _muted),
-                                  ),
-                                ),
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    color: accent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    stops[i].$2,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: _t(12.5),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-// ───────────────────────── 2 · everything in one place ─────────────────────────
-
-class OnePlaceMock extends StatelessWidget {
-  const OnePlaceMock({super.key, required this.active, required this.accent});
-
-  final bool active;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    const tiles = [
-      (Icons.flight_rounded, 'Flights', 3),
-      (Icons.hotel_rounded, 'Stays', 2),
-      (Icons.place_rounded, 'Finds', 12),
-      (Icons.confirmation_number_rounded, 'Tickets', 5),
-    ];
-    const scatter = [
-      Offset(-70, -50),
-      Offset(80, -60),
-      Offset(-80, 70),
-      Offset(70, 80),
-    ];
-    const spin = [-0.3, 0.26, 0.22, -0.24];
-    const origin = [
-      Offset(11, 38),
-      Offset(161, 38),
-      Offset(11, 176),
-      Offset(161, 176),
-    ];
-
-    return MockStage(
-      active: active,
-      builder: (context, t) {
-        return Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _rise(
-                seg(t, 0, 0.2),
-                Center(
-                  child: _chip(
-                    'Japan · October',
-                    accent.withValues(alpha: 0.16),
-                    accent,
-                    icon: Icons.luggage_rounded,
-                  ),
-                ),
-              ),
-            ),
-            for (var i = 0; i < tiles.length; i++)
-              Positioned(
-                left: origin[i].dx,
-                top: origin[i].dy,
-                width: 148,
-                height: 126,
-                child: Builder(
-                  builder: (context) {
-                    final v = seg(
-                      t,
-                      0.08 + i * 0.1,
-                      0.62 + i * 0.08,
-                      Curves.easeOutBack,
-                    );
-                    final fade = seg(t, 0.08 + i * 0.1, 0.3 + i * 0.1);
-                    final count = (tiles[i].$3 * seg(t, 0.35 + i * 0.08, 0.85))
-                        .round();
-                    return Opacity(
-                      opacity: fade,
-                      child: Transform.translate(
-                        offset: Offset.lerp(scatter[i], Offset.zero, v)!,
-                        child: Transform.rotate(
-                          angle: spin[i] * (1 - v),
-                          child: _card(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: 0.16),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    tiles[i].$1,
-                                    size: 19,
-                                    color: accent,
-                                  ),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  '$count',
-                                  style: _t(
-                                    30,
-                                    weight: FontWeight.w800,
-                                    height: 1,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  tiles[i].$2,
-                                  style: _t(
-                                    12.5,
-                                    weight: FontWeight.w500,
-                                    color: _muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-// ───────────────────────── 3 · trip and money together ─────────────────────────
-
-class TogetherMock extends StatelessWidget {
-  const TogetherMock({super.key, required this.active, required this.accent});
-
-  final bool active;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    const people = [
-      ('Y', Color(0xFFE12E2F)),
-      ('R', Color(0xFF2F7D4F)),
-      ('M', Color(0xFF5B49B5)),
-    ];
-    return MockStage(
-      active: active,
-      builder: (context, t) {
-        final total = (6000 * seg(t, 0.2, 0.7)).round();
-        return Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 22,
-              right: 22,
-              height: 118,
-              child: _rise(
-                seg(t, 0, 0.22),
-                _card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 78,
-                            height: 34,
-                            child: Stack(
-                              children: [
-                                for (var i = 0; i < people.length; i++)
-                                  Positioned(
-                                    left: i * 22.0,
-                                    child: Transform.scale(
-                                      scale: seg(
-                                        t,
-                                        0.05 + i * 0.08,
-                                        0.25 + i * 0.08,
-                                        Curves.easeOutBack,
-                                      ),
-                                      child: Container(
-                                        width: 34,
-                                        height: 34,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: people[i].$2,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: ThColors.card,
-                                            width: 2.5,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          people[i].$1,
-                                          style: _t(
-                                            13,
-                                            weight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Goa weekend',
-                                  style: _t(14, weight: FontWeight.w700),
-                                ),
-                                Text(
-                                  '3 travellers',
-                                  style: _t(
-                                    11.5,
-                                    weight: FontWeight.w500,
-                                    color: _muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Text(
-                        '₹${_grouped(total)}',
-                        style: _t(28, weight: FontWeight.w800, height: 1),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'shared so far',
-                        style: _t(11.5, weight: FontWeight.w500, color: _muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 128,
-              left: 22,
-              right: 22,
-              child: _rise(
-                seg(t, 0.3, 0.46),
-                from: const Offset(0, 14),
-                _card(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  child: Column(
-                    children: [
-                      _rise(
-                        seg(t, 0.35, 0.55),
-                        from: const Offset(30, 0),
-                        _expense('Beach shack dinner', 'Riya paid', '₹2,400'),
-                      ),
-                      Divider(
-                        color: ThColors.border.withValues(alpha: 0.7),
-                        height: 1,
-                      ),
-                      _rise(
-                        seg(t, 0.47, 0.67),
-                        from: const Offset(30, 0),
-                        _expense('Scooter rental', 'You paid', '₹3,600'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 270,
-              left: 0,
-              right: 0,
-              child: _rise(
-                seg(t, 0.72, 0.92, Curves.easeOutBack),
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(99),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.35),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.arrow_downward_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'You are owed ₹1,600',
-                          style: _t(13.5, color: Colors.white),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  static Widget _expense(String title, String who, String amount) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(
+  Widget build(BuildContext context) => _Play(
+    active: active,
+    builder: (_, t) {
+      final typed = (_wish.length * (t / 0.42)).clamp(0, _wish.length).floor();
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          _Card(
+            padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+            child: Row(
               children: [
-                Text(title, style: _t(13)),
-                Text(
-                  who,
-                  style: _t(11, weight: FontWeight.w500, color: _muted),
+                Expanded(
+                  child: Text(
+                    '${_wish.substring(0, typed)}${t < 0.42 ? '|' : ''}',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.clip,
+                    style: Hue.body(14),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: Hue.brand,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 18,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
           ),
-          Text(amount, style: _t(13.5, weight: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
-}
-
-// ───────────────────────── 4 · trip assistant ─────────────────────────
-
-class AssistantMock extends StatelessWidget {
-  const AssistantMock({super.key, required this.active, required this.accent});
-
-  final bool active;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return MockStage(
-      active: active,
-      duration: const Duration(milliseconds: 3000),
-      builder: (context, t) {
-        final typing = seg(t, 0.16, 0.24) * (1 - seg(t, 0.4, 0.46));
-        final dots = t * 3000 / 260;
-        return Stack(
-          children: [
-            Positioned(
-              top: 6,
-              right: 22,
-              child: _rise(
-                seg(t, 0, 0.16),
-                from: const Offset(24, 0),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(18),
-                      topRight: Radius.circular(18),
-                      bottomLeft: Radius.circular(18),
-                      bottomRight: Radius.circular(5),
-                    ),
-                  ),
-                  child: Text(
-                    'Is the fort open on Monday?',
-                    style: _t(13, color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 62,
-              left: 22,
-              child: Opacity(
-                opacity: typing,
-                child: _bubble(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Padding(
-                          padding: EdgeInsets.only(right: i == 2 ? 0 : 5),
-                          child: Opacity(
-                            opacity:
-                                0.35 +
-                                0.65 * ((math.sin(dots - i * 0.9) + 1) / 2),
-                            child: Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: _muted,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 62,
-              left: 22,
-              right: 50,
-              child: _rise(
-                seg(t, 0.42, 0.58),
-                from: const Offset(-18, 0),
-                _bubble(
-                  Text(
-                    'Yes, 9 to 5. Want it added to Day 2?',
-                    style: _t(13, height: 1.35),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 176,
-              left: 14,
-              right: 14,
-              child: Row(
+          const SizedBox(height: 12),
+          _in(
+            t,
+            0.46,
+            _Card(
+              child: Column(
                 children: [
-                  _rise(
-                    seg(t, 0.6, 0.74),
-                    from: const Offset(-16, 0),
-                    Container(
-                      width: 104,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ThColors.card,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: ThShadows.soft,
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.picture_as_pdf_rounded,
-                            size: 18,
-                            color: ThColors.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'ticket.pdf',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _t(11.5),
-                            ),
-                          ),
-                        ],
-                      ),
+                  for (final (i, d) in _days.indexed) ...[
+                    if (i > 0) const Divider(height: 21, color: Hue.hair),
+                    _in(
+                      t,
+                      0.52 + i * 0.14,
+                      _line(NumberDisc('${i + 1}'), d.$1, d.$2),
                     ),
-                  ),
-                  Expanded(
-                    child: Opacity(
-                      opacity: seg(t, 0.72, 0.8),
-                      child: Icon(
-                        Icons.arrow_forward_rounded,
-                        color: accent,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  _rise(
-                    seg(t, 0.78, 0.94, Curves.easeOutBack),
-                    from: const Offset(16, 0),
-                    Container(
-                      width: 140,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: ThColors.card,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.5),
-                          width: 1.4,
-                        ),
-                        boxShadow: ThShadows.soft,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.flight_rounded,
-                                size: 15,
-                                color: accent,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  'BLR → GOA',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: _t(12.5, weight: FontWeight.w700),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.check_circle_rounded,
-                                size: 14,
-                                color: accent,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  'Filed for you',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: _t(
-                                    11,
-                                    weight: FontWeight.w500,
-                                    color: _muted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
-          ],
-        );
-      },
-    );
-  }
-
-  static Widget _bubble(Widget child) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: ThColors.card,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(18),
-          topRight: Radius.circular(18),
-          bottomLeft: Radius.circular(5),
-          bottomRight: Radius.circular(18),
-        ),
-        boxShadow: ThShadows.soft,
-      ),
-      child: child,
-    );
-  }
+          ),
+        ],
+      );
+    },
+  );
 }
 
-// ───────────────────────── 5 · step by step day ─────────────────────────
-
-class StepByStepMock extends StatelessWidget {
-  const StepByStepMock({super.key, required this.active, required this.accent});
-
+/// A creator who knows the place, and the two ways they help.
+class ExpertsDemo extends StatelessWidget {
+  const ExpertsDemo({super.key, required this.active});
   final bool active;
-  final Color accent;
 
   @override
-  Widget build(BuildContext context) {
-    const rows = [
-      ('08:30', 'Taxi to the airport', '40 min', 0),
-      ('10:15', 'Check-in, Terminal 2', '30 min', 1),
-      ('12:40', 'Flight to Goa', '1h 20m', 2),
-    ];
-    return MockStage(
-      active: active,
-      builder: (context, t) {
-        final pulse = (math.sin(t * math.pi * 8) + 1) / 2;
-        return Stack(
-          children: [
-            Positioned(
-              top: 64,
-              left: 22,
-              right: 22,
-              child: _rise(
-                seg(t, 0, 0.2),
-                _card(
-                  padding: const EdgeInsets.fromLTRB(16, 42, 16, 10),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < rows.length; i++)
-                        _rise(
-                          seg(t, 0.12 + i * 0.1, 0.32 + i * 0.1),
-                          from: const Offset(0, 12),
+  Widget build(BuildContext context) => _Play(
+    active: active,
+    builder: (_, t) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _in(
+          t,
+          0,
+          _Card(
+            child: _line(
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: Hue.clay,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  'M',
+                  style: Hue.body(
+                    17,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              'Meera',
+              'Travel creator, knows Bali',
+              trailing: Transform.scale(
+                scale: _part(t, 0.14, 0.14),
+                child: const Icon(
+                  Icons.verified_rounded,
+                  color: Hue.green,
+                  size: 24,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _in(
+          t,
+          0.24,
+          _Card(
+            child: _line(
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: const SizedBox.square(
+                  dimension: 52,
+                  child: StockArt('lagoon'),
+                ),
+              ),
+              'Bali in 7 days',
+              'Use this itinerary',
+              trailing: const Icon(
+                Icons.add_circle_rounded,
+                color: Hue.brand,
+                size: 28,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _in(
+          t,
+          0.46,
+          _Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Or build it with Meera',
+                  style: Hue.body(14.5, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final (i, (icon, label)) in const [
+                      (Icons.forum_outlined, 'Message'),
+                      (Icons.videocam_outlined, 'Video call'),
+                      (Icons.route_outlined, 'Made for you'),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: _in(
+                          t,
+                          0.54 + i * 0.12,
                           Container(
-                            margin: const EdgeInsets.symmetric(vertical: 3),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 9,
-                            ),
+                            height: 62,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
                             decoration: BoxDecoration(
-                              color: rows[i].$4 == 1
-                                  ? accent.withValues(alpha: 0.1)
-                                  : Colors.transparent,
+                              color: Hue.brandSoft,
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: Row(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                SizedBox(
-                                  width: 24,
-                                  child: rows[i].$4 == 0
-                                      ? Icon(
-                                          Icons.check_circle_rounded,
-                                          size: 18,
-                                          color: accent.withValues(alpha: 0.55),
-                                        )
-                                      : rows[i].$4 == 1
-                                      ? Container(
-                                          width: 14 + 3 * pulse,
-                                          height: 14 + 3 * pulse,
-                                          decoration: BoxDecoration(
-                                            color: accent,
-                                            shape: BoxShape.circle,
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: accent.withValues(
-                                                  alpha: 0.35 * pulse,
-                                                ),
-                                                blurRadius: 8,
-                                                spreadRadius: 2,
-                                              ),
-                                            ],
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.circle_outlined,
-                                          size: 18,
-                                          color: _muted.withValues(alpha: 0.6),
-                                        ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        rows[i].$1,
-                                        style: _t(
-                                          11,
-                                          weight: FontWeight.w500,
-                                          color: _muted,
-                                        ),
-                                      ),
-                                      Text(
-                                        rows[i].$2,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: _t(
-                                          13.5,
-                                          weight: rows[i].$4 == 1
-                                              ? FontWeight.w700
-                                              : FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  rows[i].$3,
-                                  style: _t(
-                                    11,
-                                    weight: FontWeight.w500,
-                                    color: _muted,
+                                Icon(icon, size: 21, color: Hue.link),
+                                const SizedBox(height: 4),
+                                FittedBox(
+                                  child: Text(
+                                    label,
+                                    style: Hue.body(
+                                      12,
+                                      weight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ),
+              ],
             ),
-            Positioned(
-              top: 82,
-              left: 40,
-              child: Opacity(
-                opacity: seg(t, 0, 0.2),
-                child: Text(
-                  'Today · Day 2',
-                  style: _t(13, weight: FontWeight.w700, color: accent),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 0,
-              left: 12,
-              right: 12,
-              child: Opacity(
-                opacity: seg(t, 0.55, 0.68),
-                child: Transform.translate(
-                  offset: Offset(
-                    0,
-                    -64 * (1 - seg(t, 0.55, 0.82, Curves.easeOutBack)),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: ThShadows.lifted,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: accent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.notifications_active_rounded,
-                            size: 19,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Leave in 15 minutes',
-                                style: _t(13.5, weight: FontWeight.w700),
-                              ),
-                              Text(
-                                'Taxi to the airport',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _t(
-                                  12,
-                                  weight: FontWeight.w500,
-                                  color: _muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-// ───────────────────────── shared bits ─────────────────────────
-
-Widget _chip(String label, Color bg, Color fg, {IconData? icon}) {
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    decoration: BoxDecoration(
-      color: bg,
-      borderRadius: BorderRadius.circular(99),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 6),
-        ],
-        Text(
-          label,
-          style: _t(11.5, weight: FontWeight.w700, color: fg),
+          ),
         ),
       ],
     ),
   );
 }
 
-/// 6000 -> 6,000. Rupee amounts here are small, so plain thousands grouping is enough.
-String _grouped(int value) {
-  final digits = value.toString();
-  if (digits.length <= 3) return digits;
-  return '${digits.substring(0, digits.length - 3)},${digits.substring(digits.length - 3)}';
+/// The way through a day draws itself from stop to stop.
+class MapDemo extends StatelessWidget {
+  const MapDemo({super.key, required this.active});
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => _Play(
+    active: active,
+    builder: (_, t) {
+      final way = _part(t, 0.1, 0.6);
+      return _Card(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                for (final (i, label) in const [
+                  'Overview',
+                  'Day 1',
+                  'Day 2',
+                  'Day 3',
+                ].indexed) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    flex: i == 0 ? 4 : 3,
+                    child: Container(
+                      height: 32,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: i == 2 ? Hue.brand : Hue.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: i == 2 ? Hue.brand : Hue.line,
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: Hue.body(
+                            12.5,
+                            weight: FontWeight.w600,
+                            color: i == 2 ? Colors.white : Hue.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 148,
+                child: CustomPaint(painter: _MapPainter(way)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: _in(
+                t,
+                0.5,
+                _line(
+                  const NumberDisc('2'),
+                  'Longtail boat to Railay',
+                  'To do, 10:00',
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+              child: _in(
+                t,
+                0.68,
+                _line(
+                  const NumberDisc('3'),
+                  'Ao Nang night market',
+                  'To eat, 18:30',
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _MapPainter extends CustomPainter {
+  const _MapPainter(this.way);
+  final double way;
+
+  static const _stops = [
+    Offset(0.14, 0.66),
+    Offset(0.5, 0.3),
+    Offset(0.84, 0.68),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset at(Offset o) => Offset(o.dx * size.width, o.dy * size.height);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFFBFDDDD),
+    );
+    final land = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * 0.92)
+      ..cubicTo(
+        size.width * 0.8,
+        size.height * 1.05,
+        size.width * 0.7,
+        size.height * 0.55,
+        size.width * 0.48,
+        size.height * 0.72,
+      )
+      ..cubicTo(
+        size.width * 0.3,
+        size.height * 0.86,
+        size.width * 0.2,
+        size.height * 1.05,
+        0,
+        size.height * 0.92,
+      )
+      ..close();
+    canvas.drawPath(land, Paint()..color = const Color(0xFFF1EFE9));
+    canvas.save();
+    canvas.clipPath(land);
+    final road = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+    for (final (a, b) in const [
+      (Offset(0, 0.24), Offset(1, 0.1)),
+      (Offset(0, 0.62), Offset(1, 0.44)),
+      (Offset(0.26, 0), Offset(0.34, 1)),
+      (Offset(0.7, 0), Offset(0.62, 1)),
+    ]) {
+      canvas.drawLine(at(a), at(b), road);
+    }
+    canvas.restore();
+
+    final (a, b, c) = (at(_stops[0]), at(_stops[1]), at(_stops[2]));
+    final ways = [
+      (
+        Path()
+          ..moveTo(a.dx, a.dy)
+          ..lineTo(a.dx + 34, a.dy - 8)
+          ..lineTo(b.dx - 44, b.dy + 26)
+          ..lineTo(b.dx, b.dy),
+        const Color(0xFFC8321F),
+      ),
+      (
+        Path()
+          ..moveTo(b.dx, b.dy)
+          ..quadraticBezierTo(b.dx + 62, b.dy + 2, c.dx, c.dy),
+        const Color(0xFF2B7FB8),
+      ),
+    ];
+    for (final (i, (path, color)) in ways.indexed) {
+      final part = (way * 2 - i).clamp(0.0, 1.0);
+      if (part == 0) continue;
+      final line = path.computeMetrics().first;
+      final drawn = line.extractPath(0, line.length * part);
+      Paint pen(Color c, double w) => Paint()
+        ..color = c
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = w;
+      canvas.drawPath(drawn, pen(Colors.white, 8));
+      canvas.drawPath(drawn, pen(color, 5));
+    }
+    for (final (i, o) in [a, b, c].indexed) {
+      final there = ((way * 2 - i) * 4 + 1).clamp(0.0, 1.0);
+      if (there == 0) continue;
+      final last = way * 2 >= i && (i == 2 || way * 2 < i + 1);
+      canvas.drawCircle(o, 15 * there, Paint()..color = Colors.white);
+      canvas.drawCircle(
+        o,
+        12.5 * there,
+        Paint()..color = last ? Hue.brand : Hue.ink,
+      );
+      if (there < 1) continue;
+      final label = TextPainter(
+        text: TextSpan(
+          text: '${i + 1}',
+          style: Hue.body(12, weight: FontWeight.w700, color: Colors.white),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      label.paint(canvas, o - Offset(label.width / 2, label.height / 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MapPainter old) => old.way != way;
+}
+
+/// Bookings from anywhere land on their day.
+class BookingsDemo extends StatelessWidget {
+  const BookingsDemo({super.key, required this.active});
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => _Play(
+    active: active,
+    builder: (_, t) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, (kind, title, sub, code)) in const [
+          ('Flight', 'Bengaluru to Bangkok', 'Day 1, 06:40', 'K7P2QX'),
+          ('Stay', 'Riverside hotel', 'Day 1, 3 nights', 'HB-2041'),
+          ('Activity', 'Floating market tour', 'Day 2, 07:00', 'Ticket'),
+        ].indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          _in(
+            t,
+            0.05 + i * 0.22,
+            _Card(
+              child: Column(
+                children: [
+                  _line(
+                    KindMark(kind, size: 40),
+                    title,
+                    sub,
+                    trailing: Transform.scale(
+                      scale: _part(t, 0.24 + i * 0.22, 0.14),
+                      child: const Icon(
+                        Icons.check_circle_rounded,
+                        color: Hue.green,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        code == 'Ticket'
+                            ? Icons.picture_as_pdf_outlined
+                            : Icons.copy_rounded,
+                        size: 15,
+                        color: Hue.link,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        code == 'Ticket' ? 'Open the ticket' : code,
+                        style: Hue.body(
+                          13,
+                          weight: FontWeight.w700,
+                          color: Hue.link,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Who is coming, and what is ready.
+class TogetherDemo extends StatelessWidget {
+  const TogetherDemo({super.key, required this.active});
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => _Play(
+    active: active,
+    builder: (_, t) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _in(
+          t,
+          0,
+          _Card(
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 92,
+                  height: 40,
+                  child: Stack(
+                    children: [
+                      for (final (i, (letter, color)) in const [
+                        ('A', Hue.green),
+                        ('R', Hue.clay),
+                        ('Y', Hue.ink2),
+                      ].indexed)
+                        Positioned(
+                          left: i * 26,
+                          child: Transform.scale(
+                            scale: _part(t, 0.1 + i * 0.09, 0.14),
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Hue.white,
+                                  width: 2.5,
+                                ),
+                              ),
+                              child: Text(
+                                letter,
+                                style: Hue.body(
+                                  15,
+                                  weight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Asha, Riya and you',
+                        style: Hue.body(14.5, weight: FontWeight.w700),
+                      ),
+                      Text(
+                        'Everyone can edit',
+                        style: Hue.body(12.5, color: Hue.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _in(
+          t,
+          0.24,
+          _Card(
+            child: Column(
+              children: [
+                for (final (i, (title, sub)) in const [
+                  ('Visa and arrival card', 'Steps and the official site'),
+                  ('Packing list', 'Made for the weather there'),
+                  ('Apps to download', 'Taxi, trains and translation'),
+                ].indexed) ...[
+                  if (i > 0) const Divider(height: 21, color: Hue.hair),
+                  _line(
+                    HueTick(
+                      done: t > 0.48 + i * 0.17,
+                      size: 28,
+                      color: Hue.green,
+                      offColor: Hue.faint,
+                    ),
+                    title,
+                    sub,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

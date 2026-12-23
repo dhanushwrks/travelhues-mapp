@@ -86,6 +86,11 @@ Future<_RefreshedSession> _refreshSession(String refreshToken) async {
   );
 }
 
+/// Wikimedia only gives its photos to apps that say what they are.
+Map<String, String>? photoHeaders(String url) => url.contains('.wikimedia.org/')
+    ? const {'User-Agent': 'travel-guide-app/1.0'}
+    : null;
+
 String mediaUrl(String path) {
   if (path.isEmpty) return '';
   if (path.startsWith('http://') ||

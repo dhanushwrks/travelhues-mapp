@@ -1,21 +1,19 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/session_controller.dart';
-import '../../core/theme.dart';
-import '../../shared/widgets/motion.dart';
+import '../../shared/hue/hue_kit.dart';
 import 'intro_content.dart';
+import 'intro_mocks.dart' show demoWidth;
 import 'intro_store.dart';
-import 'route_thread.dart';
 
-/// The first-run tour: what Travelhues does, one idea per slide.
+/// The first-run tour: what Travelhues does, one idea per slide. A picture of
+/// a place fills the top, with a small working piece of the app over it.
 ///
-/// Also opened again from Profile and My plans, where finishing simply goes
-/// back to where the person was.
+/// Opened again from inside the app, finishing goes back to where the person
+/// was.
 class IntroScreen extends ConsumerStatefulWidget {
   const IntroScreen({super.key, this.next});
 
@@ -27,47 +25,26 @@ class IntroScreen extends ConsumerStatefulWidget {
 }
 
 class _IntroScreenState extends ConsumerState<IntroScreen> {
-  final _controller = PageController();
+  final _pages = PageController();
   final _slides = introSlides;
-  static const _threadHeight = 56.0;
 
-  double get _position {
-    if (!_controller.hasClients || !_controller.position.haveDimensions) {
-      return 0;
-    }
-    return _controller.page ?? 0;
-  }
-
-  int get _count => _slides.length;
+  double get _at => _pages.hasClients && _pages.position.haveDimensions
+      ? _pages.page ?? 0
+      : 0;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
-  Color _blend(Color Function(IntroSlide) pick, double pos) {
-    final i = pos.floor().clamp(0, _count - 1);
-    final next = math.min(i + 1, _count - 1);
-    return Color.lerp(
-      pick(_slides[i]),
-      pick(_slides[next]),
-      (pos - i).clamp(0.0, 1.0),
-    )!;
-  }
-
-  void _go(int index) {
-    final reduced = ThMotion.reduced(context);
-    if (reduced) {
-      _controller.jumpToPage(index);
-    } else {
-      _controller.animateToPage(
-        index,
-        duration: ThMotion.slow,
-        curve: ThMotion.outExpo,
-      );
-    }
-  }
+  void _go(int index) => HueMotion.still(context)
+      ? _pages.jumpToPage(index)
+      : _pages.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 420),
+          curve: HueMotion.curve,
+        );
 
   Future<void> _finish({String? then}) async {
     final router = GoRouter.of(context);
@@ -88,140 +65,115 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
   @override
   Widget build(BuildContext context) {
     final signedIn = ref.watch(sessionProvider).value != null;
-
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final pos = _position;
-        final index = pos.round().clamp(0, _count - 1);
-        final last = index == _count - 1;
-        final tint = _blend((s) => s.tint, pos);
-        final accent = _blend((s) => s.accent, pos);
-
-        return PopScope(
-          canPop: index == 0,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _go(index - 1);
-          },
-          child: Scaffold(
-            body: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    tint,
-                    Color.lerp(tint, ThColors.background, 0.7)!,
-                    ThColors.background,
-                  ],
-                  stops: const [0, 0.45, 1],
-                ),
-              ),
-              child: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: Column(
-                      children: [
-                        _TopBar(showSkip: !last, onSkip: () => _finish()),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, box) {
-                              // The text block needs about 235px; the art gets the rest.
-                              final visualHeight = (box.maxHeight - 235).clamp(
-                                230.0,
-                                460.0,
-                              );
-                              return Stack(
-                                children: [
-                                  PageView.builder(
-                                    controller: _controller,
-                                    itemCount: _count,
-                                    onPageChanged: (_) =>
-                                        HapticFeedback.selectionClick(),
-                                    itemBuilder: (context, i) => _SlidePage(
-                                      slide: _slides[i],
-                                      index: i,
-                                      count: _count,
-                                      position: pos,
-                                      active: i == index,
-                                      visualHeight:
-                                          visualHeight - _threadHeight,
-                                      threadHeight: _threadHeight,
-                                    ),
-                                  ),
-                                  Positioned(
-                                    top: visualHeight - _threadHeight,
-                                    left: 0,
-                                    right: 0,
-                                    child: IgnorePointer(
-                                      child: ExcludeSemantics(
-                                        child: RouteThread(
-                                          position: pos,
-                                          count: _count,
-                                          accent: accent,
-                                          height: _threadHeight,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
+    final count = _slides.length;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: Hue.ground,
+        body: ListenableBuilder(
+          listenable: _pages,
+          builder: (context, _) {
+            final at = _at;
+            final index = at.round().clamp(0, count - 1);
+            final last = index == count - 1;
+            return PopScope(
+              canPop: index == 0,
+              onPopInvokedWithResult: (left, _) {
+                if (!left) _go(index - 1);
+              },
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // The rest is for the words and the buttons.
+                  final art = (box.maxHeight - (signedIn ? 262 : 310)).clamp(
+                    200.0,
+                    640.0,
+                  );
+                  return Stack(
+                    children: [
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: art,
+                        child: _Scenes(slides: _slides, at: at),
+                      ),
+                      Column(
+                        children: [
+                          Expanded(
+                            child: PageView.builder(
+                              controller: _pages,
+                              itemCount: count,
+                              onPageChanged: (_) =>
+                                  HapticFeedback.selectionClick(),
+                              itemBuilder: (_, i) => _SlidePage(
+                                slide: _slides[i],
+                                step: 'Step ${i + 1} of $count',
+                                active: i == index,
+                                // -1 (left) to 1 (right) of the middle.
+                                away: (i - at).clamp(-1.0, 1.0),
+                                art: art,
+                              ),
+                            ),
                           ),
+                          _Actions(
+                            last: last,
+                            signedIn: signedIn,
+                            onNext: () => _go(index + 1),
+                            onCreate: () => _finish(then: '/signup'),
+                            onSignIn: () => _finish(then: '/login/user'),
+                            onDone: _finish,
+                          ),
+                        ],
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: _TopBar(
+                          count: count,
+                          at: at,
+                          showSkip: !last,
+                          onSkip: _finish,
                         ),
-                        _Actions(
-                          last: last,
-                          signedIn: signedIn,
-                          onNext: () => _go(index + 1),
-                          onCreate: () => _finish(then: '/signup'),
-                          onSignIn: () => _finish(then: '/login/user'),
-                          onBrowse: () => _finish(),
-                          onDone: () => _finish(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
+                    ],
+                  );
+                },
               ),
-            ),
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.showSkip, required this.onSkip});
-
-  final bool showSkip;
-  final VoidCallback onSkip;
+/// The places behind the slides. They fade into each other and drift a little
+/// slower than the page.
+class _Scenes extends StatelessWidget {
+  const _Scenes({required this.slides, required this.at});
+  final List<IntroSlide> slides;
+  final double at;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 12, 0),
-        child: Row(
+    final still = HueMotion.still(context);
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            const ThLogo(height: 26),
-            const Spacer(),
-            AnimatedOpacity(
-              opacity: showSkip ? 1 : 0,
-              duration: ThMotion.medium,
-              child: IgnorePointer(
-                ignoring: !showSkip,
-                child: TextButton(
-                  onPressed: onSkip,
-                  child: const Text(
-                    'Skip',
-                    style: TextStyle(color: ThColors.muted),
+            for (final (i, s) in slides.indexed)
+              if ((i - at).abs() < 1)
+                Opacity(
+                  // The one below stays whole, so nothing shows through.
+                  opacity: i <= at ? 1 : (1 - (i - at)).clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(still ? 0 : (i - at) * 60, 0),
+                    child: Transform.scale(scale: 1.16, child: StockArt(s.art)),
                   ),
                 ),
-              ),
-            ),
           ],
         ),
       ),
@@ -229,146 +181,145 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// How far along, the logo and the way out, over the picture.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.count,
+    required this.at,
+    required this.showSkip,
+    required this.onSkip,
+  });
+  final int count;
+  final double at;
+  final bool showSkip;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: Column(
+        children: [
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < count; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: (at - i + 1).clamp(0.0, 1.0),
+                        minHeight: 4,
+                        backgroundColor: const Color(0x8CFFFFFF),
+                        color: Hue.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Hue.white,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const HueWordmark(height: 22),
+                ),
+                const Spacer(),
+                AnimatedOpacity(
+                  opacity: showSkip ? 1 : 0,
+                  duration: HueMotion.of(context),
+                  child: IgnorePointer(
+                    ignoring: !showSkip,
+                    child: HueChip('Skip', selected: false, onTap: onSkip),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _SlidePage extends StatelessWidget {
   const _SlidePage({
     required this.slide,
-    required this.index,
-    required this.count,
-    required this.position,
+    required this.step,
     required this.active,
-    required this.visualHeight,
-    required this.threadHeight,
+    required this.away,
+    required this.art,
   });
-
   final IntroSlide slide;
-  final int index;
-  final int count;
-  final double position;
+  final String step;
   final bool active;
-  final double visualHeight;
-  final double threadHeight;
+  final double away;
+  final double art;
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    // Distance from the centre, -1 (left) .. 1 (right).
-    final o = (index - position).clamp(-1.0, 1.0);
-    final fade = (1 - o.abs() * 1.6).clamp(0.0, 1.0);
-    final textTheme = Theme.of(context).textTheme;
-
+    final top = MediaQuery.paddingOf(context).top + 82;
     return Semantics(
       container: true,
-      label: 'Step ${index + 1} of $count',
-      child: Column(
-        children: [
-          SizedBox(
-            height: visualHeight,
-            width: double.infinity,
-            child: Opacity(
-              opacity: fade,
-              // Counter-shift so the art drifts slower than the page.
-              child: Transform.translate(
-                offset: Offset(-o * width * 0.35, 0),
-                child: ExcludeSemantics(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: FittedBox(
-                      fit: BoxFit.contain,
-                      child: slide.mock(active, slide.accent),
+      label: step,
+      child: Opacity(
+        opacity: (1 - away.abs() * 1.4).clamp(0.0, 1.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: art + 18,
+              width: double.infinity,
+              child: ExcludeSemantics(
+                child: Padding(
+                  // Its foot rests over the edge of the picture.
+                  padding: EdgeInsets.fromLTRB(24, top, 24, 0),
+                  child: FittedBox(
+                    alignment: Alignment.bottomCenter,
+                    child: SizedBox(
+                      width: demoWidth,
+                      child: slide.demo(active),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          SizedBox(height: threadHeight),
-          Expanded(
-            child: Opacity(
-              opacity: fade,
+            Expanded(
               child: SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(28, 14, 28, 8),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AnimatedSize(
-                        duration: ThMotion.medium,
-                        alignment: Alignment.topLeft,
-                        child: slide.badge == null
-                            ? const SizedBox(width: double.infinity)
-                            : Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: _Badge(
-                                  label: slide.badge!,
-                                  color: slide.accent,
-                                ),
-                              ),
+                padding: const EdgeInsets.fromLTRB(28, 24, 28, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        slide.title,
+                        style: Hue.display(30, height: 1.15),
                       ),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          slide.title,
-                          style: textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
-                            height: 1.12,
-                            fontSize: 28,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        slide.body,
-                        style: const TextStyle(
-                          color: ThColors.muted,
-                          fontSize: 15.5,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      slide.body,
+                      style: Hue.body(16, color: Hue.ink2, height: 1.5),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.auto_awesome_rounded, size: 13, color: color),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -381,7 +332,6 @@ class _Actions extends StatelessWidget {
     required this.onNext,
     required this.onCreate,
     required this.onSignIn,
-    required this.onBrowse,
     required this.onDone,
   });
 
@@ -390,65 +340,52 @@ class _Actions extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback onCreate;
   final VoidCallback onSignIn;
-  final VoidCallback onBrowse;
   final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
-    final String label;
-    final VoidCallback onPressed;
-    if (!last) {
-      label = 'Next';
-      onPressed = onNext;
-    } else if (signedIn) {
-      label = 'Done';
-      onPressed = onDone;
-    } else {
-      label = 'Create account';
-      onPressed = onCreate;
-    }
-
+    final (label, onPressed) = !last
+        ? ('Next', onNext)
+        : signedIn
+        ? ("Let's go", onDone)
+        : ('Create account', onCreate);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 6, 24, 12),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        6,
+        24,
+        8 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          FilledButton(
-            onPressed: onPressed,
-            child: AnimatedSwitcher(
-              duration: ThMotion.fast,
-              child: Text(label, key: ValueKey(label)),
-            ),
-          ),
-          // Reserve a row's height on every slide so the button does not jump,
-          // and let it grow when large text wraps the two links.
-          AnimatedSwitcher(
-            duration: ThMotion.medium,
-            child: last && !signedIn
-                ? ConstrainedBox(
-                    key: const ValueKey('links'),
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        TextButton(
+          HueButton(label, onPressed: onPressed),
+          // The link has its room on every slide, so the button stays put.
+          if (signedIn)
+            const SizedBox(height: 8)
+          else
+            HueSwap(
+              id: last,
+              child: last
+                  ? ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Center(
+                        heightFactor: 1,
+                        child: TextButton(
                           onPressed: onSignIn,
-                          child: const Text('I have an account'),
+                          child: Text(
+                            'I have an account',
+                            style: Hue.body(
+                              14,
+                              weight: FontWeight.w600,
+                              color: Hue.link,
+                            ),
+                          ),
                         ),
-                        TextButton(
-                          onPressed: onBrowse,
-                          child: const Text('Browse first'),
-                        ),
-                      ],
-                    ),
-                  )
-                : const SizedBox(
-                    key: ValueKey('space'),
-                    height: 48,
-                    width: double.infinity,
-                  ),
-          ),
+                      ),
+                    )
+                  : const SizedBox(height: 48, width: double.infinity),
+            ),
         ],
       ),
     );

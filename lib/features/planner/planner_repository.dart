@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../india/india_models.dart';
+import '../places/place_page_models.dart';
+import 'month_guide_models.dart';
 import 'planner_models.dart';
+import 'trip_weather.dart';
 
 final plannerRepositoryProvider = Provider<PlannerRepository>(
   (ref) => PlannerRepository(ref.watch(dioProvider)),
@@ -41,6 +47,11 @@ final dayOffersProvider = FutureProvider.autoDispose
           ref.watch(plannerRepositoryProvider).dayOffers(key.planId, key.day),
     );
 
+/// Creators' trips this person bought or had made for them.
+final boughtTripsProvider = FutureProvider.autoDispose<List<TripCard>>(
+  (ref) => ref.watch(plannerRepositoryProvider).boughtTrips(),
+);
+
 /// The open plan. Mutations return the whole plan, which replaces the state.
 final planProvider = AsyncNotifierProvider.autoDispose
     .family<PlanController, PlanView, String>(PlanController.new);
@@ -69,6 +80,18 @@ class PlanController extends AsyncNotifier<PlanView> {
     }
   }
 
+  /// Fetches what to expect at a place that has no guide yet. Quiet: the rest
+  /// of the page works without it.
+  Future<void> loadGuide(String itemId) async {
+    final at = _writes;
+    try {
+      final next = await _repo.itemGuide(id, itemId);
+      if (ref.mounted && at == _writes) state = AsyncData(next);
+    } catch (_) {
+      // Asked again the next time it is opened.
+    }
+  }
+
   /// Picks up what a partner changed, without a loading state or an error.
   Future<void> refreshQuietly() async {
     final at = _writes;
@@ -80,14 +103,33 @@ class PlanController extends AsyncNotifier<PlanView> {
     }
   }
 
-  /// Shows the new order at once, and the old one again if it does not save.
-  Future<void> reorder(int day, List<PlanItem> items, String moved) async {
+  /// Puts an item at position [at] of a day, its own or another. The page shows
+  /// it at once, and takes it back if it does not save.
+  Future<void> move(String itemId, int day, int at) async {
     final before = state.asData?.value;
-    if (before == null) return;
-    state = AsyncData(before.withOrder(day, items));
+    final from = before?.days
+        .where((d) => d.items.any((i) => i.id == itemId))
+        .firstOrNull;
+    final to = before?.days.where((d) => d.n == day).firstOrNull;
+    if (before == null || from == null || to == null) return;
+    final item = from.items.firstWhere((i) => i.id == itemId);
+    final rest = [
+      for (final i in to.items)
+        if (i.id != itemId) i,
+    ];
+    rest.insert(at.clamp(0, rest.length), item);
+    state = AsyncData(
+      before.withItems({
+        from.n: [
+          for (final i in from.items)
+            if (i.id != itemId) i,
+        ],
+        day: rest,
+      }),
+    );
     try {
       await _apply(
-        () => _repo.setOrder(id, day, [for (final i in items) i.id], moved),
+        () => _repo.setOrder(id, day, [for (final i in rest) i.id], itemId),
       );
     } catch (_) {
       if (ref.mounted) state = AsyncData(before);
@@ -129,7 +171,11 @@ class PlanController extends AsyncNotifier<PlanView> {
       _apply(() => _repo.removePerson(id, userId));
 
   Future<void> setNights(String stopId, int nights) =>
-      _apply(() => _repo.setNights(id, stopId, nights));
+      setStop(stopId, {'nights': nights});
+
+  /// The nights of a stop, travelling there overnight, or landing early.
+  Future<void> setStop(String stopId, Map<String, dynamic> body) =>
+      _apply(() => _repo.setStop(id, stopId, body));
   Future<void> addItem(Map<String, dynamic> body) =>
       _apply(() => _repo.addItem(id, body));
   Future<void> setBooking(
@@ -168,17 +214,156 @@ class PlanController extends AsyncNotifier<PlanView> {
     return failed;
   }
 
+  /// How they get there (`there`) or back (`home`).
+  Future<void> setJourney(String leg, String mode, {bool booked = false}) =>
+      _apply(() => _repo.setJourney(id, leg, mode, booked: booked));
   Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
       _apply(() => _repo.patchItem(id, itemId, body));
-  Future<void> addFile(String itemId, String fileName, String dataUrl) =>
-      _apply(() => _repo.addFile(id, itemId, fileName, dataUrl));
-  Future<void> removeFile(String itemId, String fileId) =>
-      _apply(() => _repo.removeFile(id, itemId, fileId));
+
+  /// [at] is `items/<id>` for a booking, or `checks/<key>` for a line of the
+  /// before-you-go list.
+  Future<void> addFile(String at, String fileName, String dataUrl) =>
+      _apply(() => _repo.addFile(id, at, fileName, dataUrl));
+  Future<void> removeFile(String at, String fileId) =>
+      _apply(() => _repo.removeFile(id, at, fileId));
+  Future<void> addLink(String at, String url, String label) =>
+      _apply(() => _repo.addLink(id, at, url, label));
+  Future<void> removeLink(String at, String linkId) =>
+      _apply(() => _repo.removeLink(id, at, linkId));
+
+  /// Settles a line one way, such as "airport"; empty opens it again.
+  Future<void> chooseCheck(String checkId, String choice) =>
+      _apply(() => _repo.chooseCheck(id, checkId, choice));
+
+  /// Which of your own travellers go on this trip.
+  Future<void> setTravelers(List<String> ids) =>
+      _apply(() => _repo.setTravelers(id, ids));
 }
+
+/// Your packing list for a trip. Every change gives back the whole list.
+final packingProvider = AsyncNotifierProvider.autoDispose
+    .family<PackingController, PackingList, String>(PackingController.new);
+
+class PackingController extends AsyncNotifier<PackingList> {
+  PackingController(this.planId);
+  final String planId;
+
+  PlannerRepository get _repo => ref.read(plannerRepositoryProvider);
+
+  @override
+  Future<PackingList> build() => _repo.packing(planId);
+
+  /// Ticks still on their way. An answer that is older than the last tap
+  /// must not undo it on screen.
+  final _pending = <String, bool>{};
+
+  void _show(PackingList next) {
+    if (!ref.mounted) return;
+    for (final e in _pending.entries) {
+      next = next.ticked(e.key, e.value);
+    }
+    state = AsyncData(next);
+  }
+
+  /// Shows at once: packing is a lot of quick taps.
+  Future<void> tick(String id, bool packed) async {
+    final before = state.asData?.value;
+    if (before == null) return;
+    _pending[id] = packed;
+    _show(before);
+    try {
+      final next = await _repo.editPacking(planId, id, {'packed': packed});
+      if (_pending[id] == packed) _pending.remove(id);
+      _show(next);
+    } catch (_) {
+      if (_pending[id] == packed) {
+        _pending.remove(id);
+        if (state.asData?.value case final now?) _show(now.ticked(id, !packed));
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> add(List<PackingIdea> things, {bool packed = false}) async =>
+      _show(await _repo.addPacking(planId, things, packed: packed));
+  Future<void> copy(String from) async =>
+      _show(await _repo.copyPacking(planId, from));
+  Future<void> edit(
+    String id, {
+    required String title,
+    required String group,
+  }) async => _show(
+    await _repo.editPacking(planId, id, {'title': title, 'group': group}),
+  );
+  Future<void> remove(String id) async =>
+      _show(await _repo.removePacking(planId, id));
+  Future<void> unpack() async => _show(await _repo.unpack(planId));
+}
+
+/// The people you travel with, and when their passports run out.
+final travelersProvider = FutureProvider.autoDispose<List<TravelerProfile>>(
+  (ref) => ref.watch(plannerRepositoryProvider).travelers(),
+);
 
 /// Kept for the session: the same places are asked for from several screens.
 final nearbyProvider = FutureProvider.family<NearbyPlaces, NearbyAsk>(
   (ref, ask) => ref.watch(plannerRepositoryProvider).nearby(ask),
+  retry: (_, _) => null,
+);
+
+/// Not kept for long: these are today's prices.
+final dealsProvider = FutureProvider.autoDispose.family<Deals, NearbyAsk>((
+  ref,
+  ask,
+) async {
+  final found = await ref.watch(plannerRepositoryProvider).deals(ask);
+  final keep = ref.keepAlive();
+  final timer = Timer(const Duration(minutes: 10), keep.close);
+  ref.onDispose(timer.cancel);
+  return found;
+}, retry: (_, _) => null);
+
+/// Google's side of a place. Read again after a while and never saved.
+final placeGoogleProvider = FutureProvider.autoDispose
+    .family<GooglePlace?, PlaceAsk>((ref, ask) async {
+      final found = await ref
+          .watch(plannerRepositoryProvider)
+          .placeDetails(ask);
+      final keep = ref.keepAlive();
+      final timer = Timer(const Duration(minutes: 10), keep.close);
+      ref.onDispose(timer.cancel);
+      return found;
+    }, retry: (_, _) => null);
+
+/// One picture of a place for its card. Null: none, or no connection.
+final placePhotoProvider = FutureProvider.autoDispose
+    .family<PlacePhoto?, PlaceAsk>((ref, ask) async {
+      final keep = ref.keepAlive();
+      final timer = Timer(const Duration(minutes: 30), keep.close);
+      ref.onDispose(timer.cancel);
+      try {
+        return await ref.watch(plannerRepositoryProvider).placePhoto(ask);
+      } catch (_) {
+        // Asked again the next time it is on screen.
+        keep.close();
+        rethrow;
+      }
+    }, retry: (_, _) => null);
+
+/// Our guide, for a place that is not on a trip yet.
+final placeGuideProvider = FutureProvider.family<PlaceGuide?, PlaceAsk>(
+  (ref, ask) => ref.watch(plannerRepositoryProvider).placeGuide(ask),
+  retry: (_, _) => null,
+);
+
+/// How many questions are left today.
+final aiAllowanceProvider = FutureProvider.autoDispose<AiAllowance>(
+  (ref) => ref.watch(plannerRepositoryProvider).aiAllowance(),
+  retry: (_, _) => null,
+);
+
+final referralsProvider = FutureProvider.autoDispose<Referrals>(
+  (ref) => ref.watch(plannerRepositoryProvider).referrals(),
   retry: (_, _) => null,
 );
 
@@ -216,6 +401,80 @@ class PlannerRepository {
           .map(DestinationPreset.fromJson)
           .toList();
 
+  Future<List<SeasonCard>> seasons() async =>
+      _list(await _dio.get<dynamic>('/planner/seasons'))
+          .map(SeasonCard.fromJson)
+          .toList();
+
+  Future<MonthGuides> monthGuides() async =>
+      MonthGuides.fromJson(_map(await _dio.get('/planner/month-guides')));
+
+  static String _page(String id, GuideKind kind) =>
+      '/planner/guide/${kind.path}/${Uri.encodeComponent(id)}';
+
+  Future<GuidePage> guidePage(
+    String id, {
+    GuideKind kind = GuideKind.place,
+  }) async =>
+      GuidePage.fromJson(_map(await _dio.get(_page(id, kind))), kind: kind);
+
+  Future<List<IndiaState>> indiaStates() async => [
+    for (final m
+        in (_map(await _dio.get('/planner/guide/states'))['states'] as List? ??
+                const [])
+            .whereType<Map>())
+      IndiaState.fromJson(m.cast()),
+  ];
+
+  Future<List<IndiaPlace>> indiaPlaces() async => [
+    for (final m
+        in (_map(await _dio.get('/planner/guide/india/places'))['places']
+                    as List? ??
+                const [])
+            .whereType<Map>())
+      IndiaPlace.fromJson(m.cast()),
+  ];
+
+  /// The countries with a page: their name, and the id of the page.
+  Future<Map<String, String>> guideCountries() async => {
+    for (final m
+        in (_map(await _dio.get('/planner/guide/places'))['countries']
+                    as List? ??
+                const [])
+            .whereType<Map>())
+      _s(m['name']): _s(m['id']),
+  };
+
+  /// A question about a place or a country, without a trip.
+  Future<String> askGuide(
+    String id,
+    String message, {
+    GuideKind kind = GuideKind.place,
+    List<({bool me, String text})> history = const [],
+  }) async => _s(
+    _map(
+      await _dio.post<dynamic>(
+        '${_page(id, kind)}/ask',
+        data: {
+          'message': message,
+          'history': [
+            for (final h in history) {'me': h.me, 'text': h.text},
+          ],
+        },
+        options: _slow,
+      ),
+    )['answer'],
+  );
+
+  Future<List<TripReel>> reels() async =>
+      _list(await _dio.get<dynamic>('/planner/videos'))
+          .map(TripReel.fromJson)
+          .toList();
+
+  /// `play` or `open`, for the creator's numbers.
+  Future<void> reelSeen(String id, String what) async =>
+      _dio.post<dynamic>('/planner/videos/$id/seen', data: {'what': what});
+
   Future<List<ThingToDo>> thingsToDo(String country) async => [
     for (final m
         in (_map(
@@ -229,6 +488,26 @@ class PlannerRepository {
       ThingToDo.fromJson((m as Map).cast<String, dynamic>()),
   ];
 
+  Future<TripReviewList> tripReviews(String id) async =>
+      TripReviewList.fromJson(
+        _map(await _dio.get<dynamic>('/planner/templates/$id/reviews')),
+      );
+
+  Future<TripReviewList> reviewTrip(String id, int rating, String text) async =>
+      TripReviewList.fromJson(
+        _map(
+          await _dio.put<dynamic>(
+            '/planner/templates/$id/review',
+            data: {'rating': rating, 'text': text},
+          ),
+        ),
+      );
+
+  Future<TripReviewList> removeTripReview(String id) async =>
+      TripReviewList.fromJson(
+        _map(await _dio.delete<dynamic>('/planner/templates/$id/review')),
+      );
+
   Future<TemplateDetail> template(String id) async => TemplateDetail.fromJson(
     _map(await _dio.get<dynamic>('/planner/templates/$id')),
   );
@@ -240,6 +519,9 @@ class PlannerRepository {
   /// The agent can take most of a minute when it is busy.
   static final _slow = Options(receiveTimeout: const Duration(seconds: 90));
 
+  /// How people can get to a destination, learned with its areas.
+  final Map<String, List<String>> modesTo = {};
+
   Future<List<TripArea>> areas(String destination) async {
     final m = _map(
       await _dio.get<dynamic>(
@@ -247,6 +529,9 @@ class PlannerRepository {
         queryParameters: {'destination': destination},
       ),
     );
+    modesTo[destination] = [
+      for (final mode in m['modes'] as List? ?? const ['Flight']) '$mode',
+    ];
     return (m['areas'] as List? ?? const [])
         .whereType<Map>()
         .map((e) => TripArea.fromJson(e.cast<String, dynamic>()))
@@ -271,6 +556,8 @@ class PlannerRepository {
                 {
                   'place': d.place,
                   'items': [for (final i in d.items) i.title],
+                  if (d.overnight.isNotEmpty) 'overnight': d.overnight,
+                  if (d.home) 'home': true,
                 },
             ],
           },
@@ -375,6 +662,58 @@ class PlannerRepository {
       },
       options: _upload,
     ),
+  );
+
+  // ── Bookings by email ──
+
+  /// Nothing to show while the server does not know about it.
+  Future<FoundInbox> foundInbox() async {
+    try {
+      return FoundInbox.fromJson(
+        _map(await _dio.get<dynamic>('/me/found-bookings')),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const FoundInbox();
+      rethrow;
+    }
+  }
+
+  /// [planId]: with its days worked out for that trip.
+  Future<FoundMail> foundMail(String id, {String planId = ''}) async =>
+      FoundMail.fromJson(
+        _map(
+          await _dio.get<dynamic>(
+            '/me/found-bookings/$id',
+            queryParameters: {if (planId.isNotEmpty) 'planId': planId},
+          ),
+        ),
+      );
+
+  Future<({PlanView plan, String undo})> confirmFound(
+    String id,
+    String planId,
+    List<Map<String, dynamic>> bookings, {
+    String startDate = '',
+  }) async => _done(
+    await _dio.post<dynamic>(
+      '/me/found-bookings/$id/confirm',
+      data: {
+        'planId': planId,
+        'bookings': bookings,
+        if (startDate.isNotEmpty) 'startDate': startDate,
+      },
+      options: _slow,
+    ),
+  );
+
+  Future<void> dismissFound(String id) =>
+      _dio.delete<dynamic>('/me/found-bookings/$id');
+
+  Future<void> reopenFound(String id) =>
+      _dio.post<dynamic>('/me/found-bookings/$id/reopen');
+
+  Future<void> forgetSender(String address) => _dio.delete<dynamic>(
+    '/me/found-bookings/senders/${Uri.encodeComponent(address)}',
   );
 
   Future<PlanView> setOrder(
@@ -542,6 +881,11 @@ class PlannerRepository {
         ),
       );
 
+  Future<List<TripCard>> boughtTrips() async =>
+      _list(await _dio.get<dynamic>('/me/bought-trips'))
+          .map(TripCard.fromJson)
+          .toList();
+
   Future<List<PlanSummary>> myPlans() async =>
       _list(await _dio.get<dynamic>('/me/plans'))
           .map(PlanSummary.fromJson)
@@ -553,6 +897,7 @@ class PlannerRepository {
     String? templateId,
     List<RouteStop>? route,
     List<Map<String, dynamic>>? items,
+    Map<String, dynamic> journey = const {},
   }) async => PlanView.fromJson(
     _map(
       await _dio.post<dynamic>(
@@ -561,11 +906,9 @@ class PlannerRepository {
           'answers': answers.toJson(),
           'mode': mode,
           'templateId': ?templateId,
-          if (route != null)
-            'route': [
-              for (final s in route) {'place': s.place, 'nights': s.nights},
-            ],
+          if (route != null) 'route': [for (final s in route) s.toJson()],
           'items': ?items,
+          if (journey.isNotEmpty) 'journey': journey,
         },
         options: _slow,
       ),
@@ -575,23 +918,39 @@ class PlannerRepository {
   Future<PlanView> plan(String id) async =>
       PlanView.fromJson(_map(await _dio.get<dynamic>('/plans/$id')));
 
+  /// The weather of each day. Empty while the trip has no dates.
+  Future<TripWeather> weather(String id) async =>
+      TripWeather.fromJson(_map(await _dio.get<dynamic>('/plans/$id/weather')));
+
   Future<void> deletePlan(String id) async =>
       _dio.delete<dynamic>('/plans/$id');
 
-  Future<PlanView> setNights(String id, String stopId, int nights) async =>
-      PlanView.fromJson(
-        _map(
-          await _dio.patch<dynamic>(
-            '/plans/$id/stops/$stopId',
-            data: {'nights': nights},
-          ),
-        ),
-      );
+  Future<PlanView> setStop(
+    String id,
+    String stopId,
+    Map<String, dynamic> body,
+  ) async => PlanView.fromJson(
+    _map(await _dio.patch<dynamic>('/plans/$id/stops/$stopId', data: body)),
+  );
 
   Future<PlanView> addItem(String id, Map<String, dynamic> body) async =>
       PlanView.fromJson(
         _map(await _dio.post<dynamic>('/plans/$id/items', data: body)),
       );
+
+  Future<PlanView> setJourney(
+    String id,
+    String leg,
+    String mode, {
+    bool booked = false,
+  }) async => PlanView.fromJson(
+    _map(
+      await _dio.put<dynamic>(
+        '/plans/$id/journey/$leg',
+        data: {'mode': mode, if (booked) 'booked': true},
+      ),
+    ),
+  );
 
   Future<PlanView> patchItem(
     String id,
@@ -609,7 +968,53 @@ class PlannerRepository {
   /// Similar stays or more to do around what is on screen.
   Future<NearbyPlaces> nearby(NearbyAsk ask) async => NearbyPlaces.fromJson(
     _map(await _dio.post<dynamic>('/planner/nearby', data: ask.toJson())),
+    sold: !ask.food,
   );
+
+  Future<Deals> deals(NearbyAsk ask) async => Deals.fromJson(
+    _map(await _dio.post<dynamic>('/planner/deals', data: ask.toJson())),
+  );
+
+  Future<GooglePlace?> placeDetails(PlaceAsk ask) async => GooglePlace.maybe(
+    _map(
+      await _dio.post<dynamic>('/planner/place', data: ask.toJson()),
+    )['google'],
+  );
+
+  Future<PlacePhoto?> placePhoto(PlaceAsk ask) async {
+    final m = _map(
+      await _dio.post<dynamic>('/planner/photo', data: ask.toJson()),
+    )['photo'];
+    return m is Map && '${m['name'] ?? ''}'.isNotEmpty
+        ? PlacePhoto(
+            name: '${m['name']}',
+            by: '${m['by'] ?? ''}',
+            byUrl: '${m['byUrl'] ?? ''}',
+          )
+        : null;
+  }
+
+  Future<PlaceGuide?> placeGuide(PlaceAsk ask) async => PlaceGuide.maybe(
+    _map(
+      await _dio.post<dynamic>('/planner/place-guide', data: ask.toJson()),
+    )['guide'],
+  );
+
+  /// Writes the guide of something on the trip, if it has none.
+  Future<PlanView> itemGuide(String id, String itemId) async =>
+      PlanView.fromJson(
+        _map(await _dio.post<dynamic>('/plans/$id/items/$itemId/guide')),
+      );
+
+  Future<AiAllowance> aiAllowance() async => AiAllowance.fromJson(
+    _map(await _dio.get<dynamic>('/planner/ai-allowance')),
+  );
+
+  Future<Referrals> referrals() async =>
+      Referrals.fromJson(_map(await _dio.get<dynamic>('/me/referrals')));
+
+  Future<void> refer(Map<String, dynamic> body) =>
+      _dio.post<dynamic>('/me/referrals', data: body);
 
   /// The address of a partner's page for this search. The API counts the tap.
   Future<String> partnerUrl(
@@ -639,7 +1044,7 @@ class PlannerRepository {
       PlanView.fromJson(
         _map(
           await _dio.patch<dynamic>(
-            '/plans/$id/checks/$checkId',
+            '/plans/$id/checks/${Uri.encodeComponent(checkId)}',
             data: {'done': done},
           ),
         ),
@@ -670,13 +1075,13 @@ class PlannerRepository {
 
   Future<PlanView> addFile(
     String id,
-    String itemId,
+    String at,
     String fileName,
     String dataUrl,
   ) async => PlanView.fromJson(
     _map(
       await _dio.post<dynamic>(
-        '/plans/$id/items/$itemId/files',
+        '/plans/$id/$at/files',
         data: {'fileName': fileName, 'dataUrl': dataUrl},
         options: Options(
           sendTimeout: const Duration(minutes: 2),
@@ -686,12 +1091,127 @@ class PlannerRepository {
     ),
   );
 
-  Future<PlanView> removeFile(String id, String itemId, String fileId) async =>
+  Future<PlanView> removeFile(String id, String at, String fileId) async =>
+      PlanView.fromJson(
+        _map(await _dio.delete<dynamic>('/plans/$id/$at/files/$fileId')),
+      );
+
+  Future<PlanView> addLink(
+    String id,
+    String at,
+    String url,
+    String label,
+  ) async => PlanView.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/$at/links',
+        data: {'url': url, 'label': label},
+      ),
+    ),
+  );
+
+  Future<PlanView> removeLink(String id, String at, String linkId) async =>
+      PlanView.fromJson(
+        _map(await _dio.delete<dynamic>('/plans/$id/$at/links/$linkId')),
+      );
+
+  Future<PlanView> chooseCheck(
+    String id,
+    String checkId,
+    String choice,
+  ) async => PlanView.fromJson(
+    _map(
+      await _dio.patch<dynamic>(
+        '/plans/$id/checks/${Uri.encodeComponent(checkId)}',
+        data: {'choice': choice},
+      ),
+    ),
+  );
+
+  Future<PlanView> setTravelers(String id, List<String> ids) async =>
       PlanView.fromJson(
         _map(
-          await _dio.delete<dynamic>('/plans/$id/items/$itemId/files/$fileId'),
+          await _dio.put<dynamic>('/plans/$id/travelers', data: {'ids': ids}),
         ),
       );
+
+  Future<PackingList> packing(String planId) async => PackingList.fromJson(
+    _map(await _dio.get<dynamic>('/plans/$planId/packing')),
+  );
+
+  Future<PackingList> addPacking(
+    String planId,
+    List<PackingIdea> things, {
+    bool packed = false,
+  }) async => PackingList.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/plans/$planId/packing',
+        data: {
+          'items': [
+            for (final t in things)
+              {'title': t.title, 'group': t.group, 'packed': packed},
+          ],
+        },
+      ),
+    ),
+  );
+
+  Future<PackingList> copyPacking(String planId, String from) async =>
+      PackingList.fromJson(
+        _map(
+          await _dio.post<dynamic>(
+            '/plans/$planId/packing/copy',
+            data: {'from': from},
+          ),
+        ),
+      );
+
+  Future<PackingList> unpack(String planId) async => PackingList.fromJson(
+    _map(await _dio.post<dynamic>('/plans/$planId/packing/unpack')),
+  );
+
+  Future<PackingList> editPacking(
+    String planId,
+    String id,
+    Map<String, dynamic> body,
+  ) async => PackingList.fromJson(
+    _map(await _dio.patch<dynamic>('/plans/$planId/packing/$id', data: body)),
+  );
+
+  Future<PackingList> removePacking(String planId, String id) async =>
+      PackingList.fromJson(
+        _map(await _dio.delete<dynamic>('/plans/$planId/packing/$id')),
+      );
+
+  Future<List<TravelerProfile>> travelers() async => [
+    for (final m
+        in (_map(await _dio.get<dynamic>('/me/travelers'))['travelers']
+                as List? ??
+            const []))
+      TravelerProfile.fromJson(m as Map<String, dynamic>),
+  ];
+
+  /// Adds someone new when the id is empty. Gives back their id.
+  Future<String> saveTraveler(TravelerProfile t) async {
+    final body = {
+      'name': t.name,
+      'passportCountry': t.passportCountry,
+      'passportExpiry': t.passportExpiry.isEmpty ? null : t.passportExpiry,
+      'isMe': t.isMe,
+      'visas': [for (final v in t.visas) v.toJson()],
+    };
+    if (t.id.isEmpty) {
+      return _s(
+        _map(await _dio.post<dynamic>('/me/travelers', data: body))['id'],
+      );
+    }
+    await _dio.put<dynamic>('/me/travelers/${t.id}', data: body);
+    return t.id;
+  }
+
+  Future<void> removeTraveler(String id) =>
+      _dio.delete<dynamic>('/me/travelers/$id');
 
   /// A short-lived link that opens without a token; relative to the API base.
   Future<String> fileLink(String id, String fileId) async =>

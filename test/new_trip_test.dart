@@ -20,6 +20,12 @@ class _Planner extends PlannerRepository {
   final drafts = <({String brief, String change})>[];
   Map<String, dynamic>? created;
   bool aiUp = true;
+
+  /// How people can get there, and the journey in the draft.
+  List<String> modes = const ['Flight'];
+  DraftLeg? there;
+  DraftLeg? home;
+  Answers? asked;
   Map<String, dynamic> wishes = const {};
 
   @override
@@ -28,10 +34,11 @@ class _Planner extends PlannerRepository {
   @override
   Future<List<DestinationPreset>> destinations() async => [];
   @override
-  Future<List<TripArea>> areas(String destination) async => const [
-    _bangkok,
-    _krabi,
-  ];
+  Future<List<TripArea>> areas(String destination) async {
+    modesTo[destination] = modes;
+    return const [_bangkok, _krabi];
+  }
+
   @override
   Future<Draft> draft(
     Answers answers, {
@@ -39,11 +46,17 @@ class _Planner extends PlannerRepository {
     String change = '',
   }) async {
     drafts.add((brief: answers.brief, change: change));
+    asked = answers;
     return Draft(
+      there: there,
+      home: home,
       fromAi: aiUp,
       headline: change.isEmpty ? 'Slow Thailand' : 'Slower Thailand',
       summary: 'Two calm places.',
-      stops: const [(place: 'Bangkok', nights: 2), (place: 'Krabi', nights: 4)],
+      stops: const [
+        RouteStop(place: 'Bangkok', nights: 2),
+        RouteStop(place: 'Krabi', nights: 4),
+      ],
       days: const [
         DraftDay(
           n: 1,
@@ -77,12 +90,14 @@ class _Planner extends PlannerRepository {
     String? templateId,
     List<RouteStop>? route,
     List<Map<String, dynamic>>? items,
+    Map<String, dynamic> journey = const {},
   }) async {
     created = {
       'answers': answers.toJson(),
       'mode': mode,
       'route': route,
       'items': items,
+      'journey': journey,
     };
     return PlanView.fromJson({'id': 'p9', 'title': answers.destination});
   }
@@ -243,6 +258,26 @@ void main() {
     );
   });
 
+  testWidgets('a season card brings place, dates and comfort', (tester) async {
+    await _pump(
+      tester,
+      NewTripScreen(
+        destination: 'Thailand',
+        budget: 'Budget',
+        from: DateTime(2027, 4, 11),
+        until: DateTime(2027, 4, 17),
+      ),
+      _Planner(),
+    );
+    final answers = ProviderScope.containerOf(
+      tester.element(find.byType(NewTripScreen)),
+    ).read(newTripProvider);
+    expect(answers.destination, 'Thailand');
+    expect(answers.budget, 'Budget');
+    expect(answers.dateMode, 'specific');
+    expect(answers.tripDays, 7);
+  });
+
   testWidgets('one sentence fills in the answers', (tester) async {
     final planner = _Planner()
       ..wishes = {
@@ -267,7 +302,7 @@ void main() {
     expect(find.textContaining('Budget'), findsOneWidget);
 
     // And straight on to a draft that knows the same sentence.
-    await _tap(tester, find.text('Plan it with AI'));
+    await _tap(tester, find.text('Plan it with Niya, our AI'));
     expect(planner.drafts.single.brief, contains('three friends'));
     expect(find.text('Slow Thailand'), findsOneWidget);
   });
@@ -282,7 +317,7 @@ void main() {
     await _pump(tester, const NewTripScreen(), planner);
     await tester.enterText(find.byType(TextField).first, 'five days thailand');
     await _settle(tester);
-    await _tap(tester, find.text('Plan it with AI'));
+    await _tap(tester, find.text('Plan it with Niya, our AI'));
     expect(find.text('Slow Thailand'), findsOneWidget);
   });
 
@@ -296,7 +331,7 @@ void main() {
       planner,
       answers: const Answers(destination: 'Thailand', areas: [_krabi]),
     );
-    await _tap(tester, find.text('Plan it with AI'));
+    await _tap(tester, find.text('Plan it with Niya, our AI'));
     expect(planner.drafts, isEmpty);
     expect(find.text('Pick when you are going'), findsOneWidget);
     expect(find.text('Specific dates'), findsOneWidget);
@@ -392,13 +427,81 @@ void main() {
     await _tap(tester, find.text('Save this trip'));
     expect(planner.created!['mode'], 'ai');
     expect(planner.created!['route'], [
-      (place: 'Bangkok', nights: 2),
-      (place: 'Krabi', nights: 4),
+      const RouteStop(place: 'Bangkok', nights: 2),
+      const RouteStop(place: 'Krabi', nights: 4),
     ]);
     expect((planner.created!['items'] as List).map((i) => i['title']), [
       'Chinatown dinner',
     ]);
     expect(find.text('PLAN p9'), findsOneWidget);
+  });
+
+  testWidgets('getting there: asked once after the dates, five ways in India', (
+    tester,
+  ) async {
+    final planner = _Planner()
+      ..modes = const ['Flight', 'Train', 'Bus', 'Drive', 'Taxi'];
+    await _pump(
+      tester,
+      const NewTripScreen(),
+      planner,
+      answers: _flexible.copyWith(destination: 'Kerala'),
+    );
+    await _tap(tester, find.text('Getting there'));
+    await _tap(tester, find.text('Bengaluru'));
+    await _tap(tester, find.text('Train'));
+    await _tap(tester, find.text('Evening'));
+    await _tap(tester, find.text('Done'));
+    expect(find.text('From Bengaluru by train in the evening'), findsOneWidget);
+    await _tap(tester, find.text('Start with empty days'));
+    expect((planner.created!['answers'] as Map)['getting'], {
+      'from': 'Bengaluru',
+      'mode': 'Train',
+      'arrive': 'Evening',
+      'leave': '',
+    });
+  });
+
+  testWidgets('getting there: no road or rails abroad', (tester) async {
+    await _pump(tester, const NewTripScreen(), _Planner(), answers: _flexible);
+    await _tap(tester, find.text('Getting there'));
+    expect(find.text('Where do you start?'), findsOneWidget);
+    expect(find.text('How do you want to go?'), findsNothing);
+  });
+
+  testWidgets('a draft starts with the arrival and ends with the departure', (
+    tester,
+  ) async {
+    const ways = [
+      TravelWay(mode: 'Flight', about: 'About 1 h', title: 'Fly'),
+      TravelWay(mode: 'Train', about: 'About 11 h', title: 'By train'),
+      TravelWay(mode: 'Taxi', about: 'About 10 h', title: 'By taxi'),
+    ];
+    final planner = _Planner()
+      ..there = const DraftLeg(mode: 'Flight', ways: ways)
+      ..home = const DraftLeg(mode: 'Flight', ways: ways);
+    await _pump(tester, const AiPlanScreen(), planner, answers: _flexible);
+    await _reach(tester, find.text('ARRIVAL'));
+    expect(
+      tester.getTopLeft(find.text('ARRIVAL')).dy,
+      lessThan(tester.getTopLeft(find.text('Wat Pho')).dy),
+    );
+
+    // Another way there brings them home the same way.
+    await _tap(tester, find.text('Change'));
+    expect(find.text('How do you get there?'), findsOneWidget);
+    await _tap(tester, find.text('Train'));
+    expect(find.text('By train'), findsWidgets);
+
+    // The pick stays when an item goes or the days are written again.
+    await _tap(tester, find.byTooltip('Remove Wat Pho'));
+    await _tap(tester, find.text('More food stops'));
+    await _tap(tester, find.text('Change my plan'));
+    await _tap(tester, find.text('Save this trip'));
+    final journey = planner.created!['journey'] as Map;
+    expect((journey['there'] as Map)['mode'], 'Train');
+    expect((journey['home'] as Map)['mode'], 'Train');
+    expect((journey['there'] as Map)['ways'], hasLength(3));
   });
 
   testWidgets('plan with AI says so when the agent is down', (tester) async {

@@ -9,12 +9,20 @@ import 'package:travelhues_mapp/core/session_controller.dart';
 import 'package:travelhues_mapp/features/account/account_screen.dart';
 import 'package:travelhues_mapp/features/account/account_settings_screen.dart';
 import 'package:travelhues_mapp/features/account/edit_profile_screen.dart';
-import 'package:travelhues_mapp/features/account/saved_screen.dart';
+import 'package:travelhues_mapp/features/account/how_it_works_screen.dart';
+import 'package:travelhues_mapp/features/account/me_screen.dart';
+import 'package:travelhues_mapp/features/auth/login_screens.dart';
+import 'package:travelhues_mapp/features/auth/social_sign_in.dart';
+import 'package:travelhues_mapp/features/creator/creator_account_screen.dart';
+import 'package:travelhues_mapp/features/creators/creator_profile_screen.dart';
+import 'package:travelhues_mapp/features/orders/orders_repository.dart';
 import 'package:travelhues_mapp/features/auth/auth_repository.dart';
 import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart';
+import 'package:travelhues_mapp/features/planner/home_destinations.dart';
 import 'package:travelhues_mapp/features/planner/home_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/features/planner/planner_widgets.dart';
 import 'package:travelhues_mapp/features/planner/traveler_tabs.dart';
 import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
 import 'package:travelhues_mapp/shared/models/people.dart';
@@ -31,6 +39,29 @@ Map<String, dynamic> _trip(String title, String mood, {String by = ''}) => {
   'days': 5,
   'price': 0,
   if (by.isNotEmpty) 'creator': {'id': by, 'displayName': by},
+};
+
+Map<String, dynamic> _place(String name, int perDay, {bool free = true}) => {
+  'name': name,
+  'cover': 'dunes',
+  'sub': 'Two places',
+  'budget': {
+    'days': 8,
+    'levels': [
+      for (final (i, l) in ['Budget', 'Comfort', 'Luxury'].indexed)
+        {'level': l, 'perDay': perDay * (i + 1), 'total': perDay * (i + 1) * 8},
+    ],
+  },
+  if (free)
+    'visaFree': {
+      'label': 'No visa',
+      'stay': 'Up to 30 days',
+      'steps': ['Carry your passport.'],
+      'sources': [
+        {'label': 'Official page', 'url': 'https://immigration.gov.np'},
+      ],
+      'checkedOn': '2026-12-22',
+    },
 };
 
 final _plan = {
@@ -59,6 +90,18 @@ final _plan = {
 class _Planner extends PlannerRepository {
   _Planner({this.hasTrip = true}) : super(Dio());
   final bool hasTrip;
+  List<TravelerProfile> people = const [];
+  List<TripCard> bought = const [];
+  @override
+  Future<List<TravelerProfile>> travelers() async => people;
+  @override
+  Future<String> saveTraveler(TravelerProfile t) async {
+    people = [t];
+    return t.id;
+  }
+
+  @override
+  Future<List<TripCard>> boughtTrips() async => bought;
   final ticked = <String, bool>{};
   final added = <Map<String, dynamic>>[];
 
@@ -108,10 +151,20 @@ class _Planner extends PlannerRepository {
     }),
   ];
   @override
-  Future<List<DestinationPreset>> destinations() async => [];
+  Future<List<DestinationPreset>> destinations() async => [
+    DestinationPreset.fromJson(_place('Thailand', 8000)),
+    DestinationPreset.fromJson(_place('Japan', 13500, free: false)),
+    DestinationPreset.fromJson(_place('Nepal', 4000)),
+  ];
 }
 
 class _NoAuth extends Fake implements AuthRepository {}
+
+class _Auth extends Fake implements AuthRepository {
+  final opened = <SocialAccount>[];
+  @override
+  Future<void> signInWith(SocialAccount account) async => opened.add(account);
+}
 
 class _People extends PeopleRepository {
   _People() : super(Dio(), _NoAuth());
@@ -150,11 +203,13 @@ const _asha = Person(
 );
 
 class _SignedIn extends SessionController {
+  _SignedIn(this.role);
+  final SessionRole role;
   @override
-  Future<Session?> build() async => const Session(
+  Future<Session?> build() async => Session(
     token: 't',
     refreshToken: 'r',
-    role: SessionRole.traveler,
+    role: role,
     username: 'asha',
     displayName: 'Asha Rao',
   );
@@ -165,6 +220,9 @@ Future<List<String>> _open(
   Widget child, {
   _Planner? planner,
   _People? people,
+  Person me = _asha,
+  SessionRole role = SessionRole.traveler,
+  AuthRepository? auth,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -180,12 +238,44 @@ Future<List<String>> _open(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(_SignedIn.new),
+        sessionProvider.overrideWith(() => _SignedIn(role)),
         plannerRepositoryProvider.overrideWithValue(planner ?? _Planner()),
         peopleRepositoryProvider.overrideWithValue(people ?? _People()),
+        authRepositoryProvider.overrideWithValue(auth ?? _NoAuth()),
+        socialAccountsProvider.overrideWith(
+          (ref) async => {...SocialAccount.values},
+        ),
         homeCreatorsProvider.overrideWith((ref) async => []),
-        meProvider.overrideWith((ref) async => _asha),
-        allCountriesProvider.overrideWith((ref) async => []),
+        meProvider.overrideWith((ref) async => me),
+        allCountriesProvider.overrideWith(
+          (ref) async => const [
+            CountryItem(code: 'AF', name: 'Afghanistan'),
+            CountryItem(code: 'IN', name: 'India'),
+            CountryItem(code: 'NP', name: 'Nepal'),
+          ],
+        ),
+        profileProvider.overrideWith((ref, username) async => me),
+        creatorPageProvider.overrideWith(
+          (ref, username) async => {
+            'sections': ['trips'],
+            'trips': [
+              {
+                'id': 't9',
+                'title': 'Slow Krabi',
+                'cover': 'krabi',
+                'days': 5,
+                'price': 0,
+                'places': ['Krabi'],
+              },
+            ],
+          },
+        ),
+        myOrdersProvider.overrideWith(
+          (ref) async => [
+            {'id': 'o1', 'kind': 'dm', 'status': 'paid', 'role': 'buyer'},
+            {'id': 'o2', 'kind': 'dm', 'status': 'completed', 'role': 'buyer'},
+          ],
+        ),
       ],
       child: MaterialApp.router(routerConfig: router),
     ),
@@ -277,27 +367,241 @@ void main() {
     expect(went.last, '/trips/new?wish=Krabi in March');
   });
 
-  testWidgets('profile shows settings with their values and saves in place', (
+  testWidgets('me: every row says what it holds and opens its own page', (
+    tester,
+  ) async {
+    final planner = _Planner()
+      ..bought = [
+        TripCard.fromJson(_trip('Slow Krabi', 'Beaches', by: 'Ploy')),
+      ];
+    final went = await _open(tester, const MeScreen(), planner: planner);
+    expect(find.text('Asha Rao'), findsOneWidget);
+    expect(find.text('Add your passport expiry date'), findsOneWidget);
+    expect(find.text('1 open'), findsOneWidget);
+    for (final (row, path) in [
+      ('Trips from creators', '/account/bought'),
+      ('Calls and DMs', '/orders'),
+      ('Saved', '/account/saved'),
+      ('Travellers', '/account/travelers'),
+      ('Asha Rao', '/account/edit'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      went.clear();
+      final now = await _open(tester, const MeScreen(), planner: planner);
+      await _scrollTo(tester, find.text(row));
+      await tester.tap(find.text(row));
+      await _settle(tester);
+      expect(now.last, path);
+    }
+  });
+
+  testWidgets('me: a home airport and a new passport are saved in place', (
     tester,
   ) async {
     final people = _People();
-    await _open(tester, const AccountScreen(), people: people);
-    expect(find.text('Profile and settings'), findsOneWidget);
-    expect(find.text('Asha Rao'), findsOneWidget);
+    final planner = _Planner()
+      ..people = const [
+        TravelerProfile(
+          id: 't1',
+          name: 'Asha',
+          passportCountry: 'IN',
+          passportExpiry: '2035-01-01',
+          isMe: true,
+        ),
+      ];
+    await _open(tester, const MeScreen(), people: people, planner: planner);
+    expect(find.text('Add your passport expiry date'), findsNothing);
+    await _scrollTo(tester, find.text('Home airport'));
     expect(find.text('Bengaluru'), findsOneWidget);
-    expect(find.text('asha@example.test'), findsOneWidget);
     await tester.tap(find.text('Home airport'));
     await _settle(tester);
     await tester.tap(find.text('DEL'));
     await _settle(tester);
     expect(people.sent.single, {'homeAirport': 'DEL'});
-    await tester.pump(const Duration(seconds: 4)); // The toast leaves.
+
+    await _scrollTo(tester, find.text('Passport'));
+    expect(find.text('India'), findsOneWidget);
+    await tester.tap(find.text('Passport'));
     await _settle(tester);
+    // The current one is on top of the list.
+    expect(
+      tester.getTopLeft(find.widgetWithText(ListTile, 'India')).dy,
+      lessThan(tester.getTopLeft(find.text('Afghanistan')).dy),
+    );
+    await tester.tap(find.text('Nepal'));
+    await _settle(tester);
+    expect(people.sent.last, {'country': 'NP'});
+    // The travellers list has the same passport, without the old one's date.
+    expect(planner.people.single.passportCountry, 'NP');
+    expect(planner.people.single.passportExpiry, '');
+  });
+
+  testWidgets('a creator: profile, settings and public page', (tester) async {
+    const maya = Person(
+      username: 'asha',
+      displayName: 'Asha Rao',
+      headline: 'Slow trips by train',
+      bio: 'I write slow travel guides for the hills.',
+      avatarUrl: 'p1',
+      coverUrl: 'krabi',
+      role: 'tcc',
+      email: 'asha@example.test',
+      country: 'IN',
+      hobbies: ['Food'],
+      countriesTraveled: ['NP'],
+    );
+    const tcc = SessionRole.tcc;
+    final went = await _open(
+      tester,
+      const CreatorAccountScreen(),
+      me: maya,
+      role: tcc,
+    );
+    expect(find.text('Finish your page'), findsOneWidget);
+    expect(find.textContaining('introduction video'), findsOneWidget);
+    expect(find.text('Home airport'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await _settle(tester);
+    expect(went.last, '/account');
+
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, const AccountScreen(), me: maya, role: tcc);
+    expect(find.text('Password and account'), findsOneWidget);
+    expect(find.text('Slow trips by train'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final from = await _open(
+      tester,
+      const CreatorProfileScreen(username: 'asha'),
+      me: maya,
+      role: tcc,
+    );
+    expect(find.text('Slow trips by train'), findsOneWidget);
+    await _scrollTo(tester, find.text('Been to 1 country'));
+    expect(find.text('Nepal'), findsOneWidget);
+    await tester.tap(find.text('Slow Krabi'));
+    await _settle(tester);
+    expect(from.last, '/t/t9');
+  });
+
+  testWidgets('the sign-in pages: two choices, in the middle', (tester) async {
+    await _open(tester, const LoginChooserScreen());
+    expect(find.text('I am travelling'), findsOneWidget);
+    expect(find.text('I am a creator'), findsOneWidget);
+    expect(find.text('Admin'), findsNothing);
+    expect(find.text('Look around first'), findsNothing);
+    final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final top = tester.getTopLeft(find.byType(HueLogo)).dy;
+    final bottom = tester.getBottomLeft(find.byType(HueCard).last).dy;
+    expect((top + bottom) / 2, closeTo(height / 2, 40));
+  });
+
+  testWidgets('sign in says what is missing before it sends', (tester) async {
+    await _open(
+      tester,
+      const AuthFormScreen(mode: 'login', intent: 'traveler'),
+    );
+    await tester.tap(find.text('Sign in').last);
+    await _settle(tester);
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+  });
+
+  testWidgets('one tap to Google or Facebook, after saying yes to the terms', (
+    tester,
+  ) async {
+    final auth = _Auth();
+    await _open(
+      tester,
+      const AuthFormScreen(mode: 'login', intent: 'traveler'),
+      auth: auth,
+    );
+    expect(find.textContaining('On Instagram?'), findsOneWidget);
+    await tester.tap(find.text('Continue with Facebook'));
+    await _settle(tester);
+    expect(auth.opened, isEmpty);
+    await tester.tap(find.text('Agree and continue'));
+    await _settle(tester);
+    expect(auth.opened, [SocialAccount.facebook]);
+    // Said yes once: not asked again.
+    await tester.tap(find.text('Continue with Google'));
+    await _settle(tester);
+    expect(auth.opened.last, SocialAccount.google);
+  });
+
+  testWidgets('how it works leads to a new trip', (tester) async {
+    final went = await _open(tester, const HowItWorksScreen());
+    await tester.tap(find.text('Plan a trip'));
+    await _settle(tester);
+    expect(went.last, '/trips/new');
+  });
+
+  testWidgets('settings: the account, and asking before signing out', (
+    tester,
+  ) async {
+    await _open(tester, const AccountScreen());
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('asha@example.test'), findsNothing);
+    await tester.tap(find.text('as***@example.test'));
+    await _settle(tester);
+    expect(find.text('asha@example.test'), findsOneWidget);
+    expect(find.text('Home airport'), findsNothing);
     await _scrollTo(tester, find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await _settle(tester);
     expect(find.text('Sign out?'), findsOneWidget);
   });
+
+  testWidgets('trips from creators: bought ones, or where to find some', (
+    tester,
+  ) async {
+    await _open(tester, const BoughtTripsScreen());
+    expect(find.text('None yet'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    final went = await _open(
+      tester,
+      const BoughtTripsScreen(),
+      planner: _Planner()
+        ..bought = [
+          TripCard.fromJson(_trip('Slow Krabi', 'Beaches', by: 'Ploy')),
+        ],
+    );
+    await tester.tap(find.text('Slow Krabi'));
+    await _settle(tester);
+    expect(went.last, '/t/Slow Krabi');
+  });
+
+  testWidgets(
+    'edit profile: clears what you wrote, and never loses it unasked',
+    (tester) async {
+      final people = _People();
+      const me = Person(
+        username: 'asha',
+        displayName: 'Asha Rao',
+        headline: '',
+        bio: 'I like slow trains and long lunches.',
+        avatarUrl: 'p1',
+        coverUrl: '',
+        role: 'traveler',
+        country: 'IN',
+      );
+      await _open(tester, const EditProfileScreen(), people: people, me: me);
+      await tester.tap(find.text('Remove photo'));
+      await _settle(tester);
+      expect(find.text('Remove photo'), findsNothing);
+      final bio = find.widgetWithText(TextField, 'About you');
+      await _scrollTo(tester, bio);
+      await tester.enterText(bio, '');
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await _settle(tester);
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await _settle(tester);
+      await tester.tap(find.text('Save changes'));
+      await _settle(tester);
+      expect(people.sent.single, containsPair('bio', ''));
+      expect(people.sent.single, containsPair('avatarDataUrl', ''));
+    },
+  );
 
   testWidgets('edit profile checks, then sends every field', (tester) async {
     final people = _People();
@@ -310,23 +614,16 @@ void main() {
     expect(find.text('Add your name'), findsOneWidget);
     expect(people.sent, isEmpty);
     await tester.enterText(name, 'Asha R');
-    await _scrollTo(tester, find.text('Bengaluru'));
-    await tester.tap(find.text('Bengaluru'));
     await tester.tap(find.text('Save changes'));
     await _settle(tester);
     expect(people.sent.single, {
       'displayName': 'Asha R',
       'headline': 'Slow trips',
-      'country': 'IN',
-      'homeAirport': '',
-      'hobbies': ['Food'],
       'countriesTraveled': [],
     });
   });
 
-  testWidgets('settings asks before leaving; saved starts empty', (
-    tester,
-  ) async {
+  testWidgets('settings asks before leaving', (tester) async {
     final people = _People();
     await _open(tester, const AccountSettingsScreen(), people: people);
     expect(find.text('Current password'), findsOneWidget);
@@ -352,12 +649,76 @@ void main() {
     expect(people.deletes, 1);
     expect(find.text('Delete account?'), findsOneWidget);
     expect(find.textContaining('Something went wrong'), findsOneWidget);
+  });
 
-    await tester.pumpWidget(const SizedBox());
-    await _open(tester, const SavedScreen());
-    expect(find.text('No saved finds yet'), findsOneWidget);
-    await tester.tap(find.text('Itineraries (0)'));
+  testWidgets('home: what a trip costs follows the comfort you pick', (
+    tester,
+  ) async {
+    final went = await _open(tester, const PlannerHomeScreen());
+    await _scrollTo(tester, find.text('What will it cost?'));
+    await _scrollTo(tester, find.textContaining('Our rough guide'));
+    // Creators' trips sit side by side.
+    expect(
+      find.ancestor(
+        of: find.text('Slow Krabi', skipOffstage: false),
+        matching: find.byType(HueRail, skipOffstage: false),
+      ),
+      findsWidgets,
+    );
+    expect(find.text('About \u20B91,28,000'), findsOneWidget);
+    await tester.ensureVisible(find.text('Luxury'));
     await _settle(tester);
-    expect(find.text('No saved itineraries yet'), findsOneWidget);
+    await tester.tap(find.text('Luxury'));
+    await _settle(tester);
+    expect(find.text('About \u20B91,92,000'), findsOneWidget);
+    await tester.tap(find.text('About \u20B91,92,000'));
+    await _settle(tester);
+    expect(went.last, '/trips/new?to=Thailand&budget=Luxury');
+  });
+
+  testWidgets('home: visa-free countries say what to carry and who says so', (
+    tester,
+  ) async {
+    final went = await _open(tester, const PlannerHomeScreen());
+    await _scrollTo(tester, find.text('Visa-free for Indians'));
+    await _scrollTo(tester, find.text('Up to 30 days').first);
+    final rail = find.byType(VisaFreeRail);
+    expect(
+      find.descendant(of: rail, matching: find.text('Japan')),
+      findsNothing,
+    );
+    await tester.tap(
+      find.descendant(of: rail, matching: find.text('Thailand')),
+    );
+    await _settle(tester);
+    expect(find.text('Carry your passport.'), findsOneWidget);
+    expect(find.text('Official page'), findsOneWidget);
+    expect(find.textContaining('Checked on 22 Dec'), findsOneWidget);
+    await tester.tap(find.text('Plan a trip to Thailand'));
+    await _settle(tester);
+    expect(went.last, '/trips/new?to=Thailand');
+  });
+
+  testWidgets('home: other passports are not told they are visa-free', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const PlannerHomeScreen(),
+      me: const Person(
+        username: 'asha',
+        displayName: 'Asha Rao',
+        headline: '',
+        bio: '',
+        avatarUrl: '',
+        coverUrl: '',
+        role: 'traveler',
+        country: 'GB',
+      ),
+    );
+    await _scrollTo(tester, find.textContaining('Our rough guide'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await _settle(tester);
+    expect(find.text('Visa-free for Indians'), findsNothing);
   });
 }

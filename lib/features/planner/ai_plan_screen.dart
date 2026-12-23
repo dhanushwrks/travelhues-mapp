@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
+import 'getting_there.dart';
 import 'new_trip_screen.dart';
+import 'on_the_way.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart';
@@ -88,11 +91,19 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       final answers = ref.read(newTripProvider);
       final clock = Stopwatch()..start();
       var draft = await repo.draft(answers, current: current, change: change);
-      // The assistant is sometimes busy for a moment: ask once more before
+      // Niya is sometimes busy for a moment: ask once more before
       // settling for the standard plan, unless that already took long.
       if (!draft.fromAi && change.isEmpty && clock.elapsed.inSeconds < 15) {
         final again = await repo.draft(answers);
         if (again.fromAi) draft = again;
+      }
+      // The way they picked stays, whatever else changes.
+      final (there, home) = (current?.there?.mode, current?.home?.mode);
+      if (there != null && home != null) {
+        draft = draft.copyWith(
+          there: draft.there?.pick(there),
+          home: draft.home?.pick(home),
+        );
       }
       ref.read(aiDraftProvider.notifier).set((draft: draft, made: made));
       _change.clear();
@@ -115,6 +126,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       mode: 'ai',
       route: d.stops,
       drafted: d.toItems(),
+      journey: d.journey,
     );
     if (id != null) ref.read(aiDraftProvider.notifier).set(null);
     if (!mounted) return;
@@ -125,25 +137,20 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   void _dropItem(Draft d, int day, DraftItem item) =>
       ref.read(aiDraftProvider.notifier).set((
         made: _signature,
-        draft: Draft(
-          fromAi: d.fromAi,
-          headline: d.headline,
-          summary: d.summary,
-          stops: d.stops,
+        draft: d.copyWith(
           days: [
-            for (final row in d.days)
-              row.n != day
-                  ? row
-                  : DraftDay(
-                      n: row.n,
-                      dow: row.dow,
-                      num: row.num,
-                      label: row.label,
-                      place: row.place,
-                      last: row.last,
-                      items: [...row.items]..remove(item),
-                    ),
+            for (final row in d.days) row.n != day ? row : row.without(item),
           ],
+        ),
+      ));
+
+  /// The way home follows the way there: a car they took has to come back.
+  void _travel(Draft d, String mode, {required bool there}) =>
+      ref.read(aiDraftProvider.notifier).set((
+        made: _signature,
+        draft: d.copyWith(
+          there: there ? d.there?.pick(mode) : null,
+          home: d.home?.pick(mode),
         ),
       ));
 
@@ -157,7 +164,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
 
   Widget _failed(Answers a) => HuePage(
     back: true,
-    title: a.destination.isEmpty ? 'Plan a trip' : 'Trip to ${a.destination}',
+    title: a.destination.isEmpty ? 'Plan a trip' : 'Trip to ${a.where}',
     children: [
       if (a.destination.isEmpty)
         HueButton('Start a new trip', onPressed: () => context.go('/trips/new'))
@@ -171,7 +178,9 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     title: d.headline,
     sub: d.stops
         .map(
-          (s) => '${s.place} ${s.nights} ${s.nights == 1 ? 'night' : 'nights'}',
+          (s) => s.nights == 0
+              ? '${s.place} for the day'
+              : '${s.place} ${nightsText(s.nights)}',
         )
         .join(' · '),
     footer: HueButton(
@@ -185,7 +194,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         child: Text(
           d.fromAi
               ? d.summary
-              : 'The trip assistant is not available right now, so this is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
+              : 'Niya is not available right now, so this is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
           style: Hue.body(
             14,
             color: d.fromAi ? Hue.green : Hue.rust,
@@ -194,11 +203,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         ),
       ),
       if (!d.fromAi)
-        HueButton(
-          'Try the assistant again',
-          secondary: true,
-          onPressed: () => _write(),
-        ),
+        HueButton('Ask Niya again', secondary: true, onPressed: () => _write()),
       if (d.fromAi)
         HueCard(
           child: Column(
@@ -222,7 +227,13 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
                 maxLines: 3,
                 maxLength: 500,
                 style: Hue.body(14),
-                decoration: tripInput('Or say it your way'),
+                decoration: tripInput('Or say it your way').copyWith(
+                  suffixIcon: VoiceButton(
+                    controller: _change,
+                    maxLength: 500,
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               HueButton(
@@ -238,10 +249,16 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
           ),
         ),
       for (final day in d.days)
-        _DayCard(day: day, onRemove: (i) => _dropItem(d, day.n, i)),
+        _DayCard(
+          day: day,
+          onRemove: (i) => _dropItem(d, day.n, i),
+          there: day.n == 1 ? d.there : null,
+          home: day.last ? d.home : null,
+          onTravel: (mode, {required there}) => _travel(d, mode, there: there),
+        ),
       Text(
         d.fromAi
-            ? 'Written by AI. Check opening days and times before you go.'
+            ? 'Written by Niya, our AI. Travel times are estimates. Check them, and opening days, before you go.'
             : 'Check opening days and times before you go.',
         style: Hue.body(12, color: Hue.muted),
       ),
@@ -287,7 +304,7 @@ class _WritingState extends State<_Writing> {
     ];
     return HuePage(
       back: true,
-      title: 'Planning ${widget.answers.destination}',
+      title: 'Planning ${widget.answers.where}',
       sub: lines[_at.clamp(0, lines.length - 1)],
       children: const [
         HueLoading(height: 90),
@@ -299,7 +316,18 @@ class _WritingState extends State<_Writing> {
 }
 
 class _DayCard extends StatelessWidget {
-  const _DayCard({required this.day, required this.onRemove});
+  const _DayCard({
+    required this.day,
+    required this.onRemove,
+    required this.onTravel,
+    this.there,
+    this.home,
+  });
+
+  /// The day starts with the way there, or ends with the way home.
+  final DraftLeg? there;
+  final DraftLeg? home;
+  final void Function(String mode, {required bool there}) onTravel;
   final DraftDay day;
   final ValueChanged<DraftItem> onRemove;
 
@@ -313,12 +341,21 @@ class _DayCard extends StatelessWidget {
           [
             'Day ${day.n}',
             if (day.label != 'Day ${day.n}') day.label,
-            day.place,
+            if (day.home) 'Home' else day.place,
+            if (day.trips.isNotEmpty)
+              'day trip to ${joinNames([for (final t in day.trips) t.place])}',
           ].join(' · '),
           style: Hue.body(15, weight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
-        if (day.items.isEmpty)
+        if (there case final leg?)
+          JourneyRow(
+            leg: leg,
+            there: true,
+            leaving: day.home,
+            onPick: (m) => onTravel(m, there: true),
+          ),
+        if (day.items.isEmpty && home == null && !day.home)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
@@ -369,6 +406,17 @@ class _DayCard extends StatelessWidget {
                 onPressed: () => onRemove(i),
               ),
             ],
+          ),
+        if (day.overnight.isNotEmpty && !day.home)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, right: 8, bottom: 6),
+            child: NightOnTheWay(to: day.overnight),
+          ),
+        if (home case final leg?)
+          JourneyRow(
+            leg: leg,
+            there: false,
+            onPick: (m) => onTravel(m, there: false),
           ),
       ],
     ),

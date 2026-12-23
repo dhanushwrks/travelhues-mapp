@@ -25,10 +25,18 @@ dependencies:
   receive_sharing_intent: ^1.8.1
   google_maps_flutter: ^2.20.1
   flutter_svg: ^2.6.0
+  webview_flutter: ^4.14.1
+  video_compress: ^3.1.4
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.27.2
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
+  geolocator: ^14.0.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  video_player_platform_interface: ^6.9.0
   flutter_lints: ^6.0.0
 
 flutter:
@@ -36,3 +44,4 @@ flutter:
   assets:
     - assets/brand/
     - assets/stock/
+    - assets/india/states.json

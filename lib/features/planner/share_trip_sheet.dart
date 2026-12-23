@@ -169,14 +169,14 @@ class _ShareTripState extends ConsumerState<_ShareTrip> {
                     icon: Icon(
                       _copied ? Icons.check_rounded : Icons.link_rounded,
                       size: 18,
-                      color: Hue.green,
+                      color: Hue.link,
                     ),
                     label: Text(
                       _copied ? 'Copied' : 'Copy link',
                       style: Hue.body(
                         13,
                         weight: FontWeight.w700,
-                        color: Hue.green,
+                        color: Hue.link,
                       ),
                     ),
                   ),

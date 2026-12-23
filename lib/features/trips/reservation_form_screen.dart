@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
 import '../../core/theme.dart';
+import '../../shared/hue/hue_pickers.dart';
 import '../../shared/widgets/motion.dart';
 import '../onboarding/onboarding_kit.dart';
 import '../studio/studio_kit.dart';
@@ -81,21 +82,25 @@ class _ReservationFormScreenState extends ConsumerState<ReservationFormScreen> {
   Future<String?> _pick(String current) async {
     final now = DateTime.now();
     final initial = DateTime.tryParse(current) ?? now;
-    final day = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5),
+    final day = await showHueDate(
+      context,
+      title: 'Which day?',
+      first: DateTime(now.year - 1),
+      last: DateTime(now.year + 5),
+      value: initial,
     );
     if (day == null || !mounted) return null;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-      helpText: 'Add a time (or cancel to keep just the date)',
+    String two(int n) => '$n'.padLeft(2, '0');
+    final time = await showHueTime(
+      context,
+      title: 'What time? Close to keep just the date',
+      value: '${two(initial.hour)}:${two(initial.minute)}',
     );
+    final parts = (time ?? '').split(':');
+    final timed = parts.length == 2;
     return isoMoment(
-      DateTime(day.year, day.month, day.day, time?.hour ?? 0, time?.minute ?? 0),
-      withTime: time != null,
+      DateTime(day.year, day.month, day.day, timed ? int.parse(parts[0]) : 0, timed ? int.parse(parts[1]) : 0),
+      withTime: timed,
     );
   }
 

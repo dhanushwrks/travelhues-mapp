@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../../core/api_client.dart';
 
@@ -53,6 +57,9 @@ final studioServicesProvider = FutureProvider.autoDispose<List<Json>>(
 );
 final studioHoursProvider = FutureProvider.autoDispose<Json>(
   (ref) => ref.watch(studioApiProvider).availability(),
+);
+final studioVideosProvider = FutureProvider.autoDispose<List<Json>>(
+  (ref) => ref.watch(studioApiProvider).videos(),
 );
 final studioInboxProvider = FutureProvider.autoDispose
     .family<List<Json>, String>(
@@ -130,6 +137,45 @@ class StudioApi {
       queryParameters: {'kind': kind},
     ),
   );
+
+  // Short videos that open a trip.
+  Future<List<Json>> videos() async =>
+      _l(await _dio.get<dynamic>('/me/studio/videos'));
+  Future<Json> addVideo(Json body) async =>
+      _m(await _dio.post<dynamic>('/me/studio/videos', data: body));
+  Future<void> patchVideo(String id, Json body) async =>
+      _dio.patch<dynamic>('/me/studio/videos/$id', data: body);
+  Future<void> removeVideo(String id) async =>
+      _dio.delete<dynamic>('/me/studio/videos/$id');
+
+  /// Sends the file piece by piece, so a video never sits in memory whole.
+  Future<String> sendVideo(
+    XFile file, {
+    void Function(double done)? onProgress,
+  }) async {
+    final size = await file.length();
+    final sent = await _dio.post<dynamic>(
+      '/me/studio/videos/file',
+      data: file.openRead(),
+      options: Options(
+        headers: {Headers.contentLengthHeader: size},
+        contentType: 'video/mp4',
+        sendTimeout: const Duration(minutes: 10),
+        receiveTimeout: const Duration(minutes: 1),
+      ),
+      onSendProgress: (done, _) =>
+          onProgress?.call(size == 0 ? 0 : done / size),
+    );
+    return _m(sent).s('url');
+  }
+
+  /// The picture shown until the video plays.
+  Future<String> sendPoster(Uint8List jpeg) async => _m(
+    await _dio.post<dynamic>(
+      '/media',
+      data: {'dataUrl': 'data:image/jpeg;base64,${base64Encode(jpeg)}'},
+    ),
+  ).s('url');
 
   // Setup, services and call hours.
   Future<Json> setup() async => _m(await _dio.get<dynamic>('/me/studio/setup'));

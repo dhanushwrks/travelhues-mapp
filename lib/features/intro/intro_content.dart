@@ -2,75 +2,62 @@ import 'package:flutter/material.dart';
 
 import 'intro_mocks.dart';
 
-/// Honest labelling: flip these when the feature actually ships and the
-/// "Coming soon" tag on its slide disappears.
 class IntroFlags {
-  static const assistantLive = false;
-  static const remindersLive = false;
-
-  /// TEMPORARY while the tour is being reviewed: show it after every login.
-  /// Set to false to go back to showing it only on the first login.
-  static const showAfterEveryLogin = true;
+  /// True shows the tour after every login, for reviewing it. Otherwise only
+  /// the first login gets it.
+  static const showAfterEveryLogin = false;
 }
 
+/// One idea, with a small working picture of it. Only show what the app does
+/// today.
 class IntroSlide {
   const IntroSlide({
     required this.title,
     required this.body,
-    required this.tint,
-    required this.accent,
-    required this.mock,
-    this.badge,
+    required this.art,
+    required this.demo,
   });
 
   final String title;
   final String body;
 
-  /// Soft wash behind the slide; the brand red stays on every button.
-  final Color tint;
+  /// A bundled picture, see [StockArt].
+  final String art;
 
-  /// Colour for the slide's own highlights and the route line.
-  final Color accent;
-  final String? badge;
-  final Widget Function(bool active, Color accent) mock;
+  /// Plays when its slide comes in front.
+  final Widget Function(bool active) demo;
 }
 
 final introSlides = <IntroSlide>[
   IntroSlide(
-    title: "Plan with people who've been there",
-    body: 'Follow real itineraries and finds from travel creators, save the ones you love, and shape your own trip from them.',
-    tint: const Color(0xFFA9D3DC),
-    accent: const Color(0xFF1F6F80),
-    mock: (active, accent) => ExpertsMock(active: active, accent: accent),
+    title: 'Say it, and it is planned',
+    body: 'Tell Niya, our AI assistant, where and how long. Type it or speak. You can change any day.',
+    art: 'japan',
+    demo: (active) => PlanDemo(active: active),
   ),
   IntroSlide(
-    title: 'Everything for the trip, in one place',
-    body: 'Flights, stays, tickets and finds sit together, so nothing is lost in screenshots and chats.',
-    tint: const Color(0xFFF3D9A6),
-    accent: const Color(0xFFB7791F),
-    mock: (active, accent) => OnePlaceMock(active: active, accent: accent),
+    title: 'Ask someone who has been there',
+    body: 'Travel creators know the place. Use their itinerary, or build your trip with them.',
+    art: 'bali',
+    demo: (active) => ExpertsDemo(active: active),
   ),
   IntroSlide(
-    title: 'Travel together, split fairly',
-    body: 'Invite friends, plan as a group, and keep shared expenses clear down to the rupee.',
-    tint: const Color(0xFFBFE0C3),
-    accent: const Color(0xFF2F7D4F),
-    mock: (active, accent) => TogetherMock(active: active, accent: accent),
+    title: 'See every day on the map',
+    body:
+        'What to do, how to get there and where you sleep, one day at a time.',
+    art: 'krabi',
+    demo: (active) => MapDemo(active: active),
   ),
   IntroSlide(
-    title: 'A trip assistant that knows your plan',
-    body: 'Ask questions about your trip, and drop in a booking to have it filed for you.',
-    tint: const Color(0xFFD3CBF0),
-    accent: const Color(0xFF5B49B5),
-    badge: IntroFlags.assistantLive ? null : 'Coming soon',
-    mock: (active, accent) => AssistantMock(active: active, accent: accent),
+    title: 'Every booking in one place',
+    body: 'Paste the email or add the ticket. Codes and times land on the right day.',
+    art: 'lagoon',
+    demo: (active) => BookingsDemo(active: active),
   ),
   IntroSlide(
-    title: 'Your day, one step at a time',
-    body: "Follow a simple timeline of what's next, from the taxi to check-in to take-off.",
-    tint: const Color(0xFFF6C3BC),
-    accent: const Color(0xFFC92A2B),
-    badge: IntroFlags.remindersLive ? null : 'Reminders coming soon',
-    mock: (active, accent) => StepByStepMock(active: active, accent: accent),
+    title: 'Go together, and go ready',
+    body: 'Plan with the people coming. Visa steps, packing and local apps wait on one list.',
+    art: 'songkran',
+    demo: (active) => TogetherDemo(active: active),
   ),
 ];

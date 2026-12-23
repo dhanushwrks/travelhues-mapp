@@ -6,6 +6,7 @@ import '../../core/api_client.dart';
 import '../../core/env.dart';
 import '../../core/session.dart';
 import '../../core/session_controller.dart';
+import 'social_sign_in.dart' show SocialAccount;
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return AuthRepository(ref);
@@ -63,16 +64,19 @@ class AuthRepository {
     return persistAuthPayload(response.data);
   }
 
-  Future<void> signInWithGoogle() async {
+  Future<void> signInWith(SocialAccount account) async {
     if (!AppEnv.supabaseReady) {
       throw StateError('Supabase is not configured');
     }
-    // Supabase only allows the website as a return address, so Google lands
+    // Supabase only allows the website as a return address, so the browser lands
     // there with the token in the hash. The site hands that straight back to
     // the app. Implicit flow is required: the phone holds no PKCE verifier
     // the website could use.
     await Supabase.instance.client.auth.signInWithOAuth(
-      OAuthProvider.google,
+      switch (account) {
+        SocialAccount.google => OAuthProvider.google,
+        SocialAccount.facebook => OAuthProvider.facebook,
+      },
       redirectTo: 'https://travelhues-app.vercel.app',
       authScreenLaunchMode: LaunchMode.externalApplication,
     );

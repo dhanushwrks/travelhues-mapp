@@ -5,11 +5,18 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
+import '../../shared/hue/hue_pickers.dart';
+import 'day_parts.dart';
+import 'day_strip.dart';
 import 'new_trip_screen.dart';
 import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'stop_photo.dart';
+import 'travel_booking.dart' show signInFirst;
+import 'trip_reviews.dart';
 
 /// A creator or TravelHues trip: free days open, the rest behind an unlock.
 class TemplateScreen extends ConsumerStatefulWidget {
@@ -23,16 +30,37 @@ class TemplateScreen extends ConsumerStatefulWidget {
 class _TemplateScreenState extends ConsumerState<TemplateScreen> {
   bool busy = false;
 
+  /// 0 is the overview.
+  int day = 0;
+  final _days = GlobalKey();
+
+  /// The next day starts at its top, also from the end of a long one.
+  void _go(int n) {
+    setState(() => day = n);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _days.currentContext;
+      if (at == null || !at.mounted) return;
+      Scrollable.ensureVisible(
+        at,
+        duration: HueMotion.of(at, HueMotion.soft),
+        curve: HueMotion.curve,
+      );
+    });
+  }
+
   Future<void> _use(TemplateDetail t) async {
-    final answers = ref.read(newTripProvider);
+    if (ref.read(sessionProvider).value == null) {
+      signInFirst(context);
+      return;
+    }
+    final answers = await showMakeYours(context, t, ref.read(newTripProvider));
+    if (answers == null || !mounted) return;
     setState(() => busy = true);
     final id = await createPlan(
       context,
       ref,
       mode: 'creator',
-      answers: answers.destination.trim().isEmpty
-          ? answers.copyWith(destination: t.card.country)
-          : answers,
+      answers: answers,
       templateId: t.card.id,
     );
     if (!mounted) return;
@@ -147,11 +175,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
           title: t.card.title,
           sub: tripMeta(t.card),
           footer: open
-              ? HueButton(
-                  'Use this plan for my trip',
-                  busy: busy,
-                  onPressed: () => _use(t),
-                )
+              ? HueButton('Use this trip', busy: busy, onPressed: () => _use(t))
               : Row(
                   children: [
                     Expanded(
@@ -226,8 +250,9 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                   ],
                 ),
               ),
-            Text('DAY BY DAY', style: Hue.label()),
-            for (final day in t.days) _TemplateDayCard(day: day),
+            if (c != null)
+              TripReviews(key: const ValueKey('reviews'), id: t.card.id),
+            _TemplateDays(key: _days, detail: t, day: day, onDay: _go),
             if (!open)
               HueCard(
                 color: Hue.ink,
@@ -284,7 +309,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                             Expanded(
                               child: Text(
                                 p,
-                                style: Hue.body(13, color: Hue.green),
+                                style: Hue.body(13, color: Hue.ink2),
                               ),
                             ),
                           ],
@@ -302,7 +327,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                   destination: t.card.country,
                   places: t.card.places,
                   surface: 'ready-made',
-                  stays: true,
+                  stays: (_) => true,
                 ),
               ],
             ),
@@ -341,95 +366,253 @@ class _UnlockButtonState extends State<_UnlockButton> {
   );
 }
 
-class _TemplateDayCard extends StatelessWidget {
-  const _TemplateDayCard({required this.day});
-  final TemplateDayView day;
+/// The days as on the itinerary page: an overview, then one day at a time.
+class _TemplateDays extends StatelessWidget {
+  const _TemplateDays({
+    super.key,
+    required this.detail,
+    required this.day,
+    required this.onDay,
+  });
+  final TemplateDetail detail;
+  final int day;
+  final ValueChanged<int> onDay;
 
   @override
   Widget build(BuildContext context) {
-    return HueCard(
-      color: day.locked ? Hue.hair : Hue.white,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: day.locked ? Hue.line : Hue.ink,
-                  shape: BoxShape.circle,
-                ),
-                child: day.locked
-                    ? const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 16,
-                        color: Hue.muted,
-                      )
-                    : Text(
-                        '${day.n}',
-                        style: Hue.body(
-                          13,
-                          weight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      day.locked
-                          ? 'Day ${day.n} · ${day.title}'
-                          : 'Day ${day.n} · ${day.title}',
-                      style: Hue.body(
-                        15,
-                        weight: FontWeight.w700,
-                        color: day.locked ? Hue.muted : Hue.ink,
-                      ),
-                    ),
-                    if (day.sub.isNotEmpty)
-                      Text(day.sub, style: Hue.body(12, color: Hue.muted)),
-                  ],
-                ),
-              ),
-            ],
+    final days = detail.days;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The strip has the page's own margins inside it.
+        SizedBox(
+          height: 54,
+          child: OverflowBox(
+            maxWidth: MediaQuery.sizeOf(context).width,
+            child: DayStrip(
+              days: [for (final d in days) (date: '', spoken: d.title)],
+              selected: day,
+              onTap: onDay,
+            ),
           ),
-          if (day.items.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            for (final item in day.items)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    KindMark('${item['kind'] ?? 'Place'}', size: 34),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${item['name'] ?? ''}',
-                            style: Hue.body(14, weight: FontWeight.w600),
-                          ),
-                          if ('${item['sub'] ?? ''}'.isNotEmpty)
-                            Text(
-                              '${item['sub']}',
-                              style: Hue.body(12, color: Hue.muted),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ],
-      ),
+        ),
+        const SizedBox(height: 16),
+        HueSwap(
+          id: day,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: day == 0 ? _overview(days) : _day(days, days[day - 1]),
+          ),
+        ),
+      ],
     );
   }
+
+  List<Widget> _overview(List<TemplateDayView> days) => [
+    Text(
+      days.length == 1 ? 'The day' : 'The ${days.length} days',
+      style: Hue.display(24),
+    ),
+    const SizedBox(height: 6),
+    for (final d in days)
+      DayRow(
+        n: d.n,
+        title: d.title,
+        sub: d.sub,
+        locked: d.locked,
+        asks: _asks(d),
+        art: StockArt.guess(d.title) ?? detail.card.cover,
+        onTap: () => onDay(d.n),
+      ),
+    PhotoCredits([for (final d in days) _asks(d)]),
+  ];
+
+  PlaceAsk? _ask(Map<String, dynamic> item) {
+    final kind = '${item['kind'] ?? ''}';
+    final name = '${item['name'] ?? ''}';
+    if (name.isEmpty ||
+        !const {'Place', 'Sight', 'Activity', 'Food'}.contains(kind)) {
+      return null;
+    }
+    // The towns of the trip, or a "Long Beach" could be any.
+    final towns = detail.card.places.join(', ');
+    return PlaceAsk(
+      name: name,
+      place: towns.length > 80 ? detail.card.places.first : towns,
+      destination: detail.card.country,
+      kind: kind,
+    );
+  }
+
+  List<PlaceAsk> _asks(TemplateDayView d) => [
+    for (final i in d.items) ?_ask(i),
+  ];
+
+  List<Widget> _day(List<TemplateDayView> days, TemplateDayView d) => [
+    DayHead(over: 'Day ${d.n} of ${days.length}', title: d.title),
+    if (d.sub.isNotEmpty) ...[
+      const SizedBox(height: 6),
+      Text(d.sub, style: Hue.body(15, color: Hue.ink2, height: 1.45)),
+    ],
+    const SizedBox(height: 18),
+    for (final (i, item) in d.items.indexed)
+      TripStop(
+        kind: '${item['kind'] ?? 'Place'}',
+        title: '${item['name'] ?? ''}',
+        text: '${item['sub'] ?? ''}',
+        photo: _ask(item),
+        wish: switch (_ask(item)) {
+          final ask? => Wish.ask(ask),
+          null => null,
+        },
+        last: i == d.items.length - 1,
+      ),
+    if (d.n < days.length)
+      NextDay(n: d.n + 1, title: days[d.n].title, onTap: () => onDay(d.n + 1))
+    else
+      HueButton(
+        'Back to the overview',
+        secondary: true,
+        onPressed: () => onDay(0),
+      ),
+  ];
 }
+
+const _whos = ['Solo', 'Couple', 'Friends', 'Family'];
+
+/// Their dates and who is coming, before a ready-made trip becomes theirs.
+/// Null: they changed their mind.
+Future<Answers?> showMakeYours(
+  BuildContext context,
+  TemplateDetail t,
+  Answers known,
+) {
+  var a = known.copyWith(destination: t.card.country);
+  final days = t.days.length;
+  return showHueSheet<Answers>(
+    context,
+    title: 'Make this trip yours',
+    sub: '${t.card.title}, $days ${days == 1 ? 'day' : 'days'}',
+    footer: (sheet) => HueButton(
+      'Start with this trip',
+      onPressed: () => Navigator.of(sheet).pop(a),
+    ),
+    builder: (sheet, setSheet) {
+      final now = DateTime.now();
+      final start = a.dateMode == 'specific' ? a.start : null;
+      Future<void> pick() async {
+        final date = await showHueDate(
+          sheet,
+          title: 'When do you leave?',
+          sub: 'The $days days follow from it.',
+          first: DateTime(now.year, now.month, now.day),
+          last: DateTime(now.year + 2, now.month, now.day),
+          value: start,
+          span: days,
+        );
+        if (date == null) return;
+        setSheet(
+          () => a = a.copyWith(
+            dateMode: 'specific',
+            start: date,
+            end: DateTime(date.year, date.month, date.day + days - 1),
+          ),
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('When?', style: Hue.body(16, weight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          HueChipWrap(
+            options: [
+              start == null
+                  ? 'Pick a date'
+                  : 'From ${start.day} ${_months[start.month - 1]}',
+              'I do not know yet',
+            ],
+            isSelected: (o) =>
+                o == 'I do not know yet' ? start == null : start != null,
+            onTap: (o) => o == 'I do not know yet'
+                ? setSheet(
+                    () => a = a.copyWith(dateMode: 'flexible', days: days),
+                  )
+                : pick(),
+          ),
+          const SizedBox(height: 22),
+          Text('Who is coming?', style: Hue.body(16, weight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          HueChipWrap(
+            options: _whos,
+            isSelected: (o) => o == a.who,
+            onTap: (o) => setSheet(() => a = a.copyWith(who: o)),
+          ),
+          if (a.countsPeople) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: Text('Adults', style: Hue.body(15))),
+                HueCounter(
+                  text: '${a.adults}',
+                  lessLabel: 'Fewer adults',
+                  moreLabel: 'More adults',
+                  onLess: a.adults > 1 && a.adults > a.infants
+                      ? () =>
+                            setSheet(() => a = a.copyWith(adults: a.adults - 1))
+                      : null,
+                  onMore: a.travellers < Answers.maxPeople
+                      ? () =>
+                            setSheet(() => a = a.copyWith(adults: a.adults + 1))
+                      : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(child: Text('Children', style: Hue.body(15))),
+                HueCounter(
+                  text: '${a.children}',
+                  lessLabel: 'Fewer children',
+                  moreLabel: 'More children',
+                  onLess: a.children > 0
+                      ? () => setSheet(
+                          () => a = a.copyWith(children: a.children - 1),
+                        )
+                      : null,
+                  onMore: a.travellers < Answers.maxPeople
+                      ? () => setSheet(
+                          () => a = a.copyWith(children: a.children + 1),
+                        )
+                      : null,
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 22),
+          for (final (i, line) in const [
+            (Icons.swap_vert_rounded, 'Move, swap or remove any stop'),
+            (Icons.confirmation_number_outlined, 'Keep every booking with it'),
+            (Icons.group_outlined, 'Share it with the people going'),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(line.$1, size: 20, color: Hue.link),
+                const SizedBox(width: 12),
+                Expanded(child: Text(line.$2, style: Hue.body(14))),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+        ],
+      );
+    },
+  );
+}
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];

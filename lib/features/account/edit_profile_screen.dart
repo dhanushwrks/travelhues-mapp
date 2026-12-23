@@ -80,11 +80,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
             _SocialDraft(s.platform, s.url),
         ];
   late var _country = widget.person.country;
-  late var _airport = widget.person.homeAirport.toUpperCase();
   late var _dateOfBirth = widget.person.dateOfBirth;
   late var _hobbies = [...widget.person.hobbies];
   late var _countriesTraveled = [...widget.person.countriesTraveled];
   var _avatar = '';
+  var _clearAvatar = false;
   var _cover = '';
   var _introData = '';
   var _introName = '';
@@ -95,6 +95,17 @@ class _EditFormState extends ConsumerState<_EditForm> {
   Timer? _handleTimer;
   var _handleRequest = 0;
 
+  /// Everything on the page, to tell whether leaving would lose something.
+  String get _now => jsonEncode([
+    for (final c in [_username, _name, _headline, _bio]) c.text.trim(),
+    for (final s in _socials)
+      if (s.controller.text.trim().isNotEmpty)
+        [s.platform, s.controller.text.trim()],
+    [_country, _dateOfBirth, _hobbies, _countriesTraveled],
+    [_avatar.length, _clearAvatar, _cover.length, _introName, _clearIntro],
+  ]);
+  late final String _before;
+
   bool get _creator => widget.person.isCreator;
   bool get _canChangeHandle => widget.person.canChangeUsername || _creator;
   String get _handle => _username.text.trim().toLowerCase();
@@ -104,6 +115,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
   @override
   void initState() {
     super.initState();
+    _before = _now;
     _username.addListener(_onHandleChanged);
   }
 
@@ -229,11 +241,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
         if (_handleChanged) 'username': _handle,
         'displayName': _name.text.trim(),
         'headline': _headline.text.trim(),
-        if (_creator || _bio.text.trim().isNotEmpty) 'bio': _bio.text.trim(),
-        if (_country.isNotEmpty) 'country': _country,
-        if (!_creator) 'homeAirport': _airport,
+        if (_bio.text.trim() != widget.person.bio.trim())
+          'bio': _bio.text.trim(),
+        if (_creator && _country.isNotEmpty) 'country': _country,
         if (_creator && _dateOfBirth.isNotEmpty) 'dateOfBirth': _dateOfBirth,
-        'hobbies': _hobbies,
+        if (_creator) 'hobbies': _hobbies,
         'countriesTraveled': _countriesTraveled,
         if (_creator)
           'socials': [
@@ -241,7 +253,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
               if (s.controller.text.trim().isNotEmpty)
                 {'platform': s.platform, 'url': webAddress(s.controller.text)},
           ],
-        if (_avatar.isNotEmpty) 'avatarDataUrl': _avatar,
+        if (_avatar.isNotEmpty || _clearAvatar) 'avatarDataUrl': _avatar,
         if (_cover.isNotEmpty) 'coverDataUrl': _cover,
         if (_creator && _clearIntro) 'introVideoUrl': '',
         if (_creator && !_clearIntro && _introData.isNotEmpty)
@@ -268,7 +280,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
       }
       if (!mounted) return;
       hueToast(context, 'Profile saved');
-      context.canPop() ? context.pop() : context.go('/account');
+      _back();
     } catch (e) {
       if (mounted) {
         setState(
@@ -280,15 +292,60 @@ class _EditFormState extends ConsumerState<_EditForm> {
     }
   }
 
+  void _back() => context.canPop()
+      ? context.pop()
+      : context.go(_creator ? '/creator-account' : '/me');
+
+  Future<void> _leave() async {
+    if (_pending) return;
+    if (_now == _before) return _back();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave without saving?'),
+        content: const Text('Your changes will be lost.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep editing'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) _back();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      _username,
+      _name,
+      _headline,
+      _bio,
+      for (final s in _socials) s.controller,
+    ]),
+    builder: (_, page) => PopScope(
+      canPop: !_pending && _now == _before,
+      onPopInvokedWithResult: (gone, _) {
+        if (!gone) _leave();
+      },
+      child: page!,
+    ),
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) {
     final countries =
         ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
     final existingIntro = _clearIntro ? '' : widget.person.introVideoUrl;
     return HueFormTheme(
       child: HuePage(
         back: true,
-        onBack: () => context.canPop() ? context.pop() : context.go('/account'),
+        onBack: _leave,
         title: 'Edit profile',
         footer: Column(
           mainAxisSize: MainAxisSize.min,
@@ -306,8 +363,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
             child: _AvatarPicker(
               name: widget.person.displayName,
               dataUrl: _avatar,
-              existingUrl: widget.person.avatarUrl,
-              onChanged: (v) => setState(() => _avatar = v),
+              existingUrl: _clearAvatar ? '' : widget.person.avatarUrl,
+              onChanged: (v) => setState(() {
+                _avatar = v;
+                _clearAvatar = v.isEmpty && widget.person.avatarUrl.isNotEmpty;
+              }),
             ),
           ),
           if (_creator) ...[
@@ -384,13 +444,15 @@ class _EditFormState extends ConsumerState<_EditForm> {
               textCapitalization: TextCapitalization.sentences,
             ),
           ]),
-          _section('How you travel', [
-            CountryPickerField(
-              countries: countries,
-              value: _country,
-              label: 'Passport country',
-              onChanged: (v) => setState(() => _country = v),
-            ),
+          _section(_creator ? 'How you travel' : 'Where you have been', [
+            // A traveler's passport, airport and interests are saved on Me.
+            if (_creator)
+              CountryPickerField(
+                countries: countries,
+                value: _country,
+                label: 'Passport country',
+                onChanged: (v) => setState(() => _country = v),
+              ),
             if (_creator)
               DateOfBirthField(
                 value: _dateOfBirth,
@@ -402,31 +464,22 @@ class _EditFormState extends ConsumerState<_EditForm> {
               onChanged: (v) => setState(() => _countriesTraveled = v),
             ),
           ]),
-          if (!_creator)
-            _section('Home airport', [
+          if (_creator)
+            _section('What you go for', [
               HueChipWrap(
-                options: [for (final a in homeAirports) a.$2],
-                isSelected: (city) =>
-                    homeAirports.any((a) => a.$2 == city && a.$1 == _airport),
-                onTap: (city) => setState(() {
-                  final code = homeAirports.firstWhere((a) => a.$2 == city).$1;
-                  _airport = _airport == code ? '' : code;
+                options: hobbyChoices,
+                isSelected: _likes,
+                onTap: (hobby) => setState(() {
+                  _hobbies = _likes(hobby)
+                      ? _hobbies
+                            .where(
+                              (e) => e.toLowerCase() != hobby.toLowerCase(),
+                            )
+                            .toList()
+                      : [..._hobbies, hobby].take(12).toList();
                 }),
               ),
-            ], hint: 'Where your flights start'),
-          _section('What you go for', [
-            HueChipWrap(
-              options: hobbyChoices,
-              isSelected: _likes,
-              onTap: (hobby) => setState(() {
-                _hobbies = _likes(hobby)
-                    ? _hobbies
-                          .where((e) => e.toLowerCase() != hobby.toLowerCase())
-                          .toList()
-                    : [..._hobbies, hobby].take(12).toList();
-              }),
-            ),
-          ]),
+            ]),
           if (_creator)
             _section('Your links', [
               for (var index = 0; index < _socials.length; index++)
@@ -485,7 +538,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
       );
 }
 
-/// The round photo with a camera on it: tap to change.
+/// The round photo with a camera on it: tap to change, or take it off.
 class _AvatarPicker extends StatelessWidget {
   const _AvatarPicker({
     required this.name,
@@ -499,7 +552,21 @@ class _AvatarPicker extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => Column(
+    children: [
+      _photo(),
+      if (dataUrl.isNotEmpty || existingUrl.isNotEmpty)
+        TextButton(
+          onPressed: () => onChanged(''),
+          child: Text(
+            'Remove photo',
+            style: Hue.body(14, weight: FontWeight.w600, color: Hue.warn),
+          ),
+        ),
+    ],
+  );
+
+  Widget _photo() => Semantics(
     button: true,
     label: 'Change your photo',
     excludeSemantics: true,
@@ -693,7 +760,7 @@ class _IntroVideoTile extends StatelessWidget {
             children: [
               Icon(
                 has ? Icons.play_circle_fill_rounded : Icons.videocam_outlined,
-                color: has ? Hue.green : Hue.muted,
+                color: has ? Hue.link : Hue.muted,
               ),
               const SizedBox(width: 12),
               Expanded(

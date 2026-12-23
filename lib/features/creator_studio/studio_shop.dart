@@ -48,12 +48,20 @@ class StudioCreateScreen extends StatelessWidget {
         fg: Hue.green,
       ),
       (
+        mark: 'VIDEO',
+        title: 'Show a trip in a video',
+        sub: 'Plays on the traveller Home. A tap opens your trip.',
+        go: '/creator/videos',
+        bg: Hue.ink,
+        fg: Hue.peach,
+      ),
+      (
         mark: 'SHORT',
         title: 'Post a short video',
         sub: 'A reel travellers can save to their plans.',
         go: '/studio/short',
-        bg: Hue.ink,
-        fg: Hue.peach,
+        bg: Hue.hair,
+        fg: Hue.ink,
       ),
       (
         mark: 'DESK',
@@ -211,6 +219,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
             onTap: () => context.push('/storefront/profile'),
           ),
       ],
+      tab: tab,
       footer: tab == 'Storefront'
           ? (dirty
                 ? HueButton('Save storefront', busy: saving, onPressed: _save)
@@ -307,7 +316,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                             ),
                             Switch.adaptive(
                               value: !hidden.contains(list[i]),
-                              activeTrackColor: Hue.green,
+                              activeTrackColor: Hue.brand,
                               onChanged: (v) => setState(() {
                                 v
                                     ? hidden.remove(list[i])

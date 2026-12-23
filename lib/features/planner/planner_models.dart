@@ -4,6 +4,10 @@ library;
 
 import 'package:flutter/foundation.dart' show immutable, mapEquals;
 
+import 'trip_route.dart';
+
+export 'trip_route.dart';
+
 String _s(Object? v) => v is String ? v : (v?.toString() ?? '');
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 double _d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -56,6 +60,7 @@ class TripCard {
     required this.buyers,
     required this.saves,
     required this.status,
+    this.reviews = 0,
   });
 
   final String id;
@@ -69,6 +74,7 @@ class TripCard {
   final double price;
   final CreatorRef? creator;
   final double? rating;
+  final int reviews;
   final int buyers;
   final int saves;
   final String status;
@@ -91,6 +97,62 @@ class TripCard {
     buyers: _i(m['buyers']),
     saves: _i(m['saves']),
     status: _s(m['status']),
+    reviews: _i(m['reviews']),
+  );
+}
+
+/// What one traveler said of a creator's trip.
+class TripReview {
+  const TripReview({
+    required this.by,
+    required this.avatarUrl,
+    required this.rating,
+    required this.text,
+    required this.createdAt,
+  });
+  final String by;
+  final String avatarUrl;
+  final int rating;
+  final String text;
+  final String createdAt;
+
+  factory TripReview.fromJson(Map<String, dynamic> m) => TripReview(
+    by: _s(m['by']),
+    avatarUrl: _s(m['avatarUrl']),
+    rating: _i(m['rating']),
+    text: _s(m['text']),
+    createdAt: _s(m['createdAt']),
+  );
+}
+
+class TripReviewList {
+  const TripReviewList({
+    required this.rating,
+    required this.reviews,
+    required this.items,
+    required this.mine,
+    required this.canReview,
+  });
+  final double? rating;
+  final int reviews;
+  final List<TripReview> items;
+  final TripReview? mine;
+
+  /// Only someone who planned with the trip.
+  final bool canReview;
+
+  factory TripReviewList.fromJson(Map<String, dynamic> m) => TripReviewList(
+    rating: m['rating'] == null ? null : _d(m['rating']),
+    reviews: _i(m['reviews']),
+    items: [
+      if (m['items'] is List)
+        for (final r in m['items'] as List)
+          TripReview.fromJson((r as Map).cast<String, dynamic>()),
+    ],
+    mine: m['mine'] is Map
+        ? TripReview.fromJson((m['mine'] as Map).cast<String, dynamic>())
+        : null,
+    canReview: m['canReview'] == true,
   );
 }
 
@@ -167,12 +229,20 @@ class DestinationPreset {
     required this.sub,
     required this.airports,
     required this.stops,
+    this.budget,
+    this.visaFree,
   });
   final String name;
   final String cover;
   final String sub;
   final List<String> airports;
   final List<DestStop> stops;
+
+  /// Our rough guide to what a trip costs there.
+  final TripBudget? budget;
+
+  /// For Indian passports only. Null: they need a visa.
+  final VisaFree? visaFree;
 
   factory DestinationPreset.fromJson(Map<String, dynamic> m) =>
       DestinationPreset(
@@ -190,7 +260,143 @@ class DestinationPreset {
               ),
             )
             .toList(),
+        budget: m['budget'] is Map
+            ? TripBudget.fromJson((m['budget'] as Map).cast<String, dynamic>())
+            : null,
+        visaFree: m['visaFree'] is Map
+            ? VisaFree.fromJson((m['visaFree'] as Map).cast<String, dynamic>())
+            : null,
       );
+}
+
+/// Rupees for one person.
+typedef TripCost = ({String level, double perDay, double total});
+
+class TripBudget {
+  const TripBudget({required this.days, required this.levels});
+  final int days;
+  final List<TripCost> levels;
+
+  TripCost? at(String level) =>
+      levels.where((c) => c.level == level).firstOrNull;
+
+  factory TripBudget.fromJson(Map<String, dynamic> m) => TripBudget(
+    days: _i(m['days']),
+    levels: [
+      for (final c in _maps(m['levels']))
+        (level: _s(c['level']), perDay: _d(c['perDay']), total: _d(c['total'])),
+    ],
+  );
+}
+
+/// A reason to go now: blossoms, a festival, the clear months.
+class SeasonCard {
+  const SeasonCard({
+    required this.id,
+    required this.country,
+    required this.title,
+    required this.when,
+    required this.cover,
+    required this.startOn,
+    required this.endOn,
+    required this.days,
+    required this.from,
+  });
+  final String id;
+  final String country;
+  final String title;
+
+  /// "Usually late March to early April".
+  final String when;
+  final String cover;
+  final String startOn;
+  final String endOn;
+  final int days;
+
+  /// Our rough guide for one person at the Budget level.
+  final double from;
+
+  /// The new-trip page with all of this filled in.
+  String get start => Uri(
+    path: '/trips/new',
+    queryParameters: {
+      'to': country,
+      'from': startOn,
+      'until': endOn,
+      'budget': 'Budget',
+    },
+  ).toString();
+
+  factory SeasonCard.fromJson(Map<String, dynamic> m) => SeasonCard(
+    id: _s(m['id']),
+    country: _s(m['country']),
+    title: _s(m['title']),
+    when: _s(m['when']),
+    cover: _s(m['cover']),
+    startOn: _s(m['start']),
+    endOn: _s(m['end']),
+    days: _i(m['days']),
+    from: _d(m['from']),
+  );
+}
+
+/// A creator's short video. It always belongs to a trip.
+class TripReel {
+  const TripReel({
+    required this.id,
+    required this.source,
+    required this.url,
+    required this.poster,
+    required this.caption,
+    required this.sample,
+    required this.trip,
+  });
+  final String id;
+
+  /// `upload`, `youtube` or `instagram`.
+  final String source;
+  final String url;
+  final String poster;
+  final String caption;
+  final bool sample;
+  final TripCard trip;
+
+  String get videoId => Uri.tryParse(url)?.queryParameters['v'] ?? '';
+
+  factory TripReel.fromJson(Map<String, dynamic> m) => TripReel(
+    id: _s(m['id']),
+    source: _s(m['source']),
+    url: _s(m['url']),
+    poster: _s(m['poster']),
+    caption: _s(m['caption']),
+    sample: m['sample'] == true,
+    trip: TripCard.fromJson((m['trip'] as Map).cast<String, dynamic>()),
+  );
+}
+
+class VisaFree {
+  const VisaFree({
+    required this.label,
+    required this.stay,
+    required this.steps,
+    required this.sources,
+    required this.checkedOn,
+  });
+
+  /// "No visa", "Free visa on arrival", "Permit, no visa".
+  final String label;
+  final String stay;
+  final List<String> steps;
+  final List<EntryLink> sources;
+  final String checkedOn;
+
+  factory VisaFree.fromJson(Map<String, dynamic> m) => VisaFree(
+    label: _s(m['label']),
+    stay: _s(m['stay']),
+    steps: _strings(m['steps']),
+    sources: EntryLink.list(m['sources']),
+    checkedOn: _s(m['checkedOn']),
+  );
 }
 
 const _monthNames = [
@@ -233,7 +439,17 @@ class TripArea {
     this.region = '',
     this.sub = '',
     this.nights = 2,
+    this.country = '',
+    this.stay,
+    this.overnight = false,
   });
+  final String country;
+
+  /// The nights they want there; 0 is a day trip. Null: not said.
+  final int? stay;
+
+  /// They travel there through the night.
+  final bool overnight;
   final String name;
   final String region;
   final String sub;
@@ -246,10 +462,125 @@ class TripArea {
     region: _s(m['region']),
     sub: _s(m['sub']),
     nights: _i(m['nights']) == 0 ? 2 : _i(m['nights']),
+    country: _s(m['country']),
+  );
+
+  TripArea copyWith({String? country, int? stay, bool? overnight}) => TripArea(
+    name: name,
+    region: region,
+    sub: sub,
+    nights: nights,
+    country: country ?? this.country,
+    stay: stay ?? this.stay,
+    overnight: overnight ?? this.overnight,
   );
 }
 
-typedef RouteStop = ({String place, int nights});
+/// How they get there and back. Everything may be empty: not sure yet.
+class Getting {
+  const Getting({
+    this.from = '',
+    this.mode = '',
+    this.arrive = '',
+    this.leave = '',
+    this.overnight = false,
+  });
+
+  /// They leave home on day 1 and get there on day 2.
+  final bool overnight;
+
+  /// The town they start from.
+  final String from;
+
+  /// Flight, Train, Bus, Drive or Taxi.
+  final String mode;
+
+  /// Morning, Afternoon, Evening or Night, on the first and the last day.
+  final String arrive;
+  final String leave;
+
+  bool get empty =>
+      from.isEmpty &&
+      mode.isEmpty &&
+      arrive.isEmpty &&
+      leave.isEmpty &&
+      !overnight;
+
+  Getting copyWith({
+    String? from,
+    String? mode,
+    String? arrive,
+    String? leave,
+    bool? overnight,
+  }) => Getting(
+    from: from ?? this.from,
+    mode: mode ?? this.mode,
+    arrive: arrive ?? this.arrive,
+    leave: leave ?? this.leave,
+    overnight: overnight ?? this.overnight,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'from': from,
+    'mode': mode,
+    'arrive': arrive,
+    'leave': leave,
+    if (overnight) 'overnight': true,
+  };
+}
+
+/// One way to go, with its usual time.
+class TravelWay {
+  const TravelWay({
+    required this.mode,
+    this.about = '',
+    this.title = '',
+    this.sub = '',
+  });
+  final String mode;
+  final String about;
+  final String title;
+  final String sub;
+
+  static List<TravelWay> list(Object? json) => [
+    for (final m in _maps(json))
+      TravelWay(
+        mode: _s(m['mode']),
+        about: _s(m['about']),
+        title: _s(m['title']),
+        sub: _s(m['sub']),
+      ),
+  ];
+}
+
+/// The way there or home in a draft: the one picked, and the others.
+class DraftLeg {
+  const DraftLeg({required this.mode, required this.ways});
+  final String mode;
+  final List<TravelWay> ways;
+
+  TravelWay? get way => ways.where((w) => w.mode == mode).firstOrNull;
+
+  /// Keeps this one when [mode] is not among the ways.
+  DraftLeg pick(String mode) =>
+      ways.any((w) => w.mode == mode) ? DraftLeg(mode: mode, ways: ways) : this;
+
+  static DraftLeg? maybe(Object? json) {
+    if (json is! Map) return null;
+    final leg = DraftLeg(
+      mode: _s(json['mode']),
+      ways: TravelWay.list(json['ways']),
+    );
+    return leg.way == null ? null : leg;
+  }
+
+  Map<String, dynamic> toJson() => {
+    'mode': mode,
+    'ways': [
+      for (final w in ways) {'mode': w.mode, 'about': w.about},
+    ],
+  };
+}
 
 /// Spreads [target] nights over places, by what each usually needs, at least
 /// one each. The API does the same when no route is sent.
@@ -275,6 +606,7 @@ List<int> fitNights(List<int> usual, int target) {
 class Answers {
   const Answers({
     this.destination = '',
+    this.more = const [],
     this.areas = const [],
     this.dateMode = '',
     this.start,
@@ -289,15 +621,28 @@ class Answers {
     this.pace = 'Balanced',
     this.interests = const {},
     this.brief = '',
+    this.getting = const Getting(),
   });
 
   /// The API plans trips of up to this many days.
   static const maxDays = 31;
   static const maxPeople = 12;
 
+  /// The first country.
   final String destination;
 
-  /// Parts of the country in visit order. Empty: not sure yet.
+  /// The other countries of the trip, in order.
+  final List<String> more;
+
+  List<String> get countries => [
+    if (destination.isNotEmpty) destination,
+    ...more,
+  ];
+
+  /// "Korea, Hong Kong and Macao".
+  String get where => joinNames(countries);
+
+  /// Places in visit order; one can come back later. Empty: not sure yet.
   final List<TripArea> areas;
 
   /// '' until answered, then `specific` (start and end) or `flexible`
@@ -318,8 +663,12 @@ class Answers {
   /// The trip in the traveler's own words, for the AI planner.
   final String brief;
 
+  /// Getting there and back.
+  final Getting getting;
+
   Answers copyWith({
     String? destination,
+    List<String>? more,
     List<TripArea>? areas,
     String? dateMode,
     DateTime? start,
@@ -334,8 +683,10 @@ class Answers {
     String? pace,
     Set<String>? interests,
     String? brief,
+    Getting? getting,
   }) => Answers(
     destination: destination ?? this.destination,
+    more: more ?? this.more,
     areas: areas ?? this.areas,
     dateMode: dateMode ?? this.dateMode,
     start: start ?? this.start,
@@ -350,6 +701,7 @@ class Answers {
     pace: pace ?? this.pace,
     interests: interests ?? this.interests,
     brief: brief ?? this.brief,
+    getting: getting ?? this.getting,
   );
 
   bool get specific => dateMode == 'specific';
@@ -382,9 +734,44 @@ class Answers {
       ? 'Pick an end date after the start date.'
       : tripDays > maxDays
       ? 'We plan trips of up to $maxDays days.'
-      : areas.length > nights
-      ? '${areas.length} places need at least ${areas.length + 1} days. Add days, or go back and pick fewer places.'
+      : _least > nights
+      ? '${areas.isEmpty ? 'This trip needs' : '${_rows.length} ${_rows.length == 1 ? 'place needs' : 'places need'}'} at least ${_least + 1} days. Add days, or take out a place or a night.'
       : '';
+
+  /// The night spent getting there, unless the first place says it already.
+  int get _wayThere =>
+      getting.overnight && !(areas.firstOrNull?.overnight ?? false) ? 1 : 0;
+
+  /// The nights that are asked for: one for each place left open.
+  int get _least =>
+      _wayThere +
+      _rows.fold<int>(
+        0,
+        (sum, a) => sum + (a.stay ?? 1) + (a.overnight ? 1 : 0),
+      );
+
+  /// Countries of the trip without a place yet.
+  List<String> get placeless => [
+    for (final c in countries)
+      if (!areas.any((a) => (a.country.isEmpty ? destination : a.country) == c))
+        c,
+  ];
+
+  /// The places in order. A country without one stands there by its own name,
+  /// so it keeps its nights and Niya can pick a place in it.
+  List<TripArea> get _rows {
+    final rows = [...areas];
+    for (final c in placeless) {
+      final k = countries.indexOf(c);
+      final at = rows.indexWhere((a) => countries.indexOf(a.country) > k);
+      rows.insert(at < 0 ? rows.length : at, TripArea(name: c, country: c));
+    }
+    return rows;
+  }
+
+  /// Nights nobody said where to spend. They go to the places left open.
+  int get spareNights =>
+      areas.isEmpty || _rows.any((a) => a.stay == null) ? 0 : nights - _least;
 
   String get when => !datesReady
       ? ''
@@ -413,19 +800,63 @@ class Answers {
       ? DateTime(start!.year, start!.month, start!.day + n - 1)
       : null;
 
-  /// The places with their nights, from the areas picked.
+  /// The places with their nights. What they said comes first; the rest is
+  /// shared over the places left open. The API does the same.
   List<RouteStop> get route {
-    if (areas.isEmpty) return [(place: destination, nights: nights)];
-    final fitted = fitNights([for (final a in areas) a.nights], nights);
+    final rows = _rows;
+    int guess(TripArea a) => a.stay ?? a.nights;
+    final travelling = _wayThere + rows.where((a) => a.overnight).length;
+    final sleeping = [
+      for (final a in rows)
+        if (a.stay != 0) a,
+    ];
+    final open = [
+      for (final a in sleeping)
+        if (a.stay == null) a,
+    ];
+    final left =
+        nights -
+        travelling -
+        sleeping.fold<int>(0, (sum, a) => sum + (a.stay ?? 0));
+    final some = open.isNotEmpty && left >= open.length;
+    final fitted =
+        (!datesReady && areas.isNotEmpty
+                ? sleeping.map(guess)
+                : some
+                ? fitNights([for (final a in open) a.nights], left)
+                : fitNights([
+                    for (final a in sleeping) guess(a),
+                  ], nights - travelling))
+            .iterator;
+    final shared = !datesReady || !some;
     return [
-      for (var i = 0; i < areas.length; i++)
-        (place: areas[i].name, nights: fitted[i]),
+      for (final (i, a) in rows.indexed)
+        RouteStop(
+          place: a.name,
+          country: a.country,
+          overnight: a.overnight || (i == 0 && getting.overnight),
+          nights: a.stay == 0
+              ? 0
+              : shared || a.stay == null
+              ? (fitted..moveNext()).current
+              : a.stay!,
+        ),
     ];
   }
 
   Map<String, dynamic> toJson() => {
     'destination': destination,
     'areas': [for (final a in areas) a.name],
+    'countries': countries,
+    'places': [
+      for (final a in areas.isEmpty ? areas : _rows)
+        {
+          'place': a.name,
+          if (a.country.isNotEmpty) 'country': a.country,
+          'nights': a.stay,
+          'overnight': a.overnight,
+        },
+    ],
     // A creator trip can be used before the dates are answered.
     'dateMode': specific && start != null ? 'specific' : 'flexible',
     if (specific && start != null) 'startDate': ymd(start!),
@@ -441,6 +872,7 @@ class Answers {
     'pace': pace,
     'interests': interests.toList(),
     'brief': brief,
+    'getting': getting.toJson(),
   };
 
   /// The answers behind a saved plan (`answers` in the plan view).
@@ -451,7 +883,16 @@ class Answers {
     final specific = _s(m['dateMode']) != 'flexible';
     return Answers(
       destination: _s(plan['destination']),
-      areas: [for (final a in _strings(m['areas'])) TripArea(name: a)],
+      more: _strings(plan['countries']).skip(1).toList(),
+      areas: [
+        for (final s in _maps(plan['stops']))
+          TripArea(
+            name: _s(s['place']),
+            country: _s(s['country']),
+            stay: _i(s['nights']),
+            overnight: _b(s['overnight']),
+          ),
+      ],
       dateMode: specific ? 'specific' : 'flexible',
       start: specific ? DateTime.tryParse(_s(plan['startDate'])) : null,
       end: specific ? DateTime.tryParse(_s(plan['endDate'])) : null,
@@ -498,6 +939,17 @@ class DraftItem {
   };
 }
 
+/// A place visited on a day without a night there.
+typedef DayTrip = ({String place, String country});
+
+List<DayTrip> _trips(Object? v) => [
+  for (final t in v is List ? v : const [])
+    if (t is Map)
+      (place: _s(t['place']), country: _s(t['country']))
+    else
+      (place: _s(t), country: ''),
+];
+
 class DraftDay {
   const DraftDay({
     required this.n,
@@ -507,7 +959,33 @@ class DraftDay {
     required this.place,
     this.last = false,
     this.items = const [],
+    this.country = '',
+    this.overnight = '',
+    this.home = false,
+    this.trips = const [],
   });
+  final String country;
+
+  /// Where they travel to that night. Empty: they sleep in [place].
+  final String overnight;
+
+  /// Day 1 of a trip that starts with a night journey: still at home.
+  final bool home;
+  final List<DayTrip> trips;
+
+  DraftDay without(DraftItem item) => DraftDay(
+    n: n,
+    dow: dow,
+    num: num,
+    label: label,
+    place: place,
+    last: last,
+    items: [...items]..remove(item),
+    country: country,
+    overnight: overnight,
+    home: home,
+    trips: trips,
+  );
   final int n;
   final String dow;
   final String num;
@@ -525,7 +1003,30 @@ class Draft {
     required this.summary,
     required this.stops,
     required this.days,
+    this.there,
+    this.home,
   });
+
+  /// How the trip starts and ends.
+  final DraftLeg? there;
+  final DraftLeg? home;
+
+  Draft copyWith({List<DraftDay>? days, DraftLeg? there, DraftLeg? home}) =>
+      Draft(
+        fromAi: fromAi,
+        headline: headline,
+        summary: summary,
+        stops: stops,
+        days: days ?? this.days,
+        there: there ?? this.there,
+        home: home ?? this.home,
+      );
+
+  /// Both journeys, to save with the trip.
+  Map<String, dynamic> get journey => {
+    'there': ?there?.toJson(),
+    'home': ?home?.toJson(),
+  };
 
   /// False when the AI was not available and this is our standard draft.
   final bool fromAi;
@@ -542,11 +1043,11 @@ class Draft {
 
   factory Draft.fromJson(Map<String, dynamic> m) => Draft(
     fromAi: _s(m['source']) == 'ai',
+    there: DraftLeg.maybe(m['there']),
+    home: DraftLeg.maybe(m['home']),
     headline: _s(m['headline']),
     summary: _s(m['summary']),
-    stops: _maps(m['stops'])
-        .map((s) => (place: _s(s['place']), nights: _i(s['nights'])))
-        .toList(),
+    stops: _maps(m['stops']).map(RouteStop.fromJson).toList(),
     days: _maps(m['days'])
         .map(
           (d) => DraftDay(
@@ -557,6 +1058,10 @@ class Draft {
             place: _s(d['place']),
             last: _b(d['last']),
             items: _maps(d['items']).map(DraftItem.fromJson).toList(),
+            country: _s(d['country']),
+            overnight: _s(d['overnight']),
+            home: _b(d['home']),
+            trips: _trips(d['trips']),
           ),
         )
         .toList(),
@@ -669,7 +1174,40 @@ class PlanTodo {
     required this.from,
     required this.day,
     required this.nights,
+    this.leg = '',
+    this.mode = '',
+    this.modes = const [],
+    this.country = '',
+    this.overnight = false,
+    this.nightBefore = false,
+    this.bookAt = const [],
   });
+  final String country;
+
+  /// A journey through the night.
+  final bool overnight;
+
+  /// They land long before check-in and want the room from the night before.
+  final bool nightBefore;
+
+  /// Flights from one country to the next.
+  final List<BookingLink> bookAt;
+
+  /// `there` or `home` for the journey from home and back, how they want to
+  /// go when they know, and every way there is.
+  final String leg;
+  final String mode;
+  final List<String> modes;
+
+  /// More than a flight is possible: a trip inside India.
+  bool get byLand => modes.length > 1;
+
+  /// Which icon goes with it.
+  String get mark => !byLand || mode == 'Flight'
+      ? kind
+      : mode == 'Train'
+      ? 'Train'
+      : 'Commute';
 
   /// Flight, Stay or Move.
   final String kind;
@@ -678,12 +1216,25 @@ class PlanTodo {
   final int day;
   final int nights;
 
+  /// "3 nights from Day 2, plus the night before".
+  String nightsFrom(Answers answers) => [
+    '$nights ${nights == 1 ? 'night' : 'nights'} from ${answers.dayLabel(day)}',
+    if (nightBefore) 'plus the night before',
+  ].join(', ');
+
   factory PlanTodo.fromJson(Map<String, dynamic> m) => PlanTodo(
     kind: _s(m['kind']),
     place: _s(m['place']),
     from: _s(m['from']),
     day: _i(m['day']),
     nights: _i(m['nights']),
+    leg: _s(m['leg']),
+    mode: _s(m['mode']),
+    modes: _strings(m['modes']),
+    country: _s(m['country']),
+    overnight: _b(m['overnight']),
+    nightBefore: _b(m['nightBefore']),
+    bookAt: BookingLink.list(m['bookAt']),
   );
 }
 
@@ -700,6 +1251,29 @@ class CommuteOption {
   final String title;
   final String sub;
   final String url;
+
+  static List<CommuteOption> list(dynamic value) => [
+    for (final o in _maps(value))
+      CommuteOption(
+        mode: _s(o['mode']),
+        kind: _s(o['kind']),
+        title: _s(o['title']),
+        sub: _s(o['sub']),
+        url: _s(o['url']),
+      ),
+  ];
+}
+
+/// How to get from one item of a day to the next one on the map.
+class Hop {
+  const Hop({required this.from, required this.to, required this.options});
+
+  /// Item ids.
+  final String from;
+  final String to;
+
+  /// What most people would do comes first.
+  final List<CommuteOption> options;
 }
 
 /// Ways to get from one place to the next on a day.
@@ -716,17 +1290,7 @@ class CommuteGroup {
   factory CommuteGroup.fromJson(Map<String, dynamic> m) => CommuteGroup(
     from: _s(m['from']),
     to: _s(m['to']),
-    options: _maps(m['options'])
-        .map(
-          (o) => CommuteOption(
-            mode: _s(o['mode']),
-            kind: _s(o['kind']),
-            title: _s(o['title']),
-            sub: _s(o['sub']),
-            url: _s(o['url']),
-          ),
-        )
-        .toList(),
+    options: CommuteOption.list(m['options']),
   );
 }
 
@@ -776,7 +1340,14 @@ class PlanSummary {
     this.flexible = false,
     this.month = '',
     this.share = const TripShare(),
+    this.countries = const [],
   });
+
+  /// In the order they are visited.
+  final List<String> countries;
+
+  /// "Korea, Hong Kong and Macao".
+  String get where => countries.isEmpty ? destination : joinNames(countries);
 
   final TripShare share;
 
@@ -809,7 +1380,7 @@ class PlanSummary {
 
   String get modeTag => switch (mode) {
     'self' => 'Planning',
-    'ai' => 'AI draft',
+    'ai' => 'Planned with Niya',
     _ => 'From a creator plan',
   };
 
@@ -830,6 +1401,7 @@ class PlanSummary {
     flexible: _s(m['dateMode']) == 'flexible',
     month: _s(m['month']),
     share: TripShare.fromJson(m['share']),
+    countries: _strings(m['countries']),
   );
 }
 
@@ -841,10 +1413,15 @@ class BookingLink {
     required this.note,
     required this.go,
     this.affiliate = false,
+    this.card = '',
   });
   final String partner;
   final String note;
   final Map<String, dynamic> go;
+
+  /// Our page with the partner's own card for this: today's price and dates.
+  /// Empty when there is none.
+  final String card;
 
   /// Travelhues earns when someone books through it, so it has to say so.
   final bool affiliate;
@@ -857,9 +1434,87 @@ class BookingLink {
           note: _s(m['note']),
           go: (m['go'] as Map).cast<String, dynamic>(),
           affiliate: m['affiliate'] == true,
+          card: _s(m['card']),
         ),
   ];
 }
+
+/// A tour with the partner's own price for it.
+class Deal {
+  const Deal({
+    required this.title,
+    required this.price,
+    required this.link,
+    this.photo = '',
+    this.priceBefore = 0,
+    this.currency = 'INR',
+    this.rating,
+    this.ratingCount = 0,
+    this.duration = '',
+  });
+  final String title;
+  final String photo;
+
+  /// The lowest, for one person.
+  final double price;
+
+  /// Before a discount. 0 when there is none.
+  final double priceBefore;
+  final String currency;
+  final double? rating;
+  final int ratingCount;
+  final String duration;
+  final BookingLink link;
+
+  int get percentOff =>
+      priceBefore > price ? ((1 - price / priceBefore) * 100).floor() : 0;
+
+  /// "4.6 (606) · 7 hours"
+  String get facts => [
+    if (rating != null) ratingWords(rating!, ratingCount),
+    if (duration.isNotEmpty) duration,
+  ].join(' · ');
+}
+
+/// Priced tours for what is on screen, all from one partner.
+class Deals {
+  const Deals({this.items = const [], this.partner = ''});
+  final String partner;
+  final List<Deal> items;
+
+  factory Deals.fromJson(Map<String, dynamic> m) {
+    final partner = _s(m['partner']);
+    return Deals(
+      partner: partner,
+      items: [
+        for (final row in _maps(m['items']))
+          if (_s(row['title']).isNotEmpty &&
+              _d(row['price']) > 0 &&
+              row['go'] is Map)
+            Deal(
+              title: _s(row['title']),
+              photo: _s(row['photo']),
+              price: _d(row['price']),
+              priceBefore: _d(row['priceBefore']),
+              currency: _s(row['currency']),
+              rating: row['rating'] is num ? _d(row['rating']) : null,
+              ratingCount: _i(row['ratingCount']),
+              duration: _s(row['duration']),
+              link: BookingLink(
+                partner: partner,
+                note: 'Dates, details and booking',
+                go: (row['go'] as Map).cast<String, dynamic>(),
+                affiliate: m['affiliate'] == true,
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+/// "4.6 (1.2k)"
+String ratingWords(double rating, int count) =>
+    '${rating.toStringAsFixed(1)} (${count < 1000 ? count : '${(count / 1000).toStringAsFixed(count < 10000 ? 1 : 0)}k'})';
 
 /// Something to do in a place, before there is a trip.
 class ThingToDo {
@@ -897,7 +1552,7 @@ class NearbyAsk {
     this.infants = 0,
   });
 
-  /// `stay` or `do`.
+  /// `stay`, `do` or `eat`.
   final String want;
   final String destination;
   final String place;
@@ -914,6 +1569,7 @@ class NearbyAsk {
   final int infants;
 
   bool get stays => want == 'stay';
+  bool get food => want == 'eat';
   bool get around => lat != null && lng != null;
 
   /// For a trip: its people and, for a stay, the nights.
@@ -929,7 +1585,7 @@ class NearbyAsk {
     final to = from == null ? null : plan.answers.dateOf(day! + nights);
     return NearbyAsk(
       want: want,
-      destination: plan.answers.destination,
+      destination: plan.countryOf(place),
       place: place,
       name: item?.title ?? '',
       placeId: item?.place?.placeId ?? '',
@@ -1005,13 +1661,13 @@ class NearbyPlace {
 
   /// "4.6 (1.2k) · 800 m away"
   String get facts => [
-    if (rating != null)
-      '${rating!.toStringAsFixed(1)} (${ratingCount < 1000 ? ratingCount : '${(ratingCount / 1000).toStringAsFixed(ratingCount < 10000 ? 1 : 0)}k'})',
-    if (distanceM != null)
-      distanceM! < 1000
-          ? '${(distanceM! / 50).ceil() * 50} m away'
-          : '${(distanceM! / 1000).toStringAsFixed(1)} km away',
+    if (rating != null) ratingWords(rating!, ratingCount),
+    if (distanceM != null) distanceWords,
   ].join(' · ');
+
+  String get distanceWords => distanceM! < 1000
+      ? '${(distanceM! / 50).ceil() * 50} m away'
+      : '${(distanceM! / 1000).toStringAsFixed(1)} km away';
 
   factory NearbyPlace.fromJson(Map<String, dynamic> m) => NearbyPlace(
     placeId: _s(m['placeId']),
@@ -1042,14 +1698,16 @@ class NearbyPlaces {
   final bool similar;
   final bool fromGoogle;
 
-  factory NearbyPlaces.fromJson(Map<String, dynamic> m) => NearbyPlaces(
-    similar: m['similar'] == true,
-    fromGoogle: m['source'] == 'google',
-    items: [
-      for (final row in _maps(m['items']))
-        if (_s(row['name']).isNotEmpty) NearbyPlace.fromJson(row),
-    ].where((p) => p.bookAt.isNotEmpty).toList(),
-  );
+  /// [sold]: only what a partner sells. Nobody sells a table at a food stall.
+  factory NearbyPlaces.fromJson(Map<String, dynamic> m, {bool sold = true}) =>
+      NearbyPlaces(
+        similar: m['similar'] == true,
+        fromGoogle: m['source'] == 'google',
+        items: [
+          for (final row in _maps(m['items']))
+            if (_s(row['name']).isNotEmpty) NearbyPlace.fromJson(row),
+        ].where((p) => !sold || p.bookAt.isNotEmpty).toList(),
+      );
 }
 
 class PlanItem {
@@ -1068,14 +1726,38 @@ class PlanItem {
     this.note = '',
     this.place,
     this.files = const [],
+    this.savedLinks = const [],
     this.nights = 0,
     this.url = '',
     this.addedBy = '',
     this.bookAt = const [],
+    this.guide,
+    this.ride,
+    this.leg = '',
+    this.mode = '',
+    this.ways = const [],
+    this.mapUrl = '',
+    this.landsAfter = 0,
   });
+
+  /// How many days after its own day a journey arrives.
+  final int landsAfter;
+
+  /// `there` or `home`: the journey from home or back, with the way picked,
+  /// the others, and its route on Google Maps until it is booked.
+  final String leg;
+  final String mode;
+  final List<TravelWay> ways;
+  final String mapUrl;
+
+  /// Flights: how to get to the airport. Null for people who only look.
+  final AirportRide? ride;
 
   /// Partners to book it with. Empty once booked, and for things nobody books.
   final List<BookingLink> bookAt;
+
+  /// What to expect there, saved with the trip. Null: not written yet.
+  final PlaceGuide? guide;
 
   /// First name, or "You". Empty when nobody else is on the trip.
   final String addedBy;
@@ -1105,6 +1787,7 @@ class PlanItem {
 
   /// Tickets, vouchers and confirmations attached to this item.
   final List<PlanFile> files;
+  final List<SavedLink> savedLinks;
 
   bool get bookable => booking != 'none';
   bool get done => booking == 'booked' || booking == 'attached';
@@ -1125,12 +1808,71 @@ class PlanItem {
     place: m['place'] is Map
         ? PlacePin.fromJson((m['place'] as Map).cast<String, dynamic>())
         : null,
-    files: _maps(m['files']).map(PlanFile.fromJson).toList(),
+    files: PlanFile.list(m['files']),
+    savedLinks: SavedLink.list(m['savedLinks']),
     nights: _i((m['details'] as Map?)?['nights']),
     url: _s((m['details'] as Map?)?['url']),
     addedBy: _s(m['addedBy']),
     bookAt: BookingLink.list(m['bookAt']),
+    guide: PlaceGuide.maybe((m['details'] as Map?)?['guide']),
+    ride: m['ride'] is Map<String, dynamic>
+        ? AirportRide.fromJson(m['ride'] as Map<String, dynamic>)
+        : null,
+    leg: _s((m['details'] as Map?)?['leg']),
+    mode: _s((m['details'] as Map?)?['mode']),
+    ways: TravelWay.list((m['details'] as Map?)?['ways']),
+    mapUrl: _s(m['mapUrl']),
+    landsAfter: _i(m['landsAfter']),
   );
+}
+
+/// Getting to the airport a flight leaves from.
+class AirportRide {
+  const AirportRide({
+    required this.code,
+    required this.name,
+    this.sure = true,
+    this.hoursBefore = 3,
+    this.beThereBy = '',
+    this.dayBefore = false,
+    this.url = '',
+    this.itemId = '',
+    this.bookAt = const [],
+  });
+  final String code;
+  final String name;
+
+  /// False: the airport is our guess, so the ticket has the last word.
+  final bool sure;
+  final int hoursBefore;
+
+  /// HH:MM, or empty when the flight has no time.
+  final String beThereBy;
+
+  /// Early flights: [beThereBy] is on the evening before.
+  final bool dayBefore;
+
+  /// The way there in Google Maps.
+  final String url;
+
+  /// The ride on the plan. Empty: none yet.
+  final String itemId;
+  final List<BookingLink> bookAt;
+
+  factory AirportRide.fromJson(Map<String, dynamic> m) {
+    final airport = m['airport'] as Map? ?? const {};
+    return AirportRide(
+      code: _s(airport['code']),
+      name: _s(airport['name']),
+      sure: _b(m['sure']),
+      hoursBefore: _i(m['hoursBefore']),
+      beThereBy: _s(m['beThereBy']),
+      dayBefore: _b(m['dayBefore']),
+      url: _s(m['url']),
+      itemId: _s(m['itemId']),
+      bookAt: BookingLink.list(m['bookAt']),
+    );
+  }
 }
 
 /// A Google place pinned to a plan item.
@@ -1167,6 +1909,21 @@ class PlacePin {
   );
 }
 
+/// A link kept instead of a file: a ticket, a policy, an e-visa page.
+class SavedLink {
+  const SavedLink({required this.id, required this.url, required this.label});
+  final String id;
+  final String url;
+  final String label;
+
+  String get site => (Uri.tryParse(url)?.host ?? '').replaceFirst('www.', '');
+
+  static List<SavedLink> list(Object? v) => [
+    for (final m in _maps(v))
+      SavedLink(id: _s(m['id']), url: _s(m['url']), label: _s(m['label'])),
+  ];
+}
+
 class PlanFile {
   const PlanFile({
     required this.id,
@@ -1180,6 +1937,9 @@ class PlanFile {
   final int sizeBytes;
 
   bool get isPdf => mimeType == 'application/pdf';
+
+  static List<PlanFile> list(Object? v) =>
+      _maps(v).map(PlanFile.fromJson).toList();
 
   factory PlanFile.fromJson(Map<String, dynamic> m) => PlanFile(
     id: _s(m['id']),
@@ -1279,7 +2039,15 @@ class EntryInfo {
     required this.checkedOn,
     required this.sources,
     this.rules = const [],
+    this.code = '',
+    this.visits = const [],
   });
+
+  /// As on its lines of the list. One for the whole Schengen area.
+  final String code;
+
+  /// "5 May to 9 May", for every time they enter.
+  final List<String> visits;
   final String countryName;
   final String passport;
   final bool passportAssumed;
@@ -1300,6 +2068,8 @@ class EntryInfo {
     checkedOn: _s(m['checkedOn']),
     sources: EntryLink.list(m['sources']),
     rules: _maps(m['rules']).map(PlanCheck.fromJson).toList(),
+    code: _s(m['code']),
+    visits: [for (final v in _maps(m['visits'])) _s(v['label'])],
   );
 }
 
@@ -1314,7 +2084,54 @@ class PlanDay {
     required this.stay,
     required this.last,
     required this.items,
+    this.hops = const [],
+    this.country = '',
+    this.overnight = '',
+    this.home = false,
+    this.trips = const [],
+    this.arrivals = const [],
   });
+  final String country;
+
+  /// Where they travel to that night. Empty: they sleep in [place].
+  final String overnight;
+
+  /// Day 1 of a trip that starts with a night journey: still at home.
+  final bool home;
+
+  /// Places visited from here without a night there.
+  final List<DayTrip> trips;
+
+  /// What arrives that morning, after a night on the way.
+  final List<({String itemId, String kind, String title, String time})>
+  arrivals;
+
+  /// "Home", or "Kowloon, day trip to Taipa".
+  String get where => home
+      ? 'Home'
+      : [
+          place,
+          if (trips.isNotEmpty)
+            'day trip to ${joinNames([for (final t in trips) t.place])}',
+        ].where((e) => e.isNotEmpty).join(', ');
+
+  PlanDay withItems(List<PlanItem> items) => PlanDay(
+    n: n,
+    date: date,
+    dow: dow,
+    num: num,
+    label: label,
+    place: place,
+    stay: stay,
+    last: last,
+    items: items,
+    hops: hops,
+    country: country,
+    overnight: overnight,
+    home: home,
+    trips: trips,
+    arrivals: arrivals,
+  );
   final int n;
   final String date;
   final String dow;
@@ -1324,6 +2141,19 @@ class PlanDay {
   final String stay;
   final bool last;
   final List<PlanItem> items;
+
+  /// The ways between its items, where the traveler has not added their own.
+  final List<Hop> hops;
+
+  /// "Wat Pho, Chinatown, Night market and 2 more". Empty: a free day.
+  String get planned {
+    final names = [
+      for (final i in items)
+        if (i.kind != 'Note') i.title,
+    ];
+    final more = names.length - 3;
+    return '${names.take(3).join(', ')}${more > 0 ? ' and $more more' : ''}';
+  }
 
   factory PlanDay.fromJson(Map<String, dynamic> m) => PlanDay(
     n: _i(m['n']),
@@ -1335,6 +2165,25 @@ class PlanDay {
     stay: _s(m['stay']),
     last: _b(m['last']),
     items: _maps(m['items']).map(PlanItem.fromJson).toList(),
+    hops: [
+      for (final h in _maps(m['hops']))
+        if (CommuteOption.list(h['options']) case final ways
+            when ways.isNotEmpty)
+          Hop(from: _s(h['from']), to: _s(h['to']), options: ways),
+    ],
+    country: _s(m['country']),
+    overnight: _s(m['overnight']),
+    home: _b(m['home']),
+    trips: _trips(m['trips']),
+    arrivals: [
+      for (final a in _maps(m['arrivals']))
+        (
+          itemId: _s(a['itemId']),
+          kind: _s(a['kind']),
+          title: _s(a['title']),
+          time: _s(a['time']),
+        ),
+    ],
   );
 }
 
@@ -1350,7 +2199,23 @@ class PlanStop {
     required this.itemId,
     this.lat,
     this.lng,
+    this.country = '',
+    this.overnight = false,
+    this.early = '',
+    this.dayTrip = false,
+    this.day = 0,
   });
+  final String country;
+
+  /// They travel here through the night.
+  final bool overnight;
+
+  /// `before`, `bags` or empty. See [RouteStop.early].
+  final String early;
+  final bool dayTrip;
+
+  /// The first day there.
+  final int day;
   final String id;
   final int position;
   final String place;
@@ -1375,6 +2240,204 @@ class PlanStop {
     itemId: m['itemId'] as String?,
     lat: m['lat'] is num ? (m['lat'] as num).toDouble() : null,
     lng: m['lng'] is num ? (m['lng'] as num).toDouble() : null,
+    country: _s(m['country']),
+    overnight: _b(m['overnight']),
+    early: _s(m['early']),
+    dayTrip: _b(m['dayTrip']),
+    day: _i(m['day']),
+  );
+}
+
+/// Something worth a tap: a night on the way means one hotel night less, and
+/// landing at dawn means hours without a room.
+class TripNudge {
+  const TripNudge({
+    required this.id,
+    required this.stopId,
+    required this.day,
+    required this.title,
+    required this.sub,
+    required this.actions,
+  });
+  final String id;
+  final String stopId;
+  final int day;
+  final String title;
+  final String sub;
+
+  /// What a button says, and what it changes about the stop.
+  final List<({String label, Map<String, dynamic> body})> actions;
+
+  factory TripNudge.fromJson(Map<String, dynamic> m) => TripNudge(
+    id: _s(m['id']),
+    stopId: _s(m['stopId']),
+    day: _i(m['day']),
+    title: _s(m['title']),
+    sub: _s(m['sub']),
+    actions: [
+      for (final a in _maps(m['actions']))
+        if (a['body'] is Map)
+          (
+            label: _s(a['label']),
+            body: (a['body'] as Map).cast<String, dynamic>(),
+          ),
+    ],
+  );
+}
+
+/// One way to settle a line, such as "Buy at the airport".
+/// An app worth having in the country, with its page in each store. Empty: it
+/// is not in that store.
+typedef LocalApp = ({String name, String why, String android, String ios});
+typedef CheckChoice = ({String key, String label, String sub});
+
+/// One person's passport against the trip. The expiry date is empty for
+/// people someone else added.
+class PassportLine {
+  const PassportLine({
+    required this.id,
+    required this.name,
+    required this.mine,
+    required this.state,
+    this.expiry = '',
+  });
+  final String id;
+  final String name;
+  final bool mine;
+
+  /// ok, renew or missing.
+  final String state;
+  final String expiry;
+}
+
+/// Everyone's passports for a trip.
+class TripPassports {
+  const TripPassports({
+    required this.neededUntil,
+    required this.people,
+    required this.lines,
+  });
+
+  /// yyyy-mm-dd: six months after landing.
+  final String neededUntil;
+
+  /// How many people the trip is for.
+  final int people;
+  final List<PassportLine> lines;
+
+  factory TripPassports.fromJson(Map<String, dynamic> m) => TripPassports(
+    neededUntil: _s(m['neededUntil']),
+    people: _i(m['people']),
+    lines: [
+      for (final p in _maps(m['lines']))
+        PassportLine(
+          id: _s(p['id']),
+          name: _s(p['name']),
+          mine: _b(p['mine']),
+          state: _s(p['state']),
+          expiry: _s(p['passportExpiry']),
+        ),
+    ],
+  );
+}
+
+/// A visa someone holds. Never its number.
+class HeldVisa {
+  const HeldVisa({
+    required this.country,
+    required this.until,
+    this.from = '',
+    this.many = false,
+  });
+
+  /// Two letters, or EU for the Schengen area.
+  final String country;
+
+  /// The dates on it, yyyy-mm-dd. [from] can be empty.
+  final String from;
+  final String until;
+
+  /// More than one entry.
+  final bool many;
+
+  bool activeOn(DateTime day) => until.compareTo(ymd(day)) >= 0;
+
+  static List<HeldVisa> list(dynamic value) => [
+    for (final v in _maps(value))
+      HeldVisa(
+        country: _s(v['country']),
+        from: _s(v['validFrom']),
+        until: _s(v['validUntil']),
+        many: _s(v['entries']) == 'multiple',
+      ),
+  ];
+
+  Map<String, dynamic> toJson() => {
+    'country': country,
+    'entries': many ? 'multiple' : 'single',
+    'validFrom': from.isEmpty ? null : from,
+    'validUntil': until,
+  };
+}
+
+/// Everyone's visa for the country of a trip.
+class TripVisas {
+  const TripVisas({required this.country, required this.lines});
+  final String country;
+
+  /// Their state is ok, short (not every day of the trip) or none.
+  final List<PassportLine> lines;
+
+  factory TripVisas.fromJson(Map<String, dynamic> m) => TripVisas(
+    country: _s(m['country']),
+    lines: [
+      for (final p in _maps(m['lines']))
+        PassportLine(
+          id: _s(p['id']),
+          name: _s(p['name']),
+          mine: _b(p['mine']),
+          state: _s(p['state']),
+          expiry: _s(p['validUntil']),
+        ),
+    ],
+  );
+}
+
+/// Someone the traveler goes with, or the traveler. Never a passport number.
+class TravelerProfile {
+  const TravelerProfile({
+    required this.id,
+    required this.name,
+    required this.passportCountry,
+    this.passportExpiry = '',
+    this.isMe = false,
+    this.visas = const [],
+  });
+  final String id;
+  final String name;
+  final String passportCountry;
+
+  /// yyyy-mm-dd, or empty.
+  final String passportExpiry;
+  final bool isMe;
+  final List<HeldVisa> visas;
+
+  TravelerProfile withVisas(List<HeldVisa> visas) => TravelerProfile(
+    id: id,
+    name: name,
+    passportCountry: passportCountry,
+    passportExpiry: passportExpiry,
+    isMe: isMe,
+    visas: visas,
+  );
+
+  factory TravelerProfile.fromJson(Map<String, dynamic> m) => TravelerProfile(
+    id: _s(m['id']),
+    name: _s(m['name']),
+    passportCountry: _s(m['passportCountry']),
+    passportExpiry: _s(m['passportExpiry']),
+    isMe: _b(m['isMe']),
+    visas: HeldVisa.list(m['visas']),
   );
 }
 
@@ -1391,9 +2454,35 @@ class PlanCheck {
     this.opensOn = '',
     this.dueOn = '',
     this.partners = const [],
+    this.partnersTitle = '',
     this.spending,
+    this.auto = false,
+    this.attach = '',
+    this.choices = const [],
+    this.choice = '',
+    this.files = const [],
+    this.savedLinks = const [],
+    this.passports,
+    this.visas,
+    this.apps = const [],
+    this._rule = '',
+    this.name = '',
+    this.country = '',
   });
   final String id;
+  final String _rule;
+
+  /// The kind of line, whatever its country: `visa` for `visa@HK` too.
+  String get rule => _rule.isEmpty ? id : _rule;
+
+  /// The title without its country, for under the name of that country.
+  final String name;
+
+  /// The [EntryInfo.code] it belongs to. Empty: the whole trip.
+  final String country;
+
+  /// What to download before going, on the apps line only.
+  final List<LocalApp> apps;
   final String title;
   final String sub;
   final bool urgent;
@@ -1408,12 +2497,32 @@ class PlanCheck {
 
   /// Who sells what this line asks for.
   final List<BookingLink> partners;
+  final String partnersTitle;
+
+  /// Done because of what is on the trip: there is nothing to untick.
+  final bool auto;
+
+  /// What to keep with it, such as "Visa or e-visa". Empty: nothing.
+  final String attach;
+  final List<CheckChoice> choices;
+  final String choice;
+  final List<PlanFile> files;
+  final List<SavedLink> savedLinks;
+
+  /// On the passport line, for people who can change the trip.
+  final TripPassports? passports;
+
+  /// On the visa line, when one is needed.
+  final TripVisas? visas;
 
   /// A starting point for how much money to take, on the money line only.
   final ({double perDay, int days, int people})? spending;
 
   factory PlanCheck.fromJson(Map<String, dynamic> c) => PlanCheck(
     id: _s(c['key']).isNotEmpty ? _s(c['key']) : _s(c['id']),
+    rule: _s(c['rule']),
+    name: _s(c['name']),
+    country: _s(c['country']),
     title: _s(c['title']),
     sub: _s(c['sub']),
     urgent: _b(c['urgent']),
@@ -1424,6 +2533,31 @@ class PlanCheck {
     opensOn: _s(c['opensOn']),
     dueOn: _s(c['dueOn']),
     partners: BookingLink.list(c['partners']),
+    partnersTitle: _s(c['partnersTitle']),
+    auto: _b(c['auto']),
+    attach: _s(c['attach']),
+    choices: [
+      for (final m in _maps(c['choices']))
+        (key: _s(m['key']), label: _s(m['label']), sub: _s(m['sub'])),
+    ],
+    choice: _s(c['choice']),
+    apps: [
+      for (final a in _maps(c['apps']))
+        (
+          name: _s(a['name']),
+          why: _s(a['why']),
+          android: _s(a['android']),
+          ios: _s(a['ios']),
+        ),
+    ],
+    files: PlanFile.list(c['files']),
+    savedLinks: SavedLink.list(c['savedLinks']),
+    passports: c['passports'] is Map<String, dynamic>
+        ? TripPassports.fromJson(c['passports'] as Map<String, dynamic>)
+        : null,
+    visas: c['visas'] is Map<String, dynamic>
+        ? TripVisas.fromJson(c['visas'] as Map<String, dynamic>)
+        : null,
     spending: switch (c['spending']) {
       {'perDay': final num a, 'days': final num d, 'people': final num p} => (
         perDay: a.toDouble(),
@@ -1446,7 +2580,24 @@ class PlanView {
     this.todo = const [],
     this.created = const {},
     this.entry,
+    this.entries = const [],
+    this.nudges = const [],
   });
+
+  /// The rules of every country, in the order they are visited.
+  final List<EntryInfo> entries;
+  final List<TripNudge> nudges;
+
+  String countryOn(PlanDay d) =>
+      d.country.isEmpty ? summary.destination : d.country;
+
+  /// Which country a place is in, for what to show and search there.
+  String countryOf(String place) =>
+      stops
+          .where((s) => s.place == place && s.country.isNotEmpty)
+          .firstOrNull
+          ?.country ??
+      summary.destination;
   final PlanSummary summary;
   final List<PlanStop> stops;
   final List<PlanDay> days;
@@ -1461,8 +2612,8 @@ class PlanView {
 
   bool get canEdit => summary.share.role != 'viewer';
 
-  /// The same plan with one day's items in a new order, shown while it saves.
-  PlanView withOrder(int day, List<PlanItem> items) => PlanView(
+  /// The same plan with other items on some days, shown while it saves.
+  PlanView withItems(Map<int, List<PlanItem>> items) => PlanView(
     summary: summary,
     stops: stops,
     checks: checks,
@@ -1470,21 +2621,10 @@ class PlanView {
     homeAirport: homeAirport,
     todo: todo,
     entry: entry,
+    entries: entries,
+    nudges: nudges,
     days: [
-      for (final d in days)
-        d.n != day
-            ? d
-            : PlanDay(
-                n: d.n,
-                date: d.date,
-                dow: d.dow,
-                num: d.num,
-                label: d.label,
-                place: d.place,
-                stay: d.stay,
-                last: d.last,
-                items: items,
-              ),
+      for (final d in days) items[d.n] == null ? d : d.withItems(items[d.n]!),
     ],
   );
 
@@ -1507,6 +2647,8 @@ class PlanView {
     entry: m['entry'] is Map
         ? EntryInfo.fromJson((m['entry'] as Map).cast<String, dynamic>())
         : null,
+    entries: _maps(m['entries']).map(EntryInfo.fromJson).toList(),
+    nudges: _maps(m['nudges']).map(TripNudge.fromJson).toList(),
   );
 }
 
@@ -1667,14 +2809,15 @@ class TripInvite {
   );
 }
 
-// ───────────────────────────── The assistant ─────────────────────────────
+// ───────────────────────────── Niya ─────────────────────────────
 
-/// One change the assistant proposes: a line to show and what to send back.
+/// One change Niya proposes: a line to show and what to send back.
 class TripChange {
   const TripChange(this.label, this.type, this.body);
   final String label;
 
-  /// `add`, `remove`, `move` or `nights`.
+  /// `add`, `remove`, `move`, `nights`, `addPlace`, `removePlace` or
+  /// `overnight`.
   final String type;
   final Map<String, dynamic> body;
 
@@ -1688,7 +2831,21 @@ class TripWish {
   final Map<String, dynamic> _m;
 
   String get destination => _s(_m['destination']);
+  List<String> get countries => destination.isEmpty
+      ? const []
+      : {destination, ..._strings(_m['countries'])}.toList();
   List<String> get areas => _strings(_m['areas']);
+
+  /// The places that were named, with what was said about each.
+  List<TripArea> get _places => [
+    for (final p in _maps(_m['places']))
+      TripArea(
+        name: _s(p['place']),
+        country: _s(p['country']),
+        stay: p['nights'] is num ? _i(p['nights']) : null,
+        overnight: _b(p['overnight']),
+      ),
+  ];
   DateTime? get start => DateTime.tryParse(_s(_m['startDate']));
   DateTime? get end => DateTime.tryParse(_s(_m['endDate']));
 
@@ -1701,7 +2858,7 @@ class TripWish {
 
   /// [a] with everything that was said. [known] gives the areas their nights.
   Answers fill(Answers a, List<TripArea> known) {
-    final days = _i(_m['days']);
+    var days = _i(_m['days']);
     final month = _s(_m['month']);
     final who = _s(_m['who']);
     var next = a.copyWith(
@@ -1709,18 +2866,39 @@ class TripWish {
       areas: destination.isEmpty
           ? null
           : [
-              for (final name in areas)
-                known
-                        .where(
-                          (k) => k.name.toLowerCase() == name.toLowerCase(),
-                        )
-                        .firstOrNull ??
-                    TripArea(name: name),
+              for (final p
+                  in _places.isEmpty
+                      ? [for (final name in areas) TripArea(name: name)]
+                      : _places)
+                (known
+                            .where(
+                              (k) =>
+                                  k.name.toLowerCase() ==
+                                      p.name.toLowerCase() &&
+                                  (p.country.isEmpty || k.country == p.country),
+                            )
+                            .firstOrNull ??
+                        p)
+                    .copyWith(
+                      country: p.country.isEmpty ? destination : p.country,
+                      stay: p.stay,
+                      overnight: p.overnight,
+                    ),
             ],
+      more: destination.isEmpty ? null : countries.skip(1).toList(),
+      getting: _b(_m['overnight']) ? a.getting.copyWith(overnight: true) : null,
       budget: _s(_m['budget']).isEmpty ? null : _s(_m['budget']),
       pace: _s(_m['pace']).isEmpty ? null : _s(_m['pace']),
       interests: {...a.interests, ..._strings(_m['interests'])},
     );
+    // No number of days, but nights: those make the days.
+    if (days == 0 && next.areas.any((p) => p.stay != null)) {
+      final nights = next._rows.fold<int>(
+        next._wayThere,
+        (sum, p) => sum + (p.stay ?? p.nights) + (p.overnight ? 1 : 0),
+      );
+      days = (nights + 1).clamp(2, Answers.maxDays);
+    }
     if (start != null) {
       next = next.copyWith(
         dateMode: 'specific',
@@ -1772,7 +2950,18 @@ class FoundBooking {
     this.carrier = '',
     this.number = '',
     this.day = 0,
+    this.duplicate = false,
+    this.existing,
+    this.arriveDay = 0,
   });
+
+  /// How many days later it arrives, from the ticket.
+  final int arriveDay;
+
+  /// Said by the ticket, or an arrival earlier than it leaves.
+  bool get nextDay =>
+      arriveDay > 0 ||
+      (time.isNotEmpty && endTime.isNotEmpty && endTime.compareTo(time) < 0);
   String kind;
   String title;
   String sub;
@@ -1792,6 +2981,12 @@ class FoundBooking {
   /// 0 while the day is not known.
   int day;
 
+  /// Already on a trip, just like this.
+  final bool duplicate;
+
+  /// What a changed or cancelled booking is about.
+  final OnTrip? existing;
+
   factory FoundBooking.fromJson(Map<String, dynamic> m) => FoundBooking(
     kind: _s(m['kind']),
     title: _s(m['title']),
@@ -1807,6 +3002,9 @@ class FoundBooking {
     carrier: _s(m['carrier']),
     number: _s(m['number']),
     day: _i(m['day']),
+    duplicate: m['duplicate'] == true,
+    existing: OnTrip.maybe(m['existing']),
+    arriveDay: _i(m['arriveDay']),
   );
 
   Map<String, dynamic> toJson() => {
@@ -1824,8 +3022,152 @@ class FoundBooking {
       'carrier': carrier,
       'number': number,
       'arrive': endTime,
+      if (arriveDay > 0) 'arriveDay': arriveDay,
     },
   };
+}
+
+/// A booking that is on a trip already.
+class OnTrip {
+  const OnTrip({
+    required this.planId,
+    required this.itemId,
+    required this.title,
+    required this.day,
+  });
+  final String planId;
+  final String itemId;
+  final String title;
+  final int day;
+
+  static OnTrip? maybe(Object? v) => v is Map
+      ? OnTrip(
+          planId: _s(v['planId']),
+          itemId: _s(v['itemId']),
+          title: _s(v['title']),
+          day: _i(v['day']),
+        )
+      : null;
+}
+
+/// A trip a forwarded booking could go on.
+typedef TripOption = ({String id, String title, bool fits});
+
+/// One forwarded email, waiting for the traveler to check what is in it.
+class FoundMail {
+  const FoundMail({
+    required this.id,
+    this.receivedAt,
+    this.unreadable = false,
+    this.change = '',
+    this.planId = '',
+    this.trips = const [],
+    this.newTrip,
+    this.startDate = '',
+    this.startLabel = '',
+    this.bookings = const [],
+    this.fileName = '',
+  });
+  final String id;
+  final DateTime? receivedAt;
+  final bool unreadable;
+
+  /// `changed`, `cancelled` or empty.
+  final String change;
+  bool get cancelled => change == 'cancelled';
+
+  /// The trip it belongs on, or empty when the traveler has to say.
+  final String planId;
+  final List<TripOption> trips;
+
+  /// To start a trip from, when none fits.
+  final ({List<String> countries, String startDate, String endDate})? newTrip;
+  final String startDate;
+  final String startLabel;
+  final List<FoundBooking> bookings;
+
+  /// The ticket in the email, saved with the booking.
+  final String fileName;
+
+  String get tripTitle =>
+      trips.where((t) => t.id == planId).firstOrNull?.title ?? '';
+
+  /// It is on [plan], or may be.
+  bool isFor(String plan) => planId.isEmpty
+      ? trips.any((t) => t.id == plan && t.fits)
+      : planId == plan;
+
+  factory FoundMail.fromJson(Map<String, dynamic> m) {
+    final trip = m['newTrip'];
+    return FoundMail(
+      id: _s(m['id']),
+      receivedAt: DateTime.tryParse(_s(m['receivedAt']))?.toLocal(),
+      unreadable: _s(m['status']) == 'unreadable',
+      change: _s(m['change']),
+      planId: _s(m['planId']),
+      trips: [
+        for (final t in _maps(m['planOptions']))
+          (id: _s(t['id']), title: _s(t['title']), fits: t['fits'] == true),
+      ],
+      newTrip: trip is Map
+          ? (
+              countries: {
+                _s(trip['destination']),
+                ..._strings(trip['countries']),
+              }.toList(),
+              startDate: _s(trip['startDate']),
+              endDate: _s(trip['endDate']),
+            )
+          : null,
+      startDate: _s(m['startDate']),
+      startLabel: _s(m['startLabel']),
+      bookings: _maps(m['bookings']).map(FoundBooking.fromJson).toList(),
+      fileName: _s(m['fileName']),
+    );
+  }
+}
+
+/// Everything about bookings by email. [address] is empty while it is off.
+class FoundInbox {
+  const FoundInbox({
+    this.address = '',
+    this.sendFrom = '',
+    this.proven = false,
+    this.code = '',
+    this.alsoFrom = const [],
+    this.reading = 0,
+    this.items = const [],
+  });
+  final String address;
+
+  /// The account's own email.
+  final String sendFrom;
+
+  /// False: the first email needs the [code], so nobody can pose as them.
+  final bool proven;
+  final String code;
+
+  /// Other addresses they showed to be theirs.
+  final List<String> alsoFrom;
+
+  /// Emails that are still being read.
+  final int reading;
+  final List<FoundMail> items;
+
+  bool get on => address.isNotEmpty;
+
+  factory FoundInbox.fromJson(Map<String, dynamic> m) => FoundInbox(
+    address: _s(m['address']),
+    sendFrom: _s(m['sendFrom']),
+    proven: m['proven'] == true,
+    code: _s(m['code']),
+    alsoFrom: [
+      for (final a in m['alsoFrom'] is List ? m['alsoFrom'] as List : const [])
+        _s(a),
+    ],
+    reading: _i(m['reading']),
+    items: _maps(m['items']).map(FoundMail.fromJson).toList(),
+  );
 }
 
 class ReadBookings {
@@ -1847,5 +3189,343 @@ class ReadBookings {
     bookings: _maps(m['bookings']).map(FoundBooking.fromJson).toList(),
     startDate: _s(m['startDate']),
     startLabel: _s(m['startLabel']),
+  );
+}
+
+/// A place to read about, on a trip or not.
+class PlaceAsk {
+  const PlaceAsk({
+    required this.name,
+    required this.destination,
+    this.placeId = '',
+    this.place = '',
+    this.kind = 'Sight',
+  });
+  final String placeId;
+  final String name;
+
+  /// The town.
+  final String place;
+  final String destination;
+  final String kind;
+
+  /// We write about places to go, not about hotels.
+  bool get hasGuide => const {'Sight', 'Activity', 'Food'}.contains(kind);
+
+  Map<String, dynamic> toJson() => {
+    'placeId': placeId,
+    'name': name,
+    'place': place,
+    'destination': destination,
+    'kind': kind,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlaceAsk &&
+      other.placeId == placeId &&
+      other.name == name &&
+      other.place == place &&
+      other.destination == destination &&
+      other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(placeId, name, place, destination, kind);
+}
+
+/// Our own words on a place, saved with the trip.
+class PlaceGuide {
+  const PlaceGuide({
+    this.about = '',
+    this.expect = const [],
+    this.crowd = '',
+    this.crowdNote = '',
+    this.best = '',
+    this.takes = '',
+    this.tips = const [],
+  });
+  final String about;
+  final List<String> expect;
+
+  /// quiet, moderate, busy or very busy. Empty when we do not know.
+  final String crowd;
+  final String crowdNote;
+  final String best;
+  final String takes;
+  final List<String> tips;
+
+  /// Written, but we do not know the place.
+  bool get isEmpty => about.isEmpty;
+
+  int get crowdLevel =>
+      const ['quiet', 'moderate', 'busy', 'very busy'].indexOf(crowd) + 1;
+
+  String get crowdWords => switch (crowd) {
+    'quiet' => 'Usually quiet',
+    'moderate' => 'Some crowds',
+    'busy' => 'Busy',
+    'very busy' => 'Very busy',
+    _ => '',
+  };
+
+  /// What matters most, for one line under a plan item.
+  String get brief => [
+    crowdWords,
+    if (best.isNotEmpty) 'best ${_lower(best)}',
+    takes,
+  ].where((e) => e.isNotEmpty).join(' · ');
+
+  static String _lower(String s) => s[0].toLowerCase() + s.substring(1);
+
+  static List<String> _lines(dynamic v) => [
+    if (v is List)
+      for (final e in v)
+        if (_s(e).isNotEmpty) _s(e),
+  ];
+
+  static PlaceGuide? maybe(dynamic v) {
+    if (v is! Map) return null;
+    return PlaceGuide(
+      about: _s(v['about']),
+      expect: _lines(v['expect']),
+      crowd: _s(v['crowd']),
+      crowdNote: _s(v['crowdNote']),
+      best: _s(v['best']),
+      takes: _s(v['takes']),
+      tips: _lines(v['tips']),
+    );
+  }
+}
+
+class PlacePhoto {
+  const PlacePhoto({
+    required this.name,
+    this.by = '',
+    this.byUrl = '',
+    this.link = '',
+    this.from = 'Google Maps',
+  });
+  final String name;
+  final String by;
+  final String byUrl;
+
+  /// Its own address, for a photo that is not from Google.
+  final String link;
+
+  /// "Google Maps", or the licence of a photo from Wikimedia Commons.
+  final String from;
+
+  String get credit => [by, from].where((s) => s.isNotEmpty).join(', ');
+
+  String url(int width) => link.isNotEmpty
+      ? link
+      : '/places/photo?name=${Uri.encodeQueryComponent(name)}&w=$width';
+
+  /// A photo that comes with a guide, free to use when we name who took it.
+  static PlacePhoto? free(Object? v) {
+    if (v is! Map || _s(v['url']).isEmpty) return null;
+    return PlacePhoto(
+      name: _s(v['url']),
+      link: _s(v['url']),
+      by: _s(v['by']),
+      byUrl: _s(v['page']),
+      from: _s(v['licence']),
+    );
+  }
+}
+
+class PlaceReview {
+  const PlaceReview({
+    required this.by,
+    this.byUrl = '',
+    this.byPhoto = '',
+    this.rating = 0,
+    this.when = '',
+    this.text = '',
+    this.url = '',
+  });
+  final String by;
+  final String byUrl;
+  final String byPhoto;
+  final int rating;
+  final String when;
+  final String text;
+  final String url;
+}
+
+/// What Google Maps says right now. Shown, never saved.
+class GooglePlace {
+  const GooglePlace({
+    this.rating,
+    this.ratingCount = 0,
+    this.price = 0,
+    this.hours = const [],
+    this.phone = '',
+    this.website = '',
+    this.mapsUrl = '',
+    this.reviewsUrl = '',
+    this.photos = const [],
+    this.reviews = const [],
+  });
+  final double? rating;
+  final int ratingCount;
+
+  /// 1 to 4, or 0.
+  final int price;
+
+  /// Monday first.
+  final List<String> hours;
+  final String phone;
+  final String website;
+  final String mapsUrl;
+  final String reviewsUrl;
+  final List<PlacePhoto> photos;
+  final List<PlaceReview> reviews;
+
+  static GooglePlace? maybe(dynamic v) {
+    if (v is! Map) return null;
+    return GooglePlace(
+      rating: (v['rating'] as num?)?.toDouble(),
+      ratingCount: _i(v['ratingCount']),
+      price: _i(v['price']),
+      hours: PlaceGuide._lines(v['hours']),
+      phone: _s(v['phone']),
+      website: _s(v['website']),
+      mapsUrl: _s(v['mapsUrl']),
+      reviewsUrl: _s(v['reviewsUrl']),
+      photos: [
+        for (final p in _maps(v['photos']))
+          PlacePhoto(
+            name: _s(p['name']),
+            by: _s(p['by']),
+            byUrl: _s(p['byUrl']),
+          ),
+      ],
+      reviews: [
+        for (final r in _maps(v['reviews']))
+          PlaceReview(
+            by: _s(r['by']),
+            byUrl: _s(r['byUrl']),
+            byPhoto: _s(r['byPhoto']),
+            rating: _i(r['rating']),
+            when: _s(r['when']),
+            text: _s(r['text']),
+            url: _s(r['url']),
+          ),
+      ],
+    );
+  }
+}
+
+/// How many AI requests someone has today.
+class AiAllowance {
+  const AiAllowance({required this.limit, required this.left});
+  final int limit;
+  final int left;
+
+  factory AiAllowance.fromJson(Map<String, dynamic> m) =>
+      AiAllowance(limit: _i(m['limit']), left: _i(m['left']));
+}
+
+/// A creator someone told us about.
+class Referral {
+  const Referral({required this.name, required this.stage});
+  final String name;
+
+  /// sent, contacted, applied, joined or closed.
+  final String stage;
+
+  String get stageWords => switch (stage) {
+    'contacted' => 'We wrote to them',
+    'applied' => 'They applied',
+    'joined' => 'They joined',
+    'closed' => 'Not joining for now',
+    _ => 'On our list',
+  };
+}
+
+class Referrals {
+  const Referrals({this.shareUrl = '', this.items = const []});
+  final String shareUrl;
+  final List<Referral> items;
+
+  factory Referrals.fromJson(Map<String, dynamic> m) => Referrals(
+    shareUrl: _s(m['shareUrl']),
+    items: [
+      for (final r in _maps(m['items']))
+        Referral(name: _s(r['name']), stage: _s(r['stage'])),
+    ],
+  );
+}
+
+typedef PackingIdea = ({String title, String group});
+
+class PackingItem {
+  const PackingItem({
+    required this.id,
+    required this.title,
+    required this.group,
+    required this.packed,
+  });
+  final String id;
+  final String title;
+  final String group;
+  final bool packed;
+
+  factory PackingItem.fromJson(Map<String, dynamic> m) => PackingItem(
+    id: _s(m['id']),
+    title: _s(m['title']),
+    group: _s(m['group']),
+    packed: m['packed'] == true,
+  );
+}
+
+/// What one person packs for one trip.
+class PackingList {
+  const PackingList({
+    required this.groups,
+    required this.items,
+    this.ideas = const [],
+    this.others = const [],
+  });
+  final List<String> groups;
+  final List<PackingItem> items;
+
+  /// Worked out from the trip, without what is on the list already.
+  final List<PackingIdea> ideas;
+
+  /// Lists of earlier trips, offered while this one is empty.
+  final List<({String planId, String title, int count})> others;
+
+  int get packed => items.where((i) => i.packed).length;
+
+  PackingList ticked(String id, bool packed) => PackingList(
+    groups: groups,
+    ideas: ideas,
+    others: others,
+    items: [
+      for (final i in items)
+        i.id == id
+            ? PackingItem(
+                id: i.id,
+                title: i.title,
+                group: i.group,
+                packed: packed,
+              )
+            : i,
+    ],
+  );
+
+  factory PackingList.fromJson(Map<String, dynamic> m) => PackingList(
+    groups: _strings(m['groups']),
+    items: _maps(m['items']).map(PackingItem.fromJson).toList(),
+    ideas: [
+      for (final i in _maps(m['ideas']))
+        (title: _s(i['title']), group: _s(i['group'])),
+    ],
+    others: [
+      for (final o in _maps(m['others']))
+        (planId: _s(o['planId']), title: _s(o['title']), count: _i(o['count'])),
+    ],
   );
 }

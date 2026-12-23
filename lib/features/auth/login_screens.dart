@@ -5,98 +5,112 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../core/env.dart';
 import '../../core/session.dart';
-import '../../core/theme.dart';
-import '../../shared/widgets/motion.dart';
+import '../../shared/hue/hue_kit.dart';
+import '../account/account_kit.dart';
 import '../intro/intro_store.dart';
 import '../onboarding/onboarding_kit.dart';
 import 'auth_repository.dart';
+import 'social_sign_in.dart';
 
 class LoginChooserScreen extends StatelessWidget {
   const LoginChooserScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: AmbientBackdrop(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Spacer(),
-                    const FadeSlideIn(child: Center(child: ThLogo(height: 52))),
-                    const SizedBox(height: 40),
-                    FadeSlideIn(
-                      delay: const Duration(milliseconds: 120),
-                      child: Text(
-                        'Come in',
+  Widget build(BuildContext context) => _CenteredPage(
+    title: 'Sign in',
+    sub: 'Travellers and creators have separate accounts',
+    onBack: () => context.canPop() ? context.pop() : context.go('/'),
+    children: [
+      _RoleCard(
+        icon: Icons.luggage_outlined,
+        title: 'I am travelling',
+        body: 'Plan trips and keep every booking in one place',
+        onTap: () => context.push('/login/user'),
+      ),
+      _RoleCard(
+        icon: Icons.storefront_outlined,
+        title: 'I am a creator',
+        body: 'Your trips, calls, shop and earnings',
+        onTap: () => context.push('/login/tcc'),
+      ),
+    ],
+  );
+}
+
+/// The logo, title and what to fill in, in the middle of the screen. Scrolls
+/// when there is less room, as with the keyboard open.
+class _CenteredPage extends StatelessWidget {
+  const _CenteredPage({
+    required this.title,
+    required this.sub,
+    required this.onBack,
+    required this.children,
+  });
+
+  final String title;
+  final String sub;
+  final VoidCallback onBack;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Hue.ground,
+    body: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: HueRoundButton(
+                icon: Icons.arrow_back_ios_new_rounded,
+                label: 'Back',
+                onTap: onBack,
+              ),
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                // The space under it makes up for the bar above.
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (box.maxHeight - 56).clamp(0, double.infinity),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: HueLogo(size: 52)),
+                      const SizedBox(height: 14),
+                      Text(
+                        title,
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.8,
-                            ),
+                        style: Hue.display(27),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    const FadeSlideIn(
-                      delay: Duration(milliseconds: 200),
-                      child: Text(
-                        'Choose how you use Travelhues. The two accounts stay separate.',
+                      const SizedBox(height: 4),
+                      Text(
+                        sub,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: ThColors.muted, height: 1.5),
+                        style: Hue.body(14, color: Hue.muted, height: 1.4),
                       ),
-                    ),
-                    const SizedBox(height: 32),
-                    FadeSlideIn(
-                      delay: const Duration(milliseconds: 300),
-                      child: _RoleCard(
-                        icon: Icons.explore_rounded,
-                        title: 'Traveler',
-                        body: 'Browse stories and plan trips. Sign in with Google or email.',
-                        filled: true,
-                        onTap: () => context.push('/login/user'),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    FadeSlideIn(
-                      delay: const Duration(milliseconds: 400),
-                      child: _RoleCard(
-                        icon: Icons.edit_note_rounded,
-                        title: 'Creator',
-                        body: 'Write stories and itineraries. New creators join the waitlist.',
-                        onTap: () => context.push('/login/tcc'),
-                      ),
-                    ),
-                    const Spacer(),
-                    FadeSlideIn(
-                      delay: const Duration(milliseconds: 520),
-                      child: Column(
-                        children: [
-                          TextButton(
-                            onPressed: () => context.go('/'),
-                            child: const Text('Continue as guest'),
-                          ),
-                          TextButton(
-                            onPressed: () => context.push('/login/admin'),
-                            style: TextButton.styleFrom(foregroundColor: ThColors.muted),
-                            child: const Text('Admin', style: TextStyle(fontSize: 12)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                      const SizedBox(height: 24),
+                      for (final (i, child) in children.indexed) ...[
+                        if (i > 0) const SizedBox(height: 18),
+                        child,
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _RoleCard extends StatelessWidget {
@@ -105,66 +119,46 @@ class _RoleCard extends StatelessWidget {
     required this.title,
     required this.body,
     required this.onTap,
-    this.filled = false,
   });
 
   final IconData icon;
   final String title;
   final String body;
   final VoidCallback onTap;
-  final bool filled;
 
   @override
-  Widget build(BuildContext context) {
-    final fg = filled ? Colors.white : ThColors.foreground;
-    final sub = filled ? Colors.white.withValues(alpha: 0.85) : ThColors.muted;
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: filled ? ThColors.primary : ThColors.card,
-          borderRadius: BorderRadius.circular(26),
-          border: filled ? null : Border.all(color: ThColors.border),
-          boxShadow: filled
-              ? [
-                  BoxShadow(
-                    color: ThColors.primary.withValues(alpha: 0.32),
-                    blurRadius: 28,
-                    offset: const Offset(0, 14),
-                  ),
-                ]
-              : ThShadows.soft,
+  Widget build(BuildContext context) => HueCard(
+    onTap: onTap,
+    child: Row(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Hue.brandSoft,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Icon(icon, color: Hue.link),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: filled ? Colors.white.withValues(alpha: 0.2) : ThColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Hue.body(16, weight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(
+                body,
+                style: Hue.body(13, color: Hue.muted, height: 1.4),
               ),
-              child: Icon(icon, color: filled ? Colors.white : ThColors.primary),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: fg)),
-                  const SizedBox(height: 3),
-                  Text(body, style: TextStyle(color: sub, height: 1.4, fontSize: 13)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.arrow_forward_rounded, color: fg),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
+        const SizedBox(width: 8),
+        const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+      ],
+    ),
+  );
 }
 
 class AuthFormScreen extends ConsumerStatefulWidget {
@@ -188,7 +182,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   final _password = TextEditingController();
   final _displayName = TextEditingController();
   var _pending = false;
-  var _googlePending = false;
+  SocialAccount? _opening;
   var _error = '';
   var _consent = false;
 
@@ -204,7 +198,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   bool get _isCreator => widget.intent == 'tcc';
   bool get _isAdmin => widget.intent == 'admin';
   bool get _needsConsent => _isSignup || (!_isCreator && !_isAdmin);
-  bool get _offersGoogle => !_isCreator && !_isAdmin && AppEnv.supabaseReady;
+  bool get _offersSocial => !_isCreator && !_isAdmin && AppEnv.supabaseReady;
 
   Future<void> _submit() async {
     final email = _email.text.trim();
@@ -246,8 +240,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
         );
       }
       if (!mounted) return;
-      final back = safeReturnPath(widget.next);
-      final destination = back ?? (_isSignup ? '/welcome' : homeForRole(session.role));
+      final destination = landingAfterLogin(session.role, safeReturnPath(widget.next));
       // The walkthrough comes first, then on to where they were going.
       context.go(
         introRouteAfterLogin(
@@ -264,21 +257,23 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
     }
   }
 
-  Future<void> _google() async {
+  Future<void> _social(SocialAccount account) async {
+    FocusScope.of(context).unfocus();
     if (_needsConsent && !_consent) {
-      setState(() => _error = consentMessage);
-      return;
+      if (!await askConsent(context) || !mounted) return;
+      _consent = true;
     }
     setState(() {
-      _googlePending = true;
+      _opening = account;
       _error = '';
     });
     try {
-      await ref.read(authRepositoryProvider).signInWithGoogle();
+      await ref.read(authRepositoryProvider).signInWith(account);
     } catch (e) {
-      if (mounted) setState(() => _error = apiErrorMessage(e, 'Google sign-in is not available'));
+      final name = account == SocialAccount.google ? 'Google' : 'Facebook';
+      if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not open $name. Try again, or use your email.'));
     } finally {
-      if (mounted) setState(() => _googlePending = false);
+      if (mounted) setState(() => _opening = null);
     }
   }
 
@@ -306,172 +301,106 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
             ? 'Plan trips, keep every booking together, and share them.'
             : _isAdmin
                 ? 'Desk access for the Travelhues team.'
-                : 'Browse stories from people who have already made the trip.';
+                : 'Your trips and bookings are waiting.';
 
-    var i = 0;
-    Widget stagger(Widget child) => FadeSlideIn(
-          delay: Duration(milliseconds: 80 + 60 * i++),
-          child: child,
-        );
-
-    return Scaffold(
-      body: AmbientBackdrop(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      tooltip: 'Back',
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      onPressed: () => context.go('/login'),
-                    ),
+    return _CenteredPage(
+      onBack: () => context.canPop() ? context.pop() : context.go('/login'),
+      title: title,
+      sub: lead,
+      children: [
+        HueFormTheme(
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_offersSocial)
+                  SocialButtons(
+                    busy: _opening,
+                    enabled: !_pending && _opening == null,
+                    onPick: _social,
                   ),
-                  stagger(const Center(child: ThLogo(height: 44))),
-                  const SizedBox(height: 28),
-                  stagger(
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.4,
-                          ),
-                    ),
+                if (_isSignup) ...[
+                  StepField(
+                    controller: _displayName,
+                    label: 'Name',
+                    autofocus: false,
+                    autofillHints: const [AutofillHints.name],
+                    textCapitalization: TextCapitalization.words,
                   ),
-                  const SizedBox(height: 8),
-                  stagger(Text(lead, style: const TextStyle(color: ThColors.muted, height: 1.5))),
-                  const SizedBox(height: 24),
-                  AutofillGroup(
-                    child: Column(
-                      children: [
-                        if (_isSignup) ...[
-                          stagger(
-                            StepField(
-                              controller: _displayName,
-                              label: 'Name',
-                              autofocus: false,
-                              autofillHints: const [AutofillHints.name],
-                              textCapitalization: TextCapitalization.words,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        stagger(
-                          StepField(
-                            controller: _email,
-                            label: 'Email',
-                            autofocus: false,
-                            keyboardType: TextInputType.emailAddress,
-                            autofillHints: const [AutofillHints.email],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        stagger(
-                          PasswordField(
-                            controller: _password,
-                            newPassword: _isSignup,
-                            onSubmitted: _submit,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_needsConsent) ...[
-                    const SizedBox(height: 14),
-                    stagger(
-                      ConsentRow(
-                        value: _consent,
-                        onChanged: (v) => setState(() {
-                          _consent = v;
-                          if (v && _error == consentMessage) _error = '';
-                        }),
-                      ),
-                    ),
-                  ],
-                  AnimatedMessage(message: _error),
-                  const SizedBox(height: 18),
-                  stagger(
-                    PendingButton(
-                      label: _isSignup ? 'Create account' : 'Sign in',
-                      pendingLabel: _isSignup ? 'Creating account' : 'Signing in',
-                      pending: _pending,
-                      onPressed: _googlePending ? null : _submit,
-                    ),
-                  ),
-                  if (_offersGoogle) ...[
-                    const SizedBox(height: 16),
-                    stagger(
-                      const Row(
-                        children: [
-                          Expanded(child: Divider()),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 12),
-                            child: Text('or', style: TextStyle(color: ThColors.muted)),
-                          ),
-                          Expanded(child: Divider()),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    stagger(
-                      PendingButton(
-                        outlined: true,
-                        icon: Icons.g_mobiledata_rounded,
-                        label: 'Continue with Google',
-                        pendingLabel: 'Opening Google',
-                        pending: _googlePending,
-                        onPressed: _pending ? null : _google,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  if (_isCreator) ...[
-                    stagger(
-                      const Text(
-                        'Are you a Travel Creator? Join the waitlist now.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: ThColors.muted, height: 1.5),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    stagger(
-                      OutlinedButton(
-                        onPressed: () => context.push('/join'),
-                        child: const Text('Join the waitlist'),
-                      ),
-                    ),
-                    stagger(
-                      TextButton(
-                        onPressed: _pasteInvite,
-                        child: const Text('I have an invite link'),
-                      ),
-                    ),
-                  ] else if (!_isAdmin)
-                    stagger(
-                      TextButton(
-                        onPressed: () {
-                          final back = safeReturnPath(widget.next);
-                          final target = _isSignup ? '/login/user' : '/signup';
-                          context.go(back == null ? target : '$target?next=${Uri.encodeComponent(back)}');
-                        },
-                        child: Text(
-                          _isSignup
-                              ? 'Already have an account? Sign in'
-                              : 'New to Travelhues? Sign up',
-                        ),
-                      ),
-                    ),
+                  const SizedBox(height: 12),
                 ],
-              ),
+                StepField(
+                  controller: _email,
+                  label: 'Email',
+                  autofocus: false,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                ),
+                const SizedBox(height: 12),
+                PasswordField(
+                  controller: _password,
+                  newPassword: _isSignup,
+                  onSubmitted: _submit,
+                ),
+                if (_needsConsent) ...[
+                  const SizedBox(height: 12),
+                  ConsentRow(
+                    value: _consent,
+                    onChanged: (v) => setState(() {
+                      _consent = v;
+                      if (v && _error == consentMessage) _error = '';
+                    }),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                HueProblem(_error),
+                HueButton(
+                  _isSignup ? 'Create account' : 'Sign in',
+                  busy: _pending,
+                  onPressed: _opening != null ? null : _submit,
+                ),
+              ],
             ),
           ),
         ),
-      ),
+        if (_isCreator)
+          HueGroup(
+            title: 'Not a creator yet?',
+            children: [
+              HueRow(
+                icon: Icons.person_add_alt_outlined,
+                title: 'Ask to join',
+                sub: 'We read every request',
+                onTap: () => context.push('/join'),
+              ),
+              HueRow(
+                icon: Icons.link_rounded,
+                title: 'I have an invite link',
+                onTap: _pasteInvite,
+              ),
+            ],
+          )
+        else if (!_isAdmin)
+          Center(
+            child: TextButton(
+              onPressed: () {
+                final back = safeReturnPath(widget.next);
+                final target = _isSignup ? '/login/user' : '/signup';
+                context.pushReplacement(
+                  back == null
+                      ? target
+                      : '$target?next=${Uri.encodeComponent(back)}',
+                );
+              },
+              child: Text(
+                _isSignup
+                    ? 'Already have an account? Sign in'
+                    : 'New here? Create an account',
+                style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -512,11 +441,7 @@ class _InviteLinkDialogState extends State<_InviteLinkDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(96, 44)),
-          onPressed: _open,
-          child: const Text('Open'),
-        ),
+        TextButton(onPressed: _open, child: const Text('Open')),
       ],
     );
   }

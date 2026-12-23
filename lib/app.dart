@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/api_client.dart';
 import 'core/env.dart';
 import 'core/router.dart';
 import 'core/session_controller.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/trips/push_registration.dart';
+import 'features/reels/reels_repository.dart' show reelLink;
 import 'features/trips/share_intent.dart';
 import 'features/trips/shared_booking.dart';
 import 'shared/hue/hue_kit.dart' show hueToast;
@@ -40,6 +42,11 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
     _shareSub = sharedIn().listen((shared) {
       if (!mounted) return;
       final router = ref.read(routerProvider);
+      final reel = shared.file == null ? reelLink(shared.text) : '';
+      if (reel.isNotEmpty) {
+        router.go('/account/reels/add?url=${Uri.encodeQueryComponent(reel)}');
+        return;
+      }
       if (shared.isLink) {
         router.go('/plans/share?text=${Uri.encodeComponent(shared.text.trim())}');
         return;
@@ -64,8 +71,15 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
             token,
             refreshToken: state.session?.refreshToken ?? '',
           );
-    } catch (_) {
-      await Supabase.instance.client.auth.signOut();
+    } catch (e) {
+      try {
+        await Supabase.instance.client.auth.signOut();
+      } catch (_) {}
+      if (!mounted) return;
+      final context = ref.read(routerProvider).routerDelegate.navigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        hueToast(context, apiErrorMessage(e, 'Could not sign you in. Try again, or use your email.'));
+      }
     }
   }
 

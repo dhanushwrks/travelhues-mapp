@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../notifications/notifications.dart';
+import '../notifications/notifications_screen.dart' show NoticeBell;
 import '../orders/orders_screen.dart';
 import 'studio_api.dart';
 
@@ -38,11 +40,14 @@ class StudioHomeScreen extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(studioSummaryProvider);
         ref.invalidate(studioSetupProvider);
+        ref.invalidate(inboxProvider);
       },
       actions: [
+        const NoticeBell(),
+        const SizedBox(width: 8),
         HueRoundButton(
-          icon: Icons.notifications_none_rounded,
-          label: 'Inbox',
+          icon: Icons.inbox_rounded,
+          label: 'Requests inbox',
           badge: todos.where((t) => t.s('go').startsWith('inbox:')).length,
           onTap: () => context.push('/creator/inbox'),
         ),
@@ -68,7 +73,7 @@ class StudioHomeScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 HueCard(
-                  color: Hue.green,
+                  color: Hue.link,
                   onTap: () => context.go('/creator/earn'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,6 +136,11 @@ class StudioHomeScreen extends ConsumerWidget {
                 go: '/creator/group',
               ),
               (
+                icon: Icons.smart_display_outlined,
+                label: 'Trip video',
+                go: '/creator/videos',
+              ),
+              (
                 icon: Icons.add_shopping_cart_rounded,
                 label: 'Promo item',
                 go: '/creator/shop?tab=Promo%20items&add=1',
@@ -148,7 +158,7 @@ class StudioHomeScreen extends ConsumerWidget {
                       : context.push(a.go),
                   child: Column(
                     children: [
-                      Icon(a.icon, color: Hue.green),
+                      Icon(a.icon, color: Hue.link),
                       const SizedBox(height: 6),
                       Text(
                         a.label,
@@ -263,7 +273,7 @@ class _Manage extends ConsumerWidget {
         children: [
           for (final r in rows)
             ListTile(
-              leading: Icon(r.icon, color: Hue.green),
+              leading: Icon(r.icon, color: Hue.link),
               title: Text(
                 r.label,
                 style: Hue.body(14, weight: FontWeight.w600),
@@ -528,6 +538,7 @@ class _StudioInboxScreenState extends ConsumerState<StudioInboxScreen> {
       back: true,
       title: 'Inbox',
       sub: 'Paid DMs, calls and custom plan requests',
+      tab: tab,
       onRefresh: () async => ref.invalidate(studioInboxProvider),
       children: [
         HueSegment(

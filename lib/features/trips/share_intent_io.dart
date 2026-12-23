@@ -24,7 +24,7 @@ Stream<SharedIn> sharedIn() async* {
 Future<SharedIn?> _read(List<SharedMediaFile> all) async {
   for (final shared in all) {
     final value = shared.path.trim();
-    if (value.isEmpty) continue;
+    if (value.isEmpty || isOwnLink(value)) continue;
     if (shared.type == SharedMediaType.text || shared.type == SharedMediaType.url) {
       return SharedIn(text: value);
     }

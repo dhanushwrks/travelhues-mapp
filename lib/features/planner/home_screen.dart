@@ -6,13 +6,28 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
-import '../../shared/widgets/motion.dart';
+import '../reels/wishlist.dart';
+import '../../shared/voice.dart';
+import '../account/account_screen.dart' show meProvider;
 import 'book_with.dart';
+import 'creator_card.dart';
+import 'home_destinations.dart';
+import 'add_to_day.dart';
+import '../india/india_models.dart';
+import '../india/india_parts.dart';
+import '../notifications/notifications.dart';
+import '../notifications/notifications_screen.dart' show NoticeBell;
+import '../places/place_page_screen.dart' show guideCountriesProvider;
+import 'month_guides_rail.dart';
 import 'nearby_rail.dart';
+import 'found_bookings.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'say_it.dart';
+import 'season_cards.dart';
 import 'traveler_tabs.dart';
+import 'trip_reels.dart';
 
 const _allTrips = (country: '', source: '', mood: '', q: '');
 
@@ -31,7 +46,17 @@ class PlannerHomeScreen extends ConsumerWidget {
     final country = next?.destination ?? 'Thailand';
     final trips = ref.watch(catalogProvider(_allTrips));
     final things = ref.watch(thingsProvider(country)).asData?.value ?? const [];
+    // Extras: when one does not load, Home simply goes without it.
+    final seasons = ref.watch(seasonsProvider).asData?.value ?? const [];
+    final month = ref.watch(monthGuidesProvider).asData?.value;
+    final india = ref.watch(indiaStatesProvider).asData?.value ?? const [];
+    final reels = ref.watch(tripReelsProvider).asData?.value ?? const [];
     final places = ref.watch(destinationsProvider).asData?.value ?? const [];
+    // Indian until the profile says otherwise, as everywhere in the app.
+    final passport = session == null
+        ? ''
+        : ref.watch(meProvider).asData?.value?.country ?? '';
+    final indian = passport.isEmpty || passport.toUpperCase() == 'IN';
     final creators = ref.watch(homeCreatorsProvider).asData?.value ?? const [];
     final byCreators = [
       for (final t in trips.asData?.value ?? const <TripCard>[])
@@ -41,10 +66,17 @@ class PlannerHomeScreen extends ConsumerWidget {
 
     Future<void> refresh() async {
       ref.invalidate(myPlansProvider);
+      ref.invalidate(foundInboxProvider);
+      ref.invalidate(inboxProvider);
       ref.invalidate(catalogProvider);
       ref.invalidate(thingsProvider);
       ref.invalidate(destinationsProvider);
       ref.invalidate(homeCreatorsProvider);
+      ref.invalidate(seasonsProvider);
+      ref.invalidate(monthGuidesProvider);
+      ref.invalidate(guideCountriesProvider);
+      ref.invalidate(indiaStatesProvider);
+      ref.invalidate(tripReelsProvider);
       if (next != null) ref.invalidate(planProvider(next.id));
     }
 
@@ -60,6 +92,7 @@ class PlannerHomeScreen extends ConsumerWidget {
           onTap: () => context.go('/discover'),
         ),
         const SizedBox(width: 8),
+        if (session != null) ...[const NoticeBell(), const SizedBox(width: 8)],
         HueRoundButton(
           icon: Icons.person_outline_rounded,
           label: 'Me',
@@ -67,88 +100,107 @@ class PlannerHomeScreen extends ConsumerWidget {
         ),
       ],
       children: [
-        if (next != null)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _NextTripHero(plan: next),
-              _GetReady(planId: next.id),
-            ],
-          )
-        else if (plans.isLoading)
-          const HueLoading(height: 220)
-        else
-          const _IdeaBox(),
-        _QuickActions(next: next),
-        trips.when(
-          loading: () => const HueLoading(height: 320),
-          error: (e, _) => HueError(
-            error: e,
-            onRetry: () => ref.invalidate(catalogProvider),
-          ),
-          data: (list) =>
-              list.isEmpty ? const SizedBox.shrink() : _MoodDeck(trips: list),
+        // Named, so a part that comes late fades in and the rest stay put.
+        if (FoundBookingsCard.shows(ref))
+          const FoundBookingsCard(key: ValueKey('found')),
+        KeyedSubtree(
+          key: const ValueKey('top'),
+          child: next != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _NextTripHero(plan: next),
+                    _GetReady(planId: next.id),
+                  ],
+                )
+              : plans.isLoading
+              ? const HueLoading(height: 220)
+              : const _IdeaBox(),
         ),
-        if (things.isNotEmpty) _ThingsToDo(country: country, items: things),
-        if (places.isNotEmpty) _WhereTo(places: places),
-        if (country == 'Thailand') const _SayIt(),
+        _QuickActions(key: const ValueKey('actions'), next: next),
+        if (seasons.isNotEmpty)
+          SeasonDeck(key: const ValueKey('seasons'), cards: seasons),
+        if (month != null && month.guides.isNotEmpty)
+          MonthGuidesRail(key: const ValueKey('month'), month: month),
+        if (india.isNotEmpty)
+          ExploreIndia(key: const ValueKey('india'), states: india),
+        KeyedSubtree(
+          key: const ValueKey('mood'),
+          child: trips.when(
+            loading: () => const HueLoading(height: 320),
+            error: (e, _) => HueError(
+              error: e,
+              onRetry: () => ref.invalidate(catalogProvider),
+            ),
+            data: (list) =>
+                list.isEmpty ? const SizedBox.shrink() : _MoodDeck(trips: list),
+          ),
+        ),
+        if (reels.isNotEmpty)
+          TripReels(key: const ValueKey('reels'), reels: reels),
+        if (things.isNotEmpty)
+          _ThingsToDo(
+            key: const ValueKey('things'),
+            country: country,
+            items: things,
+          ),
+        if (places.isNotEmpty)
+          _WhereTo(
+            key: const ValueKey('where'),
+            places: [
+              for (final p in places)
+                // The rest have a place of their own further down.
+                if (!indian || p.visaFree == null || p.name == 'Thailand') p,
+            ],
+          ),
+        SayIt(key: const ValueKey('say'), country: country),
         if (creators.isNotEmpty) ...[
           HueSectionHeader(
-            'Creators to follow',
+            key: const ValueKey('follow'),
+            'Creators to explore',
             action: 'See all',
             onAction: () => context.push('/creators'),
           ),
           HueRail(
-            height: 136,
+            key: const ValueKey('follow rail'),
+            height: CreatorCard.height,
             children: [
-              for (final (i, c) in creators.indexed)
+              for (final c in creators)
+                CreatorCard(
+                  creator: c,
+                  onTap: () => context.push('/u/${c.username}'),
+                ),
+            ],
+          ),
+        ],
+        if (next != null) const _IdeaBox(key: ValueKey('again'), again: true),
+        if (byCreators.isNotEmpty) ...[
+          HueSectionHeader(
+            key: const ValueKey('take'),
+            'Take a creator\u2019s trip',
+            action: 'See all',
+            onAction: () => context.go('/discover?source=Creators'),
+          ),
+          HueRail(
+            key: const ValueKey('take rail'),
+            height: 268,
+            children: [
+              for (final t in byCreators)
                 SizedBox(
-                  width: 112,
-                  child: HueCard(
-                    padding: const EdgeInsets.all(12),
-                    onTap: () => context.push('/u/${c.username}'),
-                    child: Column(
-                      children: [
-                        HueAvatar(
-                          name: c.displayName,
-                          image: c.avatarUrl.isEmpty
-                              ? 'p${i % 3 + 1}'
-                              : c.avatarUrl,
-                          size: 56,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          c.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Hue.body(13, weight: FontWeight.w700),
-                        ),
-                        Text(
-                          '${c.stories} ${c.stories == 1 ? 'story' : 'stories'}',
-                          style: Hue.body(12, color: Hue.muted),
-                        ),
-                      ],
-                    ),
+                  width: 270,
+                  child: TripListCard(
+                    trip: t,
+                    titleLines: 2,
+                    onTap: () => openTemplate(context, t),
                   ),
                 ),
             ],
           ),
         ],
-        if (next != null) const _IdeaBox(again: true),
-        if (byCreators.isNotEmpty) ...[
-          HueSectionHeader(
-            'Take a creator\u2019s trip',
-            action: 'See all',
-            onAction: () => context.go('/discover?source=Creators'),
-          ),
-          for (final t in byCreators)
-            FadeSlideIn(
-              child: TripListCard(
-                trip: t,
-                onTap: () => openTemplate(context, t),
-              ),
-            ),
-        ],
+        if (places.any((p) => p.budget != null))
+          TripCosts(key: const ValueKey('costs'), places: places),
+        if (indian && places.any((p) => p.visaFree != null))
+          VisaFreeRail(key: const ValueKey('visa free'), places: places),
       ],
     );
   }
@@ -156,7 +208,7 @@ class PlannerHomeScreen extends ConsumerWidget {
 
 /// Say what you want; the start page reads it. The chips are starting points.
 class _IdeaBox extends StatefulWidget {
-  const _IdeaBox({this.again = false});
+  const _IdeaBox({super.key, this.again = false});
 
   /// Shown further down, for someone who already has a trip.
   final bool again;
@@ -191,7 +243,7 @@ class _IdeaBoxState extends State<_IdeaBox> {
 
   @override
   Widget build(BuildContext context) => HueCard(
-    color: Hue.green,
+    color: Hue.ink,
     padding: const EdgeInsets.all(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -204,7 +256,7 @@ class _IdeaBoxState extends State<_IdeaBox> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Say it in a few words. We turn it into days.',
+          'Type it or say it. Niya turns it into days.',
           style: Hue.body(14, color: Colors.white),
         ),
         const SizedBox(height: 14),
@@ -224,14 +276,20 @@ class _IdeaBoxState extends State<_IdeaBox> {
             enabledBorder: _border,
             focusedBorder: _border,
             border: _border,
-            suffixIcon: IconButton(
-              tooltip: 'Plan this trip',
-              onPressed: () => _go(_text.text),
-              icon: const Icon(
-                Icons.arrow_circle_right_rounded,
-                size: 32,
-                color: Hue.green,
-              ),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                VoiceButton(controller: _text),
+                IconButton(
+                  tooltip: 'Plan this trip',
+                  onPressed: () => _go(_text.text),
+                  icon: const Icon(
+                    Icons.arrow_circle_right_rounded,
+                    size: 32,
+                    color: Hue.link,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -286,7 +344,13 @@ class _GetReady extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = ref.watch(planProvider(planId)).asData?.value;
     if (plan == null || !plan.canEdit) return const SizedBox.shrink();
-    final checks = plan.checks.where((c) => !c.optional).toList();
+    // Flights and stays that are missing have their own rows.
+    final missing = {
+      for (final t in plan.todo) t.kind == 'Flight' ? 'flights' : 'stay',
+    };
+    final checks = plan.checks
+        .where((c) => !c.optional && !missing.contains(c.id))
+        .toList();
     final left = checks.where((c) => !c.done).toList();
     final stays = plan.todo.where((t) => t.kind == 'Stay').toList();
     final flights = plan.todo.where((t) => t.kind == 'Flight').toList();
@@ -312,17 +376,20 @@ class _GetReady extends ConsumerWidget {
       if (flights.isNotEmpty)
         _ReadyRow(
           key: const ValueKey('flights'),
-          title: 'Flights',
-          sub: 'Not added yet',
-          kind: 'Flight',
+          title: !flights.first.byLand
+              ? 'Flights'
+              : flights.length > 1
+              ? 'Getting there and back'
+              : 'Getting ${flights.first.leg}',
+          sub: flights.first.byLand ? 'Not booked yet' : 'Not added yet',
+          kind: flights.first.mark,
           onTap: open,
         ),
       for (final stay in stays)
         _ReadyRow(
           key: ValueKey('stay ${stay.place} ${stay.day}'),
           title: 'A stay in ${stay.place}',
-          sub:
-              '${stay.nights} ${stay.nights == 1 ? 'night' : 'nights'} from ${plan.answers.dayLabel(stay.day)}',
+          sub: stay.nightsFrom(plan.answers),
           kind: 'Stay',
           onTap: open,
         ),
@@ -331,7 +398,7 @@ class _GetReady extends ConsumerWidget {
           key: ValueKey(c.id),
           title: c.title,
           sub: c.sub,
-          onTick: () => tick(c, true),
+          onTick: c.id == 'passport' ? null : () => tick(c, true),
           onTap: () => open('checks'),
         ),
     ];
@@ -397,7 +464,7 @@ class _ReadyRow extends StatelessWidget {
               icon: const Icon(
                 Icons.circle_outlined,
                 size: 26,
-                color: Hue.green,
+                color: Hue.link,
               ),
             )
           else
@@ -499,8 +566,11 @@ class _MoodDeckState extends State<_MoodDeck> {
                       duration: const Duration(milliseconds: 180),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: _mood == m ? Hue.ink : Hue.white,
+                        color: _mood == m ? Hue.brand : Hue.white,
                         borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: _mood == m ? Hue.brand : Hue.line,
+                        ),
                         boxShadow: Hue.cardShadow,
                       ),
                       child: Column(
@@ -508,7 +578,7 @@ class _MoodDeckState extends State<_MoodDeck> {
                           Icon(
                             _icons[m],
                             size: 24,
-                            color: _mood == m ? Hue.peach : Hue.green,
+                            color: _mood == m ? Hue.white : Hue.brand,
                           ),
                           const SizedBox(height: 4),
                           FittedBox(
@@ -552,24 +622,7 @@ class _MoodDeckState extends State<_MoodDeck> {
         ),
         if (trips.length > 1) ...[
           const SizedBox(height: 12),
-          ExcludeSemantics(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < trips.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: i == _at ? 20 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: i == _at ? Hue.green : Hue.faint,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          HueDots(count: trips.length, at: _at),
         ],
       ],
     );
@@ -619,7 +672,7 @@ class _DeckCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xD9191613)],
+                  colors: [Colors.transparent, Color(0xD912232A)],
                   stops: [0.35, 1],
                 ),
               ),
@@ -645,7 +698,7 @@ class _DeckCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     [
-                      '${trip.days} days',
+                      dayCount(trip.days),
                       trip.places.join(', '),
                     ].where((e) => e.isNotEmpty).join(' · '),
                     maxLines: 1,
@@ -690,9 +743,13 @@ class _DeckCard extends StatelessWidget {
 
 /// Activities with where to book them, and one tap into the next trip.
 class _ThingsToDo extends ConsumerWidget {
-  const _ThingsToDo({required this.country, required this.items});
+  const _ThingsToDo({super.key, required this.country, required this.items});
   final String country;
   final List<ThingToDo> items;
+
+  /// The sheet of the thing they came from, so the message can be read.
+  static VoidCallback _closeSheet(BuildContext context) =>
+      Navigator.of(context, rootNavigator: true).pop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -708,41 +765,39 @@ class _ThingsToDo extends ConsumerWidget {
       (Hue.sand, Hue.ink),
     ];
 
-    Future<void> add(ThingToDo t) async {
-      try {
-        final plan = await ref.read(planProvider(next!.id).future);
-        final day = plan.days.where((d) => d.place == t.place).firstOrNull;
-        if (day == null) return;
-        await ref.read(planProvider(next.id).notifier).addItem({
-          'day': day.n,
-          'kind': 'Activity',
-          'title': t.title,
-          'source': 'partner',
-        });
-        if (!context.mounted) return;
-        hueToast(
+    // From here the trip is out of sight, so the message can open it.
+    Future<void> add(String title, String place, {NearbyPlace? card}) =>
+        addToDay(
           context,
-          'Added to day ${day.n}',
-          action: 'Open',
-          onAction: () => context.push('/trips/plan/${next.id}?day=${day.n}'),
+          ref,
+          next!.id,
+          name: title,
+          place: place,
+          open: true,
+          body: (day) => nearbyItemBody(
+            day,
+            card ?? NearbyPlace(name: title, bookAt: const []),
+          ),
+          onAdded: card == null ? null : _closeSheet(context),
         );
-      } catch (e) {
-        if (context.mounted) hueToast(context, hueError(e));
-      }
-    }
 
     void open(ThingToDo t) {
       final onTrip = next != null && next.places.contains(t.place);
       showThingSheet(
         context,
         title: t.title,
-        place: '${t.place}, $country',
+        about: PlaceAsk(
+          name: t.title,
+          place: t.place,
+          destination: country,
+          kind: 'Activity',
+        ),
         links: t.bookAt,
         surface: 'home',
         tripId: onTrip ? next.id : '',
         action: onTrip ? 'Add to ${next.title}' : 'Plan a trip to ${t.place}',
         onAction: () => onTrip
-            ? add(t)
+            ? add(t.title, t.place)
             : context.push(
                 '/trips/new?wish=${Uri.encodeQueryComponent('A trip to ${t.place}, $country. I want to do: ${t.title}')}',
               ),
@@ -756,10 +811,24 @@ class _ThingsToDo extends ConsumerWidget {
             ),
             surface: 'home-do',
             title: 'More to do in ${t.place}',
+            tripId: onTrip ? next.id : '',
+            onAdd: onTrip ? (p) => add(p.name, t.place, card: p) : null,
           ),
           NearbyRail(
             ask: NearbyAsk(want: 'stay', destination: country, place: t.place),
             surface: 'home-stay',
+            tripId: onTrip ? next.id : '',
+            onAdd: onTrip
+                ? (p) => addStay(
+                    context,
+                    ref,
+                    next.id,
+                    p,
+                    place: t.place,
+                    open: true,
+                    onAdded: _closeSheet(context),
+                  )
+                : null,
           ),
         ],
       );
@@ -771,27 +840,42 @@ class _ThingsToDo extends ConsumerWidget {
         HueSectionHeader('Things to do in $country'),
         const SizedBox(height: 10),
         HueRail(
-          height: 156,
+          height: 172,
           children: [
             for (final (i, t) in items.indexed)
               SizedBox(
                 width: 188,
                 child: HueCard(
                   color: colors[i % colors.length].$1,
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(14, 2, 4, 14),
                   onTap: () => open(t),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        t.place,
-                        style: Hue.body(
-                          13,
-                          weight: FontWeight.w600,
-                          color: colors[i % colors.length].$2,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.place,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Hue.body(
+                                13,
+                                weight: FontWeight.w600,
+                                color: colors[i % colors.length].$2,
+                              ),
+                            ),
+                          ),
+                          SaveHeart(
+                            Wish(
+                              name: t.title,
+                              category: 'activity',
+                              town: t.place,
+                              country: country,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
                       Expanded(
                         child: Text(
                           t.title,
@@ -833,187 +917,81 @@ class _ThingsToDo extends ConsumerWidget {
 }
 
 /// Every country we plan. A tap starts a trip there.
-class _WhereTo extends StatelessWidget {
-  const _WhereTo({required this.places});
+class _WhereTo extends ConsumerWidget {
+  const _WhereTo({super.key, required this.places});
   final List<DestinationPreset> places;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const HueSectionHeader('Where to?'),
-      const SizedBox(height: 10),
-      HueRail(
-        height: 190,
-        children: [
-          for (final p in places)
-            SizedBox(
-              width: 140,
-              child: Material(
-                color: Hue.sand,
-                borderRadius: BorderRadius.circular(22),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.push(
-                    '/trips/new?to=${Uri.encodeQueryComponent(p.name)}',
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      StockArt(p.cover),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCC191613)],
-                            stops: [0.4, 1],
+  Widget build(BuildContext context, WidgetRef ref) {
+    // An extra: without it a tap starts a trip.
+    final pages = ref.watch(guideCountriesProvider).asData?.value ?? const {};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HueSectionHeader('Where to?'),
+        const SizedBox(height: 10),
+        HueRail(
+          height: 190,
+          children: [
+            for (final p in places)
+              SizedBox(
+                width: 140,
+                child: Material(
+                  color: Hue.sand,
+                  borderRadius: BorderRadius.circular(22),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => context.push(
+                      pages[p.name] != null
+                          ? '/country/${pages[p.name]}'
+                          : '/trips/new?to=${Uri.encodeQueryComponent(p.name)}',
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        StockArt(p.cover),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, Color(0xCC12232A)],
+                              stops: [0.4, 1],
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.name,
-                              style: Hue.display(20, color: Colors.white),
-                            ),
-                            Text(
-                              p.sub,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Hue.body(
-                                12,
-                                color: Colors.white,
-                                height: 1.3,
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          bottom: 12,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                p.name,
+                                style: Hue.display(20, color: Colors.white),
                               ),
-                            ),
-                          ],
+                              Text(
+                                p.sub,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Hue.body(
+                                  12,
+                                  color: Colors.white,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
-    ],
-  );
-}
-
-/// A few words of Thai. Tap a card to turn it over.
-class _SayIt extends StatelessWidget {
-  const _SayIt();
-
-  static const _words = [
-    ('Hello', 'สวัสดี', 'sa-wat-dee'),
-    ('Thank you', 'ขอบคุณ', 'khop-khun'),
-    ('How much?', 'เท่าไหร่', 'tao-rai'),
-    ('Not spicy', 'ไม่เผ็ด', 'mai phet'),
-    ('Delicious', 'อร่อย', 'a-roi'),
-    ('Where is the toilet?', 'ห้องน้ำอยู่ที่ไหน', 'hong-nam yoo tee-nai'),
-  ];
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const HueSectionHeader('Say it in Thai'),
-      const SizedBox(height: 2),
-      Text(
-        'Tap a card. End with kha if you are a woman, khrap if you are a man.',
-        style: Hue.body(13, color: Hue.muted, height: 1.4),
-      ),
-      const SizedBox(height: 10),
-      HueRail(
-        height: 104,
-        children: [for (final w in _words) _FlipCard(word: w)],
-      ),
-    ],
-  );
-}
-
-class _FlipCard extends StatefulWidget {
-  const _FlipCard({required this.word});
-  final (String, String, String) word;
-
-  @override
-  State<_FlipCard> createState() => _FlipCardState();
-}
-
-class _FlipCardState extends State<_FlipCard> {
-  bool _thai = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final (english, thai, sound) = widget.word;
-    return Semantics(
-      button: true,
-      label: _thai ? '$english: $sound' : '$english. Tap for Thai',
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _thai = !_thai);
-        },
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: _thai ? 1 : 0),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 320),
-          curve: Curves.easeInOut,
-          builder: (_, t, _) {
-            final back = t > 0.5;
-            return Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0012)
-                ..rotateY((back ? t - 1 : t) * 3.14159),
-              child: Container(
-                width: 150,
-                padding: const EdgeInsets.all(12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: back ? Hue.green : Hue.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: Hue.cardShadow,
-                ),
-                child: back
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            sound,
-                            textAlign: TextAlign.center,
-                            style: Hue.body(
-                              16,
-                              weight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            thai,
-                            textAlign: TextAlign.center,
-                            style: Hue.body(14, color: Hue.peach),
-                          ),
-                        ],
-                      )
-                    : Text(
-                        english,
-                        textAlign: TextAlign.center,
-                        style: Hue.display(18),
-                      ),
-              ),
-            );
-          },
+          ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -1042,7 +1020,7 @@ class _NextTripHero extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Color(0xB3191613)],
+                      colors: [Colors.transparent, Color(0xB312232A)],
                     ),
                   ),
                 ),
@@ -1117,7 +1095,7 @@ class _NextTripHero extends StatelessWidget {
 }
 
 class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.next});
+  const _QuickActions({super.key, required this.next});
   final PlanSummary? next;
 
   @override
@@ -1131,7 +1109,9 @@ class _QuickActions extends StatelessWidget {
       (
         icon: Icons.badge_outlined,
         label: 'Visa & entry',
-        go: () => showVisaSheet(context, next?.destination ?? ''),
+        go: () => next != null
+            ? context.push('/trips/plan/${next!.id}?tab=checks')
+            : context.push('/account/travelers'),
       ),
       (
         icon: Icons.confirmation_number_outlined,
@@ -1142,10 +1122,10 @@ class _QuickActions extends StatelessWidget {
       ),
       (
         icon: Icons.auto_awesome_rounded,
-        label: 'Ask AI',
+        label: 'Ask Niya',
         go: () => next != null
             ? context.push('/trips/plan/${next!.id}?ask=')
-            : context.go('/help'),
+            : context.push('/help'),
       ),
     ];
     return Row(
@@ -1159,7 +1139,7 @@ class _QuickActions extends StatelessWidget {
               onTap: items[i].go,
               child: Column(
                 children: [
-                  Icon(items[i].icon, color: Hue.green, size: 22),
+                  Icon(items[i].icon, color: Hue.link, size: 22),
                   const SizedBox(height: 6),
                   Text(
                     items[i].label,

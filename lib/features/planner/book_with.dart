@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import '../onboarding/onboarding_kit.dart' show openLegal;
+import 'deal_cards.dart';
+import 'place_about.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 
@@ -19,13 +22,17 @@ Future<bool> openPartner(
   required String surface,
   String tripId = '',
   String itemId = '',
+
+  /// The page of theirs that was tapped, when it is not a search of ours.
+  Uri? page,
 }) async {
   try {
-    final url = Uri.parse(
+    final counted = Uri.parse(
       await ref
           .read(plannerRepositoryProvider)
           .partnerUrl(link, surface: surface, tripId: tripId, itemId: itemId),
     );
+    final url = page == null ? counted : withClick(page, counted);
     if (!url.isScheme('https')) throw const FormatException('Not a web page');
     final open =
         await launchUrl(url, mode: LaunchMode.inAppBrowserView) ||
@@ -93,6 +100,14 @@ class _BookWithState extends ConsumerState<BookWith> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      for (final link in widget.links)
+        if (link.card.isNotEmpty)
+          PriceCard(
+            link: link,
+            surface: widget.surface,
+            tripId: widget.tripId,
+            itemId: widget.itemId,
+          ),
       Text(widget.title.toUpperCase(), style: Hue.label()),
       const SizedBox(height: 8),
       for (final link in widget.links) ...[
@@ -152,7 +167,7 @@ class _BookWithState extends ConsumerState<BookWith> {
             onPressed: () => openLegal('affiliate-disclosure'),
             child: Text(
               'How partner links work',
-              style: Hue.body(12, weight: FontWeight.w600, color: Hue.green),
+              style: Hue.body(12, weight: FontWeight.w600, color: Hue.link),
             ),
           ),
         ),
@@ -197,6 +212,8 @@ class PartnerMark extends StatelessWidget {
         'Skyscanner' => const Color(0xFF0B5FBF),
         'Aviasales' => const Color(0xFF1F5FD6),
         'Airalo' => const Color(0xFF9A4B00),
+        'Savaari' => const Color(0xFF8A4B00),
+        'Booking.com Taxi' => const Color(0xFF003B95),
         'BookMyForex' => const Color(0xFF7A3E00),
         _ => Hue.green,
       },
@@ -214,11 +231,12 @@ class PartnerMark extends StatelessWidget {
   );
 }
 
-/// One activity on its own: where to book it, and what to do with it here.
+/// One activity on its own: what it is like, then where to book it. What to do
+/// with it here stays in reach.
 Future<void> showThingSheet(
   BuildContext context, {
   required String title,
-  required String place,
+  required PlaceAsk about,
   required List<BookingLink> links,
   required String surface,
   required String action,
@@ -228,21 +246,25 @@ Future<void> showThingSheet(
 }) => showHueSheet<void>(
   context,
   title: title,
-  sub: place,
+  sub: '${about.place}, ${about.destination}',
+  mark: SaveHeart(Wish.ask(about)),
   builder: (sheetContext, _) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      BookWith(links: links, surface: surface, tripId: tripId),
-      const SizedBox(height: 16),
-      HueButton(
-        action,
-        icon: Icons.add_rounded,
-        onPressed: () {
-          Navigator.of(sheetContext).pop();
-          onAction();
-        },
-      ),
+      PlaceAbout(ask: about),
+      if (links.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        BookWith(links: links, surface: surface, tripId: tripId),
+      ],
       ...more,
     ],
+  ),
+  footer: (sheetContext) => HueButton(
+    action,
+    icon: Icons.add_rounded,
+    onPressed: () {
+      Navigator.of(sheetContext).pop();
+      onAction();
+    },
   ),
 );

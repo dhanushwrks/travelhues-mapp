@@ -4,10 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
+import '../../shared/hue/hue_pickers.dart';
+import 'found_bookings.dart';
+import 'getting_there.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
 import 'travel_booking.dart';
+import 'where_picker.dart';
 
 /// The answers to the questions. Kept alive so they survive sign-in
 /// and the hop to a creator trip. Cleared when the traveler leaves the page
@@ -39,6 +44,7 @@ Future<String?> createPlan(
   String? templateId,
   List<RouteStop>? route,
   List<Map<String, dynamic>> drafted = const [],
+  Map<String, dynamic> journey = const {},
   List<TripBooking> bookings = const [],
 }) async {
   if (ref.read(sessionProvider).value == null) {
@@ -55,15 +61,17 @@ Future<String?> createPlan(
       items: templateId != null
           ? null
           : [for (final b in bookings) b.body, ...drafted],
+      journey: journey,
     );
     final id = plan.summary.id;
     ref.read(newTripProvider.notifier).clear();
+    ref.read(foundWaitingProvider.notifier).made(id);
     var failed = 0;
     for (final b in bookings) {
       final itemId = plan.created['${b.body['key']}'];
       for (final f in b.files) {
         try {
-          await repo.addFile(id, itemId!, f.fileName, f.dataUrl);
+          await repo.addFile(id, 'items/${itemId!}', f.fileName, f.dataUrl);
         } catch (_) {
           failed++;
         }
@@ -83,11 +91,33 @@ Future<String?> createPlan(
   }
 }
 
-/// Plan a trip on one page: say it in a sentence, or tap through four short
+/// Plan a trip on one page: say it in a sentence, or tap through a few short
 /// answers. The first missing answer is open; the rest show what is chosen.
 class NewTripScreen extends ConsumerStatefulWidget {
-  const NewTripScreen({super.key, this.destination = '', this.wish = ''});
+  const NewTripScreen({
+    super.key,
+    this.destination = '',
+    this.more = const [],
+    this.wish = '',
+    this.budget = '',
+    this.from,
+    this.until,
+    this.found = '',
+  });
   final String destination;
+
+  /// Other countries of the same trip.
+  final List<String> more;
+
+  /// A forwarded email whose bookings go on this trip.
+  final String found;
+
+  /// Suggested dates, from a season card.
+  final DateTime? from;
+  final DateTime? until;
+
+  /// The comfort picked next to the place.
+  final String budget;
 
   /// Typed on Home: read into the answers right away.
   final String wish;
@@ -97,26 +127,47 @@ class NewTripScreen extends ConsumerStatefulWidget {
 }
 
 class _NewTripScreenState extends ConsumerState<NewTripScreen> {
-  /// `where`, `when`, `who`, `style`, or '' when all are closed.
+  /// `where`, `when`, `travel`, `who`, `style`, or '' when all are closed.
   String open = '';
   bool reading = false;
   bool creating = false;
   bool filled = false;
   final _wish = TextEditingController();
-  final _place = TextEditingController();
   final _keys = {
-    for (final k in const ['where', 'when', 'who', 'style']) k: GlobalKey(),
+    for (final k in const ['where', 'when', 'travel', 'who', 'style'])
+      k: GlobalKey(),
   };
+
+  /// Asked once by itself. After that it opens when tapped.
+  bool askedTravel = false;
 
   @override
   void initState() {
     super.initState();
+    Future.microtask(() {
+      if (mounted) ref.read(foundWaitingProvider.notifier).wait(widget.found);
+    });
+    Future.microtask(_startFromHome);
     final a = ref.read(newTripProvider);
     _wish.text = a.brief;
     open = widget.destination.isNotEmpty ? 'where' : _missing(a);
     if (widget.destination.isNotEmpty) {
       Future.microtask(() {
-        if (mounted) _setPlace(widget.destination);
+        if (!mounted) return;
+        _setPlace(widget.destination, widget.more);
+        if (const ['Budget', 'Comfort', 'Luxury'].contains(widget.budget)) {
+          _update(ref.read(newTripProvider).copyWith(budget: widget.budget));
+        }
+        final (from, until) = (widget.from, widget.until);
+        if (from != null && until != null && !until.isBefore(from)) {
+          _update(
+            ref
+                .read(newTripProvider)
+                .copyWith(dateMode: 'specific', start: from, end: until),
+          );
+          // Open on the dates: they are ours, not yet theirs.
+          setState(() => open = 'when');
+        }
       });
     } else if (widget.wish.isNotEmpty && a.brief.isEmpty) {
       _wish.text = widget.wish;
@@ -129,17 +180,35 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
   @override
   void dispose() {
     _wish.dispose();
-    _place.dispose();
     super.dispose();
   }
 
   void _update(Answers a) => ref.read(newTripProvider.notifier).set(a);
 
+  /// The town from their profile, unless they said another.
+  Future<void> _startFromHome() async {
+    if (!mounted || ref.read(sessionProvider).value == null) return;
+    final town = await homeTown(ref);
+    if (!mounted || town.isEmpty) return;
+    final a = ref.read(newTripProvider);
+    if (a.getting.from.isEmpty) {
+      _update(a.copyWith(getting: a.getting.copyWith(from: town)));
+    }
+  }
+
   /// Areas belong to a country, so a new place clears them.
-  void _setPlace(String place) {
+  void _setPlace(String place, List<String> more) {
     final a = ref.read(newTripProvider);
     if (a.destination == place) return;
-    _update(a.copyWith(destination: place, areas: const []));
+    // So does the way to get there: no driving abroad.
+    _update(
+      a.copyWith(
+        destination: place,
+        more: more,
+        areas: const [],
+        getting: a.getting.copyWith(mode: ''),
+      ),
+    );
   }
 
   /// The first answer still needed.
@@ -154,7 +223,11 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
   void _show(String section) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => open = open == section ? '' : section);
-    if (open.isEmpty) return;
+    if (open.isNotEmpty) _bring(section);
+  }
+
+  /// Scrolls a section to the top, once it has opened.
+  void _bring(String section) {
     Future.delayed(const Duration(milliseconds: 260), () {
       final at = _keys[section]?.currentContext;
       if (!mounted || at == null || !at.mounted) return;
@@ -172,6 +245,11 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     final missing = _missing(ref.read(newTripProvider));
     if (missing == section) return;
     open = section;
+    // The trip starts with the arrival: ask for it right after the dates.
+    if (missing.isEmpty && section != 'travel' && !askedTravel) {
+      askedTravel = true;
+      return _show('travel');
+    }
     _show(missing.isEmpty ? section : missing);
   }
 
@@ -183,12 +261,17 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     setState(() => reading = true);
     try {
       final wish = await ref.read(plannerRepositoryProvider).wish(text);
-      var known = const <TripArea>[];
+      final known = <TripArea>[];
       if (wish.areas.isNotEmpty) {
-        try {
-          known = await ref.read(areasProvider(wish.destination).future);
-        } catch (_) {
-          // The places still work without their usual nights.
+        for (final country in wish.countries) {
+          try {
+            known.addAll([
+              for (final area in await ref.read(areasProvider(country).future))
+                area.copyWith(country: country),
+            ]);
+          } catch (_) {
+            // The places still work without their usual nights.
+          }
         }
       }
       if (!mounted) return;
@@ -199,6 +282,10 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       setState(() {
         filled = !wish.empty;
         open = _missing(a);
+        if (open.isEmpty && !askedTravel) {
+          askedTravel = true;
+          open = 'travel';
+        }
       });
       if (wish.empty) {
         hueToast(context, 'Got it. Now pick where and when below.');
@@ -215,7 +302,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     final a = ref.read(newTripProvider);
     final missing = _missing(a);
     if (missing.isEmpty) return true;
-    if (open != missing) _show(missing);
+    open == missing ? _bring(missing) : _show(missing);
     hueToast(context, switch (missing) {
       'where' => 'Pick where you are going',
       'when' =>
@@ -267,15 +354,14 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final keep = a.start != null && !a.start!.isBefore(today);
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: today,
-      lastDate: DateTime(now.year + 2, now.month, now.day),
-      initialDateRange: keep && a.end != null
+    final range = await showHueDates(
+      context,
+      title: 'When are you going?',
+      first: today,
+      last: DateTime(now.year + 2, now.month, now.day),
+      value: keep && a.end != null
           ? DateTimeRange(start: a.start!, end: a.end!)
           : null,
-      helpText: 'First and last day of the trip',
-      saveText: 'Done',
     );
     if (range == null || !mounted) return;
     _update(
@@ -304,12 +390,12 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           context.go('/');
         },
         title: 'Plan a trip',
-        sub: 'Four quick answers. You can change everything later.',
+        sub: 'A few quick answers. You can change everything later.',
         footer: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             HueButton(
-              'Plan it with AI',
+              'Plan it with Niya, our AI',
               icon: Icons.auto_awesome_rounded,
               busy: reading,
               onPressed: creating ? null : _withAi,
@@ -340,12 +426,12 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                 value: a.destination.isEmpty
                     ? ''
                     : a.areas.isEmpty
-                    ? a.destination
-                    : '${a.destination}: ${a.areas.map((x) => x.name).join(', ')}',
+                    ? a.where
+                    : '${a.where}: ${a.areas.map((x) => x.name).join(', ')}',
                 hint: 'Pick a country',
                 open: open == 'where',
                 onTap: () => _show('where'),
-                child: _where(a),
+                child: WherePicker(onDone: () => _next('where')),
               ),
               const SizedBox(height: 10),
               _Section(
@@ -362,6 +448,23 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                 open: open == 'when',
                 onTap: () => _show('when'),
                 child: _when(a),
+              ),
+              const SizedBox(height: 10),
+              _Section(
+                key: _keys['travel'],
+                icon: Icons.commute_rounded,
+                title: 'Getting there',
+                value: gettingText(a.getting),
+                hint: 'Arrival and departure',
+                open: open == 'travel',
+                onTap: () => _show('travel'),
+                child: GettingForm(
+                  destination: a.destination,
+                  value: a.getting,
+                  onChanged: (g) =>
+                      _update(ref.read(newTripProvider).copyWith(getting: g)),
+                  onDone: () => _next('travel'),
+                ),
               ),
               const SizedBox(height: 10),
               _Section(
@@ -395,107 +498,14 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
             TextButton.icon(
               onPressed: () => context.push('/trips/new/browse'),
               icon: const Icon(Icons.auto_stories_outlined, size: 18),
-              style: TextButton.styleFrom(foregroundColor: Hue.green),
+              style: TextButton.styleFrom(foregroundColor: Hue.link),
               label: Text(
                 'Or start from a ready-made trip for ${a.destination}',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
+                style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
               ),
             ),
         ],
       ),
-    );
-  }
-
-  Widget _where(Answers a) {
-    if (a.destination.isEmpty) {
-      final presets = ref.watch(destinationsProvider);
-      void type() {
-        final name = _place.text.trim();
-        if (name.isEmpty) return;
-        FocusManager.instance.primaryFocus?.unfocus();
-        _setPlace(name);
-      }
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          presets.when(
-            loading: () => const HueLoading(height: 120),
-            error: (e, _) => HueError(
-              error: e,
-              onRetry: () => ref.invalidate(destinationsProvider),
-            ),
-            data: (list) => SizedBox(
-              height: 120,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: list.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (_, i) => SizedBox(
-                  width: 132,
-                  child: _DestTile(
-                    preset: list[i],
-                    onTap: () => _setPlace(list[i].name),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _place,
-            maxLength: 80,
-            textInputAction: TextInputAction.done,
-            textCapitalization: TextCapitalization.words,
-            onSubmitted: (_) => type(),
-            style: Hue.body(14),
-            decoration: tripInput('Or type a country or a city').copyWith(
-              suffixIcon: IconButton(
-                tooltip: 'Use this place',
-                icon: const Icon(Icons.arrow_forward_rounded, color: Hue.green),
-                onPressed: type,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Which part of ${a.destination}? Tap in the order you want to visit.',
-                style: Hue.body(13, color: Hue.ink2, height: 1.4),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                _place.clear();
-                _setPlace('');
-              },
-              child: Text(
-                'Change',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.green),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        _AreaPicker(
-          destination: a.destination,
-          onChanged: (areas) =>
-              _update(ref.read(newTripProvider).copyWith(areas: areas)),
-        ),
-        const SizedBox(height: 14),
-        HueButton(
-          a.areas.isEmpty ? 'Not sure yet, suggest places' : 'Done',
-          secondary: a.areas.isEmpty,
-          onPressed: () => _next('where'),
-        ),
-      ],
     );
   }
 
@@ -687,9 +697,17 @@ class _WishBox extends StatelessWidget {
           maxLength: 1500,
           textCapitalization: TextCapitalization.sentences,
           style: Hue.body(14, height: 1.45),
-          decoration: tripInput(
-            'A week in Krabi and Phuket in March with my wife. Beaches, good food, nothing rushed.',
-          ).copyWith(hintMaxLines: 3),
+          decoration:
+              tripInput(
+                'A week in Krabi and Phuket in March with my wife. Beaches, good food, nothing rushed.',
+              ).copyWith(
+                hintMaxLines: 3,
+                suffixIcon: VoiceButton(
+                  controller: controller,
+                  maxLength: 1500,
+                  onChanged: onChanged,
+                ),
+              ),
         ),
         if (controller.text.trim().isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -705,7 +723,7 @@ class _WishBox extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Filled in below. Change anything that is off.',
-                    style: Hue.body(13, color: Hue.green),
+                    style: Hue.body(13, color: Hue.link),
                   ),
                 ),
               ],
@@ -760,7 +778,7 @@ class _Section extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 15, 12, 15),
               child: Row(
                 children: [
-                  Icon(icon, size: 22, color: Hue.green),
+                  Icon(icon, size: 22, color: Hue.link),
                   const SizedBox(width: 12),
                   Text(title, style: Hue.body(15, weight: FontWeight.w700)),
                   const SizedBox(width: 12),
@@ -797,116 +815,67 @@ class _Section extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-          alignment: Alignment.topCenter,
-          child: open
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: child,
-                )
-              : const SizedBox(width: double.infinity),
+        _Fold(
+          open: open,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: child,
+          ),
         ),
       ],
     ),
   );
 }
 
-/// Parts of the country, numbered in the order they are tapped.
-class _AreaPicker extends ConsumerStatefulWidget {
-  const _AreaPicker({required this.destination, required this.onChanged});
-  final String destination;
-  final ValueChanged<List<TripArea>> onChanged;
+/// Opens and closes [child]. Not an AnimatedSize: that one stops halfway when
+/// closing a long section scrolls it off the page, and stays cut off.
+class _Fold extends StatefulWidget {
+  const _Fold({required this.open, required this.child});
+  final bool open;
+  final Widget child;
 
   @override
-  ConsumerState<_AreaPicker> createState() => _AreaPickerState();
+  State<_Fold> createState() => _FoldState();
 }
 
-class _AreaPickerState extends ConsumerState<_AreaPicker> {
-  final _own = TextEditingController();
+class _FoldState extends State<_Fold> with SingleTickerProviderStateMixin {
+  late final _at = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: widget.open ? 1 : 0,
+  );
+  late final _size = CurvedAnimation(parent: _at, curve: Curves.easeOut);
+
+  @override
+  void didUpdateWidget(_Fold old) {
+    super.didUpdateWidget(old);
+    if (old.open == widget.open) return;
+    if (HueMotion.still(context)) {
+      _at.value = widget.open ? 1 : 0;
+    } else {
+      widget.open ? _at.forward() : _at.reverse();
+    }
+  }
 
   @override
   void dispose() {
-    _own.dispose();
+    _size.dispose();
+    _at.dispose();
     super.dispose();
   }
 
-  /// Read fresh, so two quick taps both count.
-  List<TripArea> get _picked => ref.read(newTripProvider).areas;
-
-  void _toggle(TripArea area) {
-    final at = _picked.indexWhere((a) => a.name == area.name);
-    if (at >= 0) return widget.onChanged([..._picked]..removeAt(at));
-    if (_picked.length == 8) {
-      hueToast(context, 'Up to 8 places a trip');
-      return;
-    }
-    widget.onChanged([..._picked, area]);
-  }
-
-  void _addOwn() {
-    final name = _own.text.trim();
-    if (name.isEmpty) return;
-    if (!_picked.any((a) => a.name.toLowerCase() == name.toLowerCase())) {
-      _toggle(TripArea(name: name));
-    }
-    _own.clear();
-    FocusManager.instance.primaryFocus?.unfocus();
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final areas = ref.watch(areasProvider(widget.destination));
-    final known = areas.asData?.value ?? const <TripArea>[];
-    final picked = ref.watch(newTripProvider).areas;
-    final own = picked.where((p) => !known.any((k) => k.name == p.name));
-    int order(TripArea a) => picked.indexWhere((p) => p.name == a.name) + 1;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (areas.isLoading)
-          const HueLoading(height: 96)
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final a in [...known, ...own])
-                Tooltip(
-                  message: a.sub.isEmpty ? a.name : a.sub,
-                  child: HueChip(
-                    order(a) > 0 ? '${order(a)}  ${a.name}' : a.name,
-                    selected: order(a) > 0,
-                    onTap: () => _toggle(a),
-                  ),
-                ),
-            ],
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _at,
+    // Gone once it is closed, so nothing hidden loads or takes the focus.
+    builder: (_, _) => _at.isDismissed && !widget.open
+        ? const SizedBox(width: double.infinity)
+        : SizeTransition(
+            sizeFactor: _size,
+            alignment: Alignment.topCenter,
+            child: widget.child,
           ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _own,
-          maxLength: 80,
-          textInputAction: TextInputAction.done,
-          textCapitalization: TextCapitalization.words,
-          onSubmitted: (_) => _addOwn(),
-          style: Hue.body(14),
-          decoration:
-              tripInput(
-                known.isEmpty
-                    ? 'Type a town, city or island'
-                    : 'Somewhere else? Type it here',
-              ).copyWith(
-                suffixIcon: IconButton(
-                  tooltip: 'Add this place',
-                  icon: const Icon(Icons.add_rounded, color: Hue.green),
-                  onPressed: _addOwn,
-                ),
-              ),
-        ),
-      ],
-    );
-  }
+  );
 }
 
 class _PeopleRow extends StatelessWidget {
@@ -951,51 +920,6 @@ class _PeopleRow extends StatelessWidget {
   );
 }
 
-class _DestTile extends StatelessWidget {
-  const _DestTile({required this.preset, required this.onTap});
-  final DestinationPreset preset;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: preset.name,
-    excludeSemantics: true,
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Material(
-        child: InkWell(
-          onTap: onTap,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              StockArt(preset.cover),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.center,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xAA191613)],
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 8,
-                child: Text(
-                  preset.name,
-                  style: Hue.display(17, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 // ───────────────────────────── Browse trips ─────────────────────────────
 
 class BrowseTripsScreen extends ConsumerStatefulWidget {
@@ -1023,6 +947,7 @@ class _BrowseTripsScreenState extends ConsumerState<BrowseTripsScreen> {
       back: true,
       title: 'Trips for ${a.destination}',
       sub: 'Pick one. Your dates and people carry over.',
+      tab: source,
       children: [
         HueSegment(
           options: const ['All', 'TravelHues', 'Creators'],
@@ -1046,12 +971,12 @@ class _BrowseTripsScreenState extends ConsumerState<BrowseTripsScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Plan it with AI instead, or build it yourself.',
+                        'Plan it with Niya, our AI, or build it yourself.',
                         style: Hue.body(13, color: Hue.muted),
                       ),
                       const SizedBox(height: 12),
                       HueButton(
-                        'Plan with AI',
+                        'Plan with Niya',
                         onPressed: () =>
                             context.pushReplacement('/trips/new/ai'),
                       ),

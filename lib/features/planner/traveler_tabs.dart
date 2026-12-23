@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/session.dart';
 import '../../core/session_controller.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
+import 'creator_card.dart';
 import 'plan_extras.dart';
+import 'found_bookings.dart';
 import 'planner_models.dart';
+import 'refer_sheet.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
 import 'share_trip_sheet.dart';
@@ -82,6 +84,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       title: 'Discover',
       sub: 'Ready-made trips by creators and by TravelHues',
       onRefresh: () async => ref.invalidate(catalogProvider),
+      tab: source,
       children: [
         TextField(
           controller: _search,
@@ -230,27 +233,23 @@ class TripsTabScreen extends ConsumerWidget {
     return HuePage(
       title: 'Your trips',
       sub: 'Every plan, booking and ticket in one place',
-      onRefresh: () async => ref.invalidate(myPlansProvider),
+      onRefresh: () async {
+        ref.invalidate(myPlansProvider);
+        ref.invalidate(foundInboxProvider);
+      },
       actions: [
         TextButton.icon(
           onPressed: () => showJoinTrip(context),
-          icon: const Icon(
-            Icons.group_add_outlined,
-            size: 20,
-            color: Hue.green,
-          ),
+          icon: const Icon(Icons.group_add_outlined, size: 20, color: Hue.link),
           label: Text(
             'Join with a code',
-            style: Hue.body(14, weight: FontWeight.w700, color: Hue.green),
+            style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
           ),
         ),
       ],
-      footer: HueButton(
-        'Plan a new trip',
-        icon: Icons.add_rounded,
-        onPressed: () => context.push('/trips/new'),
-      ),
       children: [
+        if (FoundBookingsCard.shows(ref))
+          const FoundBookingsCard(key: ValueKey('found')),
         plans.when(
           loading: () => const HueLoading(height: 220),
           error: (e, _) => HueError(
@@ -280,6 +279,13 @@ class TripsTabScreen extends ConsumerWidget {
                   ],
                 ),
         ),
+        // In the list, not pinned: the bar's raised button sits right below.
+        HueButton(
+          'Plan a new trip',
+          icon: Icons.add_rounded,
+          onPressed: () => context.push('/trips/new'),
+        ),
+        const SizedBox(height: 8),
         TextButton(
           onPressed: () => context.push('/plans'),
           child: Text(
@@ -378,14 +384,17 @@ class _SignInCard extends StatelessWidget {
 // ───────────────────────────── Help ─────────────────────────────
 
 class HelpScreen extends ConsumerStatefulWidget {
-  const HelpScreen({super.key});
+  const HelpScreen({super.key, this.tab = 'Niya'});
+
+  /// Niya, Creator or Community.
+  final String tab;
 
   @override
   ConsumerState<HelpScreen> createState() => _HelpScreenState();
 }
 
 class _HelpScreenState extends ConsumerState<HelpScreen> {
-  String tab = 'AI';
+  late String tab = widget.tab;
 
   @override
   Widget build(BuildContext context) {
@@ -400,35 +409,37 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
             '/trips/plan/${trips.first.id}?ask=${Uri.encodeQueryComponent(question)}',
           );
     return HuePage(
+      back: true,
       title: 'Help',
       sub: 'Quick answers, or ask a creator who has been there',
+      tab: tab,
       children: [
         HueSegment(
-          options: const ['AI', 'Creator', 'Community'],
+          options: const ['Niya', 'Creator', 'Community'],
           value: tab,
           onChanged: (v) => setState(() => tab = v),
         ),
-        if (tab == 'AI') ...[
+        if (tab == 'Niya') ...[
           HueCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   trips.isEmpty
-                      ? 'The assistant works on your trip'
+                      ? 'Niya works on your trip'
                       : 'Ask about ${trips.first.title}',
                   style: Hue.display(20),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   trips.isEmpty
-                      ? 'Plan a trip first. Then ask it anything, or tell it what to change.'
-                      : 'It knows your days and what is still open. It can also change the plan, and you approve every change.',
+                      ? 'Niya is our AI trip assistant. Plan a trip first, then ask or say what to change.'
+                      : 'Niya, our AI trip assistant, knows your days and what is still open. It can also change the plan, and you approve every change.',
                   style: Hue.body(13, color: Hue.muted, height: 1.4),
                 ),
                 const SizedBox(height: 14),
                 HueButton(
-                  trips.isEmpty ? 'Plan a trip' : 'Open the assistant',
+                  trips.isEmpty ? 'Plan a trip' : 'Ask Niya',
                   icon: trips.isEmpty ? null : Icons.auto_awesome_rounded,
                   onPressed: () => ask(''),
                 ),
@@ -474,48 +485,15 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (var i = 0; i < list.length; i++) ...[
-                  HueCard(
-                    padding: const EdgeInsets.all(12),
-                    onTap: () => context.push('/u/${list[i].username}'),
-                    child: Row(
-                      children: [
-                        HueAvatar(
-                          name: list[i].displayName,
-                          image: list[i].avatarUrl.isEmpty
-                              ? 'p${i % 3 + 1}'
-                              : list[i].avatarUrl,
-                          size: 48,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                list[i].displayName,
-                                style: Hue.body(15, weight: FontWeight.w700),
-                              ),
-                              Text(
-                                list[i].blurb.isEmpty
-                                    ? '${list[i].countries} countries'
-                                    : list[i].blurb,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Hue.body(12, color: Hue.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: Hue.muted,
-                        ),
-                      ],
-                    ),
+                for (final c in list) ...[
+                  CreatorCard(
+                    width: null,
+                    creator: c,
+                    onTap: () => context.push('/u/${c.username}'),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                 ],
+                if (_signedIn(ref)) const ReferCard(),
               ],
             ),
           ),
@@ -532,135 +510,6 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                 Text(
                   'Travellers will ask and answer here. Until then, creators answer on their pages.',
                   style: Hue.body(13, color: Hue.muted),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// ───────────────────────────── Me ─────────────────────────────
-
-class MeScreen extends ConsumerWidget {
-  const MeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionProvider).value;
-    if (session == null) {
-      return HuePage(
-        title: 'Me',
-        children: [_SignInCard(next: '/me')],
-      );
-    }
-    final plans =
-        ref.watch(myPlansProvider).asData?.value ?? const <PlanSummary>[];
-    final booked = plans.fold<int>(0, (n, p) => n + p.bookings.done);
-    final places = {for (final p in plans) ...p.places}.length;
-    final rows = [
-      (
-        icon: Icons.bookmark_border_rounded,
-        label: 'Saved trips',
-        go: '/account/saved',
-      ),
-      (
-        icon: Icons.lock_open_rounded,
-        label: 'Plans you bought',
-        go: '/discover',
-      ),
-      (
-        icon: Icons.confirmation_number_outlined,
-        label: 'Bookings',
-        go: '/trips',
-      ),
-      (icon: Icons.forum_outlined, label: 'Calls and DMs', go: '/orders'),
-      (icon: Icons.badge_outlined, label: 'Passports and visas', go: ''),
-      (
-        icon: Icons.settings_outlined,
-        label: 'Profile and settings',
-        go: '/account',
-      ),
-    ];
-    return HuePage(
-      title: session.displayName.isEmpty ? 'Me' : session.displayName,
-      sub: '@${session.username}',
-      children: [
-        Row(
-          children: [
-            for (final s in [
-              (n: plans.length, l: 'Trips'),
-              (n: places, l: 'Places'),
-              (n: booked, l: 'Booked'),
-            ]) ...[
-              Expanded(
-                child: HueCard(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Column(
-                    children: [
-                      Text('${s.n}', style: Hue.display(24)),
-                      Text(s.l, style: Hue.body(12, color: Hue.muted)),
-                    ],
-                  ),
-                ),
-              ),
-              if (s.l != 'Booked') const SizedBox(width: 10),
-            ],
-          ],
-        ),
-        HueCard(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            children: [
-              for (var i = 0; i < rows.length; i++)
-                ListTile(
-                  shape: i == 0
-                      ? null
-                      : const Border(top: BorderSide(color: Hue.hair)),
-                  leading: Icon(rows[i].icon, color: Hue.green),
-                  title: Text(
-                    rows[i].label,
-                    style: Hue.body(14, weight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(
-                    Icons.chevron_right_rounded,
-                    color: Hue.muted,
-                  ),
-                  onTap: () => rows[i].go.isEmpty
-                      ? showVisaSheet(
-                          context,
-                          plans.firstOrNull?.destination ?? '',
-                        )
-                      : rows[i].go.startsWith('/account') ||
-                            rows[i].go == '/orders'
-                      ? context.push(rows[i].go)
-                      : context.go(rows[i].go),
-                ),
-            ],
-          ),
-        ),
-        if (session.role == SessionRole.traveler)
-          HueCard(
-            color: Hue.ink,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('BECOME A CREATOR', style: Hue.label(color: Hue.peach)),
-                const SizedBox(height: 6),
-                Text(
-                  'Sell your trips, take calls and earn from bookings.',
-                  style: Hue.display(19, color: Colors.white),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => context.push('/join'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Hue.peach,
-                    foregroundColor: Hue.ink,
-                    textStyle: Hue.body(14, weight: FontWeight.w700),
-                  ),
-                  child: const Text('Apply to join'),
                 ),
               ],
             ),

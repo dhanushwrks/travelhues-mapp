@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import 'packing.dart';
 import 'planner_models.dart';
+import 'trip_weather.dart';
 
 /// The whole trip on one page, before Day 1: where, how long, what is planned
 /// each day, and what is still open. Every part opens the page it is about.
@@ -15,8 +17,15 @@ class TripOverview extends StatelessWidget {
     required this.map,
     this.onRoute,
     this.nextStep,
+    this.nudge,
     this.toBook,
+    required this.onView,
+    this.weather = const TripWeather(),
   });
+  final TripWeather weather;
+
+  /// Opens the whole trip to read, day by day.
+  final VoidCallback onView;
   final PlanView plan;
   final ValueChanged<int> onDay;
   final ValueChanged<String> onTab;
@@ -25,6 +34,9 @@ class TripOverview extends StatelessWidget {
   /// Null: only looking.
   final VoidCallback? onRoute;
   final Widget? nextStep;
+
+  /// A question about a night on the way.
+  final Widget? nudge;
 
   /// Things to do at each stop.
   final Widget? toBook;
@@ -42,8 +54,16 @@ class TripOverview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Hero(plan: plan),
+        const SizedBox(height: 12),
+        HueButton(
+          'View itinerary',
+          icon: Icons.menu_book_rounded,
+          secondary: true,
+          onPressed: onView,
+        ),
         const SizedBox(height: 14),
         ?nextStep,
+        ?nudge,
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,6 +98,8 @@ class TripOverview extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        PackingCard(planId: s.id),
         const SizedBox(height: 22),
         _head('Your route', action: onRoute == null ? null : 'Change'),
         const SizedBox(height: 8),
@@ -88,23 +110,33 @@ class TripOverview extends StatelessWidget {
         const SizedBox(height: 10),
         map,
         const SizedBox(height: 22),
-        _head('Day by day'),
+        HueSectionHeader(
+          'Day by day',
+          action: weather.days.isEmpty ? null : 'Weather',
+          onAction: weather.days.isEmpty
+              ? null
+              : () => showTripWeather(context, plan, weather),
+        ),
         const SizedBox(height: 8),
         HueCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(
             children: [
               for (final (i, d) in plan.days.indexed)
-                _DayLine(day: d, divider: i > 0, onTap: () => onDay(d.n)),
+                _DayLine(
+                  day: d,
+                  weather: weather.days[d.n],
+                  divider: i > 0,
+                  onTap: () => onDay(d.n),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        HueButton(
-          'Open Day 1',
-          icon: Icons.arrow_forward_rounded,
-          onPressed: () => onDay(1),
-        ),
+        if (weather.days.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: WeatherCredits(weather),
+          ),
         if (toBook != null) ...[
           const SizedBox(height: 22),
           _head('Worth booking'),
@@ -120,9 +152,10 @@ class TripOverview extends StatelessWidget {
 
   List<Widget> _route() {
     final rows = <Widget>[];
+    final many = plan.summary.countries.length > 1;
     var day = 1;
     for (final (i, stop) in plan.stops.indexed) {
-      final from = day;
+      final from = stop.day > 0 ? stop.day : day;
       day += stop.nights;
       final last = i == plan.stops.length - 1;
       rows.add(
@@ -148,7 +181,7 @@ class TripOverview extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Hue.white,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Hue.green, width: 3),
+                          border: Border.all(color: Hue.brand, width: 3),
                         ),
                       ),
                       Expanded(
@@ -172,7 +205,12 @@ class TripOverview extends StatelessWidget {
                           style: Hue.body(16, weight: FontWeight.w700),
                         ),
                         Text(
-                          'From ${plan.answers.dayLabel(from)}',
+                          [
+                            if (many && stop.country != stop.place)
+                              stop.country,
+                            '${stop.nights == 0 ? 'On' : 'From'} ${plan.answers.dayLabel(from)}',
+                            if (stop.overnight) 'after a night on the way',
+                          ].where((e) => e.isNotEmpty).join(' · '),
                           style: Hue.body(13, color: Hue.muted),
                         ),
                       ],
@@ -181,7 +219,7 @@ class TripOverview extends StatelessWidget {
                 ),
                 Center(
                   child: Text(
-                    _count(stop.nights, 'night'),
+                    nightsText(stop.nights),
                     style: Hue.body(14, weight: FontWeight.w600),
                   ),
                 ),
@@ -215,7 +253,7 @@ class _Hero extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xCC191613)],
+                  colors: [Colors.transparent, Color(0xCC12232A)],
                   stops: [0.3, 1],
                 ),
               ),
@@ -296,20 +334,24 @@ class _Progress extends StatelessWidget {
 class _DayLine extends StatelessWidget {
   const _DayLine({
     required this.day,
+    this.weather,
     required this.divider,
     required this.onTap,
   });
   final PlanDay day;
+  final DayWeather? weather;
   final bool divider;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final names = [
-      for (final i in day.items)
-        if (i.kind != 'Note') i.title,
-    ];
-    final more = names.length - 3;
+    final planned = [
+      for (final a in day.arrivals)
+        if (a.time.isNotEmpty) 'You arrive at ${a.time}',
+      if (day.planned.isNotEmpty) day.planned,
+      if (day.overnight.isNotEmpty && (!day.home || day.planned.isEmpty))
+        'Overnight to ${day.overnight}',
+    ].join(' · ');
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -332,7 +374,7 @@ class _DayLine extends StatelessWidget {
                       children: [
                         TextSpan(
                           text:
-                              '   ${[day.place, if (day.date.isNotEmpty) day.label].join(' · ')}',
+                              '   ${[day.where, if (day.date.isNotEmpty) day.label].join(' · ')}',
                           style: Hue.body(13, color: Hue.muted),
                         ),
                       ],
@@ -340,14 +382,14 @@ class _DayLine extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    names.isEmpty
+                    planned.isEmpty
                         ? 'Free so far. Tap to add something.'
-                        : '${names.take(3).join(', ')}${more > 0 ? ' and $more more' : ''}',
+                        : planned,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Hue.body(
                       13,
-                      color: names.isEmpty ? Hue.muted : Hue.ink2,
+                      color: planned.isEmpty ? Hue.muted : Hue.ink2,
                       height: 1.4,
                     ),
                   ),
@@ -355,6 +397,21 @@ class _DayLine extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (weather case final w?)
+              Semantics(
+                label: w.line,
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    WeatherIcon(w.sky, size: 18),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${w.high}°',
+                      style: Hue.body(14, weight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
             const Icon(Icons.chevron_right_rounded, color: Hue.muted),
           ],
         ),

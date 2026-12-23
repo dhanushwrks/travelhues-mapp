@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../features/account/account_screen.dart';
 import '../features/account/account_settings_screen.dart';
 import '../features/account/edit_profile_screen.dart';
+import '../features/account/how_it_works_screen.dart';
+import '../features/account/me_screen.dart';
 import '../features/account/saved_screen.dart';
+import '../features/reels/reel_screen.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/auth/login_screens.dart';
 import '../features/creator/creator_account_screen.dart';
@@ -25,18 +28,29 @@ import '../features/creator_studio/build_trip_screen.dart';
 import '../features/creator_studio/studio_home.dart';
 import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
+import '../features/creator_studio/studio_videos.dart';
 import '../features/planner/ai_plan_screen.dart';
+import '../features/india/india_screen.dart';
+import '../features/places/place_page_models.dart' show GuideKind;
+import '../features/places/place_page_screen.dart';
 import '../features/planner/new_trip_screen.dart';
 import '../features/planner/share_trip_sheet.dart';
 import '../features/trips/shared_booking.dart';
+import '../features/planner/itinerary_view.dart';
+import '../features/planner/packing.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
+import '../features/planner/found_booking_screen.dart';
+import '../features/planner/found_bookings.dart';
 import '../features/planner/home_screen.dart';
 import '../features/planner/traveler_tabs.dart';
+import '../features/planner/travelers.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stories/story_detail_screen.dart';
+import '../features/planner/start_sheet.dart';
+import '../shared/widgets/nav_icons.dart';
 import '../shared/widgets/pill_nav.dart';
 import '../features/studio/blog_form_screen.dart';
 import '../features/trips/expense_form_screen.dart';
@@ -57,9 +71,12 @@ import '../features/studio/story_desk_screen.dart';
 import '../features/studio/story_form_screen.dart';
 import '../features/creator_studio/services_screen.dart';
 import '../features/creator_studio/setup_screen.dart';
+import '../features/notifications/notifications.dart';
+import '../features/notifications/notifications_screen.dart';
 import '../features/orders/order_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../shared/widgets/motion.dart';
+import '../shared/hue/hue_kit.dart';
 import 'env.dart';
 import 'session.dart';
 import 'session_controller.dart';
@@ -77,6 +94,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: _rootKey,
     initialLocation: start.isEmpty ? '/' : start,
     refreshListenable: refresh,
+    errorBuilder: (context, _) => HuePage(
+      title: 'This page is not here',
+      sub: 'The link may be old, or it was typed wrong.',
+      children: [
+        const SizedBox(height: 16),
+        HueButton('Go to Home', onPressed: () => context.go('/')),
+      ],
+    ),
     redirect: (context, state) {
       final sessionAsync = ref.read(sessionProvider);
       final session = sessionAsync.asData?.value;
@@ -88,6 +113,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == '/welcome' ||
           path == '/creator-account' ||
           path.startsWith('/orders') ||
+          path == '/notifications' ||
+          path.startsWith('/found') ||
           path.startsWith('/account/');
 
       if (sessionAsync.isLoading) return null;
@@ -98,6 +125,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       )) {
         return '/intro';
       }
+      // Settings are nothing without an account; Me has the sign-in.
+      if (session == null && path == '/account') return '/me';
       if (session == null && needsSession) {
         final login = creatorPath
             ? '/login/tcc'
@@ -107,14 +136,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '$login?next=${Uri.encodeComponent(state.uri.toString())}';
       }
       if (session != null && loggingIn) {
-        final back = safeReturnPath(state.uri.queryParameters['next']);
-        final destination = back ?? (path == '/signup' ? '/welcome' : homeForRole(session.role));
+        final destination = landingAfterLogin(session.role, safeReturnPath(state.uri.queryParameters['next']));
         return introRouteAfterLogin(
               seen: ref.read(introSeenProvider).asData?.value,
               role: session.role,
               destination: destination,
             ) ??
-            (path == '/signup' && back == null ? homeForRole(session.role) : destination);
+            destination;
       }
       if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
@@ -178,7 +206,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/welcome',
-        builder: (_, _) => const TravelerWelcomeScreen(),
+        builder: (_, state) => TravelerWelcomeScreen(onlyNew: state.uri.queryParameters['new'] == '1'),
       ),
       GoRoute(
         path: '/join',
@@ -383,6 +411,55 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const SavedScreen(),
       ),
+      // A reel shared from another app: keeps it, then shows its places.
+      GoRoute(
+        path: '/account/reels/add',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final link = state.uri.queryParameters['url'] ?? '';
+          return ReelScreen(key: ValueKey(link), link: link);
+        },
+      ),
+      GoRoute(
+        path: '/account/reels/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => Seen(topic: 'reel:${state.pathParameters['id']}', child: ReelScreen(id: state.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/how',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const HowItWorksScreen(),
+      ),
+      GoRoute(
+        path: '/account',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AccountScreen(),
+      ),
+      GoRoute(
+        path: '/account/bought',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const BoughtTripsScreen(),
+      ),
+      GoRoute(
+        path: '/how',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const HowItWorksScreen(),
+      ),
+      GoRoute(
+        path: '/account',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AccountScreen(),
+      ),
+      GoRoute(
+        path: '/account/bought',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const BoughtTripsScreen(),
+      ),
+      GoRoute(
+        path: '/account/travelers',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const TravelersScreen(),
+      ),
       GoRoute(
         path: '/account/edit',
         parentNavigatorKey: _rootKey,
@@ -393,13 +470,39 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AccountSettingsScreen(),
       ),
+      // The guide of one month is part of the page of its place now.
+      GoRoute(
+        path: '/best/:id',
+        redirect: (_, state) {
+          final id = state.pathParameters['id']!;
+          return '/place/${id.replaceFirst(RegExp(r'-\d{4}-\d{2}$'), '')}?month=${id.split('-').last}';
+        },
+      ),
+      GoRoute(path: '/india', parentNavigatorKey: _rootKey, builder: (_, _) => const IndiaScreen()),
+      for (final kind in GuideKind.values)
+        GoRoute(
+          path: '/${kind.name}/:id',
+          parentNavigatorKey: _rootKey,
+          builder: (_, state) => PlacePageScreen(
+            // One page can open another of the same kind.
+            key: ValueKey(state.uri),
+            id: state.pathParameters['id']!,
+            kind: kind,
+            month: (int.tryParse(state.uri.queryParameters['month'] ?? '') ?? 0).clamp(0, 12),
+          ),
+        ),
       // Trip planner (traveler).
       GoRoute(
         path: '/trips/new',
         parentNavigatorKey: _rootKey,
         builder: (_, state) => NewTripScreen(
-          destination: state.uri.queryParameters['to'] ?? '',
+          destination: state.uri.queryParametersAll['to']?.firstOrNull ?? '',
+          more: state.uri.queryParametersAll['to']?.skip(1).toList() ?? const [],
           wish: state.uri.queryParameters['wish'] ?? '',
+          budget: state.uri.queryParameters['budget'] ?? '',
+          from: DateTime.tryParse(state.uri.queryParameters['from'] ?? ''),
+          until: DateTime.tryParse(state.uri.queryParameters['until'] ?? ''),
+          found: state.uri.queryParameters['found'] ?? '',
         ),
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
@@ -409,12 +512,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/trips/plan/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => PlanScreen(
-          id: state.pathParameters['id']!,
-          tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
-          day: int.tryParse(state.uri.queryParameters['day'] ?? ''),
-          ask: state.uri.queryParameters['ask'],
+        builder: (_, state) => Seen(
+          topic: 'trip:${state.pathParameters['id']}',
+          child: PlanScreen(
+            id: state.pathParameters['id']!,
+            tab: switch (state.uri.queryParameters['tab']) { 'bookings' => 'Bookings', 'checks' => 'Before you go', _ => 'Plan' },
+            day: int.tryParse(state.uri.queryParameters['day'] ?? ''),
+            ask: state.uri.queryParameters['ask'],
+            add: state.uri.queryParameters['add'] == '1',
+          ),
         ),
+        routes: [
+          GoRoute(path: 'view', parentNavigatorKey: _rootKey, builder: (_, state) => ItineraryView(planId: state.pathParameters['id']!, day: int.tryParse(state.uri.queryParameters['day'] ?? '') ?? 0)),
+          GoRoute(path: 'packing', parentNavigatorKey: _rootKey, builder: (_, state) => PackingScreen(planId: state.pathParameters['id']!)),
+        ],
       ),
       // Invite links: travelhues://open/trips/join/CODE
       GoRoute(
@@ -423,10 +534,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => JoinTripScreen(code: state.pathParameters['code']!),
       ),
       GoRoute(path: '/trips/add', parentNavigatorKey: _rootKey, builder: (_, _) => const AddSharedScreen()),
+      // Bookings from emails people forwarded.
+      GoRoute(path: '/found', parentNavigatorKey: _rootKey, builder: (_, _) => const FoundBookingsScreen()),
+      GoRoute(
+        path: '/found/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final id = state.pathParameters['id']!;
+          // Another email is another page, also when one is open.
+          return Seen(key: ValueKey(id), topic: 'found:$id', child: FoundBookingScreen(id: id, planId: state.uri.queryParameters['plan'] ?? ''));
+        },
+      ),
       GoRoute(
         path: '/t/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => TemplateScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => Seen(topic: 'template:${state.pathParameters['id']}', child: TemplateScreen(id: state.pathParameters['id']!)),
       ),
       // Creator studio screens outside the tabs.
       GoRoute(
@@ -434,14 +556,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, state) => CreatorSetupScreen(start: state.uri.queryParameters['step'] ?? ''),
       ),
+      GoRoute(
+        path: '/creator/videos',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => StudioVideosScreen(
+          tripId: state.uri.queryParameters['trip'] ?? '',
+          add: state.uri.queryParameters['add'] == '1',
+        ),
+      ),
       GoRoute(path: '/creator/services', parentNavigatorKey: _rootKey, builder: (_, _) => const ServicesScreen()),
       GoRoute(path: '/creator/hours', parentNavigatorKey: _rootKey, builder: (_, _) => const HoursScreen()),
+      // The bell on Home and in the studio.
+      GoRoute(path: '/notifications', parentNavigatorKey: _rootKey, builder: (_, _) => const NotificationsScreen()),
       // Bookings between a traveler and a creator; both sides open the same page.
       GoRoute(path: '/orders', parentNavigatorKey: _rootKey, builder: (_, _) => const OrdersScreen()),
       GoRoute(
         path: '/orders/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => OrderScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => Seen(topic: 'order:${state.pathParameters['id']}', child: OrderScreen(id: state.pathParameters['id']!)),
       ),
       GoRoute(path: '/creator/build', parentNavigatorKey: _rootKey, builder: (_, _) => const BuildTripScreen()),
       GoRoute(
@@ -457,13 +589,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/creator/trips/:id',
         parentNavigatorKey: _rootKey,
-        builder: (_, state) => StudioTripScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => Seen(topic: 'template:${state.pathParameters['id']}', child: StudioTripScreen(id: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/creator/inbox',
         parentNavigatorKey: _rootKey,
         builder: (_, state) => StudioInboxScreen(tab: state.uri.queryParameters['tab'] ?? 'DMs'),
       ),
+      GoRoute(path: '/help', parentNavigatorKey: _rootKey, builder: (_, state) => HelpScreen(tab: state.uri.queryParameters['tab'] ?? 'Niya')),
       GoRoute(
         path: '/admin',
         parentNavigatorKey: _rootKey,
@@ -508,13 +641,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
               GoRoute(path: '/me', builder: (_, _) => const MeScreen()),
-              GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
             ],
           ),
         ],
@@ -641,43 +768,46 @@ class RoleNavShell extends ConsumerWidget {
     final isTcc = creator || role == SessionRole.tcc;
 
     const creatorItems = [
-      (label: 'Home', icon: Icons.grid_view_outlined, selected: Icons.grid_view_rounded),
-      (label: 'Trips', icon: Icons.route_outlined, selected: Icons.route_rounded),
-      (label: 'Create', icon: Icons.add_circle_outline, selected: Icons.add_circle_rounded),
-      (label: 'Shop', icon: Icons.storefront_outlined, selected: Icons.storefront_rounded),
-      (label: 'Earn', icon: Icons.account_balance_wallet_outlined, selected: Icons.account_balance_wallet_rounded),
+      PillNavItem(label: 'Home', icon: NavGlyph.home),
+      PillNavItem(label: 'Trips', icon: NavGlyph.route),
+      PillNavItem(label: 'Shop', icon: NavGlyph.shop),
+      PillNavItem(label: 'Earn', icon: NavGlyph.earn),
     ];
     const travelerItems = [
-      (label: 'Home', icon: Icons.home_outlined, selected: Icons.home_rounded),
-      (label: 'Discover', icon: Icons.explore_outlined, selected: Icons.explore_rounded),
-      (label: 'Trips', icon: Icons.luggage_outlined, selected: Icons.luggage_rounded),
-      (label: 'Help', icon: Icons.support_agent_outlined, selected: Icons.support_agent_rounded),
-      (label: 'Me', icon: Icons.person_outline_rounded, selected: Icons.person_rounded),
+      PillNavItem(label: 'Home', icon: NavGlyph.home),
+      PillNavItem(label: 'Discover', icon: NavGlyph.discover),
+      PillNavItem(label: 'Trips', icon: NavGlyph.trips),
+      PillNavItem(label: 'Me', icon: NavGlyph.me),
     ];
-    final items = isTcc ? creatorItems : travelerItems;
 
+    // The creator's red button is their Create page, the third branch.
+    const create = 2;
     final paths = isTcc
         ? const ['/storefront', '/creator/trips', '/creator/create', '/creator/shop', '/creator/earn']
-        : const ['/', '/discover', '/trips', '/help', '/me'];
+        : const ['/', '/discover', '/trips', '/me'];
+    final at = navigationShell.currentIndex;
+
+    void goTo(int branch) => creator == isTcc
+        ? navigationShell.goBranch(branch, initialLocation: branch == at)
+        : context.go(paths[branch]);
 
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: PillNav(
-        index: navigationShell.currentIndex.clamp(0, items.length - 1),
-        items: [
-          for (final item in items)
-            PillNavItem(label: item.label, icon: item.icon, selected: item.selected),
-        ],
-        onSelected: (index) {
-          if (creator == isTcc) {
-            navigationShell.goBranch(
-              index,
-              initialLocation: index == navigationShell.currentIndex,
-            );
-          } else {
-            context.go(paths[index]);
-          }
-        },
+        items: isTcc ? creatorItems : travelerItems,
+        index: !isTcc
+            ? at.clamp(0, 3)
+            : at == create
+            ? -1
+            : at > create
+            ? at - 1
+            : at,
+        onSelected: (i) => goTo(isTcc && i >= create ? i + 1 : i),
+        action: isTcc
+            ? const PillNavItem(label: 'Create', icon: NavGlyph.plus)
+            : const PillNavItem(label: 'Plan', icon: NavGlyph.plus),
+        actionOn: isTcc && at == create,
+        onAction: () => isTcc ? goTo(create) : showStartSheet(context),
       ),
     );
   }
