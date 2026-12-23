@@ -1343,7 +1343,11 @@ class PlanSummary {
     this.countries = const [],
     this.startedAt = '',
     this.endedAt = '',
+    this.raw = const {},
   });
+
+  /// What the server sent.
+  final Map<String, dynamic> raw;
 
   /// When somebody started it, and when the last day was closed.
   final String startedAt;
@@ -1441,6 +1445,7 @@ class PlanSummary {
   };
 
   factory PlanSummary.fromJson(Map<String, dynamic> m) => PlanSummary(
+    raw: m,
     id: _s(m['id']),
     title: _s(m['title']),
     destination: _s(m['destination']),
@@ -2659,7 +2664,12 @@ class PlanView {
     this.entry,
     this.entries = const [],
     this.nudges = const [],
+    this.raw = const {},
   });
+
+  /// What the server sent, for the copy on the phone. Empty: shown while it
+  /// saves.
+  final Map<String, dynamic> raw;
 
   /// The rules of every country, in the order they are visited.
   final List<EntryInfo> entries;
@@ -2710,6 +2720,7 @@ class PlanView {
   ];
 
   factory PlanView.fromJson(Map<String, dynamic> m) => PlanView(
+    raw: m,
     summary: PlanSummary.fromJson(m),
     answers: Answers.fromPlan(m),
     homeAirport: _s(m['homeAirport']),

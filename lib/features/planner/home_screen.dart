@@ -23,6 +23,7 @@ import 'say_it.dart';
 import 'season_cards.dart';
 import 'traveler_tabs.dart';
 import 'trip_mode.dart';
+import 'trip_offline.dart';
 import 'trip_reels.dart';
 
 const _allTrips = (country: '', source: '', mood: '', q: '');
@@ -94,6 +95,8 @@ class PlannerHomeScreen extends ConsumerWidget {
         ),
       ],
       children: [
+        if (session != null && OfflineNote.shows(ref))
+          const OfflineNote(key: ValueKey('offline')),
         // Named, so a part that comes late fades in and the rest stay put.
         if (FoundBookingsCard.shows(ref))
           const FoundBookingsCard(key: ValueKey('found')),
@@ -124,18 +127,21 @@ class PlannerHomeScreen extends ConsumerWidget {
           SeasonDeck(key: const ValueKey('seasons'), cards: seasons),
         if (month != null && month.guides.isNotEmpty)
           MonthGuidesRail(key: const ValueKey('month'), month: month),
-        KeyedSubtree(
-          key: const ValueKey('mood'),
-          child: trips.when(
-            loading: () => const HueLoading(height: 320),
-            error: (e, _) => HueError(
-              error: e,
-              onRetry: () => ref.invalidate(catalogProvider),
+        // Ideas can wait for a connection; the trip above cannot.
+        if (trips.hasValue || !ref.watch(offlineProvider))
+          KeyedSubtree(
+            key: const ValueKey('mood'),
+            child: trips.when(
+              loading: () => const HueLoading(height: 320),
+              error: (e, _) => HueError(
+                error: e,
+                onRetry: () => ref.invalidate(catalogProvider),
+              ),
+              data: (list) => list.isEmpty
+                  ? const SizedBox.shrink()
+                  : _MoodDeck(trips: list),
             ),
-            data: (list) =>
-                list.isEmpty ? const SizedBox.shrink() : _MoodDeck(trips: list),
           ),
-        ),
         if (reels.isNotEmpty)
           TripReels(key: const ValueKey('reels'), reels: reels),
         if (things.isNotEmpty)

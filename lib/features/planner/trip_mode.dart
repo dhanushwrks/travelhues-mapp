@@ -24,7 +24,8 @@ PlanDay? todayOf(PlanView plan, DateTime now) {
       plan.days.first;
 }
 
-int? _minutes(String time) {
+/// "09:30" as minutes past midnight.
+int? minutesOf(String time) {
   final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(time);
   return m == null ? null : int.parse(m[1]!) * 60 + int.parse(m[2]!);
 }
@@ -46,16 +47,16 @@ PlanItem? nextUp(
   if (day.date != ymd(now)) return open.firstOrNull;
   final at = now.hour * 60 + now.minute;
   final passed = open.lastIndexWhere(
-    (i) => (_minutes(i.time) ?? 1 << 20) <= at,
+    (i) => (minutesOf(i.time) ?? 1 << 20) <= at,
   );
   if (passed < 0) return open.firstOrNull;
-  final on = at - _minutes(open[passed].time)! <= _stillOn;
+  final on = at - minutesOf(open[passed].time)! <= _stillOn;
   return open.skip(on ? passed : passed + 1).firstOrNull;
 }
 
 /// Whether [item] has begun: "Now", not "Next up".
 bool isNow(PlanItem item, PlanDay day, DateTime now) {
-  final at = _minutes(item.time);
+  final at = minutesOf(item.time);
   return day.date == ymd(now) && at != null && at <= now.hour * 60 + now.minute;
 }
 
@@ -133,6 +134,8 @@ class _StartTripCardState extends ConsumerState<StartTripCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Kept on the phone from here, so it also starts without a connection.
+    ref.watch(planProvider(widget.trip.id));
     final at = widget.trip.dayAt(ref.watch(clockProvider)()) ?? 0;
     return HueCard(
       color: Hue.ink,

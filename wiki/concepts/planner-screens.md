@@ -256,9 +256,32 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 | `/trips/plan/:id/journal` | Cover, then each day so far: line, photo wall, visited places. From Today, the finished card, the plan's menu and `JournalBar` on a trip that has begun, also one that was never started |
 | `/trips/plan/:id/recap` | Pictures to share: cover, up to 8 days, what they saw. Story (1080 x 1920) or post (1080 x 1350), made on the phone |
 
-- Photos go up one by one in `photoQueueProvider`, also when people leave the page. What fails is kept with "Try again" until the app closes.
+- Photos go up one by one in `photoQueueProvider`, also when people leave the page. What fails is kept with "Try again".
 - They are made smaller on the phone (2400 pixels at most), large enough to print. The server takes out where they were taken.
 - "Keep it out of sharing" (the lock) leaves a photo out of the shared page and the recap. Only the owner makes the link; the sheet says what others see, and warns while the trip is still on.
 - Links to pictures change every few hours; `photoImageProvider` keeps them on the phone under the photo's id. Tests put a `MemoryImage` there.
 - No Google photos in a journal or a recap: their terms do not allow it.
 - People who only look do not see the journal.
+
+## Without a connection
+
+`core/private_box.dart` (sealed files), `trip_offline.dart` (what waits, sending it, the note on screen), `_kept` in `planner_repository.dart` (the copies).
+
+- `/me/plans`, `/plans/:id` and its journal are kept on the phone each time they load. A page waits 4 seconds for the server, then shows the copy. 403 or 404 removes the copy.
+- Starting a trip, ticks, closing and reopening a day show at once and wait in `tripOutboxProvider`, in order. `TripChangeLater.applyTo` shows them on the copy the way the API will: change both together.
+- Photos wait in `photoQueueProvider`, the picture in the box. The id is made on the phone, so a photo sent twice is kept once.
+- It tries again every 20 seconds while offline, when the app comes to the front, and at start. There is no background sending: the app has to be open.
+- When a day has changed for somebody else (a 4xx), closing it is sent again as the ticks that fit and the line. Anything else refused is counted in `refusedProvider` and said on Today.
+- Everything else (adding stops, bookings, captions, sharing) still needs a connection. Ticket files are not kept on the phone; booking codes are, with the trip.
+- Files are sealed with AES-GCM; the key is in the phone's key store. Signing out deletes them, and warns when something was not sent yet. Copies not refreshed for 60 days go. On the web it is memory only.
+
+## Reminders
+
+`trip_reminders.dart`, with `flutter_local_notifications`. The phone keeps them, so they need no server and no connection. No Firebase.
+
+- For a trip that is started: 07:30 with the day ahead, before what is booked (a flight 5 hours or two hours more than the airport asks, a ride 2.5 hours, the rest 2 hours), and 20:30 to close the day (22:00 after a late plan). What is not booked gets none of its own.
+- Asked once on Today ("Shall we remind you?"), then under More. Never codes or notes in the text: it shows on a locked phone.
+- Set again with every change of the trip (`PlanController.listenSelf`). Closed days, ticked and skipped things drop out.
+- Times are those of the country (`_zones`), also when set at home. Countries with several time zones go by the phone, and are right once the app is opened there.
+- Android may show them up to an hour late (seen on Android 14), so they are set that much early. Exact alarms need a permission people have to find in their settings; Google Play keeps the automatic one for alarm and calendar apps.
+

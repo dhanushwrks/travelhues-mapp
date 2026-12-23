@@ -6,14 +6,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/api_client.dart';
+import '../../core/private_box.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show planDayOptions;
 import 'trip_mode.dart';
+import 'trip_offline.dart';
 
 /// Photos of a trip, by day: adding them, looking at them, keeping some out of
 /// what is shared. The journal and the recap are made of these.
@@ -93,7 +96,13 @@ class JournalController extends AsyncNotifier<Journal> {
   PlannerRepository get _repo => ref.read(plannerRepositoryProvider);
 
   @override
-  Future<Journal> build() => _repo.journal(id);
+  Future<Journal> build() {
+    // Back online: fresh links to the pictures, and what others added.
+    ref.listen(offlineProvider, (before, now) {
+      if (before == true && !now) refreshQuietly();
+    });
+    return _repo.journal(id);
+  }
 
   void show(Journal journal) => state = AsyncData(journal);
 
@@ -255,13 +264,15 @@ final photoPickerProvider =
       },
     );
 
-typedef PhotoToAdd = ({String planId, int day, XFile file});
+/// A photo on its way up. The picture itself is in the private box.
+typedef PhotoToAdd = ({String id, String planId, int day});
 
 class PhotoQueue {
   const PhotoQueue({
     this.waiting = const [],
     this.failed = const [],
     this.done = 0,
+    this.running = false,
     this.error = '',
   });
   final List<PhotoToAdd> waiting;
@@ -269,68 +280,157 @@ class PhotoQueue {
 
   /// Of the ones being added now.
   final int done;
+
+  /// False while they wait for a connection.
+  final bool running;
   final String error;
 
-  bool busy(String planId, int day) =>
-      waiting.any((p) => p.planId == planId && p.day == day);
-  List<PhotoToAdd> failedOn(String planId, int day) => [
-    for (final p in failed)
+  PhotoQueue copyWith({
+    List<PhotoToAdd>? waiting,
+    List<PhotoToAdd>? failed,
+    int? done,
+    bool? running,
+    String? error,
+  }) => PhotoQueue(
+    waiting: waiting ?? this.waiting,
+    failed: failed ?? this.failed,
+    done: done ?? this.done,
+    running: running ?? this.running,
+    error: error ?? this.error,
+  );
+
+  List<PhotoToAdd> waitingOn(String planId, int day) =>
+      _on(waiting, planId, day);
+  List<PhotoToAdd> failedOn(String planId, int day) => _on(failed, planId, day);
+
+  static List<PhotoToAdd> _on(List<PhotoToAdd> l, String planId, int day) => [
+    for (final p in l)
       if (p.planId == planId && p.day == day) p,
   ];
 }
 
 /// Photos on their way up, one by one. Goes on while people look at other
-/// pages, and keeps what did not get through so it can be tried again.
+/// pages, waits without a connection, and is still there after the app closed.
 final photoQueueProvider = NotifierProvider<PhotoQueueController, PhotoQueue>(
   PhotoQueueController.new,
 );
 
+/// The picture of a photo that is not sent yet.
+final waitingPhotoProvider = FutureProvider.autoDispose
+    .family<Uint8List?, String>(
+      (ref, id) => ref.watch(privateBoxProvider).read('photo-$id'),
+    );
+
 class PhotoQueueController extends Notifier<PhotoQueue> {
-  bool _running = false;
+  static const _file = 'photos';
+  late Future<void> ready;
+
+  PrivateBox get _box => ref.read(privateBoxProvider);
 
   @override
-  PhotoQueue build() => const PhotoQueue();
+  PhotoQueue build() {
+    ready = _load();
+    return const PhotoQueue();
+  }
 
-  void add(List<PhotoToAdd> photos) {
-    if (photos.isEmpty) return;
-    state = PhotoQueue(
-      waiting: [...state.waiting, ...photos],
-      failed: state.failed,
-      done: state.done,
+  /// What failed last time gets another try.
+  Future<void> _load() async {
+    final raw = await _box.readJson(_file);
+    if (!ref.mounted || raw is! List || raw.isEmpty) return;
+    state = state.copyWith(
+      waiting: [
+        for (final r in raw.whereType<Map>())
+          (
+            id: '${r['id']}',
+            planId: '${r['plan']}',
+            day: (r['day'] as num).toInt(),
+          ),
+        ...state.waiting,
+      ],
     );
-    if (!_running) unawaited(_run());
   }
 
-  void retry(String planId, int day) {
+  Future<void> _save() => _box.writeJson(_file, [
+    for (final p in [...state.failed, ...state.waiting])
+      {'id': p.id, 'plan': p.planId, 'day': p.day},
+  ]);
+
+  Future<void> add(String planId, int day, List<XFile> files) async {
+    if (files.isEmpty) return;
+    await ready;
+    for (final f in files) {
+      final photo = (id: const Uuid().v4(), planId: planId, day: day);
+      try {
+        await _box.write('photo-${photo.id}', await f.readAsBytes());
+      } catch (_) {
+        if (!ref.mounted) return;
+        state = state.copyWith(
+          failed: [...state.failed, photo],
+          error: 'There is no room for it on your phone',
+        );
+        continue;
+      }
+      if (!ref.mounted) return;
+      state = state.copyWith(waiting: [...state.waiting, photo]);
+      await _save();
+      if (!ref.mounted) return;
+      unawaited(run());
+    }
+  }
+
+  Future<void> retry(String planId, int day) async {
     final again = state.failedOn(planId, day);
-    forget(planId, day);
-    add(again);
-  }
-
-  void forget(String planId, int day) {
-    final gone = state.failedOn(planId, day).toSet();
-    state = PhotoQueue(
-      waiting: state.waiting,
+    state = state.copyWith(
+      waiting: [...state.waiting, ...again],
       failed: [
         for (final p in state.failed)
-          if (!gone.contains(p)) p,
+          if (!again.contains(p)) p,
       ],
-      done: state.done,
     );
+    await run();
   }
 
-  Future<void> _run() async {
-    _running = true;
+  Future<void> forget(String planId, int day) =>
+      _drop(state.failedOn(planId, day));
+
+  /// Nothing of a trip that is gone has to be sent.
+  Future<void> forgetTrip(String planId) => _drop([
+    for (final p in [...state.waiting, ...state.failed])
+      if (p.planId == planId) p,
+  ]);
+
+  Future<void> _drop(List<PhotoToAdd> gone) async {
+    List<PhotoToAdd> rest(List<PhotoToAdd> l) => [
+      for (final p in l)
+        if (!gone.contains(p)) p,
+    ];
+    state = state.copyWith(
+      waiting: rest(state.waiting),
+      failed: rest(state.failed),
+    );
+    await _save();
+    for (final p in gone) {
+      await _box.remove('photo-${p.id}');
+    }
+  }
+
+  void empty() => state = const PhotoQueue();
+
+  Future<void> run() async {
+    if (state.running || state.waiting.isEmpty) return;
+    state = state.copyWith(running: true, done: 0);
     try {
       while (ref.mounted && state.waiting.isNotEmpty) {
         final next = state.waiting.first;
         String? error;
         try {
-          final url = photoDataUrl(await next.file.readAsBytes());
+          final bytes = await _box.read('photo-${next.id}');
+          final url = bytes == null ? null : photoDataUrl(bytes);
           if (url == null) throw const FormatException();
+          if (!ref.mounted) return;
           final journal = await ref
               .read(plannerRepositoryProvider)
-              .addPhoto(next.planId, next.day, url);
+              .addPhoto(next.planId, next.day, url, next.id);
           if (!ref.mounted) return;
           if (ref.exists(journalProvider(next.planId))) {
             ref.read(journalProvider(next.planId).notifier).show(journal);
@@ -338,21 +438,32 @@ class PhotoQueueController extends Notifier<PhotoQueue> {
         } on FormatException {
           error = 'That kind of picture does not work here';
         } catch (e) {
+          if (isOffline(e) || isBusy(e)) {
+            // It keeps its place in line.
+            if (!ref.mounted) return;
+            final offline = ref.read(offlineProvider.notifier);
+            isOffline(e) ? offline.lost() : offline.again();
+            return;
+          }
           error = hueError(e);
         }
+        // Signed out or left out meanwhile.
         if (!ref.mounted) return;
-        state = PhotoQueue(
-          waiting: state.waiting.sublist(1),
+        if (!state.waiting.contains(next)) continue;
+        state = state.copyWith(
+          waiting: [
+            for (final p in state.waiting)
+              if (p != next) p,
+          ],
           failed: [...state.failed, if (error != null) next],
           done: state.done + 1,
-          error: error ?? state.error,
+          error: error,
         );
+        await _save();
+        if (error == null) await _box.remove('photo-${next.id}');
       }
     } finally {
-      _running = false;
-      if (ref.mounted) {
-        state = PhotoQueue(failed: state.failed, error: state.error);
-      }
+      if (ref.mounted) state = state.copyWith(running: false, done: 0);
     }
   }
 }
@@ -385,11 +496,8 @@ class DayPhotos extends ConsumerWidget {
     final queue = ref.read(photoQueueProvider.notifier);
     try {
       final files = await ref.read(photoPickerProvider)(camera: camera);
-      queue.add([
-        // Some phones let people choose more than they were asked for.
-        for (final f in files.take(maxPick))
-          (planId: planId, day: day, file: f),
-      ]);
+      // Some phones let people choose more than they were asked for.
+      unawaited(queue.add(planId, day, files.take(maxPick).toList()));
       if (files.length > maxPick && context.mounted) {
         hueToast(context, 'Adding the first $maxPick');
       }
@@ -411,7 +519,8 @@ class DayPhotos extends ConsumerWidget {
     final all = async.asData?.value ?? const Journal();
     final photos = all.on(day);
     final queue = ref.watch(photoQueueProvider);
-    final busy = queue.busy(planId, day);
+    final waiting = queue.waitingOn(planId, day);
+    final busy = queue.running && waiting.isNotEmpty;
     final failed = queue.failedOn(planId, day);
     const size = 104.0;
     return Column(
@@ -427,6 +536,22 @@ class DayPhotos extends ConsumerWidget {
                 for (final p in photos)
                   if (p.id == cover) p,
               ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (waiting.isNotEmpty) ...[
+            SizedBox(
+              height: size,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final p in waiting)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _WaitingTile(photo: p, size: size),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
           ],
@@ -469,6 +594,10 @@ class DayPhotos extends ConsumerWidget {
                     onTap: () => _add(context, ref, true),
                   ),
                 ),
+                for (final p in waiting.reversed) ...[
+                  const SizedBox(width: 8),
+                  _WaitingTile(photo: p, size: size),
+                ],
                 // The newest first: it is the one they look for.
                 for (final p in photos.reversed) ...[
                   const SizedBox(width: 8),
@@ -532,6 +661,55 @@ class DayPhotos extends ConsumerWidget {
       style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
     ),
   );
+}
+
+/// A photo that is only on this phone so far.
+class _WaitingTile extends ConsumerWidget {
+  const _WaitingTile({required this.photo, required this.size});
+  final PhotoToAdd photo;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bytes = ref.watch(waitingPhotoProvider(photo.id)).asData?.value;
+    return Semantics(
+      image: true,
+      label: 'Photo from day ${photo.day}, not sent yet',
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: size,
+          height: size,
+          color: Hue.sand,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (bytes != null)
+                Image(
+                  image: _sized(context, MemoryImage(bytes), size),
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              const Positioned(
+                right: 6,
+                bottom: 6,
+                child: CircleAvatar(
+                  radius: 12,
+                  backgroundColor: Hue.ink,
+                  child: Icon(
+                    Icons.cloud_upload_outlined,
+                    size: 14,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// One large photo and the next ones under it. All of them open from here.

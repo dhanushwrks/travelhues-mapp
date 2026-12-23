@@ -10,6 +10,7 @@ import 'day_parts.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'trip_mode.dart';
+import 'trip_offline.dart';
 import 'trip_photos.dart';
 
 String journalLink(String code) => '${AppEnv.apiBaseUrl}/journal/$code';
@@ -134,6 +135,8 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
           ? null
           : HueButton('Share your trip', onPressed: () => _share(plan)),
       children: [
+        if (OfflineNote.shows(ref))
+          OfflineNote(key: const ValueKey('offline'), planId: widget.planId),
         if (days.isEmpty)
           Text(
             'Your journal begins on the first day of the trip.',

@@ -13,6 +13,7 @@ import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
 import '../onboarding/onboarding_kit.dart';
 import '../onboarding/waitlist_screen.dart';
+import '../planner/trip_offline.dart' show waitingOf;
 import '../planner/planner_models.dart' show TravelerProfile;
 import '../planner/planner_repository.dart';
 import 'account_kit.dart';
@@ -152,11 +153,16 @@ class AccountScreen extends ConsumerWidget {
   );
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final waiting = waitingOf(ref);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Sign out?'),
-        content: const Text('You can sign back in any time.'),
+        content: Text(
+          waiting == 0
+              ? 'You can sign back in any time.'
+              : '$waiting ${waiting == 1 ? 'thing you added to a trip has' : 'things you added to a trip have'} not been sent yet and will be lost. Connect to the internet first to keep ${waiting == 1 ? 'it' : 'them'}.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

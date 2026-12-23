@@ -16,7 +16,9 @@ import 'planner_repository.dart';
 import 'say_it.dart';
 import 'travel_booking.dart' show planDayOptions;
 import 'trip_mode.dart';
+import 'trip_offline.dart';
 import 'trip_photos.dart';
+import 'trip_reminders.dart';
 
 /// The trip, today: what is next, how to get there, and what is left.
 class TodayScreen extends ConsumerStatefulWidget {
@@ -134,6 +136,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     }
   }
 
+  Future<void> _remind(bool on) async {
+    var ok = false;
+    try {
+      ok = await ref.read(remindersProvider.notifier).turn(on);
+    } catch (_) {}
+    if (!mounted) return;
+    hueToast(
+      context,
+      !ok
+          ? 'Allow notifications for TravelHues in the settings of your phone'
+          : on
+          ? 'Reminders are on'
+          : 'No reminders',
+    );
+  }
+
   void _back() => context.canPop() ? context.pop() : context.go('/');
 
   void _details(PlanItem item, {bool booking = false}) =>
@@ -181,6 +199,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
         .expand((d) => d.items)
         .where((i) => i.kind == 'Stay' && i.title == day.stay)
         .firstOrNull;
+    final reminders = ref.watch(remindersProvider);
+    final canRemind =
+        started && !trip.ended && ref.watch(reminderPhoneProvider).available;
     final left = day.items.where((i) => i.isPlace && _visit(i).isEmpty).length;
     return HuePage(
       back: true,
@@ -201,17 +222,33 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
           onTap: () =>
               context.push('/trips/plan/${widget.planId}?day=${day.n}'),
         ),
-        if (plan.canEdit && started && !trip.ended)
+        if (started && !trip.ended && (plan.canEdit || canRemind))
           PopupMenuButton<String>(
             tooltip: 'More',
             icon: const Icon(Icons.more_horiz_rounded, color: Hue.ink),
-            onSelected: (_) => _unstart(),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'stop', child: Text('Undo Start trip')),
+            onSelected: (v) =>
+                v == 'stop' ? _unstart() : _remind(reminders.value != true),
+            itemBuilder: (_) => [
+              if (canRemind)
+                PopupMenuItem(
+                  value: 'remind',
+                  child: Text(
+                    reminders.value == true
+                        ? 'Turn reminders off'
+                        : 'Turn reminders on',
+                  ),
+                ),
+              if (plan.canEdit)
+                const PopupMenuItem(
+                  value: 'stop',
+                  child: Text('Undo Start trip'),
+                ),
             ],
           ),
       ],
       children: [
+        if (OfflineNote.shows(ref))
+          OfflineNote(key: const ValueKey('offline'), planId: widget.planId),
         if (trip.ended)
           _Finished(plan: plan, onJournal: plan.canEdit ? _journal : null),
         if (forgotten != null && plan.canEdit)
@@ -257,6 +294,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 style: Hue.body(15, color: Hue.green, height: 1.45),
               ),
             ),
+        if (canRemind && reminders.hasValue && reminders.value == null)
+          _RemindCard(
+            key: const ValueKey('remind'),
+            onYes: () => _remind(true),
+            onNo: () => _remind(false),
+          ),
         if (!over && rest.isNotEmpty)
           Column(
             key: const ValueKey('rest'),
@@ -621,6 +664,54 @@ class _TodayRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asked once per phone, when it makes sense.
+class _RemindCard extends StatelessWidget {
+  const _RemindCard({super.key, required this.onYes, required this.onNo});
+  final VoidCallback onYes;
+  final VoidCallback onNo;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    color: Hue.mint,
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Shall we remind you?',
+          style: Hue.body(16, weight: FontWeight.w700, color: Hue.green),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'In the morning, before what you booked, and to close the day.',
+          style: Hue.body(14, color: Hue.green, height: 1.4),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            for (final (text, tap) in [
+              ('No thanks', onNo),
+              ('Remind me', onYes),
+            ])
+              TextButton(
+                onPressed: tap,
+                style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                child: Text(
+                  text,
+                  style: Hue.body(
+                    14,
+                    weight: FontWeight.w700,
+                    color: Hue.green,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 class _LineCard extends StatelessWidget {

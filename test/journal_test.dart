@@ -83,7 +83,12 @@ class _Repo extends PlannerRepository {
   @override
   Future<Journal> journal(String id) async => now;
   @override
-  Future<Journal> addPhoto(String id, int day, String dataUrl) async {
+  Future<Journal> addPhoto(
+    String id,
+    int day,
+    String dataUrl,
+    String photoId,
+  ) async {
     if (failures > 0) {
       failures--;
       throw Exception('offline');
