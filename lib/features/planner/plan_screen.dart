@@ -38,6 +38,8 @@ import 'planner_repository.dart';
 import 'planner_widgets.dart';
 import 'share_trip_sheet.dart';
 import 'travel_booking.dart';
+import 'journal_screen.dart' show JournalBar;
+import 'trip_mode.dart';
 import 'trip_nav.dart';
 import 'trip_weather.dart';
 
@@ -302,6 +304,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               menu: _menu(plan),
             ),
             const SizedBox(height: 10),
+            if (tab == 'Plan' &&
+                (plan.summary.canStart() || plan.summary.isLive()))
+              TripModeBar(plan: plan)
+            else if (tab == 'Plan' &&
+                plan.canEdit &&
+                plan.summary.hasBegun())
+              JournalBar(planId: widget.id),
             if (tab == 'Plan' && plan.days.isNotEmpty)
               DayStrip(
                 days: DayStrip.of(plan.days),
@@ -379,6 +388,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     icon: const Icon(Icons.more_horiz_rounded, color: Hue.ink),
     onSelected: (v) {
       switch (v) {
+        case 'journal':
+          context.push('/trips/plan/${widget.id}/journal');
         case 'route':
           _editRoute(plan);
         case 'dates':
@@ -388,6 +399,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       }
     },
     itemBuilder: (_) => [
+      if (plan.canEdit && plan.summary.hasBegun())
+        const PopupMenuItem(value: 'journal', child: Text('Journal')),
       const PopupMenuItem(value: 'route', child: Text('Places and nights')),
       PopupMenuItem(
         value: 'dates',

@@ -1341,7 +1341,13 @@ class PlanSummary {
     this.month = '',
     this.share = const TripShare(),
     this.countries = const [],
+    this.startedAt = '',
+    this.endedAt = '',
   });
+
+  /// When somebody started it, and when the last day was closed.
+  final String startedAt;
+  final String endedAt;
 
   /// In the order they are visited.
   final List<String> countries;
@@ -1368,7 +1374,57 @@ class PlanSummary {
   final int daysToGo;
   final Bookings bookings;
 
-  String get countdown => flexible && daysToGo >= 0
+  /// How many days in [now] is, by the phone's clock: it follows the traveller
+  /// to where they are. 0 is the day before, null without dates.
+  int? dayAt(DateTime now) {
+    final first = DateTime.tryParse(startDate);
+    if (flexible || first == null) return null;
+    return DateTime.utc(
+          now.year,
+          now.month,
+          now.day,
+        ).difference(DateTime.utc(first.year, first.month, first.day)).inDays +
+        1;
+  }
+
+  bool get ended => endedAt.isNotEmpty;
+
+  /// Its first day has come: there is something to put in the journal.
+  bool hasBegun([DateTime? now]) => (dayAt(now ?? DateTime.now()) ?? 0) >= 1;
+
+  /// Started and not finished. A forgotten last day can be closed for two days
+  /// more, then the trip is simply over.
+  bool isLive([DateTime? now]) {
+    final at = dayAt(now ?? DateTime.now());
+    return startedAt.isNotEmpty && !ended && at != null && at <= nights + 3;
+  }
+
+  /// From the day before it begins until its last day.
+  bool canStart([DateTime? now]) {
+    final at = dayAt(now ?? DateTime.now());
+    return startedAt.isEmpty &&
+        share.role != 'viewer' &&
+        at != null &&
+        at >= 0 &&
+        at <= nights + 1;
+  }
+
+  /// Still to come, or going on right now.
+  bool isCurrent([DateTime? now]) {
+    if (ended) return false;
+    final at = dayAt(now ?? DateTime.now());
+    return daysToGo >= 0 || isLive(now) || (at != null && at <= nights + 1);
+  }
+
+  String get countdown => ended
+      ? 'Finished'
+      : daysToGo <= 0 && !flexible && isCurrent()
+      ? switch (dayAt(DateTime.now()) ?? 1) {
+          < 1 => 'Tomorrow',
+          final n when n > nights + 1 => 'Last day to close',
+          final n => 'Day $n of ${nights + 1}',
+        }
+      : flexible && daysToGo >= 0
       ? month
       : daysToGo > 1
       ? '$daysToGo days to go'
@@ -1402,6 +1458,8 @@ class PlanSummary {
     month: _s(m['month']),
     share: TripShare.fromJson(m['share']),
     countries: _strings(m['countries']),
+    startedAt: _s((m['progress'] as Map?)?['startedAt']),
+    endedAt: _s((m['progress'] as Map?)?['endedAt']),
   );
 }
 
@@ -1738,7 +1796,14 @@ class PlanItem {
     this.ways = const [],
     this.mapUrl = '',
     this.landsAfter = 0,
+    this.visit = '',
   });
+
+  /// During the trip: `visited`, `skipped`, or empty.
+  final String visit;
+
+  /// Something people go to: ticked, skipped or moved when a day is closed.
+  bool get isPlace => const {'Activity', 'Food', 'Sight'}.contains(kind);
 
   /// How many days after its own day a journey arrives.
   final int landsAfter;
@@ -1823,6 +1888,7 @@ class PlanItem {
     ways: TravelWay.list((m['details'] as Map?)?['ways']),
     mapUrl: _s(m['mapUrl']),
     landsAfter: _i(m['landsAfter']),
+    visit: _s(m['visit']),
   );
 }
 
@@ -2090,7 +2156,14 @@ class PlanDay {
     this.home = false,
     this.trips = const [],
     this.arrivals = const [],
+    this.closedAt = '',
+    this.line = '',
   });
+
+  /// When the day was closed, and what they wrote about it.
+  final String closedAt;
+  final String line;
+  bool get closed => closedAt.isNotEmpty;
   final String country;
 
   /// Where they travel to that night. Empty: they sleep in [place].
@@ -2131,6 +2204,8 @@ class PlanDay {
     home: home,
     trips: trips,
     arrivals: arrivals,
+    closedAt: closedAt,
+    line: line,
   );
   final int n;
   final String date;
@@ -2175,6 +2250,8 @@ class PlanDay {
     overnight: _s(m['overnight']),
     home: _b(m['home']),
     trips: _trips(m['trips']),
+    closedAt: _s(m['closedAt']),
+    line: _s(m['line']),
     arrivals: [
       for (final a in _maps(m['arrivals']))
         (

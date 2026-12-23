@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import 'month_guide_models.dart';
 import 'planner_models.dart';
+import 'trip_photos.dart' show Journal;
 import 'trip_weather.dart';
 
 final plannerRepositoryProvider = Provider<PlannerRepository>(
@@ -215,6 +216,18 @@ class PlanController extends AsyncNotifier<PlanView> {
   /// How they get there (`there`) or back (`home`).
   Future<void> setJourney(String leg, String mode, {bool booked = false}) =>
       _apply(() => _repo.setJourney(id, leg, mode, booked: booked));
+
+  // ── During the trip ──
+
+  Future<void> start(bool on) => _apply(() => _repo.startTrip(id, on));
+
+  /// `visited`, `skipped`, or empty to clear it.
+  Future<void> setVisit(String itemId, String state) =>
+      _apply(() => _repo.setVisit(id, itemId, state));
+  Future<void> closeDay(int day, Map<String, dynamic> body) =>
+      _apply(() => _repo.closeDay(id, day, body));
+  Future<void> reopenDay(int day) => _apply(() => _repo.reopenDay(id, day));
+
   Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
       _apply(() => _repo.patchItem(id, itemId, body));
 
@@ -864,9 +877,8 @@ class PlannerRepository {
       PlanView.fromJson(_map(await _dio.get<dynamic>('/plans/$id')));
 
   /// The weather of each day. Empty while the trip has no dates.
-  Future<TripWeather> weather(String id) async => TripWeather.fromJson(
-    _map(await _dio.get<dynamic>('/plans/$id/weather')),
-  );
+  Future<TripWeather> weather(String id) async =>
+      TripWeather.fromJson(_map(await _dio.get<dynamic>('/plans/$id/weather')));
 
   Future<void> deletePlan(String id) async =>
       _dio.delete<dynamic>('/plans/$id');
@@ -904,6 +916,67 @@ class PlannerRepository {
     Map<String, dynamic> body,
   ) async => PlanView.fromJson(
     _map(await _dio.patch<dynamic>('/plans/$id/items/$itemId', data: body)),
+  );
+
+  Future<Journal> journal(String id) async =>
+      Journal.fromJson(_map(await _dio.get<dynamic>('/plans/$id/journal')));
+
+  Future<Journal> addPhoto(String id, int day, String dataUrl) async =>
+      Journal.fromJson(
+        _map(
+          await _dio.post<dynamic>(
+            '/plans/$id/photos',
+            data: {'day': day, 'dataUrl': dataUrl},
+          ),
+        ),
+      );
+
+  Future<Journal> patchPhoto(
+    String id,
+    String photoId,
+    Map<String, dynamic> body,
+  ) async => Journal.fromJson(
+    _map(await _dio.patch<dynamic>('/plans/$id/photos/$photoId', data: body)),
+  );
+
+  Future<Journal> removePhoto(String id, String photoId) async =>
+      Journal.fromJson(
+        _map(await _dio.delete<dynamic>('/plans/$id/photos/$photoId')),
+      );
+
+  Future<Journal> shareJournal(String id, Map<String, dynamic> body) async =>
+      Journal.fromJson(
+        _map(await _dio.put<dynamic>('/plans/$id/journal/share', data: body)),
+      );
+
+  Future<PlanView> startTrip(String id, bool on) async => PlanView.fromJson(
+    _map(
+      on
+          ? await _dio.put<dynamic>('/plans/$id/start')
+          : await _dio.delete<dynamic>('/plans/$id/start'),
+    ),
+  );
+
+  Future<PlanView> setVisit(String id, String itemId, String state) async =>
+      PlanView.fromJson(
+        _map(
+          await _dio.put<dynamic>(
+            '/plans/$id/items/$itemId/visit',
+            data: {'state': state},
+          ),
+        ),
+      );
+
+  Future<PlanView> closeDay(
+    String id,
+    int day,
+    Map<String, dynamic> body,
+  ) async => PlanView.fromJson(
+    _map(await _dio.put<dynamic>('/plans/$id/days/$day/close', data: body)),
+  );
+
+  Future<PlanView> reopenDay(String id, int day) async => PlanView.fromJson(
+    _map(await _dio.delete<dynamic>('/plans/$id/days/$day/close')),
   );
 
   Future<PlanView> removeItem(String id, String itemId) async =>

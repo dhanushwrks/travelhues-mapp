@@ -622,7 +622,7 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
         data: (all) {
           final trips = [
             for (final p in all)
-              if (p.share.role != 'viewer' && p.daysToGo >= 0) p,
+              if (p.share.role != 'viewer' && p.isCurrent()) p,
           ];
           if (trips.isEmpty) {
             return Column(

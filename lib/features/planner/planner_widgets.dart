@@ -193,6 +193,13 @@ class HueRail extends StatelessWidget {
   );
 }
 
+/// What became of something on the plan, in a word.
+String visitName(PlanItem item) => item.visit == 'skipped'
+    ? 'Skipped'
+    : item.isPlace
+    ? 'Visited'
+    : 'Done';
+
 /// One row in a plan day or in Bookings: what it is, when, and whether it is
 /// booked. A tap opens everything else.
 class PlanItemRow extends StatelessWidget {
@@ -229,6 +236,7 @@ class PlanItemRow extends StatelessWidget {
     final note = item.kind == 'Note';
     final meta = [
       when,
+      if (item.visit.isNotEmpty) visitName(item),
       if (pin > 0) kindName(item.kind),
       item.time,
       if (item.kind == 'Stay' && item.nights > 0)

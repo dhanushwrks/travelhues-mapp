@@ -229,3 +229,36 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 - `foundWaitingProvider` remembers the email while a new trip is made (`/trips/new?found=`); opening a new trip any other way clears it.
 - Undo takes the bookings off and puts the email back (the API allows it for an hour).
 - `BookingCard` (`booking_card.dart`) is the same card as in the Add a booking sheet.
+
+## During the trip
+
+`trip_mode.dart` (where the trip is, start, the cards), `today_screen.dart`, `close_day_screen.dart`. API: `travelhues-api/wiki/concepts/trip-planner.md`, "During the trip". Everything goes by the phone's clock (`clockProvider`; tests set their own), because it follows the traveller.
+
+| Where | What |
+|---|---|
+| Home | `StartTripCard` from the day before; `TripNowCard` once started. A trip that is going on comes before the next one and stays on Home until it is over (`PlanSummary.isCurrent`) |
+| A trip's Plan tab | `TripModeBar`: Start trip, or what is next |
+| `/trips/plan/:id/today` | Next up (time, how to get there, code and tickets, Directions, Visited, Skip, Another day), the rest of today, tonight, Niya, close the day, the days so far |
+| `/trips/plan/:id/close/:day` | What they saw, what goes to another day or is skipped, one line (typed or spoken), tomorrow. Nothing has to be filled in. The last day finishes the trip |
+
+- A trip never starts by itself, and a day never closes by itself. Yesterday is asked about once, in one card; older open days are in the list below.
+- "Next up" is the first thing not ticked. Something with a time still counts as going on for 90 minutes; what a later time has passed is left behind.
+- A tick shows at once and goes back when it does not save. It needs a connection: working offline comes later.
+- People who only look see today without buttons, and not the lines.
+
+## The journal
+
+`trip_photos.dart` (photos, adding, the viewer), `journal_screen.dart`, `recap_screen.dart`. API: `travelhues-api/wiki/concepts/trip-planner.md`, "The journal".
+
+| Where | What |
+|---|---|
+| Today, Close the day | `DayPhotos`: add from the phone or the camera, and the photos of that day |
+| `/trips/plan/:id/journal` | Cover, then each day so far: line, photo wall, visited places. From Today, the finished card, the plan's menu and `JournalBar` on a trip that has begun, also one that was never started |
+| `/trips/plan/:id/recap` | Pictures to share: cover, up to 8 days, what they saw. Story (1080 x 1920) or post (1080 x 1350), made on the phone |
+
+- Photos go up one by one in `photoQueueProvider`, also when people leave the page. What fails is kept with "Try again" until the app closes.
+- They are made smaller on the phone (2400 pixels at most), large enough to print. The server takes out where they were taken.
+- "Keep it out of sharing" (the lock) leaves a photo out of the shared page and the recap. Only the owner makes the link; the sheet says what others see, and warns while the trip is still on.
+- Links to pictures change every few hours; `photoImageProvider` keeps them on the phone under the photo's id. Tests put a `MemoryImage` there.
+- No Google photos in a journal or a recap: their terms do not allow it.
+- People who only look do not see the journal.
