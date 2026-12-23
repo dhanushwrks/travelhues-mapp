@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import '../../shared/widgets/route_map.dart';
 import 'month_guide_models.dart';
 import 'month_guides_rail.dart';
+import 'day_parts.dart';
 import 'nearby_rail.dart';
 import 'place_about.dart';
 import 'plan_extras.dart' show openExternal;
@@ -392,7 +394,9 @@ class _GuideMapState extends State<_GuideMap> {
     'do': 'Activities',
     'eat': 'Food',
   };
+  static const _few = 5;
   var _kind = '';
+  var _all = false;
 
   @override
   Widget build(BuildContext context) {
@@ -451,9 +455,58 @@ class _GuideMapState extends State<_GuideMap> {
                   HueChip(
                     value,
                     selected: key == _kind,
-                    onTap: () => setState(() => _kind = key),
+                    onTap: () => setState(() {
+                      _kind = key;
+                      _all = false;
+                    }),
                   ),
             ],
+          ),
+        ],
+        // The pins by name, each to look at or to save for later.
+        if (shown.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          HueCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                for (final (i, p) in shown.indexed)
+                  if (_all || i < _few)
+                    InkWell(
+                      onTap: () => openGuidePoint(context, card, p),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
+                        child: Row(
+                          children: [
+                            NumberDisc('${i + 1}'),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                p.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Hue.body(15, weight: FontWeight.w600),
+                              ),
+                            ),
+                            SaveHeart(Wish.point(p, card)),
+                          ],
+                        ),
+                      ),
+                    ),
+                if (!_all && shown.length > _few)
+                  TextButton(
+                    onPressed: () => setState(() => _all = true),
+                    child: Text(
+                      'See all ${shown.length}',
+                      style: Hue.body(
+                        14,
+                        weight: FontWeight.w700,
+                        color: Hue.link,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ],
@@ -467,6 +520,7 @@ void openGuidePoint(BuildContext context, MonthGuideCard card, GuidePoint p) =>
       context,
       title: p.name,
       sub: '${card.place}, ${card.country}',
+      mark: SaveHeart(Wish.point(p, card)),
       builder: (_, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -506,7 +560,7 @@ class _Trending extends StatelessWidget {
           InkWell(
             onTap: () => openGuidePoint(context, guide.card, p),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
               child: Row(
                 children: [
                   KindMark(p.itemKind, size: 36),
@@ -528,6 +582,7 @@ class _Trending extends StatelessWidget {
                   ),
                   if (p.rising)
                     const Icon(Icons.trending_up_rounded, color: Hue.green),
+                  SaveHeart(Wish.point(p, guide.card)),
                 ],
               ),
             ),

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 
@@ -205,11 +206,12 @@ Future<void> _onPlan(
   Future<void> Function(PlanView plan) call,
 ) async {
   final held = ref.listenManual(planProvider(planId), (_, _) {});
+  final inSheet = ModalRoute.of(context) is PopupRoute;
   try {
     final plan = await ref.read(planProvider(planId).future);
     if (context.mounted) await call(plan);
   } catch (e) {
-    if (context.mounted) hueToast(context, hueError(e));
+    if (context.mounted) sayFailed(context, hueError(e), inSheet: inSheet);
   } finally {
     held.close();
   }

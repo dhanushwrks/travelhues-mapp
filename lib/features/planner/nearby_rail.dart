@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import 'add_to_day.dart';
 import 'book_with.dart';
 import 'deal_cards.dart';
@@ -96,6 +97,7 @@ class NearbyRail extends ConsumerWidget {
                         for (final p in found.items)
                           _NearbyCard(
                             place: p,
+                            wish: Wish.nearby(p, ask),
                             action: ask.food
                                 ? 'Hours and reviews'
                                 : ask.stays
@@ -132,6 +134,7 @@ class NearbyRail extends ConsumerWidget {
     context,
     title: p.name,
     sub: p.address,
+    mark: SaveHeart(Wish.nearby(p, ask)),
     builder: (sheetContext, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -182,11 +185,13 @@ class NearbyRail extends ConsumerWidget {
 class _NearbyCard extends StatelessWidget {
   const _NearbyCard({
     required this.place,
+    required this.wish,
     required this.action,
     required this.art,
     required this.onTap,
   });
   final NearbyPlace place;
+  final Wish wish;
 
   /// What a tap is for.
   final String action;
@@ -211,8 +216,16 @@ class _NearbyCard extends StatelessWidget {
               ),
               child: SizedBox(
                 height: 112,
-                child: StockArt(
-                  place.photo(400).isEmpty ? art : place.photo(400),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    StockArt(place.photo(400).isEmpty ? art : place.photo(400)),
+                    Positioned(
+                      right: 2,
+                      top: 2,
+                      child: SaveHeart(wish, onPhoto: true),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -223,15 +236,24 @@ class _NearbyCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      place.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Hue.body(
-                        15,
-                        weight: FontWeight.w700,
-                        height: 1.25,
-                      ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            place.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Hue.body(
+                              15,
+                              weight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                        if (place.photo(400).isEmpty && art.isEmpty)
+                          SaveHeart(wish),
+                      ],
                     ),
                   ),
                   _Facts(place: place, size: 13),

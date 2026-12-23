@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'airport_ride.dart';
 import 'apps_to_download.dart';
@@ -118,6 +119,9 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
     context,
     title: p.name,
     sub: p.address,
+    mark: SaveHeart(
+      Wish.found(p, town: widget.place, country: widget.destination),
+    ),
     builder: (_, _) => PlaceAbout(
       ask: PlaceAsk(
         placeId: p.placeId,

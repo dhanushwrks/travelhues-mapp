@@ -5,6 +5,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import 'book_with.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -49,6 +50,7 @@ class DealRail extends ConsumerWidget {
               for (final deal in deals.items)
                 _DealCard(
                   deal: deal,
+                  wish: _wish(deal),
                   art: StockArt.forPlace('${ask.place} ${ask.destination}'),
                   onTap: () => _open(context, deal),
                 ),
@@ -69,10 +71,18 @@ class DealRail extends ConsumerWidget {
     );
   }
 
+  Wish _wish(Deal deal) => Wish(
+    name: deal.title,
+    category: 'activity',
+    town: ask.place,
+    country: ask.destination,
+  );
+
   void _open(BuildContext context, Deal deal) => showHueSheet<void>(
     context,
     title: deal.title,
     sub: ask.place,
+    mark: SaveHeart(_wish(deal)),
     builder: (sheetContext, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -112,8 +122,14 @@ class DealRail extends ConsumerWidget {
 }
 
 class _DealCard extends StatelessWidget {
-  const _DealCard({required this.deal, required this.art, required this.onTap});
+  const _DealCard({
+    required this.deal,
+    required this.wish,
+    required this.art,
+    required this.onTap,
+  });
   final Deal deal;
+  final Wish wish;
 
   /// Shown when the tour has no photo.
   final String art;
@@ -134,6 +150,11 @@ class _DealCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 StockArt(deal.photo.isEmpty ? art : deal.photo),
+                Positioned(
+                  right: 2,
+                  top: 2,
+                  child: SaveHeart(wish, onPhoto: true),
+                ),
                 if (deal.percentOff > 0)
                   Positioned(
                     left: 10,

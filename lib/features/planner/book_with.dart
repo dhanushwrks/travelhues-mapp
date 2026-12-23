@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import '../onboarding/onboarding_kit.dart' show openLegal;
 import 'deal_cards.dart';
 import 'place_about.dart';
@@ -246,6 +247,7 @@ Future<void> showThingSheet(
   context,
   title: title,
   sub: '${about.place}, ${about.destination}',
+  mark: SaveHeart(Wish.ask(about)),
   builder: (sheetContext, _) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [

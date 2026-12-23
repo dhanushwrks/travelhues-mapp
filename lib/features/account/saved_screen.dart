@@ -6,8 +6,10 @@ import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/people.dart';
 import '../../shared/people_repository.dart';
+import '../planner/saved_for_trip.dart';
 import '../reels/reel_screen.dart';
 import '../reels/reels_repository.dart';
+import '../reels/wishlist.dart';
 
 final savedMarksProvider = FutureProvider.autoDispose<List<ContentMark>>((
   ref,
@@ -18,7 +20,8 @@ final savedMarksProvider = FutureProvider.autoDispose<List<ContentMark>>((
   return marks.where((m) => m.action == 'save').toList();
 });
 
-/// What a person kept: reels from other apps, places, and itineraries.
+/// What a person kept for later: places by kind and by town, reels from other
+/// apps, and itineraries.
 class SavedScreen extends ConsumerStatefulWidget {
   const SavedScreen({super.key});
 
@@ -28,6 +31,10 @@ class SavedScreen extends ConsumerStatefulWidget {
 
 class _SavedScreenState extends ConsumerState<SavedScreen> {
   int _tab = 0;
+
+  /// Which kind of place, and which country. Empty: all.
+  String _group = '';
+  String _country = '';
   final _link = TextEditingController();
 
   @override
@@ -47,6 +54,99 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
     context.push('/account/reels/add?url=${Uri.encodeQueryComponent(link)}');
   }
 
+  /// By town, so a trip's places are together.
+  List<Widget> _kept(List<KeptPlace> all) {
+    if (all.isEmpty) return const [];
+    final countries = {
+      for (final k in all)
+        if (k.country.isNotEmpty) k.country,
+    };
+    // What was picked may be gone after a removal.
+    final country = countries.contains(_country) ? _country : '';
+    final here = [
+      for (final k in all)
+        if (country.isEmpty || k.country == country) k,
+    ];
+    final group = here.any((k) => keptGroup(k) == _group) ? _group : '';
+    final towns = <String, List<KeptPlace>>{};
+    for (final k in here) {
+      if (group.isNotEmpty && keptGroup(k) != group) continue;
+      final town = {k.city, k.country}.where((e) => e.isNotEmpty).join(', ');
+      (towns[town.isEmpty ? 'Other places' : town] ??= []).add(k);
+    }
+    return [
+      KeptChips(
+        places: here,
+        value: group,
+        onChanged: (g) => setState(() => _group = g),
+      ),
+      if (countries.length > 1)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              for (final c in ['', ...countries]) ...[
+                HueChip(
+                  c.isEmpty ? 'Everywhere' : c,
+                  selected: c == country,
+                  onTap: () => setState(() => _country = c),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+      for (final MapEntry(key: town, value: list) in towns.entries)
+        Column(
+          key: ValueKey(town),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(town, style: Hue.display(20)),
+            const SizedBox(height: 8),
+            HueCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (final (i, k) in list.indexed) ...[
+                    if (i > 0) const Divider(height: 1, color: Hue.hair),
+                    _row(k),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+    ];
+  }
+
+  Widget _row(KeptPlace k) {
+    void add() => showAddToTrip(context, [
+      (category: k.category, place: k.place),
+    ], kept: k);
+    return KeptRow(
+      key: ValueKey(k.id),
+      kept: k,
+      onTap: () => showKept(
+        context,
+        k,
+        action: 'Add to a trip',
+        onAction: add,
+        onReel: k.reelId.isEmpty
+            ? null
+            : () => context.push('/account/reels/${k.reelId}'),
+      ),
+      trailing: [
+        SaveHeart(Wish.kept(k)),
+        IconButton(
+          tooltip: 'Add ${k.place.name} to a trip',
+          icon: const Icon(Icons.add_circle_outline_rounded, color: Hue.link),
+          onPressed: add,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final reels = ref.watch(myReelsProvider);
@@ -57,11 +157,8 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
     String count(String name, int? n) =>
         n == null || n == 0 ? name : '$name ($n)';
     final options = [
+      count('Places', (places.value?.length ?? 0) + (finds?.length ?? 0)),
       count('Reels', reels.asData?.value.length),
-      count(
-        'Places',
-        (places.asData?.value.length ?? 0) + (finds?.length ?? 0),
-      ),
       count('Itineraries', plans?.length),
     ];
     void again() {
@@ -92,6 +189,23 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
         ),
         ...switch (_tab) {
           0 => [
+            ...part(places, _kept),
+            ...part(
+              marks,
+              (_) => [
+                if (finds!.isNotEmpty)
+                  Text('From stories', style: Hue.display(20)),
+                for (final m in finds) _Mark(mark: m),
+                if (finds.isEmpty && (places.value?.isEmpty ?? false))
+                  const _Empty(
+                    title: 'No places yet',
+                    sub: 'Tap the heart on any stay, food, activity or sight. It waits here, and in the Add button of your trips.',
+                    look: true,
+                  ),
+              ],
+            ),
+          ],
+          1 => [
             _PasteReel(controller: _link, onAdd: _addLink),
             ...part(
               reels,
@@ -102,26 +216,6 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
                     sub: 'In Instagram or YouTube, tap Share on a travel video and pick Travelhues. It lands here with the places in it.',
                   ),
                 for (final r in list) _ReelRow(key: ValueKey(r.id), reel: r),
-              ],
-            ),
-          ],
-          1 => [
-            ...part(
-              places,
-              (list) => [
-                for (final p in list) _PlaceRow(key: ValueKey(p.id), kept: p),
-              ],
-            ),
-            ...part(
-              marks,
-              (_) => [
-                for (final m in finds!) _Mark(mark: m),
-                if (finds.isEmpty && (places.asData?.value.isEmpty ?? false))
-                  const _Empty(
-                    title: 'No places yet',
-                    sub: 'Save places from a reel or a story and they land here.',
-                    look: true,
-                  ),
               ],
             ),
           ],
@@ -251,51 +345,6 @@ class _ReelRow extends StatelessWidget {
           ),
         ),
         const Icon(Icons.chevron_right_rounded, color: Hue.muted),
-      ],
-    ),
-  );
-}
-
-class _PlaceRow extends StatelessWidget {
-  const _PlaceRow({super.key, required this.kept});
-  final KeptPlace kept;
-
-  @override
-  Widget build(BuildContext context) => HueCard(
-    padding: const EdgeInsets.all(12),
-    onTap: kept.reelId.isEmpty
-        ? null
-        : () => context.push('/account/reels/${kept.reelId}'),
-    child: Row(
-      children: [
-        KindMark(reelItemKind(kept.category), size: 44),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                kept.place.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Hue.body(15, weight: FontWeight.w700),
-              ),
-              Text(
-                kept.city.isEmpty
-                    ? 'From a reel'
-                    : '${kept.city} · from a reel',
-                style: Hue.body(13, color: Hue.muted),
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          tooltip: 'Add ${kept.place.name} to a trip',
-          icon: const Icon(Icons.add_rounded, color: Hue.link),
-          onPressed: () => showAddToTrip(context, [
-            (category: kept.category, place: kept.place),
-          ]),
-        ),
       ],
     ),
   );

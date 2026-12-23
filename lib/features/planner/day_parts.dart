@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../reels/wishlist.dart';
 import 'between_items.dart' show wayIcon;
 import 'planner_models.dart';
 import 'stop_photo.dart';
@@ -223,6 +224,7 @@ class TripStop extends StatelessWidget {
     this.time = '',
     this.text = '',
     this.photo,
+    this.wish,
     this.number = 0,
     this.picked = false,
     this.hop,
@@ -240,6 +242,9 @@ class TripStop extends StatelessWidget {
 
   /// What to look for. Null: nothing to show, such as a flight.
   final PlaceAsk? photo;
+
+  /// Saved for later with a heart. Null: no heart, as on their own trip.
+  final Wish? wish;
 
   /// As on the map. 0: it has no pin.
   final int number;
@@ -363,11 +368,23 @@ class TripStop extends StatelessWidget {
                       style: Hue.body(13, color: Hue.muted),
                     ),
                     const SizedBox(height: 1),
-                    Text(
-                      title,
-                      style: note
-                          ? Hue.body(15, height: 1.45)
-                          : Hue.body(16, weight: FontWeight.w700, height: 1.3),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: note
+                                ? Hue.body(15, height: 1.45)
+                                : Hue.body(
+                                    16,
+                                    weight: FontWeight.w700,
+                                    height: 1.3,
+                                  ),
+                          ),
+                        ),
+                        if (wish case final wish?) SaveHeart(wish),
+                      ],
                     ),
                     if (text.isNotEmpty) ...[
                       const SizedBox(height: 2),

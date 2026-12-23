@@ -102,6 +102,16 @@ Apps for the country have a section of their own (`apps_to_download.dart`), only
 
 `add_to_day.dart` is the one way in from a card: `addToDay` asks "Which day?" (days in that place first; not asked on a one-day trip), `addStay` asks "Which nights?" and offers only nights without a booked stay; one nobody booked is replaced. `between_items.dart` is the row between two stops: + adds a place or a note right there, the way opens "Getting there".
 
+## Saved for later
+
+`lib/features/reels/wishlist.dart` holds the one list (`keptPlacesProvider`) and the heart (`SaveHeart`). A heart fills at once and empties again if saving fails. Signed out, it opens sign-in and saves after it.
+
+- Hearts are on: stay, activity, food and tour cards (`NearbyRail`, `DealRail`), things to do on Home, the places and trending list of a month guide, stops of creators' trips, and the top of every place page. Not on dishes: a dish is not a place. A new card of a place gets one too.
+- `showHueSheet(mark:)` puts it beside Close.
+- Saved (`/account/saved`) opens on Places: by kind (Stays, Food, Things to do, Sights), by country when there are several, then by town.
+- In a trip, Add has "From your saved" (`saved_for_trip.dart`): the day's town first, then the rest of the trip, then others when asked for. The list stays open and says which day a place is on. A stay asks for the nights.
+- From Saved, "Add to a trip" opens on the trip and the day that go to the town of the place.
+
 ## Partner cards
 
 `nearby_rail.dart` shows real places to book around what is on screen (`POST /planner/nearby`): Google photo, rating and distance. A card opens its own sheet with the partners, "Add to a day" or "Add as my stay", and Google Maps; nothing opens a partner from the card itself.
@@ -132,7 +142,7 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 
 ## Tests
 
-`test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/month_guide_test.dart` covers the best places of the month and their guide. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+`test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/wishlist_test.dart` covers saving for later. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/month_guide_test.dart` covers the best places of the month and their guide. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
 
 ## Trip videos on Home
 

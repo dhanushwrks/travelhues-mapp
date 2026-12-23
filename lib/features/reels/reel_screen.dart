@@ -7,10 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
 import '../planner/attachments.dart' show openExternal;
+import '../planner/add_to_day.dart';
 import '../planner/planner_models.dart';
 import '../planner/planner_repository.dart';
+import '../planner/saved_for_trip.dart';
 import '../planner/travel_booking.dart' show planDayOptions;
 import 'reels_repository.dart';
+import 'wishlist.dart';
 
 /// One kept reel: what it shows, the places in it, and putting them on a trip.
 /// Opened with a [link] it keeps that reel first.
@@ -519,16 +522,20 @@ class _DayPlaces extends StatelessWidget {
 
 typedef TripPlace = ({String category, ReelMatch place});
 
-/// The body for adding a place from a reel to a day.
-Map<String, dynamic> reelItemBody(int day, TripPlace t) => {
+/// The body for adding a saved place, or one from a reel, to a day.
+Map<String, dynamic> reelItemBody(
+  int day,
+  TripPlace t, {
+  bool fromReel = true,
+}) => {
   'day': day,
   'kind': reelItemKind(t.category),
   'title': t.place.name,
   'sub': t.place.address.length > 240
       ? t.place.address.substring(0, 240)
       : t.place.address,
-  'source': 'reel',
-  if (t.place.lat != null && t.place.lng != null)
+  'source': fromReel ? 'reel' : 'search',
+  if (t.place.lat != null && t.place.lng != null && t.place.placeId.isNotEmpty)
     'place': {
       'placeId': t.place.placeId,
       'lat': t.place.lat,
@@ -539,20 +546,27 @@ Map<String, dynamic> reelItemBody(int day, TripPlace t) => {
     },
 };
 
-/// Puts places on a day of one of the person's trips.
-Future<void> showAddToTrip(BuildContext context, List<TripPlace> places) =>
-    showHueSheet<void>(
-      context,
-      title: places.length == 1
-          ? 'Add ${places.first.place.name}'
-          : 'Add ${places.length} places',
-      sub: 'Pick the trip and the day. You can drag them around later.',
-      builder: (_, _) => _AddToTrip(places: places),
-    );
+/// Puts places on a day of one of the person's trips. [kept] opens on the trip
+/// and the day that go to its town, and asks for the nights of a stay.
+Future<void> showAddToTrip(
+  BuildContext context,
+  List<TripPlace> places, {
+  KeptPlace? kept,
+}) => showHueSheet<void>(
+  context,
+  title: places.length == 1
+      ? 'Add ${places.first.place.name}'
+      : 'Add ${places.length} places',
+  sub: kept?.category == 'stay'
+      ? 'Pick the trip, then the nights.'
+      : 'Pick the trip and the day. You can move it later.',
+  builder: (_, _) => _AddToTrip(places: places, kept: kept),
+);
 
 class _AddToTrip extends ConsumerStatefulWidget {
-  const _AddToTrip({required this.places});
+  const _AddToTrip({required this.places, this.kept});
   final List<TripPlace> places;
+  final KeptPlace? kept;
 
   @override
   ConsumerState<_AddToTrip> createState() => _AddToTripState();
@@ -560,6 +574,9 @@ class _AddToTrip extends ConsumerStatefulWidget {
 
 class _AddToTripState extends ConsumerState<_AddToTrip> {
   String _trip = '';
+
+  /// 0: not picked, so the first day in the town of the place.
+  int _picked = 0;
   int _day = 1;
   bool _busy = false;
 
@@ -567,7 +584,12 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
     setState(() => _busy = true);
     try {
       final left = await ref.read(planProvider(_trip).notifier).addItems([
-        for (final p in widget.places) reelItemBody(_day, p),
+        for (final p in widget.places)
+          reelItemBody(
+            _day,
+            p,
+            fromReel: widget.kept?.reelId.isNotEmpty ?? true,
+          ),
       ]);
       if (!mounted) return;
       final router = GoRouter.of(context);
@@ -622,8 +644,57 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
               ],
             );
           }
-          if (_trip.isEmpty) _trip = trips.first.id;
+          final kept = widget.kept;
+          final town = (kept?.city ?? '').toLowerCase();
+          bool there(String place) => place.toLowerCase() == town;
+          if (_trip.isEmpty) {
+            _trip =
+                (trips.where((p) => p.places.any(there)).firstOrNull ??
+                        trips.first)
+                    .id;
+          }
           final plan = ref.watch(planProvider(_trip));
+          final days = plan.value?.days ?? const [];
+          _day = _picked > 0
+              ? _picked
+              : days.where((d) => there(d.place)).firstOrNull?.n ?? 1;
+          if (kept?.category == 'stay') {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final p in trips.take(6))
+                  _TripChoice(
+                    plan: p,
+                    selected: p.id == _trip,
+                    onTap: () => setState(() => _trip = p.id),
+                  ),
+                if (plan.hasValue && openNights(plan.requireValue).isEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Every night of this trip has a stay.',
+                    style: Hue.body(14, color: Hue.muted),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                HueButton(
+                  'Pick the nights',
+                  icon: Icons.hotel_rounded,
+                  onPressed:
+                      !plan.hasValue || openNights(plan.requireValue).isEmpty
+                      ? null
+                      : () => addStay(
+                          context,
+                          ref,
+                          _trip,
+                          keptCard(kept!),
+                          day: _day,
+                          open: true,
+                          onAdded: () => Navigator.of(context).pop(),
+                        ),
+                ),
+              ],
+            );
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -633,7 +704,7 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
                   selected: p.id == _trip,
                   onTap: () => setState(() {
                     _trip = p.id;
-                    _day = 1;
+                    _picked = 0;
                   }),
                 ),
               const SizedBox(height: 12),
@@ -647,7 +718,7 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
                 data: (v) => HueDayPicker(
                   days: planDayOptions(v.days),
                   value: _day,
-                  onChanged: (n) => setState(() => _day = n),
+                  onChanged: (n) => setState(() => _picked = n),
                 ),
               ),
               const SizedBox(height: 14),
