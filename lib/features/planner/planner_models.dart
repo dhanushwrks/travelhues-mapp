@@ -453,6 +453,101 @@ class TripArea {
 
 typedef RouteStop = ({String place, int nights});
 
+/// How they get there and back. Everything may be empty: not sure yet.
+class Getting {
+  const Getting({
+    this.from = '',
+    this.mode = '',
+    this.arrive = '',
+    this.leave = '',
+  });
+
+  /// The town they start from.
+  final String from;
+
+  /// Flight, Train, Bus, Drive or Taxi.
+  final String mode;
+
+  /// Morning, Afternoon or Evening, on the first and the last day.
+  final String arrive;
+  final String leave;
+
+  bool get empty =>
+      from.isEmpty && mode.isEmpty && arrive.isEmpty && leave.isEmpty;
+
+  Getting copyWith({
+    String? from,
+    String? mode,
+    String? arrive,
+    String? leave,
+  }) => Getting(
+    from: from ?? this.from,
+    mode: mode ?? this.mode,
+    arrive: arrive ?? this.arrive,
+    leave: leave ?? this.leave,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'from': from,
+    'mode': mode,
+    'arrive': arrive,
+    'leave': leave,
+  };
+}
+
+/// One way to go, with its usual time.
+class TravelWay {
+  const TravelWay({
+    required this.mode,
+    this.about = '',
+    this.title = '',
+    this.sub = '',
+  });
+  final String mode;
+  final String about;
+  final String title;
+  final String sub;
+
+  static List<TravelWay> list(Object? json) => [
+    for (final m in _maps(json))
+      TravelWay(
+        mode: _s(m['mode']),
+        about: _s(m['about']),
+        title: _s(m['title']),
+        sub: _s(m['sub']),
+      ),
+  ];
+}
+
+/// The way there or home in a draft: the one picked, and the others.
+class DraftLeg {
+  const DraftLeg({required this.mode, required this.ways});
+  final String mode;
+  final List<TravelWay> ways;
+
+  TravelWay? get way => ways.where((w) => w.mode == mode).firstOrNull;
+
+  /// Keeps this one when [mode] is not among the ways.
+  DraftLeg pick(String mode) =>
+      ways.any((w) => w.mode == mode) ? DraftLeg(mode: mode, ways: ways) : this;
+
+  static DraftLeg? maybe(Object? json) {
+    if (json is! Map) return null;
+    final leg = DraftLeg(
+      mode: _s(json['mode']),
+      ways: TravelWay.list(json['ways']),
+    );
+    return leg.way == null ? null : leg;
+  }
+
+  Map<String, dynamic> toJson() => {
+    'mode': mode,
+    'ways': [
+      for (final w in ways) {'mode': w.mode, 'about': w.about},
+    ],
+  };
+}
+
 /// Spreads [target] nights over places, by what each usually needs, at least
 /// one each. The API does the same when no route is sent.
 List<int> fitNights(List<int> usual, int target) {
@@ -491,6 +586,7 @@ class Answers {
     this.pace = 'Balanced',
     this.interests = const {},
     this.brief = '',
+    this.getting = const Getting(),
   });
 
   /// The API plans trips of up to this many days.
@@ -520,6 +616,9 @@ class Answers {
   /// The trip in the traveler's own words, for the AI planner.
   final String brief;
 
+  /// Getting there and back.
+  final Getting getting;
+
   Answers copyWith({
     String? destination,
     List<TripArea>? areas,
@@ -536,6 +635,7 @@ class Answers {
     String? pace,
     Set<String>? interests,
     String? brief,
+    Getting? getting,
   }) => Answers(
     destination: destination ?? this.destination,
     areas: areas ?? this.areas,
@@ -552,6 +652,7 @@ class Answers {
     pace: pace ?? this.pace,
     interests: interests ?? this.interests,
     brief: brief ?? this.brief,
+    getting: getting ?? this.getting,
   );
 
   bool get specific => dateMode == 'specific';
@@ -643,6 +744,7 @@ class Answers {
     'pace': pace,
     'interests': interests.toList(),
     'brief': brief,
+    'getting': getting.toJson(),
   };
 
   /// The answers behind a saved plan (`answers` in the plan view).
@@ -727,7 +829,30 @@ class Draft {
     required this.summary,
     required this.stops,
     required this.days,
+    this.there,
+    this.home,
   });
+
+  /// How the trip starts and ends.
+  final DraftLeg? there;
+  final DraftLeg? home;
+
+  Draft copyWith({List<DraftDay>? days, DraftLeg? there, DraftLeg? home}) =>
+      Draft(
+        fromAi: fromAi,
+        headline: headline,
+        summary: summary,
+        stops: stops,
+        days: days ?? this.days,
+        there: there ?? this.there,
+        home: home ?? this.home,
+      );
+
+  /// Both journeys, to save with the trip.
+  Map<String, dynamic> get journey => {
+    'there': ?there?.toJson(),
+    'home': ?home?.toJson(),
+  };
 
   /// False when the AI was not available and this is our standard draft.
   final bool fromAi;
@@ -744,6 +869,8 @@ class Draft {
 
   factory Draft.fromJson(Map<String, dynamic> m) => Draft(
     fromAi: _s(m['source']) == 'ai',
+    there: DraftLeg.maybe(m['there']),
+    home: DraftLeg.maybe(m['home']),
     headline: _s(m['headline']),
     summary: _s(m['summary']),
     stops: _maps(m['stops'])
@@ -871,7 +998,26 @@ class PlanTodo {
     required this.from,
     required this.day,
     required this.nights,
+    this.leg = '',
+    this.mode = '',
+    this.modes = const [],
   });
+
+  /// `there` or `home` for the journey from home and back, how they want to
+  /// go when they know, and every way there is.
+  final String leg;
+  final String mode;
+  final List<String> modes;
+
+  /// More than a flight is possible: a trip inside India.
+  bool get byLand => modes.length > 1;
+
+  /// Which icon goes with it.
+  String get mark => !byLand || mode == 'Flight'
+      ? kind
+      : mode == 'Train'
+      ? 'Train'
+      : 'Commute';
 
   /// Flight, Stay or Move.
   final String kind;
@@ -886,6 +1032,9 @@ class PlanTodo {
     from: _s(m['from']),
     day: _i(m['day']),
     nights: _i(m['nights']),
+    leg: _s(m['leg']),
+    mode: _s(m['mode']),
+    modes: _strings(m['modes']),
   );
 }
 
@@ -1373,7 +1522,18 @@ class PlanItem {
     this.bookAt = const [],
     this.guide,
     this.ride,
+    this.leg = '',
+    this.mode = '',
+    this.ways = const [],
+    this.mapUrl = '',
   });
+
+  /// `there` or `home`: the journey from home or back, with the way picked,
+  /// the others, and its route on Google Maps until it is booked.
+  final String leg;
+  final String mode;
+  final List<TravelWay> ways;
+  final String mapUrl;
 
   /// Flights: how to get to the airport. Null for people who only look.
   final AirportRide? ride;
@@ -1443,6 +1603,10 @@ class PlanItem {
     ride: m['ride'] is Map<String, dynamic>
         ? AirportRide.fromJson(m['ride'] as Map<String, dynamic>)
         : null,
+    leg: _s((m['details'] as Map?)?['leg']),
+    mode: _s((m['details'] as Map?)?['mode']),
+    ways: TravelWay.list((m['details'] as Map?)?['ways']),
+    mapUrl: _s(m['mapUrl']),
   );
 }
 

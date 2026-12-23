@@ -293,6 +293,43 @@ class _FakeEar extends Ear {
   Future<void> stop() async => onOver?.call('');
 }
 
+/// Keeps the way they pick as the first item of Day 1.
+class _JourneyPlanner extends _FixedPlanner {
+  _JourneyPlanner(super.json, this.leg);
+  final Map<String, dynamic> Function(String mode) leg;
+  final journeys = <(String, String, bool)>[];
+
+  @override
+  Future<PlanView> setJourney(
+    String id,
+    String leg,
+    String mode, {
+    bool booked = false,
+  }) async {
+    journeys.add((leg, mode, booked));
+    final json = _planJson()..['todo'] = booked ? [] : [this.leg(mode)];
+    final day = (json['days'] as List).first as Map;
+    day['items'] = [
+      {
+        'id': 'leg',
+        'kind': mode == 'Train' || mode == 'Flight' ? mode : 'Commute',
+        'title': 'Bengaluru to Kochi',
+        'booking': booked ? 'attached' : 'none',
+        'details': {
+          'leg': leg,
+          'mode': mode,
+          'ways': [
+            for (final m in ['Flight', 'Train', 'Bus', 'Drive', 'Taxi'])
+              {'mode': m, 'about': 'About 9 h'},
+          ],
+        },
+      },
+      ...day['items'] as List,
+    ];
+    return PlanView.fromJson(json);
+  }
+}
+
 class _FakePlanner extends PlannerRepository {
   _FakePlanner() : super(Dio());
   String flight = 'to_book';
@@ -1259,6 +1296,37 @@ void main() {
     await tester.tap(find.text('Skip for now'));
     await _settle(tester);
     expect(find.text('Plan it with the others'), findsOneWidget);
+  });
+
+  testWidgets('inside India the journey is a way to pick, not a flight', (
+    tester,
+  ) async {
+    _phone(tester);
+    const modes = ['Flight', 'Train', 'Bus', 'Drive', 'Taxi'];
+    Map<String, dynamic> leg(String mode) => {
+      'kind': 'Flight',
+      'place': 'Kochi',
+      'day': 1,
+      'leg': 'there',
+      'mode': mode,
+      'modes': modes,
+    };
+    final json = _planJson()..['todo'] = [leg('')];
+    final planner = _JourneyPlanner(json, (mode) => leg(mode));
+    await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: planner));
+    await _settle(tester);
+    expect(find.text('Are your flights booked?'), findsNothing);
+    expect(find.text('How are you getting to Kochi?'), findsOneWidget);
+    await tester.tap(find.text('Pick a way'));
+    await _settle(tester);
+    expect(find.text('Drive yourself'), findsOneWidget);
+    await tester.tap(find.text('Bus'));
+    await _settle(tester);
+    expect(planner.journeys, [('there', 'Bus', false)]);
+    await tester.ensureVisible(find.text('It is booked'));
+    await tester.tap(find.text('It is booked'));
+    await _settle(tester);
+    expect(planner.journeys.last, ('there', 'Bus', true));
   });
 
   testWidgets('priced tours show the real price and open on a second tap', (

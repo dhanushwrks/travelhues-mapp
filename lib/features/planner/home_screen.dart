@@ -358,9 +358,13 @@ class _GetReady extends ConsumerWidget {
       if (flights.isNotEmpty)
         _ReadyRow(
           key: const ValueKey('flights'),
-          title: 'Flights',
-          sub: 'Not added yet',
-          kind: 'Flight',
+          title: !flights.first.byLand
+              ? 'Flights'
+              : flights.length > 1
+              ? 'Getting there and back'
+              : 'Getting ${flights.first.leg}',
+          sub: flights.first.byLand ? 'Not booked yet' : 'Not added yet',
+          kind: flights.first.mark,
           onTap: open,
         ),
       for (final stay in stays)

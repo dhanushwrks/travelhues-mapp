@@ -7,6 +7,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'found_bookings.dart';
+import 'getting_there.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -42,6 +43,7 @@ Future<String?> createPlan(
   String? templateId,
   List<RouteStop>? route,
   List<Map<String, dynamic>> drafted = const [],
+  Map<String, dynamic> journey = const {},
   List<TripBooking> bookings = const [],
 }) async {
   if (ref.read(sessionProvider).value == null) {
@@ -58,6 +60,7 @@ Future<String?> createPlan(
       items: templateId != null
           ? null
           : [for (final b in bookings) b.body, ...drafted],
+      journey: journey,
     );
     final id = plan.summary.id;
     ref.read(newTripProvider.notifier).clear();
@@ -87,7 +90,7 @@ Future<String?> createPlan(
   }
 }
 
-/// Plan a trip on one page: say it in a sentence, or tap through four short
+/// Plan a trip on one page: say it in a sentence, or tap through a few short
 /// answers. The first missing answer is open; the rest show what is chosen.
 class NewTripScreen extends ConsumerStatefulWidget {
   const NewTripScreen({
@@ -119,7 +122,7 @@ class NewTripScreen extends ConsumerStatefulWidget {
 }
 
 class _NewTripScreenState extends ConsumerState<NewTripScreen> {
-  /// `where`, `when`, `who`, `style`, or '' when all are closed.
+  /// `where`, `when`, `travel`, `who`, `style`, or '' when all are closed.
   String open = '';
   bool reading = false;
   bool creating = false;
@@ -127,8 +130,12 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
   final _wish = TextEditingController();
   final _place = TextEditingController();
   final _keys = {
-    for (final k in const ['where', 'when', 'who', 'style']) k: GlobalKey(),
+    for (final k in const ['where', 'when', 'travel', 'who', 'style'])
+      k: GlobalKey(),
   };
+
+  /// Asked once by itself. After that it opens when tapped.
+  bool askedTravel = false;
 
   @override
   void initState() {
@@ -136,6 +143,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     Future.microtask(() {
       if (mounted) ref.read(foundWaitingProvider.notifier).wait(widget.found);
     });
+    Future.microtask(_startFromHome);
     final a = ref.read(newTripProvider);
     _wish.text = a.brief;
     open = widget.destination.isNotEmpty ? 'where' : _missing(a);
@@ -174,11 +182,29 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
 
   void _update(Answers a) => ref.read(newTripProvider.notifier).set(a);
 
+  /// The town from their profile, unless they said another.
+  Future<void> _startFromHome() async {
+    if (!mounted || ref.read(sessionProvider).value == null) return;
+    final town = await homeTown(ref);
+    if (!mounted || town.isEmpty) return;
+    final a = ref.read(newTripProvider);
+    if (a.getting.from.isEmpty) {
+      _update(a.copyWith(getting: a.getting.copyWith(from: town)));
+    }
+  }
+
   /// Areas belong to a country, so a new place clears them.
   void _setPlace(String place) {
     final a = ref.read(newTripProvider);
     if (a.destination == place) return;
-    _update(a.copyWith(destination: place, areas: const []));
+    // So does the way to get there: no driving abroad.
+    _update(
+      a.copyWith(
+        destination: place,
+        areas: const [],
+        getting: a.getting.copyWith(mode: ''),
+      ),
+    );
   }
 
   /// The first answer still needed.
@@ -211,6 +237,11 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     final missing = _missing(ref.read(newTripProvider));
     if (missing == section) return;
     open = section;
+    // The trip starts with the arrival: ask for it right after the dates.
+    if (missing.isEmpty && section != 'travel' && !askedTravel) {
+      askedTravel = true;
+      return _show('travel');
+    }
     _show(missing.isEmpty ? section : missing);
   }
 
@@ -238,6 +269,10 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       setState(() {
         filled = !wish.empty;
         open = _missing(a);
+        if (open.isEmpty && !askedTravel) {
+          askedTravel = true;
+          open = 'travel';
+        }
       });
       if (wish.empty) {
         hueToast(context, 'Got it. Now pick where and when below.');
@@ -342,7 +377,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           context.go('/');
         },
         title: 'Plan a trip',
-        sub: 'Four quick answers. You can change everything later.',
+        sub: 'A few quick answers. You can change everything later.',
         footer: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -400,6 +435,23 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                 open: open == 'when',
                 onTap: () => _show('when'),
                 child: _when(a),
+              ),
+              const SizedBox(height: 10),
+              _Section(
+                key: _keys['travel'],
+                icon: Icons.commute_rounded,
+                title: 'Getting there',
+                value: gettingText(a.getting),
+                hint: 'Arrival and departure',
+                open: open == 'travel',
+                onTap: () => _show('travel'),
+                child: GettingForm(
+                  destination: a.destination,
+                  value: a.getting,
+                  onChanged: (g) =>
+                      _update(ref.read(newTripProvider).copyWith(getting: g)),
+                  onDone: () => _next('travel'),
+                ),
               ),
               const SizedBox(height: 10),
               _Section(

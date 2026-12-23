@@ -10,6 +10,7 @@ import 'airport_ride.dart';
 import 'apps_to_download.dart';
 import 'attachments.dart';
 import 'book_with.dart';
+import 'getting_there.dart';
 import 'nearby_rail.dart';
 import 'place_about.dart';
 import 'planner_models.dart';
@@ -557,9 +558,25 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         item.partner.isEmpty ? 'Booked' : 'Booked with ${item.partner}',
       'attached' => 'Booked by you',
       'to_book' => 'Not booked yet',
-      _ => item.kind == 'Activity' ? 'Not booked yet' : 'Nothing to book',
+      _ when item.mode == 'Drive' => 'Your own car, nothing to book',
+      _ =>
+        item.kind == 'Activity' || item.leg.isNotEmpty
+            ? 'Not booked yet'
+            : 'Nothing to book',
     };
     return [
+      if (item.leg.isNotEmpty && !item.done && item.ways.length > 1) ...[
+        HueButton(
+          'Change how you travel',
+          icon: Icons.swap_horiz_rounded,
+          secondary: true,
+          onPressed: () => showJourney(context, ref, plan, item.leg),
+        ),
+        const SizedBox(height: 8),
+        if (item.mode != 'Flight' && item.mode != 'Taxi')
+          JourneyHelp(plan: plan, item: item),
+        const SizedBox(height: 14),
+      ],
       if (item.kind == 'Note') ...[
         TextField(
           controller: _text ??= TextEditingController(text: item.title),
