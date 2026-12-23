@@ -12,6 +12,7 @@ import 'book_with.dart';
 import 'creator_card.dart';
 import 'home_destinations.dart';
 import 'add_to_day.dart';
+import 'month_guides_rail.dart';
 import 'nearby_rail.dart';
 import 'found_bookings.dart';
 import 'planner_models.dart';
@@ -41,6 +42,7 @@ class PlannerHomeScreen extends ConsumerWidget {
     final things = ref.watch(thingsProvider(country)).asData?.value ?? const [];
     // Extras: when one does not load, Home simply goes without it.
     final seasons = ref.watch(seasonsProvider).asData?.value ?? const [];
+    final month = ref.watch(monthGuidesProvider).asData?.value;
     final reels = ref.watch(tripReelsProvider).asData?.value ?? const [];
     final places = ref.watch(destinationsProvider).asData?.value ?? const [];
     // Indian until the profile says otherwise, as everywhere in the app.
@@ -63,6 +65,7 @@ class PlannerHomeScreen extends ConsumerWidget {
       ref.invalidate(destinationsProvider);
       ref.invalidate(homeCreatorsProvider);
       ref.invalidate(seasonsProvider);
+      ref.invalidate(monthGuidesProvider);
       ref.invalidate(tripReelsProvider);
       if (next != null) ref.invalidate(planProvider(next.id));
     }
@@ -106,6 +109,8 @@ class PlannerHomeScreen extends ConsumerWidget {
         _QuickActions(key: const ValueKey('actions'), next: next),
         if (seasons.isNotEmpty)
           SeasonDeck(key: const ValueKey('seasons'), cards: seasons),
+        if (month != null && month.guides.isNotEmpty)
+          MonthGuidesRail(key: const ValueKey('month'), month: month),
         KeyedSubtree(
           key: const ValueKey('mood'),
           child: trips.when(
@@ -371,8 +376,7 @@ class _GetReady extends ConsumerWidget {
         _ReadyRow(
           key: ValueKey('stay ${stay.place} ${stay.day}'),
           title: 'A stay in ${stay.place}',
-          sub:
-              '${stay.nights} ${stay.nights == 1 ? 'night' : 'nights'} from ${plan.answers.dayLabel(stay.day)}',
+          sub: stay.nightsFrom(plan.answers),
           kind: 'Stay',
           onTap: open,
         ),

@@ -24,6 +24,8 @@ import 'package:travelhues_mapp/features/planner/plan_sheets.dart';
 import 'package:travelhues_mapp/features/planner/plan_steps.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/features/planner/trip_weather.dart';
+import 'package:travelhues_mapp/shared/widgets/pill_nav.dart';
 import 'package:travelhues_mapp/features/planner/refer_sheet.dart';
 import 'package:travelhues_mapp/features/planner/share_trip_sheet.dart';
 import 'package:travelhues_mapp/features/planner/template_screen.dart';
@@ -332,6 +334,11 @@ class _JourneyPlanner extends _FixedPlanner {
 
 class _FakePlanner extends PlannerRepository {
   _FakePlanner() : super(Dio());
+  Map<String, dynamic> skies = const {};
+
+  @override
+  Future<TripWeather> weather(String id) async => TripWeather.fromJson(skies);
+
   String flight = 'to_book';
   final added = <Map<String, dynamic>>[];
   final applied = <Map<String, dynamic>>[];
@@ -960,9 +967,62 @@ void main() {
     await _settle(tester);
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
 
-    await tester.tap(find.text('Before you go'));
+    await tester.tap(find.text('Checklist'));
     await _settle(tester);
     expect(find.text('Vietnam e-Visa'), findsOneWidget);
+  });
+
+  testWidgets('the weather sits under each day and its date', (tester) async {
+    _phone(tester);
+    final json = _planJson();
+    for (final (i, d) in (json['days'] as List).indexed) {
+      (d as Map)['date'] = '2027-01-1${i + 2}';
+    }
+    final planner = _FixedPlanner(json)
+      ..skies = {
+        'days': [
+          {'n': 1, 'place': 'Hanoi', 'kind': 'forecast', 'sky': 'rain', 'high': 23, 'low': 16, 'words': 'Light rain', 'rainChance': 60},
+          {'n': 2, 'place': 'Hanoi', 'kind': 'usual', 'sky': 'sun', 'high': 21, 'low': 14, 'words': 'Mostly dry', 'month': 'January'},
+        ],
+        'sources': [
+          {'label': 'Source: Includes weather data from Google.', 'url': ''},
+        ],
+      };
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
+    );
+    await _settle(tester);
+    expect(find.text('23°'), findsOneWidget);
+    expect(find.text('21°'), findsOneWidget);
+    final line = find.textContaining('16° to 23°, light rain');
+    expect(line, findsOneWidget);
+    expect(find.textContaining('60% chance of rain'), findsOneWidget);
+    expect(find.textContaining('Usual for January'), findsOneWidget);
+    await tester.tap(line);
+    await _settle(tester);
+    expect(find.text('Weather'), findsOneWidget);
+    expect(find.textContaining('average of 25 years'), findsOneWidget);
+    expect(find.textContaining('data from Google'), findsNWidgets(2));
+  });
+
+  testWidgets('the bar inside a trip shows what is open, and only tabs to viewers', (
+    tester,
+  ) async {
+    _phone(tester);
+    final planner = _FakePlanner();
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 2), planner: planner),
+    );
+    await _settle(tester);
+    expect(find.byType(PillNav), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Bookings, \d+ open')), findsOneWidget);
+    // "Plan" once more goes back to the overview.
+    await tester.tap(find.text('Plan'));
+    await _settle(tester);
+    expect(find.text('Day by day'), findsOneWidget);
+    await tester.tap(find.text('Add').last);
+    await _settle(tester);
+    expect(find.text('Add to your trip'), findsOneWidget);
   });
 
   testWidgets('a plan without pinned places opens on a real map of the area', (
@@ -1737,7 +1797,7 @@ void main() {
       ..usedUp = true;
     await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: planner));
     await _settle(tester);
-    await tester.tap(find.text('Ask Niya anything'));
+    await tester.tap(find.text('Ask Niya'));
     await _settle(tester);
     expect(find.text('3 questions left today'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'add two sights');
@@ -2044,7 +2104,9 @@ void main() {
       ),
     );
     await _settle(tester);
-    await tester.tap(find.byTooltip('Speak to Niya'));
+    await tester.tap(find.text('Ask Niya'));
+    await _settle(tester);
+    await tester.tap(find.byTooltip('Speak'));
     await _settle(tester);
     expect(find.text('Listening'), findsOneWidget);
     ear.onText!('add two');
@@ -2073,7 +2135,7 @@ void main() {
     final planner = _FakePlanner();
     await tester.pumpWidget(_app(const PlanScreen(id: 'p1'), planner: planner));
     await _settle(tester);
-    await tester.tap(find.text('Ask Niya anything'));
+    await tester.tap(find.text('Ask Niya'));
     await _settle(tester);
     expect(find.text('Fill day 2 in Hanoi'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'add two sights');

@@ -44,7 +44,9 @@ String gettingText(Getting g) => [
       'Drive' => 'by car',
       _ => 'by ${g.mode.toLowerCase()}',
     },
-  if (g.arrive.isNotEmpty) 'in the ${g.arrive.toLowerCase()}',
+  if (g.overnight) 'overnight',
+  if (g.arrive.isNotEmpty)
+    g.arrive == 'Night' ? 'after midnight' : 'in the ${g.arrive.toLowerCase()}',
 ].join(' ');
 
 /// Where they start, how they go, and when they get there and leave.
@@ -88,11 +90,16 @@ class _GettingFormState extends ConsumerState<GettingForm> {
       padding: const EdgeInsets.only(top: 14, bottom: 8),
       child: Text(text, style: Hue.body(14, weight: FontWeight.w700)),
     );
-    Widget part(String now, ValueChanged<String> pick) => HueChipWrap(
-      options: const ['Morning', 'Afternoon', 'Evening'],
-      isSelected: (v) => v == now,
-      onTap: (v) => pick(v == now ? '' : v),
-    );
+    // The night has its own words: after midnight there, late in the evening home.
+    Widget part(String now, String night, ValueChanged<String> pick) =>
+        HueChipWrap(
+          options: ['Morning', 'Afternoon', 'Evening', night],
+          isSelected: (v) => (v == night ? 'Night' : v) == now,
+          onTap: (v) {
+            final picked = v == night ? 'Night' : v;
+            pick(picked == now ? '' : picked);
+          },
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -144,10 +151,33 @@ class _GettingFormState extends ConsumerState<GettingForm> {
               ),
             ),
         ],
+        const SizedBox(height: 14),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          activeTrackColor: Hue.brand,
+          value: g.overnight,
+          onChanged: (v) => widget.onChanged(g.copyWith(overnight: v)),
+          title: Text(
+            'I travel overnight',
+            style: Hue.body(14, weight: FontWeight.w700),
+          ),
+          subtitle: Text(
+            'Day 1 is the evening you leave home. You get there on day 2.',
+            style: Hue.body(13, color: Hue.muted, height: 1.35),
+          ),
+        ),
         label('When do you get there?'),
-        part(g.arrive, (v) => widget.onChanged(g.copyWith(arrive: v))),
+        part(
+          g.arrive,
+          'After midnight',
+          (v) => widget.onChanged(g.copyWith(arrive: v)),
+        ),
         label('When do you leave on the last day?'),
-        part(g.leave, (v) => widget.onChanged(g.copyWith(leave: v))),
+        part(
+          g.leave,
+          'Late evening',
+          (v) => widget.onChanged(g.copyWith(leave: v)),
+        ),
         const SizedBox(height: 14),
         HueButton(
           'Done',
@@ -233,7 +263,11 @@ class JourneyRow extends StatelessWidget {
     required this.leg,
     required this.there,
     required this.onPick,
+    this.leaving = false,
   });
+
+  /// They only leave home on this day and get there on the next one.
+  final bool leaving;
   final DraftLeg leg;
   final bool there;
   final ValueChanged<String> onPick;
@@ -273,7 +307,11 @@ class JourneyRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        there ? 'ARRIVAL' : 'DEPARTURE',
+                        leaving
+                            ? 'YOU LEAVE HOME'
+                            : there
+                            ? 'ARRIVAL'
+                            : 'DEPARTURE',
                         style: Hue.label(color: Hue.green),
                       ),
                       Text(

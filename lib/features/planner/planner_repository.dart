@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import 'month_guide_models.dart';
 import 'planner_models.dart';
+import 'trip_weather.dart';
 
 final plannerRepositoryProvider = Provider<PlannerRepository>(
   (ref) => PlannerRepository(ref.watch(dioProvider)),
@@ -167,7 +169,11 @@ class PlanController extends AsyncNotifier<PlanView> {
       _apply(() => _repo.removePerson(id, userId));
 
   Future<void> setNights(String stopId, int nights) =>
-      _apply(() => _repo.setNights(id, stopId, nights));
+      setStop(stopId, {'nights': nights});
+
+  /// The nights of a stop, travelling there overnight, or landing early.
+  Future<void> setStop(String stopId, Map<String, dynamic> body) =>
+      _apply(() => _repo.setStop(id, stopId, body));
   Future<void> addItem(Map<String, dynamic> body) =>
       _apply(() => _repo.addItem(id, body));
   Future<void> setBooking(
@@ -398,6 +404,13 @@ class PlannerRepository {
           .map(SeasonCard.fromJson)
           .toList();
 
+  Future<MonthGuides> monthGuides() async =>
+      MonthGuides.fromJson(_map(await _dio.get('/planner/month-guides')));
+
+  Future<MonthGuide> monthGuide(String id) async => MonthGuide.fromJson(
+    _map(await _dio.get('/planner/month-guides/${Uri.encodeComponent(id)}')),
+  );
+
   Future<List<TripReel>> reels() async =>
       _list(await _dio.get<dynamic>('/planner/videos'))
           .map(TripReel.fromJson)
@@ -488,6 +501,8 @@ class PlannerRepository {
                 {
                   'place': d.place,
                   'items': [for (final i in d.items) i.title],
+                  if (d.overnight.isNotEmpty) 'overnight': d.overnight,
+                  if (d.home) 'home': true,
                 },
             ],
           },
@@ -836,10 +851,7 @@ class PlannerRepository {
           'answers': answers.toJson(),
           'mode': mode,
           'templateId': ?templateId,
-          if (route != null)
-            'route': [
-              for (final s in route) {'place': s.place, 'nights': s.nights},
-            ],
+          if (route != null) 'route': [for (final s in route) s.toJson()],
           'items': ?items,
           if (journey.isNotEmpty) 'journey': journey,
         },
@@ -851,18 +863,21 @@ class PlannerRepository {
   Future<PlanView> plan(String id) async =>
       PlanView.fromJson(_map(await _dio.get<dynamic>('/plans/$id')));
 
+  /// The weather of each day. Empty while the trip has no dates.
+  Future<TripWeather> weather(String id) async => TripWeather.fromJson(
+    _map(await _dio.get<dynamic>('/plans/$id/weather')),
+  );
+
   Future<void> deletePlan(String id) async =>
       _dio.delete<dynamic>('/plans/$id');
 
-  Future<PlanView> setNights(String id, String stopId, int nights) async =>
-      PlanView.fromJson(
-        _map(
-          await _dio.patch<dynamic>(
-            '/plans/$id/stops/$stopId',
-            data: {'nights': nights},
-          ),
-        ),
-      );
+  Future<PlanView> setStop(
+    String id,
+    String stopId,
+    Map<String, dynamic> body,
+  ) async => PlanView.fromJson(
+    _map(await _dio.patch<dynamic>('/plans/$id/stops/$stopId', data: body)),
+  );
 
   Future<PlanView> addItem(String id, Map<String, dynamic> body) async =>
       PlanView.fromJson(
@@ -899,6 +914,7 @@ class PlannerRepository {
   /// Similar stays or more to do around what is on screen.
   Future<NearbyPlaces> nearby(NearbyAsk ask) async => NearbyPlaces.fromJson(
     _map(await _dio.post<dynamic>('/planner/nearby', data: ask.toJson())),
+    sold: !ask.food,
   );
 
   Future<Deals> deals(NearbyAsk ask) async => Deals.fromJson(
@@ -974,7 +990,7 @@ class PlannerRepository {
       PlanView.fromJson(
         _map(
           await _dio.patch<dynamic>(
-            '/plans/$id/checks/$checkId',
+            '/plans/$id/checks/${Uri.encodeComponent(checkId)}',
             data: {'done': done},
           ),
         ),
@@ -1052,7 +1068,7 @@ class PlannerRepository {
   ) async => PlanView.fromJson(
     _map(
       await _dio.patch<dynamic>(
-        '/plans/$id/checks/$checkId',
+        '/plans/$id/checks/${Uri.encodeComponent(checkId)}',
         data: {'choice': choice},
       ),
     ),

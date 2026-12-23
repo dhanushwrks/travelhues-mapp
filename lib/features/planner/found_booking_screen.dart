@@ -266,7 +266,7 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
         path: '/trips/new',
         queryParameters: {
           if (t != null) ...{
-            'to': t.destination,
+            'to': t.countries,
             'from': t.startDate,
             'until': t.endDate,
           },
@@ -356,7 +356,7 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
         if (_note.isNotEmpty) ...[_problem(), const SizedBox(height: 10)],
         if (fresh)
           HueButton(
-            'Start a ${mail.newTrip!.destination} trip',
+            'Start a ${joinNames(mail.newTrip!.countries)} trip',
             icon: Icons.add_rounded,
             onPressed: _busy ? null : _newTrip,
           )

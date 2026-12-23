@@ -10,13 +10,23 @@ import 'nearby_rail.dart';
 import 'place_about.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'route_list.dart';
 import 'travel_booking.dart';
+import 'where_picker.dart';
 
 /// Sheets that add to a saved plan: ideas from the agent, ways to get around,
 /// flights, stays, and changes to the route.
 
 List<RouteStop> routeOf(PlanView plan) => [
-  for (final s in plan.stops) (place: s.place, nights: s.nights),
+  for (final s in plan.stops)
+    RouteStop(
+      id: s.id,
+      place: s.place,
+      nights: s.nights,
+      country: s.country,
+      overnight: s.overnight,
+      early: s.early,
+    ),
 ];
 
 /// Saves bookings on the open plan and uploads their tickets.
@@ -399,11 +409,15 @@ Future<TripBooking?> showStaySheet(
   required int nights,
 }) async {
   NearbyPlace? picked;
+  // They land before check-in and want the room from the night before.
+  final before = plan.todo.any(
+    (t) => t.kind == 'Stay' && t.day == day && t.nightBefore,
+  );
   final booked = await showHueSheet<bool>(
     context,
     title: 'Stay in $place',
     sub:
-        '$nights ${nights == 1 ? 'night' : 'nights'} from ${plan.answers.dayLabel(day)}, ${plan.answers.people}',
+        '$nights ${nights == 1 ? 'night' : 'nights'} from ${plan.answers.dayLabel(day)}${before ? ', plus the night before' : ''}, ${plan.answers.people}',
     builder: (sheetContext, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -451,155 +465,133 @@ Future<TripBooking?> showStaySheet(
 Future<List<Map<String, dynamic>>?> showRouteSheet(
   BuildContext context,
   PlanView plan,
-  List<TripArea> known,
 ) => showHueSheet<List<Map<String, dynamic>>>(
   context,
   title: 'Places and nights',
-  sub: 'Drag to change the order.',
-  builder: (_, _) => _RouteEditor(plan: plan, known: known),
+  sub: 'Drag to change the order. A place can be on the trip twice.',
+  builder: (_, _) => _RouteEditor(plan: plan),
 );
 
-class _RouteEditor extends StatefulWidget {
-  const _RouteEditor({required this.plan, required this.known});
+class _RouteEditor extends ConsumerStatefulWidget {
+  const _RouteEditor({required this.plan});
   final PlanView plan;
-  final List<TripArea> known;
 
   @override
-  State<_RouteEditor> createState() => _RouteEditorState();
+  ConsumerState<_RouteEditor> createState() => _RouteEditorState();
 }
 
-class _RouteEditorState extends State<_RouteEditor> {
-  late List<({String id, String place, int nights})> stops = [
-    for (final s in widget.plan.stops)
-      (id: s.id, place: s.place, nights: s.nights),
+class _RouteEditorState extends ConsumerState<_RouteEditor> {
+  late List<RouteStop> stops = routeOf(widget.plan);
+  late List<String> countries = widget.plan.summary.countries.isEmpty
+      ? [widget.plan.summary.destination]
+      : widget.plan.summary.countries;
+  bool _adding = false;
+
+  int get _days => nightsOf(stops) + 1;
+
+  /// A day trip starts from the place before it, so it cannot come first.
+  List<RouteStop> _startWithNight(List<RouteStop> route) => [
+    for (final (i, s) in route.indexed)
+      i == 0 && s.nights == 0 ? s.copyWith(nights: 1) : s,
   ];
-  final _own = TextEditingController();
 
-  int get _days => stops.fold(0, (a, s) => a + s.nights) + 1;
-
-  @override
-  void dispose() {
-    _own.dispose();
-    super.dispose();
-  }
-
-  void _add(String place, int nights) {
-    if (place.isEmpty || stops.length >= 12) return;
+  void _add(TripArea area) {
+    if (stops.length >= maxTripPlaces) {
+      return hueToast(context, 'Up to $maxTripPlaces places a trip');
+    }
     // A trip that only says "Thailand" gets its first real place here.
     final only = stops.length == 1 ? stops.first : null;
     final vague = only != null && only.place == widget.plan.summary.destination;
-    setState(() {
-      stops = vague
-          ? [(id: only.id, place: place, nights: only.nights)]
-          : [...stops, (id: '', place: place, nights: nights)];
-      _own.clear();
-    });
+    final last = stops.last;
+    if (!vague && last.place == area.name && last.country == area.country) {
+      // Tapped twice in a row: they changed their mind.
+      if (last.id.isEmpty && stops.length > 1) {
+        return setState(() => stops = [...stops]..removeLast());
+      }
+      return hueToast(context, '${area.name} is your last place already');
+    }
+    final next = RouteStop(
+      id: vague ? only.id : '',
+      place: area.name,
+      nights: vague ? only.nights : area.nights,
+      country: area.country,
+    );
+    setState(() => stops = vague ? [next] : [...stops, next]);
   }
 
   @override
   Widget build(BuildContext context) {
     final before = widget.plan.days.length;
-    final more = widget.known.where(
-      (a) => !stops.any((s) => s.place == a.name),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ReorderableListView(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: false,
-          onReorder: (from, to) => setState(() {
+        RouteList(
+          stops: stops,
+          fromHome: true,
+          keepOne: true,
+          canAdd: _days < Answers.maxDays,
+          onMove: (from, to) => setState(() {
             final next = [...stops];
-            final row = next.removeAt(from);
-            next.insert(to > from ? to - 1 : to, row);
-            stops = next;
+            next.insert(to, next.removeAt(from));
+            stops = _startWithNight(next);
           }),
-          children: [
-            for (final (i, s) in stops.indexed)
-              Padding(
-                key: ValueKey('${s.id}-${s.place}-$i'),
-                padding: const EdgeInsets.only(bottom: 8),
-                child: HueCard(
-                  padding: const EdgeInsets.fromLTRB(6, 6, 4, 6),
-                  child: Row(
-                    children: [
-                      ReorderableDragStartListener(
-                        index: i,
-                        child: const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Icon(
-                            Icons.drag_handle_rounded,
-                            color: Hue.faint,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          s.place,
-                          style: Hue.body(14, weight: FontWeight.w700),
-                        ),
-                      ),
-                      HueCounter(
-                        text:
-                            '${s.nights} ${s.nights == 1 ? 'night' : 'nights'}',
-                        lessLabel: 'Fewer nights in ${s.place}',
-                        moreLabel: 'More nights in ${s.place}',
-                        onLess: s.nights > 1 ? () => _nights(i, -1) : null,
-                        onMore: _days < Answers.maxDays
-                            ? () => _nights(i, 1)
-                            : null,
-                      ),
-                      IconButton(
-                        tooltip: 'Remove ${s.place}',
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: Hue.muted,
-                        ),
-                        onPressed: stops.length > 1
-                            ? () => setState(
-                                () => stops = [...stops]..removeAt(i),
-                              )
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        if (more.isNotEmpty) ...[
-          Text('ADD A PLACE', style: Hue.label()),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final a in more)
-                HueChip(
-                  a.name,
-                  selected: false,
-                  onTap: () => _add(a.name, a.nights),
-                ),
+          onNights: (i, n) => setState(
+            () => stops = [
+              for (final (k, s) in stops.indexed)
+                k == i
+                    ? s.copyWith(nights: n, overnight: n == 0 ? false : null)
+                    : s,
             ],
           ),
-          const SizedBox(height: 10),
-        ],
-        TextField(
-          controller: _own,
-          maxLength: 80,
-          onSubmitted: (v) => _add(v.trim(), 2),
-          style: Hue.body(14),
-          decoration: tripInput('Another town or island').copyWith(
-            suffixIcon: IconButton(
-              tooltip: 'Add this place',
-              icon: const Icon(Icons.add_rounded, color: Hue.link),
-              onPressed: () => _add(_own.text.trim(), 2),
+          onOvernight: (i) => setState(() => stops = turnNight(stops, i)),
+          onRemove: (i) =>
+              setState(() => stops = _startWithNight([...stops]..removeAt(i))),
+        ),
+        const SizedBox(height: 6),
+        Text('ADD A PLACE', style: Hue.label()),
+        for (final c in countries)
+          CountryAreas(
+            country: c,
+            titled: countries.length > 1,
+            picked: [
+              for (final s in stops)
+                TripArea(
+                  name: s.place,
+                  country: s.country.isEmpty ? countries.first : s.country,
+                ),
+            ],
+            onTap: _add,
+          ),
+        const SizedBox(height: 10),
+        OwnPlace(
+          countries: countries,
+          onAdd: (name, country) => _add(knownArea(ref, name, country)),
+        ),
+        if (_adding) ...[
+          const SizedBox(height: 12),
+          CountryPicker(
+            taken: countries,
+            onPick: (names) => setState(() {
+              countries = {...countries, ...names}.toList();
+              _adding = false;
+            }),
+          ),
+        ] else if (countries.length < maxTripCountries)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _adding = true),
+              style: TextButton.styleFrom(
+                foregroundColor: Hue.link,
+                minimumSize: const Size(0, 44),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(
+                'Add a country',
+                style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
+              ),
             ),
           ),
-        ),
         const SizedBox(height: 12),
         Text(
           _days == before
@@ -616,25 +608,13 @@ class _RouteEditorState extends State<_RouteEditor> {
         const SizedBox(height: 10),
         HueButton(
           'Save places',
-          onPressed: _days > Answers.maxDays
+          onPressed: _days > Answers.maxDays || _days < 2
               ? null
-              : () => Navigator.of(context).pop([
-                  for (final s in stops)
-                    {
-                      if (s.id.isNotEmpty) 'id': s.id,
-                      'place': s.place,
-                      'nights': s.nights,
-                    },
-                ]),
+              : () =>
+                    Navigator.of(context)
+                        .pop([for (final s in stops) s.toJson()]),
         ),
       ],
     );
   }
-
-  void _nights(int i, int by) => setState(
-    () => stops = [
-      for (final (k, s) in stops.indexed)
-        (id: s.id, place: s.place, nights: k == i ? s.nights + by : s.nights),
-    ],
-  );
 }

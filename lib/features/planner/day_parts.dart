@@ -9,6 +9,7 @@ import 'stop_photo.dart';
 
 /// A day in a few words: its first two things to do, or where it is.
 String dayTitle(PlanDay d) {
+  if (d.home) return 'Overnight to ${d.overnight}';
   final names = [
     for (final i in d.items)
       if (const {'Activity', 'Sight', 'Food'}.contains(i.kind)) i.title,
@@ -16,6 +17,8 @@ String dayTitle(PlanDay d) {
   return names.isEmpty
       ? (d.place.isEmpty
             ? 'Day ${d.n}'
+            : d.items.isEmpty && d.trips.isNotEmpty
+            ? 'Day trip to ${joinNames([for (final t in d.trips) t.place])}'
             : d.items.isEmpty
             ? 'Free day in ${d.place}'
             : d.place)
@@ -79,7 +82,15 @@ class KindDisc extends StatelessWidget {
 
 /// "Day 2 of 6, Tokyo" over what the day is about.
 class DayHead extends StatelessWidget {
-  const DayHead({super.key, required this.over, required this.title});
+  const DayHead({
+    super.key,
+    required this.over,
+    required this.title,
+    this.weather,
+  });
+
+  /// Under the day and its date.
+  final Widget? weather;
   final String over;
   final String title;
 
@@ -88,6 +99,7 @@ class DayHead extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(over, style: Hue.body(14, color: Hue.muted)),
+      ?weather,
       const SizedBox(height: 4),
       Text(title, style: Hue.display(26, height: 1.2)),
     ],

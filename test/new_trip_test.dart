@@ -53,7 +53,10 @@ class _Planner extends PlannerRepository {
       fromAi: aiUp,
       headline: change.isEmpty ? 'Slow Thailand' : 'Slower Thailand',
       summary: 'Two calm places.',
-      stops: const [(place: 'Bangkok', nights: 2), (place: 'Krabi', nights: 4)],
+      stops: const [
+        RouteStop(place: 'Bangkok', nights: 2),
+        RouteStop(place: 'Krabi', nights: 4),
+      ],
       days: const [
         DraftDay(
           n: 1,
@@ -424,8 +427,8 @@ void main() {
     await _tap(tester, find.text('Save this trip'));
     expect(planner.created!['mode'], 'ai');
     expect(planner.created!['route'], [
-      (place: 'Bangkok', nights: 2),
-      (place: 'Krabi', nights: 4),
+      const RouteStop(place: 'Bangkok', nights: 2),
+      const RouteStop(place: 'Krabi', nights: 4),
     ]);
     expect((planner.created!['items'] as List).map((i) => i['title']), [
       'Chinatown dinner',

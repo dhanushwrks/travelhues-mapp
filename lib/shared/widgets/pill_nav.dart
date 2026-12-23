@@ -5,10 +5,13 @@ import '../hue/hue_kit.dart';
 import 'nav_icons.dart';
 
 class PillNavItem {
-  const PillNavItem({required this.label, required this.icon});
+  const PillNavItem({required this.label, required this.icon, this.count = 0});
 
   final String label;
   final NavGlyph icon;
+
+  /// What is still open there. 0 shows nothing.
+  final int count;
 }
 
 /// The bar at the bottom: four places to go, always named, and one red button
@@ -20,19 +23,21 @@ class PillNav extends StatelessWidget {
     required this.items,
     required this.index,
     required this.onSelected,
-    required this.action,
-    required this.onAction,
+    this.action,
+    this.onAction,
     this.actionOn = false,
   });
 
-  /// Four: two on each side of the button.
+  /// Half on each side of the button.
   final List<PillNavItem> items;
 
   /// -1: none of them.
   final int index;
   final ValueChanged<int> onSelected;
-  final PillNavItem action;
-  final VoidCallback onAction;
+
+  /// Null: no button, only places to go.
+  final PillNavItem? action;
+  final VoidCallback? onAction;
 
   /// The button is itself the page that is open.
   final bool actionOn;
@@ -63,20 +68,20 @@ class PillNav extends StatelessWidget {
           height: _height,
           child: Row(
             children: [
-              tab(0),
-              tab(1),
-              Expanded(
-                child: _Action(
-                  item: action,
-                  on: actionOn,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onAction();
-                  },
-                ),
-              ),
-              tab(2),
-              tab(3),
+              for (var i = 0; i < items.length; i++) ...[
+                if (action != null && i == items.length ~/ 2)
+                  Expanded(
+                    child: _Action(
+                      item: action!,
+                      on: actionOn,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onAction?.call();
+                      },
+                    ),
+                  ),
+                tab(i),
+              ],
             ],
           ),
         ),
@@ -154,7 +159,7 @@ class _Tab extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: active,
-    label: item.label,
+    label: item.count > 0 ? '${item.label}, ${item.count} open' : item.label,
     excludeSemantics: true,
     onTap: onTap,
     child: InkResponse(
@@ -167,14 +172,46 @@ class _Tab extends StatelessWidget {
           children: [
             SizedBox(
               height: 30,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: NavIcon(
-                  item.icon,
-                  key: ValueKey(active),
-                  color: active ? Hue.link : Hue.muted,
-                  filled: active,
-                ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: NavIcon(
+                      item.icon,
+                      key: ValueKey(active),
+                      color: active ? Hue.link : Hue.muted,
+                      filled: active,
+                    ),
+                  ),
+                  if (item.count > 0)
+                    Positioned(
+                      left: 15,
+                      top: -1,
+                      child: Container(
+                        height: 17,
+                        constraints: const BoxConstraints(minWidth: 17),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Hue.ink,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: Hue.white, width: 1.5),
+                        ),
+                        child: Text(
+                          item.count > 9 ? '9+' : '${item.count}',
+                          textScaler: TextScaler.noScaling,
+                          style: Hue.body(
+                            10,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 2),

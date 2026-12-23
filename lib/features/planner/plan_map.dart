@@ -84,22 +84,31 @@ PlanStop? _stopOf(PlanView plan, String place) => plan.stops
 /// The places of the trip in the order you get to them.
 List<RouteMapPoint> _placePoints(PlanView plan) {
   final points = <RouteMapPoint>[];
-  for (final (i, d) in plan.days.indexed) {
-    if (i > 0 && plan.days[i - 1].place == d.place) continue;
-    final stop = _stopOf(plan, d.place);
-    if (stop == null) continue;
+  void add(PlanDay d, String place) {
+    if (points.lastOrNull?.label == place) return;
+    final stop = _stopOf(plan, place);
+    if (stop == null) return;
     points.add(
       RouteMapPoint(
         id: '$_dayPin${d.n}',
         lat: stop.lat!,
         lng: stop.lng!,
-        label: d.place,
+        label: place,
         number: d.n,
         area: true,
-        named: true,
+        // Back in a place that has its name on the map already.
+        named: !points.any((p) => p.label == place),
         byRoad: !d.items.any((x) => _notByRoad.contains(x.kind)),
       ),
     );
+  }
+
+  for (final d in plan.days) {
+    if (d.home) continue;
+    add(d, d.place);
+    for (final t in d.trips) {
+      add(d, t.place);
+    }
   }
   return points;
 }

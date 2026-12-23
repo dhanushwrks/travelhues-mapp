@@ -1,0 +1,1675 @@
+{
+ "id": "f193131e-89cb-46ca-b50c-4eb285da6e52",
+ "title": "Korea, Hong Kong and Macao trip",
+ "destination": "Korea",
+ "countries": [
+  "Korea",
+  "Hong Kong",
+  "Macao"
+ ],
+ "cover": "korea",
+ "mode": "self",
+ "dateMode": "specific",
+ "month": "May 2027",
+ "startDate": "2027-05-04",
+ "endDate": "2027-05-13",
+ "nights": 9,
+ "travellers": 2,
+ "who": "Couple",
+ "places": [
+  "Seoul",
+  "Busan",
+  "Seoul",
+  "Hong Kong Island",
+  "Macao Peninsula"
+ ],
+ "dateRange": "Tue 4 May – Thu 13 May",
+ "daysToGo": 132,
+ "bookings": {
+  "total": 6,
+  "done": 1,
+  "spent": 0,
+  "pct": 17,
+  "text": "1 of 6 booked"
+ },
+ "share": {
+  "role": "owner",
+  "people": [
+   {
+    "id": "00000000-0000-4000-8000-0000000000b1",
+    "name": "Dev",
+    "avatarUrl": "",
+    "role": "owner",
+    "you": true
+   }
+  ],
+  "invite": null
+ },
+ "answers": {
+  "destination": "Korea",
+  "areas": [
+   "Seoul",
+   "Busan",
+   "Seoul",
+   "Hong Kong Island",
+   "Macao Peninsula"
+  ],
+  "places": [
+   {
+    "place": "Seoul",
+    "country": "Korea",
+    "nights": 2,
+    "overnight": true
+   },
+   {
+    "place": "Busan",
+    "country": "Korea",
+    "nights": 2,
+    "overnight": false
+   },
+   {
+    "place": "Seoul",
+    "country": "Korea",
+    "nights": 1,
+    "overnight": false
+   },
+   {
+    "place": "Hong Kong Island",
+    "country": "Hong Kong",
+    "nights": 2,
+    "overnight": true
+   },
+   {
+    "place": "Macao Peninsula",
+    "country": "Macao",
+    "nights": 0,
+    "overnight": false
+   }
+  ],
+  "countries": [
+   "Korea",
+   "Hong Kong",
+   "Macao"
+  ],
+  "dateMode": "specific",
+  "month": "May 2027",
+  "days": 10,
+  "lengthLabel": "10 days",
+  "who": "Couple",
+  "travellers": 2,
+  "adults": 2,
+  "children": 0,
+  "infants": 0,
+  "budget": "Comfort",
+  "pace": "Balanced",
+  "interests": [
+   "Food"
+  ],
+  "brief": ""
+ },
+ "homeAirport": "BLR",
+ "templateId": null,
+ "stops": [
+  {
+   "id": "286c8d67-4e15-4473-84c7-8b1e044639a4",
+   "position": 0,
+   "place": "Seoul",
+   "country": "Korea",
+   "overnight": true,
+   "early": "",
+   "dayTrip": false,
+   "day": 2,
+   "nights": 2,
+   "stayName": "",
+   "nightly": 0,
+   "booking": "to_book",
+   "itemId": null,
+   "lat": 37.5665,
+   "lng": 126.978
+  },
+  {
+   "id": "d7a57c72-39ba-47cd-85a6-76c9e1829187",
+   "position": 1,
+   "place": "Busan",
+   "country": "Korea",
+   "overnight": false,
+   "early": "",
+   "dayTrip": false,
+   "day": 4,
+   "nights": 2,
+   "stayName": "",
+   "nightly": 0,
+   "booking": "to_book",
+   "itemId": null,
+   "lat": 35.1796,
+   "lng": 129.0756
+  },
+  {
+   "id": "044843b7-89f6-4f14-8860-c9998285b2d3",
+   "position": 2,
+   "place": "Seoul",
+   "country": "Korea",
+   "overnight": false,
+   "early": "",
+   "dayTrip": false,
+   "day": 6,
+   "nights": 1,
+   "stayName": "",
+   "nightly": 0,
+   "booking": "to_book",
+   "itemId": null,
+   "lat": 37.5665,
+   "lng": 126.978
+  },
+  {
+   "id": "8efb90aa-eebf-4774-a675-6e6de4a3b458",
+   "position": 3,
+   "place": "Hong Kong Island",
+   "country": "Hong Kong",
+   "overnight": true,
+   "early": "",
+   "dayTrip": false,
+   "day": 8,
+   "nights": 2,
+   "stayName": "",
+   "nightly": 0,
+   "booking": "to_book",
+   "itemId": null,
+   "lat": 22.2793,
+   "lng": 114.1628
+  },
+  {
+   "id": "da701486-b413-45bf-8dca-85e2b2b24438",
+   "position": 4,
+   "place": "Macao Peninsula",
+   "country": "Macao",
+   "overnight": false,
+   "early": "",
+   "dayTrip": true,
+   "day": 9,
+   "nights": 0,
+   "stayName": "",
+   "nightly": 0,
+   "booking": "to_book",
+   "itemId": null,
+   "lat": 22.1987,
+   "lng": 113.5439
+  }
+ ],
+ "todo": [
+  {
+   "kind": "Stay",
+   "place": "Seoul",
+   "from": "",
+   "day": 2,
+   "nights": 2,
+   "country": "Korea"
+  },
+  {
+   "kind": "Move",
+   "place": "Busan",
+   "from": "Seoul",
+   "day": 4,
+   "nights": 0,
+   "country": "Korea"
+  },
+  {
+   "kind": "Stay",
+   "place": "Busan",
+   "from": "",
+   "day": 4,
+   "nights": 2,
+   "country": "Korea"
+  },
+  {
+   "kind": "Move",
+   "place": "Seoul",
+   "from": "Busan",
+   "day": 6,
+   "nights": 0,
+   "country": "Korea"
+  },
+  {
+   "kind": "Stay",
+   "place": "Seoul",
+   "from": "",
+   "day": 6,
+   "nights": 1,
+   "country": "Korea"
+  },
+  {
+   "kind": "Move",
+   "place": "Hong Kong Island",
+   "from": "Seoul",
+   "day": 7,
+   "nights": 0,
+   "country": "Hong Kong",
+   "overnight": true,
+   "bookAt": [
+    {
+     "partner": "Aviasales",
+     "note": "ICN to HKG, many booking sites compared",
+     "affiliate": false,
+     "go": {
+      "partner": "aviasales",
+      "vertical": "flight",
+      "destination": "Hong Kong",
+      "from": "ICN",
+      "to": "HKG",
+      "start": "2027-05-10",
+      "adults": 2
+     }
+    },
+    {
+     "partner": "Skyscanner",
+     "note": "ICN to HKG, airlines and agents",
+     "affiliate": false,
+     "go": {
+      "partner": "skyscanner",
+      "vertical": "flight",
+      "destination": "Hong Kong",
+      "from": "ICN",
+      "to": "HKG",
+      "start": "2027-05-10",
+      "adults": 2
+     }
+    },
+    {
+     "partner": "Trip.com",
+     "note": "ICN to HKG, prices in rupees",
+     "affiliate": false,
+     "go": {
+      "partner": "tripcom",
+      "vertical": "flight",
+      "destination": "Hong Kong",
+      "from": "ICN",
+      "to": "HKG",
+      "start": "2027-05-10",
+      "adults": 2
+     }
+    }
+   ]
+  },
+  {
+   "kind": "Stay",
+   "place": "Hong Kong Island",
+   "from": "",
+   "day": 8,
+   "nights": 2,
+   "country": "Hong Kong"
+  },
+  {
+   "kind": "Flight",
+   "place": "home",
+   "from": "Hong Kong Island",
+   "day": 10,
+   "nights": 0,
+   "country": "",
+   "leg": "home",
+   "mode": "Flight",
+   "modes": [
+    "Flight"
+   ]
+  }
+ ],
+ "days": [
+  {
+   "n": 1,
+   "date": "2027-05-04",
+   "dow": "Tue",
+   "num": "4",
+   "label": "Tue 4 May",
+   "place": "Seoul",
+   "country": "Korea",
+   "overnight": "Seoul",
+   "home": true,
+   "trips": [],
+   "arrivals": [],
+   "stay": "None, travelling overnight",
+   "last": false,
+   "items": [
+    {
+     "id": "ce6f9f78-9cac-44e9-8bd1-d6209deeb12c",
+     "day": 1,
+     "time": "18:50",
+     "kind": "Flight",
+     "title": "BLR to ICN",
+     "sub": "",
+     "price": 0,
+     "booking": "attached",
+     "partner": "",
+     "confirmation": "",
+     "source": "search",
+     "note": "",
+     "details": {
+      "arrive": "06:30",
+      "arriveDay": 1
+     },
+     "place": null,
+     "files": [],
+     "savedLinks": [],
+     "ride": {
+      "airport": {
+       "code": "BLR",
+       "name": "Bengaluru"
+      },
+      "sure": true,
+      "hoursBefore": 3,
+      "beThereBy": "15:50",
+      "dayBefore": false,
+      "url": "https://www.google.com/maps/dir/?api=1&destination=Bengaluru+airport+%28BLR%29",
+      "itemId": null,
+      "bookAt": [
+       {
+        "partner": "Savaari",
+        "note": "Airport cabs across India, with a driver",
+        "affiliate": false,
+        "go": {
+         "partner": "savaari",
+         "vertical": "transfer",
+         "place": "Bengaluru",
+         "from": "BLR",
+         "start": "2027-05-04",
+         "adults": 2
+        }
+       },
+       {
+        "partner": "Booking.com Taxi",
+        "note": "A driver waits for you, booked ahead",
+        "affiliate": false,
+        "go": {
+         "partner": "bookingtaxi",
+         "vertical": "transfer",
+         "place": "Bengaluru",
+         "from": "BLR",
+         "start": "2027-05-04",
+         "adults": 2
+        }
+       }
+      ]
+     },
+     "landsAfter": 1,
+     "addedBy": ""
+    }
+   ],
+   "hops": []
+  },
+  {
+   "n": 2,
+   "date": "2027-05-05",
+   "dow": "Wed",
+   "num": "5",
+   "label": "Wed 5 May",
+   "place": "Seoul",
+   "country": "Korea",
+   "overnight": "",
+   "home": false,
+   "trips": [],
+   "arrivals": [
+    {
+     "itemId": "ce6f9f78-9cac-44e9-8bd1-d6209deeb12c",
+     "kind": "Flight",
+     "title": "BLR to ICN",
+     "time": "06:30"
+    }
+   ],
+   "stay": "",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 3,
+   "date": "2027-05-06",
+   "dow": "Thu",
+   "num": "6",
+   "label": "Thu 6 May",
+   "place": "Seoul",
+   "country": "Korea",
+   "overnight": "",
+   "home": false,
+   "trips": [],
+   "arrivals": [],
+   "stay": "",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 4,
+   "date": "2027-05-07",
+   "dow": "Fri",
+   "num": "7",
+   "label": "Fri 7 May",
+   "place": "Busan",
+   "country": "Korea",
+   "overnight": "",
+   "home": false,
+   "trips": [],
+   "arrivals": [],
+   "stay": "",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 5,
+   "date": "2027-05-08",
+   "dow": "Sat",
+   "num": "8",
+   "label": "Sat 8 May",
+   "place": "Busan",
+   "country": "Korea",
+   "overnight": "",
+   "home": false,
+   "trips": [],
+   "arrivals": [],
+   "stay": "",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 6,
+   "date": "2027-05-09",
+   "dow": "Sun",
+   "num": "9",
+   "label": "Sun 9 May",
+   "place": "Seoul",
+   "country": "Korea",
+   "overnight": "",
+   "home": false,
+   "trips": [],
+   "arrivals": [],
+   "stay": "",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 7,
+   "date": "2027-05-10",
+   "dow": "Mon",
+   "num": "10",
+   "label": "Mon 10 May",
+   "place": "Seoul",
+   "country": "Korea",
+   "overnight": "Hong Kong Island",
+   "home": false,
+   "trips": [],
+   "arrivals": [],
+   "stay": "None, travelling overnight",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 8,
+   "date": "2027-05-11",
+   "dow": "Tue",
+   "num": "11",
+   "label": "Tue 11 May",
+   "place": "Hong Kong Island",
+   "country": "Hong Kong",
+   "overnight": "",
+   "home": false,
+   "trips": [],
+   "arrivals": [],
+   "stay": "",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 9,
+   "date": "2027-05-12",
+   "dow": "Wed",
+   "num": "12",
+   "label": "Wed 12 May",
+   "place": "Hong Kong Island",
+   "country": "Hong Kong",
+   "overnight": "",
+   "home": false,
+   "trips": [
+    {
+     "place": "Macao Peninsula",
+     "country": "Macao"
+    }
+   ],
+   "arrivals": [],
+   "stay": "",
+   "last": false,
+   "items": [],
+   "hops": []
+  },
+  {
+   "n": 10,
+   "date": "2027-05-13",
+   "dow": "Thu",
+   "num": "13",
+   "label": "Thu 13 May",
+   "place": "Hong Kong Island",
+   "country": "Hong Kong",
+   "overnight": "",
+   "home": false,
+   "trips": [],
+   "arrivals": [],
+   "stay": "None, flying home",
+   "last": true,
+   "items": [
+    {
+     "id": "10a09b29-f46e-4296-a87a-cf23486494cb",
+     "day": 10,
+     "time": "",
+     "kind": "Flight",
+     "title": "Hong Kong Island to Bengaluru",
+     "sub": "Compare times before you book",
+     "price": 0,
+     "booking": "none",
+     "partner": "",
+     "confirmation": "",
+     "source": "plan",
+     "note": "",
+     "details": {
+      "leg": "home",
+      "mode": "Flight",
+      "ways": [
+       {
+        "mode": "Flight",
+        "about": "Compare times before you book"
+       }
+      ],
+      "home": "Bengaluru",
+      "part": ""
+     },
+     "place": null,
+     "files": [],
+     "savedLinks": [],
+     "ride": {
+      "airport": {
+       "code": "HKG",
+       "name": "Hong Kong"
+      },
+      "sure": false,
+      "hoursBefore": 3,
+      "beThereBy": "",
+      "dayBefore": false,
+      "url": "https://www.google.com/maps/dir/?api=1&origin=Hong+Kong+Island%2C+Hong+Kong&destination=Hong+Kong+airport+%28HKG%29",
+      "itemId": null,
+      "bookAt": [
+       {
+        "partner": "Booking.com Taxi",
+        "note": "A driver waits for you, booked ahead",
+        "affiliate": false,
+        "go": {
+         "partner": "bookingtaxi",
+         "vertical": "transfer",
+         "place": "Hong Kong",
+         "from": "HKG",
+         "start": "2027-05-13",
+         "adults": 2
+        }
+       }
+      ]
+     },
+     "bookAt": [
+      {
+       "partner": "Aviasales",
+       "note": "HKG to BLR, many booking sites compared",
+       "affiliate": false,
+       "go": {
+        "partner": "aviasales",
+        "vertical": "flight",
+        "destination": "India",
+        "from": "HKG",
+        "to": "BLR",
+        "start": "2027-05-13",
+        "adults": 2
+       }
+      },
+      {
+       "partner": "Skyscanner",
+       "note": "HKG to BLR, airlines and agents",
+       "affiliate": false,
+       "go": {
+        "partner": "skyscanner",
+        "vertical": "flight",
+        "destination": "India",
+        "from": "HKG",
+        "to": "BLR",
+        "start": "2027-05-13",
+        "adults": 2
+       }
+      },
+      {
+       "partner": "Trip.com",
+       "note": "HKG to BLR, prices in rupees",
+       "affiliate": false,
+       "go": {
+        "partner": "tripcom",
+        "vertical": "flight",
+        "destination": "India",
+        "from": "HKG",
+        "to": "BLR",
+        "start": "2027-05-13",
+        "adults": 2
+       }
+      }
+     ],
+     "mapUrl": "",
+     "addedBy": ""
+    }
+   ],
+   "hops": []
+  }
+ ],
+ "nudges": [
+  {
+   "id": "early-286c8d67-4e15-4473-84c7-8b1e044639a4",
+   "kind": "early",
+   "stopId": "286c8d67-4e15-4473-84c7-8b1e044639a4",
+   "day": 2,
+   "title": "You arrive in Seoul at 06:30",
+   "sub": "Most hotels give you the room after 14:00. Book the night before too, or leave your bags and start the day.",
+   "actions": [
+    {
+     "label": "Book the night before",
+     "body": {
+      "early": "before"
+     }
+    },
+    {
+     "label": "Leave the bags",
+     "body": {
+      "early": "bags"
+     }
+    }
+   ]
+  }
+ ],
+ "entry": {
+  "country": "KR",
+  "countryName": "South Korea",
+  "passport": "IN",
+  "passportAssumed": false,
+  "headline": "Visa needed before you fly",
+  "summary": "Indian passport holders need a visa for South Korea. A single entry of up to 90 days costs ₹3,600 at the embassy, plus the visa centre's charge. Where you apply depends on the state you live in. Every visitor with a visa also fills in the free arrival card.",
+  "specific": true,
+  "checkedOn": "2026-12-23",
+  "sources": [
+   {
+    "label": "Embassy of Korea in India: visa",
+    "url": "https://overseas.mofa.go.kr/in-en/wpge/m_2660/contents.do"
+   },
+   {
+    "label": "Embassy of Korea in India: visa fees",
+    "url": "https://overseas.mofa.go.kr/in-en/brd/m_20446/view.do?seq=748829"
+   },
+   {
+    "label": "Korea e-Arrival card (official, free)",
+    "url": "https://www.e-arrivalcard.go.kr"
+   }
+  ]
+ },
+ "entries": [
+  {
+   "country": "KR",
+   "countryName": "South Korea",
+   "passport": "IN",
+   "passportAssumed": false,
+   "headline": "Visa needed before you fly",
+   "summary": "Indian passport holders need a visa for South Korea. A single entry of up to 90 days costs ₹3,600 at the embassy, plus the visa centre's charge. Where you apply depends on the state you live in. Every visitor with a visa also fills in the free arrival card.",
+   "specific": true,
+   "checkedOn": "2026-12-23",
+   "sources": [
+    {
+     "label": "Embassy of Korea in India: visa",
+     "url": "https://overseas.mofa.go.kr/in-en/wpge/m_2660/contents.do"
+    },
+    {
+     "label": "Embassy of Korea in India: visa fees",
+     "url": "https://overseas.mofa.go.kr/in-en/brd/m_20446/view.do?seq=748829"
+    },
+    {
+     "label": "Korea e-Arrival card (official, free)",
+     "url": "https://www.e-arrivalcard.go.kr"
+    }
+   ],
+   "code": "KR",
+   "names": [
+    "Korea"
+   ],
+   "visits": [
+    {
+     "from": 2,
+     "to": 7,
+     "label": "Wed 5 May – Mon 10 May"
+    }
+   ]
+  },
+  {
+   "country": "HK",
+   "countryName": "Hong Kong",
+   "passport": "IN",
+   "passportAssumed": false,
+   "headline": "Register online, no visa, up to 14 days each visit",
+   "summary": "For Indian passport holders. Indians need no visa, but every traveller registers online before they arrive. It is free and the answer comes at once.",
+   "specific": true,
+   "checkedOn": "2026-12-22",
+   "sources": [
+    {
+     "label": "Hong Kong Immigration: registration for Indian nationals",
+     "url": "https://www.immd.gov.hk/eng/services/visas/pre-arrival_registration_for_indian_nationals.html"
+    }
+   ],
+   "code": "HK",
+   "names": [
+    "Hong Kong"
+   ],
+   "visits": [
+    {
+     "from": 8,
+     "to": 9,
+     "label": "Tue 11 May – Wed 12 May"
+    },
+    {
+     "from": 9,
+     "to": 10,
+     "label": "Wed 12 May – Thu 13 May"
+    }
+   ]
+  },
+  {
+   "country": "MO",
+   "countryName": "Macao",
+   "passport": "IN",
+   "passportAssumed": false,
+   "headline": "No visa, up to 30 days",
+   "summary": "For Indian passport holders. Officers can ask for a return ticket and proof of money: MOP 5,000 for up to 7 days, MOP 10,000 for 8 to 14 days.",
+   "specific": true,
+   "checkedOn": "2026-12-22",
+   "sources": [
+    {
+     "label": "Macao Government: entry of non-residents",
+     "url": "https://www.gov.mo/en/services/ps-1474/ps-1474b/"
+    },
+    {
+     "label": "Ministry of External Affairs: visa list for Indians",
+     "url": "https://www.mea.gov.in/vffin"
+    }
+   ],
+   "code": "MO",
+   "names": [
+    "Macao"
+   ],
+   "visits": [
+    {
+     "from": 9,
+     "to": 9,
+     "label": "Wed 12 May"
+    }
+   ]
+  }
+ ],
+ "checks": [
+  {
+   "id": "passport",
+   "key": "passport",
+   "title": "Passport valid for 6 months",
+   "sub": "Add who is travelling and we'll check the dates",
+   "steps": [
+    "Add every traveller, children included, and we check each passport against your dates.",
+    "If one expires within 6 months of landing, renew it before you book flights."
+   ],
+   "links": [
+    {
+     "label": "Passport Seva",
+     "url": "https://www.passportindia.gov.in"
+    }
+   ],
+   "urgent": true,
+   "optional": false,
+   "attach": "",
+   "choices": [],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": "2027-04-05",
+   "rule": "passport",
+   "name": "Passport valid for 6 months",
+   "country": "",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "passports": {
+    "neededUntil": "2027-11-12",
+    "people": 2,
+    "lines": []
+   },
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": ""
+  },
+  {
+   "id": "flights",
+   "key": "flights",
+   "title": "Flight tickets",
+   "sub": "The flight home is missing",
+   "steps": [
+    "Book there and back: officers can ask how you are leaving.",
+    "Add the tickets to this trip, and keep a copy on your phone."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": false,
+   "attach": "Ticket",
+   "choices": [],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "flights",
+   "name": "Flight tickets",
+   "country": "",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "Aviasales",
+     "note": "HKG to BLR, many booking sites compared",
+     "affiliate": false,
+     "go": {
+      "partner": "aviasales",
+      "vertical": "flight",
+      "destination": "India",
+      "from": "HKG",
+      "to": "BLR",
+      "start": "2027-05-13",
+      "adults": 2
+     }
+    },
+    {
+     "partner": "Skyscanner",
+     "note": "HKG to BLR, airlines and agents",
+     "affiliate": false,
+     "go": {
+      "partner": "skyscanner",
+      "vertical": "flight",
+      "destination": "India",
+      "from": "HKG",
+      "to": "BLR",
+      "start": "2027-05-13",
+      "adults": 2
+     }
+    },
+    {
+     "partner": "Trip.com",
+     "note": "HKG to BLR, prices in rupees",
+     "affiliate": false,
+     "go": {
+      "partner": "tripcom",
+      "vertical": "flight",
+      "destination": "India",
+      "from": "HKG",
+      "to": "BLR",
+      "start": "2027-05-13",
+      "adults": 2
+     }
+    }
+   ],
+   "partnersTitle": "Book now"
+  },
+  {
+   "id": "stay",
+   "key": "stay",
+   "title": "A place to stay",
+   "sub": "You need the first address for the arrival card",
+   "steps": [
+    "Book at least your first nights: the arrival card and the officer ask for the address.",
+    "Add the booking to this trip so everyone has it."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": false,
+   "attach": "Booking",
+   "choices": [],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "stay",
+   "name": "A place to stay",
+   "country": "",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "Booking.com",
+     "note": "Hotels, apartments and hostels in Seoul",
+     "affiliate": false,
+     "go": {
+      "partner": "booking",
+      "vertical": "stay",
+      "place": "Seoul",
+      "destination": "Korea",
+      "start": "2027-05-05",
+      "end": "2027-05-07",
+      "adults": 2
+     }
+    }
+   ],
+   "partnersTitle": "Book now"
+  },
+  {
+   "id": "insurance",
+   "key": "insurance",
+   "title": "Travel insurance",
+   "sub": "Not required to enter, but hospital bills abroad are expensive",
+   "steps": [
+    "Pick a plan that covers medical care and evacuation for every traveller.",
+    "Add adventure cover if you plan to dive, ride a scooter or trek.",
+    "Keep the policy PDF here, with the emergency number on it."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "Policy",
+   "choices": [
+    {
+     "key": "have",
+     "label": "I have it",
+     "sub": "Add the policy PDF or its link"
+    },
+    {
+     "key": "skip",
+     "label": "Go without",
+     "sub": "You pay any hospital bill yourself"
+    }
+   ],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "insurance",
+   "name": "Travel insurance",
+   "country": "",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "Policybazaar",
+     "note": "See plans and prices on their site",
+     "affiliate": false,
+     "go": {
+      "partner": "insurance",
+      "vertical": "insurance",
+      "destination": "Korea"
+     }
+    }
+   ],
+   "partnersTitle": "Get it now"
+  },
+  {
+   "id": "visa",
+   "key": "visa",
+   "title": "Korea tourist visa",
+   "sub": "₹3,600 for one entry, up to 90 days",
+   "steps": [
+    "North and east India apply at the Korean Visa Application Centre (VFS) in New Delhi or Kolkata.",
+    "Maharashtra, Gujarat, Goa, Madhya Pradesh and Telangana belong to the consulate in Mumbai. Karnataka, Kerala, Tamil Nadu and Andhra Pradesh belong to Chennai.",
+    "The embassy asks for proof of your job or business, tax returns for 2 years and bank statements for 6 months. It can ask for more.",
+    "The fee is ₹3,600 for one entry of up to 90 days, or ₹8,100 for many entries, since 1 August 2026. The visa centre adds its own charge.",
+    "No processing time is published, so apply at least a month before you fly.",
+    "K-ETA is only for passports that need no visa. It does not replace this."
+   ],
+   "links": [
+    {
+     "label": "Embassy of Korea in India: visa",
+     "url": "https://overseas.mofa.go.kr/in-en/wpge/m_2660/contents.do"
+    },
+    {
+     "label": "Embassy of Korea in India: visa fees",
+     "url": "https://overseas.mofa.go.kr/in-en/brd/m_20446/view.do?seq=748829"
+    }
+   ],
+   "urgent": true,
+   "optional": false,
+   "attach": "Visa",
+   "choices": [],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": "2027-04-05",
+   "rule": "visa",
+   "name": "Korea tourist visa",
+   "country": "KR",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "visas": {
+    "country": "KR",
+    "people": 2,
+    "lines": []
+   },
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "Atlys",
+     "note": "They apply for you, for a fee",
+     "affiliate": false,
+     "go": {
+      "partner": "atlys",
+      "vertical": "visa",
+      "destination": "Korea"
+     }
+    }
+   ],
+   "partnersTitle": "Get visa support"
+  },
+  {
+   "id": "arrival-card",
+   "key": "arrival-card",
+   "title": "Korea e-Arrival card",
+   "sub": "Free, filed in the 3 days before you land",
+   "steps": [
+    "Fill it in on e-arrivalcard.go.kr up to 3 days before you land, by the date in Korea. It is free: ignore sites that charge.",
+    "You need it with a visa too.",
+    "Have your passport, your flight and your first address ready.",
+    "The site is closed for maintenance until about 6 January 2027. If it is still closed, fill in the paper card on the plane."
+   ],
+   "links": [
+    {
+     "label": "Korea e-Arrival card (official, free)",
+     "url": "https://www.e-arrivalcard.go.kr"
+    }
+   ],
+   "urgent": true,
+   "optional": false,
+   "attach": "Arrival card",
+   "choices": [],
+   "apps": [],
+   "opensOn": "2027-05-02",
+   "dueOn": "2027-05-05",
+   "rule": "arrival-card",
+   "name": "Korea e-Arrival card",
+   "country": "KR",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": ""
+  },
+  {
+   "id": "money-sim",
+   "key": "money-sim",
+   "title": "Money for the trip, Korea",
+   "sub": "Some won in cash for small places, a card for the rest",
+   "steps": [
+    "Carry some cash in won: markets, street food and topping up a transport card need cash.",
+    "Tell your bank you are travelling, or carry a forex card."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "Forex order",
+   "choices": [
+    {
+     "key": "ordered",
+     "label": "Ordered forex",
+     "sub": "Cash or a card is on its way"
+    },
+    {
+     "key": "card",
+     "label": "I have a card",
+     "sub": "A forex or travel card that works abroad"
+    },
+    {
+     "key": "there",
+     "label": "Get cash there",
+     "sub": "From an ATM or a money changer"
+    }
+   ],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "money-sim",
+   "name": "Money for the trip",
+   "country": "KR",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "BookMyForex",
+     "note": "Forex card or cash, delivered in India",
+     "affiliate": false,
+     "go": {
+      "partner": "bookmyforex",
+      "vertical": "forex",
+      "destination": "Korea"
+     }
+    }
+   ],
+   "partnersTitle": "Buy forex",
+   "spending": {
+    "perDay": 5500,
+    "days": 6,
+    "people": 2
+   }
+  },
+  {
+   "id": "esim",
+   "key": "esim",
+   "title": "Internet on your phone, Korea",
+   "sub": "An eSIM works as soon as you land",
+   "steps": [
+    "Check that your phone takes an eSIM: dial *#06# and look for an EID number.",
+    "Install it at home on Wi-Fi, and switch it on when you land.",
+    "No eSIM on your phone? Buy a tourist SIM at the airport with your passport."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "eSIM QR code",
+   "choices": [
+    {
+     "key": "esim",
+     "label": "I have an eSIM",
+     "sub": "Keep its QR code here"
+    },
+    {
+     "key": "roaming",
+     "label": "Recharged roaming",
+     "sub": "An international pack on my own number"
+    },
+    {
+     "key": "airport",
+     "label": "Buy at the airport",
+     "sub": "A tourist SIM after landing"
+    }
+   ],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "esim",
+   "name": "Internet on your phone",
+   "country": "KR",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "Airalo",
+     "note": "eSIM for Korea",
+     "affiliate": false,
+     "go": {
+      "partner": "airalo",
+      "vertical": "esim",
+      "destination": "Korea"
+     }
+    }
+   ],
+   "partnersTitle": "Get an eSIM"
+  },
+  {
+   "id": "apps",
+   "key": "apps",
+   "title": "Apps to download, Korea",
+   "sub": "NAVER Map, Kakao T, Subway Korea, Papago",
+   "steps": [
+    "NAVER Map: the local map, for walking, buses and trains.",
+    "Kakao T: call a taxi.",
+    "Subway Korea: subway routes and last trains.",
+    "Papago: translates Korean, from the camera too."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "",
+   "choices": [],
+   "apps": [
+    {
+     "name": "NAVER Map",
+     "why": "The local map, for walking, buses and trains",
+     "android": "https://play.google.com/store/apps/details?id=com.nhn.android.nmap",
+     "ios": "https://apps.apple.com/app/id311867728"
+    },
+    {
+     "name": "Kakao T",
+     "why": "Call a taxi",
+     "android": "https://play.google.com/store/apps/details?id=com.kakao.taxi",
+     "ios": "https://apps.apple.com/app/id981110422"
+    },
+    {
+     "name": "Subway Korea",
+     "why": "Subway routes and last trains",
+     "android": "https://play.google.com/store/apps/details?id=teamDoppelGanger.SmarterSubway",
+     "ios": "https://apps.apple.com/app/id325924444"
+    },
+    {
+     "name": "Papago",
+     "why": "Translates Korean, from the camera too",
+     "android": "https://play.google.com/store/apps/details?id=com.naver.labs.translator",
+     "ios": "https://apps.apple.com/app/id1147874819"
+    }
+   ],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "apps",
+   "name": "Apps to download",
+   "country": "KR",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": ""
+  },
+  {
+   "id": "visa@HK",
+   "key": "visa@HK",
+   "title": "Hong Kong registration",
+   "sub": "Free and online, before you travel",
+   "steps": [
+    "Indians need no visa, but every traveller registers online before they arrive. It is free and the answer comes at once.",
+    "Write everything exactly as it is in the passport: the registration works only with that passport.",
+    "Print the slip on white A4 paper and sign it. A parent signs for a child under 16.",
+    "It is good for six months and more than one visit, up to 14 days each.",
+    "Not accepted? Then you need a visa, which takes about 4 weeks.",
+    "Only changing planes, without leaving the transit area? Then you do not need it."
+   ],
+   "links": [
+    {
+     "label": "Pre-arrival registration for Indian nationals (official, free)",
+     "url": "https://www.gov.hk/en/apps/immdes2indianparreg.htm"
+    },
+    {
+     "label": "Hong Kong Immigration: registration for Indian nationals",
+     "url": "https://www.immd.gov.hk/eng/services/visas/pre-arrival_registration_for_indian_nationals.html"
+    }
+   ],
+   "urgent": true,
+   "optional": false,
+   "attach": "Notification slip",
+   "choices": [],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": "2027-05-04",
+   "rule": "visa",
+   "name": "Hong Kong registration",
+   "country": "HK",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "visas": {
+    "country": "HK",
+    "people": 2,
+    "lines": []
+   },
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": "Get visa support"
+  },
+  {
+   "id": "money-sim@HK",
+   "key": "money-sim@HK",
+   "title": "Money for the trip, Hong Kong",
+   "sub": "Some Hong Kong dollars in cash for small places, a card for the rest",
+   "steps": [
+    "Carry some cash in Hong Kong dollars: street food, markets and topping up an Octopus card need cash.",
+    "Tell your bank you are travelling, or carry a forex card."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "Forex order",
+   "choices": [
+    {
+     "key": "ordered",
+     "label": "Ordered forex",
+     "sub": "Cash or a card is on its way"
+    },
+    {
+     "key": "card",
+     "label": "I have a card",
+     "sub": "A forex or travel card that works abroad"
+    },
+    {
+     "key": "there",
+     "label": "Get cash there",
+     "sub": "From an ATM or a money changer"
+    }
+   ],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "money-sim",
+   "name": "Money for the trip",
+   "country": "HK",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "BookMyForex",
+     "note": "Forex card or cash, delivered in India",
+     "affiliate": false,
+     "go": {
+      "partner": "bookmyforex",
+      "vertical": "forex",
+      "destination": "Hong Kong"
+     }
+    }
+   ],
+   "partnersTitle": "Buy forex",
+   "spending": {
+    "perDay": 7000,
+    "days": 3,
+    "people": 2
+   }
+  },
+  {
+   "id": "esim@HK",
+   "key": "esim@HK",
+   "title": "Internet on your phone, Hong Kong",
+   "sub": "An eSIM works as soon as you land",
+   "steps": [
+    "Check that your phone takes an eSIM: dial *#06# and look for an EID number.",
+    "Install it at home on Wi-Fi, and switch it on when you land.",
+    "No eSIM on your phone? Buy a tourist SIM at the airport with your passport."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "eSIM QR code",
+   "choices": [
+    {
+     "key": "esim",
+     "label": "I have an eSIM",
+     "sub": "Keep its QR code here"
+    },
+    {
+     "key": "roaming",
+     "label": "Recharged roaming",
+     "sub": "An international pack on my own number"
+    },
+    {
+     "key": "airport",
+     "label": "Buy at the airport",
+     "sub": "A tourist SIM after landing"
+    }
+   ],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "esim",
+   "name": "Internet on your phone",
+   "country": "HK",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "Airalo",
+     "note": "eSIM for Hong Kong",
+     "affiliate": false,
+     "go": {
+      "partner": "airalo",
+      "vertical": "esim",
+      "destination": "Hong Kong"
+     }
+    }
+   ],
+   "partnersTitle": "Get an eSIM"
+  },
+  {
+   "id": "apps@HK",
+   "key": "apps@HK",
+   "title": "Apps to download, Hong Kong",
+   "sub": "MTR Mobile, Octopus, Citymapper",
+   "steps": [
+    "MTR Mobile: the metro: routes, exits and last trains.",
+    "Octopus: pay for the metro, buses and shops.",
+    "Citymapper: metro, buses, trams and ferries together."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "",
+   "choices": [],
+   "apps": [
+    {
+     "name": "MTR Mobile",
+     "why": "The metro: routes, exits and last trains",
+     "android": "https://play.google.com/store/apps/details?id=com.mtr.mtrmobile",
+     "ios": "https://apps.apple.com/app/id369295276"
+    },
+    {
+     "name": "Octopus",
+     "why": "Pay for the metro, buses and shops",
+     "android": "https://play.google.com/store/apps/details?id=com.octopuscards.nfc_reader",
+     "ios": "https://apps.apple.com/app/id1114430602"
+    },
+    {
+     "name": "Citymapper",
+     "why": "Metro, buses, trams and ferries together",
+     "android": "https://play.google.com/store/apps/details?id=com.citymapper.app.release",
+     "ios": "https://apps.apple.com/app/id469463298"
+    }
+   ],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "apps",
+   "name": "Apps to download",
+   "country": "HK",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": ""
+  },
+  {
+   "id": "visa@MO",
+   "key": "visa@MO",
+   "title": "No visa needed, Macao",
+   "sub": "Up to 30 days",
+   "steps": [
+    "Officers can ask for a return ticket and proof of money: MOP 5,000 for up to 7 days, MOP 10,000 for 8 to 14 days.",
+    "Going through Hong Kong? It has its own rule: Indians register online before they arrive."
+   ],
+   "links": [
+    {
+     "label": "Macao Government: entry of non-residents",
+     "url": "https://www.gov.mo/en/services/ps-1474/ps-1474b/"
+    },
+    {
+     "label": "Ministry of External Affairs: visa list for Indians",
+     "url": "https://www.mea.gov.in/vffin"
+    }
+   ],
+   "urgent": false,
+   "optional": false,
+   "attach": "",
+   "choices": [],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "visa",
+   "name": "No visa needed",
+   "country": "MO",
+   "done": true,
+   "auto": true,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": "Get visa support"
+  },
+  {
+   "id": "money-sim@MO",
+   "key": "money-sim@MO",
+   "title": "Money for the trip, Macao",
+   "sub": "Some patacas in cash for small places, a card for the rest",
+   "steps": [
+    "Carry some cash in patacas: small shops and buses need cash.",
+    "Tell your bank you are travelling, or carry a forex card."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "Forex order",
+   "choices": [
+    {
+     "key": "ordered",
+     "label": "Ordered forex",
+     "sub": "Cash or a card is on its way"
+    },
+    {
+     "key": "card",
+     "label": "I have a card",
+     "sub": "A forex or travel card that works abroad"
+    },
+    {
+     "key": "there",
+     "label": "Get cash there",
+     "sub": "From an ATM or a money changer"
+    }
+   ],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "money-sim",
+   "name": "Money for the trip",
+   "country": "MO",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [
+    {
+     "partner": "BookMyForex",
+     "note": "Forex card or cash, delivered in India",
+     "affiliate": false,
+     "go": {
+      "partner": "bookmyforex",
+      "vertical": "forex",
+      "destination": "Macao"
+     }
+    }
+   ],
+   "partnersTitle": "Buy forex",
+   "spending": {
+    "perDay": 6500,
+    "days": 1,
+    "people": 2
+   }
+  },
+  {
+   "id": "esim@MO",
+   "key": "esim@MO",
+   "title": "Internet on your phone, Macao",
+   "sub": "An eSIM works as soon as you land",
+   "steps": [
+    "Check that your phone takes an eSIM: dial *#06# and look for an EID number.",
+    "Install it at home on Wi-Fi, and switch it on when you land.",
+    "No eSIM on your phone? Buy a tourist SIM at the airport with your passport."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "eSIM QR code",
+   "choices": [
+    {
+     "key": "esim",
+     "label": "I have an eSIM",
+     "sub": "Keep its QR code here"
+    },
+    {
+     "key": "roaming",
+     "label": "Recharged roaming",
+     "sub": "An international pack on my own number"
+    },
+    {
+     "key": "airport",
+     "label": "Buy at the airport",
+     "sub": "A tourist SIM after landing"
+    }
+   ],
+   "apps": [],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "esim",
+   "name": "Internet on your phone",
+   "country": "MO",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": "Get an eSIM"
+  },
+  {
+   "id": "apps@MO",
+   "key": "apps@MO",
+   "title": "Apps to download, Macao",
+   "sub": "Bus Traveling System, Google Translate",
+   "steps": [
+    "Bus Traveling System: live buses, from Macao's transport office.",
+    "Google Translate: save Chinese for offline; the camera reads menus."
+   ],
+   "links": [],
+   "urgent": false,
+   "optional": true,
+   "attach": "",
+   "choices": [],
+   "apps": [
+    {
+     "name": "Bus Traveling System",
+     "why": "Live buses, from Macao's transport office",
+     "android": "https://play.google.com/store/apps/details?id=mo.gov.dsat.bis",
+     "ios": "https://apps.apple.com/app/id1122920020"
+    },
+    {
+     "name": "Google Translate",
+     "why": "Save Chinese for offline; the camera reads menus",
+     "android": "https://play.google.com/store/apps/details?id=com.google.android.apps.translate",
+     "ios": "https://apps.apple.com/app/id414706506"
+    }
+   ],
+   "opensOn": null,
+   "dueOn": null,
+   "rule": "apps",
+   "name": "Apps to download",
+   "country": "MO",
+   "done": false,
+   "auto": false,
+   "choice": "",
+   "files": [],
+   "savedLinks": [],
+   "partners": [],
+   "partnersTitle": ""
+  }
+ ]
+}

@@ -47,13 +47,14 @@ class NearbyRail extends ConsumerWidget {
   String _title(NearbyPlaces found) {
     if (title.isNotEmpty) return title;
     final where = ask.around ? 'nearby' : 'in ${ask.place}';
+    if (ask.food) return 'Popular places to eat $where';
     if (!ask.stays) return '${ask.around ? 'More' : 'Things'} to do $where';
     if (found.similar) return 'Similar stays $where';
     return ask.around ? 'Other stays nearby' : 'Stays $where';
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ask.stays
+  Widget build(BuildContext context, WidgetRef ref) => ask.stays || ask.food
       ? _places(ref)
       : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +96,11 @@ class NearbyRail extends ConsumerWidget {
                         for (final p in found.items)
                           _NearbyCard(
                             place: p,
-                            stays: ask.stays,
+                            action: ask.food
+                                ? 'Hours and reviews'
+                                : ask.stays
+                                ? 'See prices'
+                                : 'Tours and tickets',
                             // Our own idea among Google's places: a drawing, not a photo.
                             art: found.fromGoogle
                                 ? StockArt.forPlace(
@@ -140,19 +145,25 @@ class NearbyRail extends ConsumerWidget {
             name: p.name,
             place: ask.place,
             destination: ask.destination,
-            kind: ask.stays ? 'Stay' : 'Activity',
+            kind: ask.food
+                ? 'Food'
+                : ask.stays
+                ? 'Stay'
+                : 'Activity',
           ),
           date: DateTime.tryParse(ask.start),
         ),
-        const SizedBox(height: 20),
-        BookWith(
-          links: p.bookAt,
-          title: ask.stays
-              ? 'Check rooms and prices on'
-              : 'Tours and tickets on',
-          surface: surface,
-          tripId: tripId,
-        ),
+        if (p.bookAt.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          BookWith(
+            links: p.bookAt,
+            title: ask.stays
+                ? 'Check rooms and prices on'
+                : 'Tours and tickets on',
+            surface: surface,
+            tripId: tripId,
+          ),
+        ],
       ],
     ),
     footer: onAdd == null
@@ -171,12 +182,14 @@ class NearbyRail extends ConsumerWidget {
 class _NearbyCard extends StatelessWidget {
   const _NearbyCard({
     required this.place,
-    required this.stays,
+    required this.action,
     required this.art,
     required this.onTap,
   });
   final NearbyPlace place;
-  final bool stays;
+
+  /// What a tap is for.
+  final String action;
 
   /// Shown when there is no photo. Empty: words only.
   final String art;
@@ -224,7 +237,7 @@ class _NearbyCard extends StatelessWidget {
                   _Facts(place: place, size: 13),
                   const SizedBox(height: 4),
                   Text(
-                    stays ? 'See prices' : 'Tours and tickets',
+                    action,
                     style: Hue.body(
                       14,
                       weight: FontWeight.w700,
@@ -277,8 +290,12 @@ class PlacesToBook extends StatefulWidget {
     this.tripId = '',
     this.onAdd,
     this.onStay,
+    this.countryOf,
   });
   final String destination;
+
+  /// For a trip to several countries.
+  final String Function(String place)? countryOf;
   final List<String> places;
   final String surface;
 
@@ -300,8 +317,11 @@ class _PlacesToBookState extends State<PlacesToBook> {
     final places = widget.places.toSet().toList();
     if (places.isEmpty) return const SizedBox.shrink();
     final place = places[_at.clamp(0, places.length - 1)];
-    NearbyAsk ask(String want) =>
-        NearbyAsk(want: want, destination: widget.destination, place: place);
+    NearbyAsk ask(String want) => NearbyAsk(
+      want: want,
+      destination: widget.countryOf?.call(place) ?? widget.destination,
+      place: place,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

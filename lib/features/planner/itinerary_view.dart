@@ -9,6 +9,7 @@ import 'between_items.dart';
 import 'book_with.dart' show partnerDisclosure;
 import 'day_parts.dart';
 import 'day_strip.dart';
+import 'on_the_way.dart';
 import 'plan_edits.dart';
 import 'plan_extras.dart';
 import 'plan_map.dart';
@@ -17,6 +18,7 @@ import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'share_trip_sheet.dart';
 import 'stop_photo.dart';
+import 'trip_weather.dart';
 
 /// The trip to read, like the itinerary page on the website: the days and the
 /// map stay in place, a page per day slides under them, and what is picked in
@@ -160,7 +162,12 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               ),
             ),
             if (plan.days.isNotEmpty) ...[
-              DayStrip(days: DayStrip.of(plan.days), selected: day, onTap: _go),
+              DayStrip(
+                days: DayStrip.of(plan.days),
+                weather: _weather(plan).days,
+                selected: day,
+                onTap: _go,
+              ),
               // On a very low screen the list needs the room more.
               if (tall > 560)
                 Padding(
@@ -255,7 +262,9 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
       Text(
         [
           for (final s in plan.stops)
-            '${s.nights} ${s.nights == 1 ? 'night' : 'nights'} in ${s.place}',
+            s.nights == 0
+                ? 'a day in ${s.place}'
+                : '${nightsText(s.nights)} in ${s.place}',
         ].join(', '),
         style: Hue.body(14, color: Hue.muted, height: 1.45),
       ),
@@ -271,11 +280,11 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
         title: dayTitle(d),
         sub: [
           if (d.date.isNotEmpty) d.label,
-          d.place,
+          d.where,
         ].where((e) => e.isNotEmpty).join(', '),
         text: d.planned == dayTitle(d) ? '' : d.planned,
         asks: _asks(plan, d),
-        art: StockArt.forPlace('${d.place} ${plan.summary.destination}'),
+        art: StockArt.forPlace('${d.place} ${plan.countryOn(d)}'),
         onTap: () => _go(d.n),
       ),
     PhotoCredits([for (final d in plan.days) _asks(plan, d)]),
@@ -285,7 +294,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
   List<PlaceAsk> _asks(PlanView plan, PlanDay d) {
     final all = [
       for (final i in d.items)
-        ?photoAsk(i, town: d.place, destination: plan.summary.destination),
+        ?photoAsk(i, town: d.place, destination: plan.countryOn(d)),
     ];
     return [
       ...all.where((a) => a.kind != 'Stay' && a.kind != 'Food'),
@@ -294,7 +303,11 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
     ];
   }
 
+  TripWeather _weather(PlanView plan) =>
+      watchWeather(ref, widget.planId, plan);
+
   List<Widget> _day(PlanView plan, PlanDay d) {
+    final weather = _weather(plan);
     final hops = {for (final h in d.hops) h.to: h};
     final numbers = pinNumbers(d);
     final gap = !plan.canEdit || d.stay.isNotEmpty
@@ -318,12 +331,20 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
         over: [
           'Day ${d.n} of ${plan.days.length}',
           if (d.date.isNotEmpty) d.label,
-          d.place,
+          d.where,
         ].where((e) => e.isNotEmpty).join(', '),
         title: dayTitle(d),
+        weather: weather.days[d.n] == null
+            ? null
+            : DayWeatherLine(plan: plan, weather: weather, day: d.n),
       ),
       const SizedBox(height: 18),
-      if (d.items.isEmpty)
+      if (d.arrivals.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: MorningArrivals(day: d, onTap: _details),
+        ),
+      if (d.items.isEmpty && !d.home)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Text(
@@ -350,11 +371,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               : (item.guide?.brief ?? '').isNotEmpty
               ? item.guide!.brief
               : item.sub,
-          photo: photoAsk(
-            item,
-            town: d.place,
-            destination: plan.summary.destination,
-          ),
+          photo: photoAsk(item, town: d.place, destination: plan.countryOn(d)),
           number: numbers[item.id] ?? 0,
           picked: item.id == active,
           hop: hops[item.id]?.options.first,
@@ -381,7 +398,9 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               : null,
         ),
       ],
-      if (!d.last)
+      if (d.overnight.isNotEmpty)
+        NightOnTheWay(to: d.overnight)
+      else if (!d.last)
         TonightCard(
           stay: d.stay,
           action: gap != null ? 'See stays' : '',
@@ -400,6 +419,10 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
           ].join(' '),
           style: Hue.body(12, color: Hue.muted, height: 1.45),
         ),
+      ],
+      if (weather.days[d.n] != null) ...[
+        const SizedBox(height: 10),
+        WeatherCredits(weather),
       ],
       const SizedBox(height: 20),
       if (next != null)
