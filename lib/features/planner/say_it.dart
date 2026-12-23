@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/mouth.dart';
 import 'planner_widgets.dart';
 
 /// What every language has a card for, in this order.
@@ -165,6 +166,23 @@ const Map<String, ({String sub, List<_Phrase> words})> phrasebook = {
   ),
 };
 
+/// The voices that can say it, best first.
+const voices = {
+  'Thai': ['th-TH'],
+  'Indonesian': ['id-ID'],
+  'Malay': ['ms-MY'],
+  'Vietnamese': ['vi-VN'],
+  'Japanese': ['ja-JP'],
+  'Korean': ['ko-KR'],
+  'Nepali': ['ne-NP'],
+  'Filipino': ['fil-PH', 'tl-PH'],
+  'Hindi': ['hi-IN'],
+  'Malayalam': ['ml-IN'],
+  'French': ['fr-FR'],
+  'Russian': ['ru-RU'],
+  'Cantonese': ['yue-HK', 'zh-HK'],
+};
+
 /// What people speak where the trip goes.
 const _spoken = {
   'Thailand': 'Thai',
@@ -299,12 +317,13 @@ class SayIt extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               HueRail(
-                height: 104,
+                height: 136,
                 children: [
                   for (final (i, w) in book.words.indexed)
                     _FlipCard(
                       key: ValueKey(w.$1),
                       word: (_english[i], w.$1, w.$2),
+                      language: language,
                     ),
                 ],
               ),
@@ -316,89 +335,186 @@ class SayIt extends ConsumerWidget {
   }
 }
 
-class _FlipCard extends StatefulWidget {
-  const _FlipCard({super.key, required this.word});
+class _FlipCard extends ConsumerStatefulWidget {
+  const _FlipCard({super.key, required this.word, required this.language});
   final (String, String, String) word;
+  final String language;
 
   @override
-  State<_FlipCard> createState() => _FlipCardState();
+  ConsumerState<_FlipCard> createState() => _FlipCardState();
 }
 
-class _FlipCardState extends State<_FlipCard> {
+class _FlipCardState extends ConsumerState<_FlipCard> {
   bool _turned = false;
+  bool _speaking = false;
+  late final Mouth _mouth = ref.read(mouthProvider);
+
+  @override
+  void dispose() {
+    if (_speaking) {
+      _speaking = false;
+      _mouth.stop();
+    }
+    super.dispose();
+  }
+
+  void _listen() {
+    HapticFeedback.selectionClick();
+    if (_speaking) {
+      _mouth.stop();
+      return;
+    }
+    // How it is written comes along, to read or to show.
+    setState(() => _turned = _speaking = true);
+    _mouth.say(
+      widget.word.$2,
+      language: widget.language,
+      tags: voices[widget.language]!,
+      onOver: (problem) {
+        if (!mounted) return;
+        setState(() => _speaking = false);
+        if (problem.isNotEmpty) hueToast(context, problem);
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final (english, local, sound) = widget.word;
-    return Semantics(
-      button: true,
-      label: _turned ? '$english: $sound' : '$english. Tap for how to say it',
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _turned = !_turned);
-        },
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: _turned ? 1 : 0),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 320),
-          curve: Curves.easeInOut,
-          builder: (_, t, _) {
-            final back = t > 0.5;
-            return Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0012)
-                ..rotateY((back ? t - 1 : t) * 3.14159),
-              child: Container(
-                width: 150,
-                padding: const EdgeInsets.all(12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: back ? Hue.ink : Hue.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: back ? Hue.ink : Hue.line),
-                  boxShadow: Hue.cardShadow,
-                ),
-                child: back
-                    // Long ones and big letters shrink to fit the card.
-                    ? FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: SizedBox(
-                          width: 126,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                sound,
-                                textAlign: TextAlign.center,
-                                style: Hue.body(
-                                  16,
-                                  weight: FontWeight.w700,
-                                  color: Colors.white,
+    // Long ones and big letters shrink to fit the card.
+    Widget fit(Widget child) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(width: 126, child: child),
+    );
+    return SizedBox(
+      width: 150,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Semantics(
+              button: true,
+              label: _turned
+                  ? '$english: $sound'
+                  : '$english. Tap for how to say it',
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _turned = !_turned);
+                },
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: _turned ? 1 : 0),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 320),
+                  curve: Curves.easeInOut,
+                  builder: (_, t, _) {
+                    final back = t > 0.5;
+                    return Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, 0.0012)
+                        ..rotateY((back ? t - 1 : t) * 3.14159),
+                      child: Container(
+                        // The button has its room at the bottom.
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 46),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: back ? Hue.ink : Hue.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: back ? Hue.ink : Hue.line),
+                          boxShadow: Hue.cardShadow,
+                        ),
+                        child: back
+                            ? fit(
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      sound,
+                                      textAlign: TextAlign.center,
+                                      style: Hue.body(
+                                        16,
+                                        weight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      local,
+                                      textAlign: TextAlign.center,
+                                      style: Hue.body(14, color: Hue.peach),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : fit(
+                                Text(
+                                  english,
+                                  textAlign: TextAlign.center,
+                                  style: Hue.display(18),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                local,
-                                textAlign: TextAlign.center,
-                                style: Hue.body(14, color: Hue.peach),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : Text(
-                        english,
-                        textAlign: TextAlign.center,
-                        style: Hue.display(18),
                       ),
+                    );
+                  },
+                ),
               ),
-            );
-          },
-        ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Center(
+              child: Semantics(
+                button: true,
+                label: _speaking
+                    ? 'Stop'
+                    : 'Listen to $english in ${widget.language}',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _listen,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
+                        decoration: BoxDecoration(
+                          color: _speaking ? Hue.link : Hue.brandSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _speaking
+                                  ? Icons.stop_rounded
+                                  : Icons.volume_up_rounded,
+                              size: 16,
+                              color: _speaking ? Colors.white : Hue.link,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _speaking ? 'Stop' : 'Listen',
+                              style: Hue.body(
+                                12,
+                                weight: FontWeight.w700,
+                                color: _speaking ? Colors.white : Hue.link,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

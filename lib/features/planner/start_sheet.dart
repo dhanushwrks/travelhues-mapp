@@ -32,7 +32,7 @@ class _Start extends ConsumerWidget {
       (
         icon: Icons.add_road_rounded,
         title: 'Plan a new trip',
-        sub: 'Four quick answers, then days you can change',
+        sub: 'A few quick answers, then days you can change',
         go: '/trips/new',
       ),
       if (trip != null) ...[

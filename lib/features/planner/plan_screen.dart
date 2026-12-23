@@ -21,6 +21,7 @@ import 'book_with.dart';
 import 'day_drag.dart';
 import 'day_parts.dart';
 import 'day_strip.dart';
+import 'getting_there.dart';
 import 'nearby_rail.dart';
 import 'plan_edits.dart';
 import 'plan_extras.dart';
@@ -459,6 +460,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   /// Booked: add it. Not booked: look at options.
   Future<void> _sort(PlanView plan, PlanTodo t, {required bool booked}) async {
     switch (t.kind) {
+      case 'Flight' when t.byLand:
+        booked && t.mode.isNotEmpty
+            ? await journeyBooked(context, ref, plan, t.leg, t.mode)
+            : await showJourney(context, ref, plan, t.leg);
       case 'Flight':
         booked
             ? await showAddBooking(
@@ -1820,6 +1825,10 @@ class _TodoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = todo;
     final (title, sub) = switch (t.kind) {
+      'Flight' when t.byLand => (
+        '${t.mode.isEmpty ? 'Getting' : t.mode} ${t.leg == 'home' ? 'home' : 'to ${t.place}'}',
+        t.mode.isEmpty ? 'Pick a way, $label' : 'Not booked yet, $label',
+      ),
       'Flight' when t.place == 'home' => ('Flight home', label),
       'Flight' => ('Flight to ${t.place}', label),
       'Stay' => (
@@ -1839,7 +1848,7 @@ class _TodoRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            KindMark(t.kind == 'Move' ? 'Commute' : t.kind, size: 36),
+            KindMark(t.kind == 'Move' ? 'Commute' : t.mark, size: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

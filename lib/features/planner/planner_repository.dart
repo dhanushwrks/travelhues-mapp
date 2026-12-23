@@ -206,6 +206,9 @@ class PlanController extends AsyncNotifier<PlanView> {
     return failed;
   }
 
+  /// How they get there (`there`) or back (`home`).
+  Future<void> setJourney(String leg, String mode, {bool booked = false}) =>
+      _apply(() => _repo.setJourney(id, leg, mode, booked: booked));
   Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
       _apply(() => _repo.patchItem(id, itemId, body));
 
@@ -448,6 +451,9 @@ class PlannerRepository {
   /// The agent can take most of a minute when it is busy.
   static final _slow = Options(receiveTimeout: const Duration(seconds: 90));
 
+  /// How people can get to a destination, learned with its areas.
+  final Map<String, List<String>> modesTo = {};
+
   Future<List<TripArea>> areas(String destination) async {
     final m = _map(
       await _dio.get<dynamic>(
@@ -455,6 +461,9 @@ class PlannerRepository {
         queryParameters: {'destination': destination},
       ),
     );
+    modesTo[destination] = [
+      for (final mode in m['modes'] as List? ?? const ['Flight']) '$mode',
+    ];
     return (m['areas'] as List? ?? const [])
         .whereType<Map>()
         .map((e) => TripArea.fromJson(e.cast<String, dynamic>()))
@@ -818,6 +827,7 @@ class PlannerRepository {
     String? templateId,
     List<RouteStop>? route,
     List<Map<String, dynamic>>? items,
+    Map<String, dynamic> journey = const {},
   }) async => PlanView.fromJson(
     _map(
       await _dio.post<dynamic>(
@@ -831,6 +841,7 @@ class PlannerRepository {
               for (final s in route) {'place': s.place, 'nights': s.nights},
             ],
           'items': ?items,
+          if (journey.isNotEmpty) 'journey': journey,
         },
         options: _slow,
       ),
@@ -857,6 +868,20 @@ class PlannerRepository {
       PlanView.fromJson(
         _map(await _dio.post<dynamic>('/plans/$id/items', data: body)),
       );
+
+  Future<PlanView> setJourney(
+    String id,
+    String leg,
+    String mode, {
+    bool booked = false,
+  }) async => PlanView.fromJson(
+    _map(
+      await _dio.put<dynamic>(
+        '/plans/$id/journey/$leg',
+        data: {'mode': mode, if (booked) 'booked': true},
+      ),
+    ),
+  );
 
   Future<PlanView> patchItem(
     String id,

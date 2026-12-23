@@ -172,7 +172,7 @@ void main() {
       }
 
       expect(find.text('Create account'), findsOneWidget);
-      expect(find.text('Look around first'), findsOneWidget);
+      expect(find.text('Look around first'), findsNothing);
       expect(find.text('I have an account'), findsOneWidget);
       expect(find.text('Next'), findsNothing);
     });
@@ -203,16 +203,6 @@ void main() {
       expect(find.text('signup'), findsOneWidget);
 
       router.pop();
-      await tester.pumpAndSettle();
-      expect(find.text('home'), findsOneWidget);
-    });
-
-    testWidgets('Look around first goes straight to Home', (tester) async {
-      await pumpIntro(tester);
-      for (var i = 1; i < introSlides.length; i++) {
-        await next(tester);
-      }
-      await tester.tap(find.text('Look around first'));
       await tester.pumpAndSettle();
       expect(find.text('home'), findsOneWidget);
     });

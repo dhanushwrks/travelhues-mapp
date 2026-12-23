@@ -16,6 +16,7 @@ import 'package:travelhues_mapp/features/planner/trip_reviews.dart';
 import 'package:travelhues_mapp/features/reels/reel_screen.dart';
 import 'package:travelhues_mapp/features/reels/reels_repository.dart';
 import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
+import 'package:travelhues_mapp/shared/mouth.dart';
 import 'package:travelhues_mapp/shared/models/people.dart';
 import 'package:travelhues_mapp/shared/models/person.dart';
 import 'package:travelhues_mapp/shared/people_repository.dart';
@@ -212,6 +213,32 @@ class _SignedIn extends SessionController {
   );
 }
 
+class _Mouth extends Mouth {
+  final said = <String>[];
+  ValueChanged<String>? _onOver;
+
+  void over(String problem) {
+    final done = _onOver;
+    _onOver = null;
+    done?.call(problem);
+  }
+
+  @override
+  Future<void> say(
+    String words, {
+    required String language,
+    required List<String> tags,
+    required ValueChanged<String> onOver,
+  }) async {
+    over('');
+    _onOver = onOver;
+    said.add('$words ${tags.first}');
+  }
+
+  @override
+  Future<void> stop() async => over('');
+}
+
 class _Choice extends SayItChoice {
   @override
   Future<({String country, String language})?> build() async => null;
@@ -225,6 +252,7 @@ Future<List<String>> _open(
   Widget child, {
   _Reels? reels,
   _Planner? planner,
+  Mouth? mouth,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -246,6 +274,7 @@ Future<List<String>> _open(
         ),
         plannerRepositoryProvider.overrideWithValue(planner ?? _Planner()),
         peopleRepositoryProvider.overrideWithValue(_People()),
+        if (mouth != null) mouthProvider.overrideWithValue(mouth),
         sayItProvider.overrideWith(_Choice.new),
       ],
       child: MaterialApp.router(routerConfig: router),
@@ -389,10 +418,36 @@ void main() {
     expect(find.text('감사합니다'), findsOneWidget);
   });
 
-  test('every language has every phrase', () {
+  testWidgets('a phrase can be heard, one at a time', (tester) async {
+    final mouth = _Mouth();
+    await _open(
+      tester,
+      const Scaffold(
+        body: SingleChildScrollView(child: SayIt(country: 'Japan')),
+      ),
+      mouth: mouth,
+    );
+    await tester.tap(find.text('Listen').first);
+    await _settle(tester);
+    expect(mouth.said, ['こんにちは ja-JP']);
+    // The card turns, to read along.
+    expect(find.text('こんにちは'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
+    await tester.tap(find.text('Listen').first);
+    await _settle(tester);
+    expect(mouth.said.last, 'ありがとうございます ja-JP');
+    expect(find.text('Stop'), findsOneWidget);
+    mouth.over('Your phone has no Japanese voice.');
+    await _settle(tester);
+    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Your phone has no Japanese voice.'), findsOneWidget);
+  });
+
+  test('every language has every phrase, and a voice', () {
     for (final book in phrasebook.values) {
       expect(book.words, hasLength(6));
     }
+    expect(voices.keys, phrasebook.keys);
   });
 
   testWidgets('a creator card shows only what is known', (tester) async {

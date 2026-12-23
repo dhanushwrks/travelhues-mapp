@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
+import 'getting_there.dart';
 import 'new_trip_screen.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -95,6 +96,14 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         final again = await repo.draft(answers);
         if (again.fromAi) draft = again;
       }
+      // The way they picked stays, whatever else changes.
+      final (there, home) = (current?.there?.mode, current?.home?.mode);
+      if (there != null && home != null) {
+        draft = draft.copyWith(
+          there: draft.there?.pick(there),
+          home: draft.home?.pick(home),
+        );
+      }
       ref.read(aiDraftProvider.notifier).set((draft: draft, made: made));
       _change.clear();
     } catch (e) {
@@ -116,6 +125,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       mode: 'ai',
       route: d.stops,
       drafted: d.toItems(),
+      journey: d.journey,
     );
     if (id != null) ref.read(aiDraftProvider.notifier).set(null);
     if (!mounted) return;
@@ -126,11 +136,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   void _dropItem(Draft d, int day, DraftItem item) =>
       ref.read(aiDraftProvider.notifier).set((
         made: _signature,
-        draft: Draft(
-          fromAi: d.fromAi,
-          headline: d.headline,
-          summary: d.summary,
-          stops: d.stops,
+        draft: d.copyWith(
           days: [
             for (final row in d.days)
               row.n != day
@@ -145,6 +151,16 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
                       items: [...row.items]..remove(item),
                     ),
           ],
+        ),
+      ));
+
+  /// The way home follows the way there: a car they took has to come back.
+  void _travel(Draft d, String mode, {required bool there}) =>
+      ref.read(aiDraftProvider.notifier).set((
+        made: _signature,
+        draft: d.copyWith(
+          there: there ? d.there?.pick(mode) : null,
+          home: d.home?.pick(mode),
         ),
       ));
 
@@ -241,10 +257,16 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
           ),
         ),
       for (final day in d.days)
-        _DayCard(day: day, onRemove: (i) => _dropItem(d, day.n, i)),
+        _DayCard(
+          day: day,
+          onRemove: (i) => _dropItem(d, day.n, i),
+          there: day.n == 1 ? d.there : null,
+          home: day.last ? d.home : null,
+          onTravel: (mode, {required there}) => _travel(d, mode, there: there),
+        ),
       Text(
         d.fromAi
-            ? 'Written by Niya, our AI. Check opening days and times before you go.'
+            ? 'Written by Niya, our AI. Travel times are estimates. Check them, and opening days, before you go.'
             : 'Check opening days and times before you go.',
         style: Hue.body(12, color: Hue.muted),
       ),
@@ -302,7 +324,18 @@ class _WritingState extends State<_Writing> {
 }
 
 class _DayCard extends StatelessWidget {
-  const _DayCard({required this.day, required this.onRemove});
+  const _DayCard({
+    required this.day,
+    required this.onRemove,
+    required this.onTravel,
+    this.there,
+    this.home,
+  });
+
+  /// The day starts with the way there, or ends with the way home.
+  final DraftLeg? there;
+  final DraftLeg? home;
+  final void Function(String mode, {required bool there}) onTravel;
   final DraftDay day;
   final ValueChanged<DraftItem> onRemove;
 
@@ -321,7 +354,13 @@ class _DayCard extends StatelessWidget {
           style: Hue.body(15, weight: FontWeight.w700),
         ),
         const SizedBox(height: 4),
-        if (day.items.isEmpty)
+        if (there case final leg?)
+          JourneyRow(
+            leg: leg,
+            there: true,
+            onPick: (m) => onTravel(m, there: true),
+          ),
+        if (day.items.isEmpty && home == null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
@@ -372,6 +411,12 @@ class _DayCard extends StatelessWidget {
                 onPressed: () => onRemove(i),
               ),
             ],
+          ),
+        if (home case final leg?)
+          JourneyRow(
+            leg: leg,
+            there: false,
+            onPick: (m) => onTravel(m, there: false),
           ),
       ],
     ),
