@@ -10,6 +10,7 @@ import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
+import '../notifications/notifications.dart';
 import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
 import 'airport_ride.dart';
@@ -114,7 +115,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           ?.value
           .summary
           .share;
-      if (_awake && (share?.shared ?? false)) _plan.refreshQuietly();
+      if (_awake && (share?.shared ?? false)) {
+        _plan.refreshQuietly();
+        ref.read(inboxProvider.notifier).seen('trip:${widget.id}', live: true);
+      }
     });
   }
 

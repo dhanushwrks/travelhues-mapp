@@ -146,16 +146,11 @@ class _AskTripState extends ConsumerState<_AskTrip> {
         _thinking = false;
         _error = hueError(e);
         // Used up for today: asking again does not help.
-        _failed = _usedUp(e) ? '' : text;
+        _failed = askedOut(e) ? '' : text;
       });
     }
     _toEnd();
   }
-
-  bool _usedUp(Object e) =>
-      e is DioException &&
-      e.response?.statusCode == 429 &&
-      hueError(e).contains('today');
 
   Future<void> _change(Future<void> Function() call) async {
     setState(() {
@@ -248,7 +243,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             children: [
               if (_error.isNotEmpty) _problem(),
-              if (_thinking) const _Bubble(me: false, child: _Thinking()),
+              if (_thinking) const NiyaBubble(me: false, child: NiyaThinking()),
               for (final m in chat.reversed) _message(m),
               if (chat.isEmpty && !_thinking) _welcome(plan),
             ],
@@ -357,7 +352,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
     ),
   );
 
-  Widget _message(AskMessage m) => _Bubble(
+  Widget _message(AskMessage m) => NiyaBubble(
     me: m.me,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -466,8 +461,8 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   }
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.me, required this.child});
+class NiyaBubble extends StatelessWidget {
+  const NiyaBubble({super.key, required this.me, required this.child});
   final bool me;
   final Widget child;
 
@@ -490,6 +485,12 @@ class _Bubble extends StatelessWidget {
   );
 }
 
+/// Used up for today: asking again does not help.
+bool askedOut(Object e) =>
+    e is DioException &&
+    e.response?.statusCode == 429 &&
+    hueError(e).contains('today');
+
 /// Niya's face in the app.
 class NiyaMark extends StatelessWidget {
   const NiyaMark({super.key, this.size = 32});
@@ -508,8 +509,9 @@ class NiyaMark extends StatelessWidget {
   );
 }
 
-class _Thinking extends StatelessWidget {
-  const _Thinking();
+class NiyaThinking extends StatelessWidget {
+  const NiyaThinking({super.key, this.text = 'Looking at your trip'});
+  final String text;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -521,7 +523,7 @@ class _Thinking extends StatelessWidget {
         child: CircularProgressIndicator(strokeWidth: 2, color: Hue.brand),
       ),
       const SizedBox(width: 10),
-      Text('Looking at your trip', style: Hue.body(13, color: Hue.ink2)),
+      Text(text, style: Hue.body(13, color: Hue.ink2)),
     ],
   );
 }

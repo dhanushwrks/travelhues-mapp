@@ -110,7 +110,7 @@ class PhotoCredit extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
-          photo.by.isEmpty ? 'Google Maps' : '${photo.by}, Google Maps',
+          photo.credit,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Hue.body(11, color: Colors.white),

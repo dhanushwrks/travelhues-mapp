@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../notifications/notifications.dart';
+import '../notifications/notifications_screen.dart' show NoticeBell;
 import '../orders/orders_screen.dart';
 import 'studio_api.dart';
 
@@ -38,11 +40,14 @@ class StudioHomeScreen extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(studioSummaryProvider);
         ref.invalidate(studioSetupProvider);
+        ref.invalidate(inboxProvider);
       },
       actions: [
+        const NoticeBell(),
+        const SizedBox(width: 8),
         HueRoundButton(
-          icon: Icons.notifications_none_rounded,
-          label: 'Inbox',
+          icon: Icons.inbox_rounded,
+          label: 'Requests inbox',
           badge: todos.where((t) => t.s('go').startsWith('inbox:')).length,
           onTap: () => context.push('/creator/inbox'),
         ),
