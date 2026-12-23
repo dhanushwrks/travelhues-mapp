@@ -533,6 +533,7 @@ class _StudioInboxScreenState extends ConsumerState<StudioInboxScreen> {
       back: true,
       title: 'Inbox',
       sub: 'Paid DMs, calls and custom plan requests',
+      tab: tab,
       onRefresh: () async => ref.invalidate(studioInboxProvider),
       children: [
         HueSegment(

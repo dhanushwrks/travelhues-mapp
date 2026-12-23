@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart' show longDate;
+import 'apps_to_download.dart';
 import 'attachments.dart';
 import 'book_with.dart';
 import 'packing.dart';
@@ -61,8 +62,15 @@ class BeforeYouGo extends ConsumerWidget {
         ],
       );
     }
+    final apps = plan.checks.where((c) => appsFor(c).isNotEmpty).firstOrNull;
     final needed = plan.checks.where((c) => !c.optional).toList();
-    final extra = plan.checks.where((c) => c.optional).toList();
+    final extra = [
+      for (final c in plan.checks)
+        if (c.optional && c != apps) c,
+    ];
+    final visa = plan.checks
+        .where((c) => c.id == 'visa' && !c.done && c.partners.isNotEmpty)
+        .firstOrNull;
     final ready = needed.where((c) => c.done).length;
     Widget list(List<PlanCheck> checks) => HueCard(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -99,6 +107,18 @@ class BeforeYouGo extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
         ],
+        if (visa != null) ...[
+          BookWith(
+            links: visa.partners,
+            title: visa.partnersTitle.isEmpty
+                ? 'Get visa support'
+                : visa.partnersTitle,
+            surface: 'before-you-go',
+            tripId: plan.summary.id,
+            after: 'Keep the visa under its line below when it arrives.',
+          ),
+          const SizedBox(height: 18),
+        ],
         PackingCard(planId: plan.summary.id),
         const SizedBox(height: 18),
         if (needed.isNotEmpty) ...[
@@ -110,6 +130,15 @@ class BeforeYouGo extends ConsumerWidget {
           HueProgress(ready / needed.length),
           const SizedBox(height: 12),
           list(needed),
+        ],
+        if (apps != null) ...[
+          const SizedBox(height: 20),
+          AppsToDownload(
+            check: apps,
+            onDone: plan.canEdit
+                ? () => _tick(context, ref, apps, !apps.done)
+                : null,
+          ),
         ],
         if (extra.isNotEmpty) ...[
           const SizedBox(height: 20),
@@ -135,6 +164,7 @@ const _icons = {
   'money-sim': Icons.currency_exchange_rounded,
   'esim': Icons.sim_card_outlined,
   'id': Icons.badge_outlined,
+  'apps': Icons.download_rounded,
 };
 
 String _status(PlanCheck c) {
@@ -174,14 +204,11 @@ class _CheckRow extends StatelessWidget {
                         : 'Not done: ${c.title}')
                   : 'Mark as done: ${c.title}',
               onPressed: onTick,
-              icon: Icon(
-                c.done ? Icons.check_circle_rounded : Icons.circle_outlined,
+              icon: HueTick(
+                done: c.done,
                 size: 28,
-                color: c.done
-                    ? Hue.green
-                    : c.urgent
-                    ? Hue.orange
-                    : Hue.faint,
+                color: Hue.green,
+                offColor: c.urgent ? Hue.orange : Hue.faint,
               ),
             ),
             const SizedBox(width: 2),
@@ -471,7 +498,10 @@ class _CheckSheetState extends ConsumerState<_CheckSheet> {
             people: money.people,
           ),
         ],
-        if (c.steps.isNotEmpty || c.links.isNotEmpty) ...[
+        if (appsFor(c).isNotEmpty) ...[
+          gap,
+          AppList(check: c),
+        ] else if (c.steps.isNotEmpty || c.links.isNotEmpty) ...[
           gap,
           Text('HOW TO DO IT', style: Hue.label()),
           const SizedBox(height: 4),
@@ -503,11 +533,11 @@ class _ChoiceCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(
-            selected
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            color: selected ? Hue.green : Hue.faint,
+          HueTick(
+            done: selected,
+            off: Icons.radio_button_unchecked_rounded,
+            color: Hue.green,
+            offColor: Hue.faint,
           ),
           const SizedBox(width: 12),
           Expanded(

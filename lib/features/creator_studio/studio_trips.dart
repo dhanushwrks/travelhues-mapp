@@ -42,6 +42,7 @@ class _StudioTripsScreenState extends ConsumerState<StudioTripsScreen> {
     return HuePage(
       title: 'Your trips',
       sub: 'Itineraries you sell and group trips you host',
+      tab: tab,
       onRefresh: () async {
         ref.invalidate(studioTripsProvider);
         ref.invalidate(studioGroupsProvider);

@@ -327,4 +327,8 @@ InputDecoration hueField(String hint) => InputDecoration(
     borderRadius: BorderRadius.circular(16),
     borderSide: const BorderSide(color: Hue.line),
   ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: const BorderSide(color: Hue.ink2, width: 1.5),
+  ),
 );

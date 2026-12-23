@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
-import 'plan_extras.dart';
+import 'add_to_day.dart';
+import 'between_items.dart';
 import 'nearby_rail.dart';
 import 'place_about.dart';
 import 'planner_models.dart';
@@ -279,62 +280,9 @@ class _GettingAroundState extends ConsumerState<GettingAround> {
                     ),
                     const SizedBox(height: 6),
                     for (final o in g.options)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: HueCard(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-                          child: Row(
-                            children: [
-                              KindMark(
-                                plannerItemKinds.contains(o.kind)
-                                    ? o.kind
-                                    : 'Commute',
-                                size: 36,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      o.mode,
-                                      style: Hue.body(
-                                        14,
-                                        weight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      o.sub,
-                                      style: Hue.body(12, color: Hue.muted),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Directions for ${o.title}',
-                                icon: const Icon(
-                                  Icons.directions_outlined,
-                                  color: Hue.ink2,
-                                ),
-                                onPressed: () => openExternal(context, o.url),
-                              ),
-                              IconButton(
-                                tooltip: 'Add ${o.title}',
-                                icon: const Icon(
-                                  Icons.add_circle_outline_rounded,
-                                  color: Hue.link,
-                                ),
-                                onPressed: () => widget.onAdd({
-                                  'day': widget.day.n,
-                                  'kind': o.kind,
-                                  'title': o.title,
-                                  'sub': o.sub,
-                                  'source': 'search',
-                                }),
-                              ),
-                            ],
-                          ),
-                        ),
+                      WayCard(
+                        way: o,
+                        onAdd: () => widget.onAdd(wayBody(widget.day.n, o)),
                       ),
                     const SizedBox(height: 10),
                   ],
@@ -439,11 +387,13 @@ class _FlightSheetState extends State<_FlightSheet> {
 /// A stay for some nights: where to look, then the booking.
 Future<TripBooking?> showStaySheet(
   BuildContext context,
+  WidgetRef ref,
   PlanView plan, {
   required String place,
   required int day,
   required int nights,
 }) async {
+  NearbyPlace? picked;
   final booked = await showHueSheet<bool>(
     context,
     title: 'Stay in $place',
@@ -470,10 +420,18 @@ Future<TripBooking?> showStaySheet(
           surface: 'find-stay-nearby',
           title: 'Popular stays in $place',
           tripId: plan.summary.id,
+          onAdd: (p) async {
+            picked = p;
+            Navigator.of(sheetContext).pop(false);
+          },
         ),
       ],
     ),
   );
+  if (!context.mounted) return null;
+  if (picked case final p?) {
+    await addStay(context, ref, plan.summary.id, p, place: place, day: day);
+  }
   if (booked != true || !context.mounted) return null;
   return showBookedStaySheet(
     context,

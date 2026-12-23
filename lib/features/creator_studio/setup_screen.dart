@@ -523,11 +523,11 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
           children: [
             for (final r in rows)
               ListTile(
-                leading: Icon(
-                  r.ok
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  color: r.ok ? Hue.green : Hue.faint,
+                leading: HueTick(
+                  done: r.ok,
+                  off: Icons.radio_button_unchecked_rounded,
+                  color: Hue.green,
+                  offColor: Hue.faint,
                 ),
                 title: Text(
                   r.text,

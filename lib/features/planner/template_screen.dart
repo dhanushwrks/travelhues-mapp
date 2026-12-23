@@ -10,6 +10,7 @@ import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'trip_reviews.dart';
 
 /// A creator or TravelHues trip: free days open, the rest behind an unlock.
 class TemplateScreen extends ConsumerStatefulWidget {
@@ -226,6 +227,8 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                   ],
                 ),
               ),
+            if (c != null)
+              TripReviews(key: const ValueKey('reviews'), id: t.card.id),
             Text('DAY BY DAY', style: Hue.label()),
             for (final day in t.days) _TemplateDayCard(day: day),
             if (!open)
@@ -302,7 +305,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                   destination: t.card.country,
                   places: t.card.places,
                   surface: 'ready-made',
-                  stays: true,
+                  stays: (_) => true,
                 ),
               ],
             ),

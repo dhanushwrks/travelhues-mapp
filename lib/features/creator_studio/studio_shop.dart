@@ -219,6 +219,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
             onTap: () => context.push('/storefront/profile'),
           ),
       ],
+      tab: tab,
       footer: tab == 'Storefront'
           ? (dirty
                 ? HueButton('Save storefront', busy: saving, onPressed: _save)

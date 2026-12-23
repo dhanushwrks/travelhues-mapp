@@ -283,34 +283,39 @@ class _HoursState extends State<_Hours> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      when.isEmpty
-                          ? 'Opening hours'
-                          : closed
-                          ? 'Closed on the $name you go'
-                          : '$when on the $name you go',
-                      style: Hue.body(
-                        14,
-                        weight: FontWeight.w600,
-                        color: closed ? Hue.warn : Hue.ink,
-                      ),
-                    ),
-                    if (_open) ...[
-                      const SizedBox(height: 4),
-                      for (final h in widget.hours)
-                        Text(
-                          h,
-                          style: Hue.body(13, color: Hue.ink2, height: 1.6),
-                        ),
+                child: AnimatedSize(
+                  duration: HueMotion.of(context, HueMotion.soft),
+                  curve: HueMotion.curve,
+                  alignment: Alignment.topLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        'From Google Maps. Holidays can differ.',
-                        style: Hue.body(12, color: Hue.muted, height: 1.6),
+                        when.isEmpty
+                            ? 'Opening hours'
+                            : closed
+                            ? 'Closed on the $name you go'
+                            : '$when on the $name you go',
+                        style: Hue.body(
+                          14,
+                          weight: FontWeight.w600,
+                          color: closed ? Hue.warn : Hue.ink,
+                        ),
                       ),
+                      if (_open) ...[
+                        const SizedBox(height: 4),
+                        for (final h in widget.hours)
+                          Text(
+                            h,
+                            style: Hue.body(13, color: Hue.ink2, height: 1.6),
+                          ),
+                        Text(
+                          'From Google Maps. Holidays can differ.',
+                          style: Hue.body(12, color: Hue.muted, height: 1.6),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               Icon(

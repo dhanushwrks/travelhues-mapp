@@ -11,8 +11,12 @@ import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
 import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
+import 'add_to_day.dart';
 import 'ask_sheet.dart';
+import 'between_items.dart';
+import 'attachments.dart' show hueField;
 import 'book_with.dart';
+import 'day_drag.dart';
 import 'nearby_rail.dart';
 import 'new_trip_screen.dart' show areasProvider;
 import 'plan_extras.dart';
@@ -26,8 +30,6 @@ import 'planner_repository.dart';
 import 'planner_widgets.dart';
 import 'share_trip_sheet.dart';
 import 'travel_booking.dart';
-
-String _dayName(PlanDay d) => d.date.isEmpty ? 'day ${d.n}' : d.label;
 
 /// The trip: every day in one scroll, all bookings in one place, the people
 /// on it, and an assistant that can change it.
@@ -72,6 +74,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   final _listKey = GlobalKey();
   final _dayKeys = <int, GlobalKey>{};
 
+  late final _drag = DayDrag(
+    scroll: _scroll,
+    dayKey: (n) => _dayKeys.putIfAbsent(n, GlobalKey.new),
+    onDrop: _drop,
+  );
+
   /// Set while a tap scrolls to a day, so passing other days does not count.
   bool _jumping = false;
   bool _opened = false;
@@ -109,6 +117,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _refresh?.cancel();
+    _drag.dispose();
     _scroll.dispose();
     _strip.dispose();
     super.dispose();
@@ -214,7 +223,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ColoredBox(
+    color: Hue.ground,
+    child: HueSwap(
+      id: ref.watch(planProvider(widget.id)).asData == null,
+      child: _page(),
+    ),
+  );
+
+  Widget _page() {
     final async = ref.watch(planProvider(widget.id));
     void back() => context.canPop() ? context.pop() : context.go('/trips');
     // Keep showing the trip while it reloads.
@@ -254,6 +271,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               plan: plan,
               onBack: back,
               onShare: () => showShareTrip(context, widget.id),
+              onView: _view,
               menu: _menu(plan),
             ),
             Padding(
@@ -276,21 +294,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               child: RefreshIndicator(
                 color: Hue.link,
                 onRefresh: () => _plan.refreshQuietly(),
-                child: SingleChildScrollView(
-                  key: ValueKey('$tab ${day == 0}'),
-                  controller: tab == 'Plan' && day > 0 ? _scroll : null,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: switch (tab) {
-                      'Bookings' => _spaced(_bookingsTab(plan)),
-                      'Before you go' => _spaced(_checksTab(plan)),
-                      _ =>
-                        day == 0 && plan.days.isNotEmpty
-                            ? _overview(plan)
-                            : _planTab(plan),
-                    },
+                child: HueSwap(
+                  id: '$tab ${day == 0}',
+                  child: SingleChildScrollView(
+                    controller: tab == 'Plan' && day > 0 ? _scroll : null,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: switch (tab) {
+                        'Bookings' => _spaced(_bookingsTab(plan)),
+                        'Before you go' => _spaced(_checksTab(plan)),
+                        _ =>
+                          day == 0 && plan.days.isNotEmpty
+                              ? _overview(plan)
+                              : _planTab(plan),
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -318,6 +338,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     icon: const Icon(Icons.more_horiz_rounded, color: Hue.ink),
     onSelected: (v) {
       switch (v) {
+        case 'view':
+          _view();
         case 'route':
           _editRoute(plan);
         case 'dates':
@@ -327,6 +349,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       }
     },
     itemBuilder: (_) => [
+      const PopupMenuItem(value: 'view', child: Text('View itinerary')),
       const PopupMenuItem(value: 'route', child: Text('Places and nights')),
       PopupMenuItem(
         value: 'dates',
@@ -419,6 +442,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           )
         : await showStaySheet(
             context,
+            ref,
             plan,
             place: t.place,
             day: t.day,
@@ -475,20 +499,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               'Search',
               Icons.add_location_alt_outlined,
               'A place',
-              'To see, eat or stay, on ${_dayName(d)}',
+              'To see, eat or stay',
             ),
             (
               'Ideas',
               Icons.auto_awesome_rounded,
               'Ideas',
-              'Suggestions for ${d.place}',
+              'Suggestions for a day of your trip',
             ),
-            (
-              'Note',
-              Icons.edit_note_rounded,
-              'A note',
-              'Anything to remember on ${_dayName(d)}',
-            ),
+            ('Note', Icons.edit_note_rounded, 'A note', 'Anything to remember'),
             (
               'Get around',
               Icons.directions_transit_outlined,
@@ -545,19 +564,30 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         places: [for (final s in plan.stops) s.place],
         surface: 'overview',
         tripId: widget.id,
-        addLabel: (place) => 'Add to day ${_firstDay(plan, place)}',
+        // Never another hotel where every night has one.
+        stays: (place) => openNights(plan, place: place).isNotEmpty,
         onAdd: !plan.canEdit
             ? null
-            : (place, p) => _addNearby(_firstDay(plan, place), p),
+            : (place, p) => addToDay(
+                context,
+                ref,
+                widget.id,
+                name: p.name,
+                place: place,
+                body: (n) => nearbyItemBody(n, p),
+              ),
+        onStay: !plan.canEdit
+            ? null
+            : (place, p) => addStay(context, ref, widget.id, p, place: place),
       ),
+      onView: _view,
     ),
   ];
 
-  int _firstDay(PlanView plan, String place) =>
-      plan.days.where((d) => d.place == place).firstOrNull?.n ?? 1;
-
-  Future<void> _addNearby(int day, NearbyPlace p) =>
-      _run(() => _plan.addItem(nearbyItemBody(day, p)), 'Added to day $day');
+  /// The trip to read, day by day, like a shared itinerary.
+  void _view() => context.push(
+    '/trips/plan/${widget.id}/view${day > 0 ? '?day=$day' : ''}',
+  );
 
   // ── Plan tab ──
 
@@ -570,6 +600,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         ),
       ];
     }
+    _drag.days = plan.days;
     final firsts = <int, PlanStop>{};
     var n = 1;
     for (final s in plan.stops) {
@@ -639,6 +670,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     for (final i in d.items) {
       if (i.place?.hasPoint ?? false) pins[i.id] = pins.length + 1;
     }
+    final hops = {for (final h in d.hops) h.to: h};
     final noStay = plan.todo
         .where((t) => t.kind == 'Stay' && d.n == t.day)
         .firstOrNull;
@@ -701,32 +733,45 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               if (d.items.isEmpty)
                 _emptyDay(plan, d)
               else if (!plan.canEdit)
-                for (final (i, item) in d.items.indexed)
-                  _row(plan, item, pins, divider: i > 0)
-              else
-                ReorderableListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  proxyDecorator: (child, _, _) => Material(
-                    color: Hue.white,
-                    elevation: 6,
-                    shadowColor: const Color(0x5512232A),
-                    borderRadius: BorderRadius.circular(14),
-                    child: child,
+                for (final (i, item) in d.items.indexed) ...[
+                  if (hops[item.id] case final hop?)
+                    BetweenItems(
+                      after: d.items[i - 1].title,
+                      hop: hop,
+                      onWay: () => _ways(d, hop, i, canAdd: false),
+                    ),
+                  _row(
+                    plan,
+                    item,
+                    pins,
+                    divider: i > 0 && hops[item.id] == null,
                   ),
-                  itemCount: d.items.length,
-                  onReorderStart: (_) => HapticFeedback.mediumImpact(),
-                  onReorder: (from, to) => _reorder(d, from, to),
-                  itemBuilder: (_, i) => ReorderableDelayedDragStartListener(
-                    key: ValueKey(d.items[i].id),
-                    index: i,
-                    child: _swipe(
-                      d.items[i],
-                      _row(plan, d.items[i], pins, divider: i > 0),
+                ]
+              else
+                for (final (i, item) in d.items.indexed) ...[
+                  DropLine(drag: _drag, day: d.n, at: i, id: item.id),
+                  if (i > 0)
+                    BetweenItems(
+                      after: d.items[i - 1].title,
+                      hop: hops[item.id],
+                      onWay: hops[item.id] == null
+                          ? null
+                          : () => _ways(d, hops[item.id]!, i, canAdd: true),
+                      onAdd: () => _addSheet(d, 'Note', i),
+                    ),
+                  _swipe(
+                    item,
+                    DragRow(
+                      drag: _drag,
+                      item: item,
+                      onGrip: () => _moveSheet(plan, item),
+                      child: _row(plan, item, pins, divider: false),
                     ),
                   ),
-                ),
+                ],
+              if (plan.canEdit)
+                DropLine(drag: _drag, day: d.n, at: d.items.length),
+              if (plan.canEdit && d.items.isNotEmpty) _dayFooter(d),
               if (noStay != null && plan.canEdit)
                 _StayGap(
                   todo: noStay,
@@ -737,6 +782,53 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           ),
         ),
       ],
+    );
+  }
+
+  /// The two things people add most, where the day ends.
+  Widget _dayFooter(PlanDay d) {
+    Widget add(String label, IconData icon, String tab) => Expanded(
+      child: TextButton.icon(
+        onPressed: () => _addSheet(d, tab),
+        style: TextButton.styleFrom(
+          foregroundColor: Hue.link,
+          minimumSize: const Size(0, 44),
+        ),
+        icon: Icon(icon, size: 18),
+        label: Text(
+          label,
+          style: Hue.body(13, weight: FontWeight.w600, color: Hue.link),
+        ),
+      ),
+    );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Hue.hair)),
+      ),
+      child: Row(
+        children: [
+          add('Add a place', Icons.add_location_alt_outlined, 'Search'),
+          add('Add a note', Icons.edit_note_rounded, 'Note'),
+        ],
+      ),
+    );
+  }
+
+  /// The ways to the item at [at]; the picked one goes right before it.
+  Future<void> _ways(PlanDay d, Hop hop, int at, {required bool canAdd}) async {
+    String name(String id) =>
+        d.items.where((i) => i.id == id).firstOrNull?.title ?? '';
+    final way = await showWays(
+      context,
+      from: name(hop.from),
+      to: name(hop.to),
+      hop: hop,
+      canAdd: canAdd,
+    );
+    if (way == null || !mounted) return;
+    await _run(
+      () => _plan.addItem({...wayBody(d.n, way), 'at': at}),
+      '${way.mode} added',
     );
   }
 
@@ -821,14 +913,61 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     }
   }
 
-  void _reorder(PlanDay d, int from, int to) {
-    if (to > from) to--;
-    if (to == from) return;
-    final items = [...d.items];
-    final moved = items.removeAt(from);
-    items.insert(to, moved);
-    HapticFeedback.selectionClick();
-    _run(() => _plan.reorder(d.n, items, moved.id));
+  Future<void> _drop(PlanItem item, DropSpot to, {bool byTime = false}) async {
+    final from = _drag.spotOf(item.id);
+    if (from == null || from == to) return;
+    try {
+      byTime
+          ? await _plan.patchItem(item.id, {'day': to.day})
+          : await _plan.move(item.id, to.day, to.at);
+      ref.invalidate(dayOffersProvider);
+    } catch (e) {
+      if (mounted) hueToast(context, hueError(e));
+      return;
+    }
+    if (!mounted || from.day == to.day) return;
+    hueToast(
+      context,
+      item.done
+          ? 'Moved to day ${to.day}. The booking itself has not changed'
+          : 'Moved to day ${to.day}',
+      action: 'Undo',
+      onAction: () => _run(() async {
+        await _plan.move(item.id, from.day, from.at);
+        // A time that did not fit the other day comes back too.
+        if (item.time.isNotEmpty) {
+          await _plan.patchItem(item.id, {'time': item.time});
+        }
+      }),
+    );
+  }
+
+  /// The same move without dragging.
+  Future<void> _moveSheet(PlanView plan, PlanItem item) async {
+    final from = _drag.spotOf(item.id);
+    if (from == null) return;
+    final day = await showHueSheet<int>(
+      context,
+      title: 'Move to another day',
+      sub: item.title,
+      builder: (c, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HueDayPicker(
+            days: planDayOptions(plan.days),
+            value: from.day,
+            onChanged: (n) => Navigator.of(c).pop(n),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Or hold an item and drag it to any day.',
+            style: Hue.body(13, color: Hue.muted),
+          ),
+        ],
+      ),
+    );
+    if (day == null || day == from.day || !mounted) return;
+    await _drop(item, (day: day, at: 0), byTime: true);
   }
 
   Future<void> _addOffer(PlanDay d, Offer o) => _run(
@@ -844,17 +983,26 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     'Added to day ${d.n}',
   );
 
-  Future<void> _addSheet(PlanDay d, [String start = 'Search']) async {
-    final country =
-        ref.read(planProvider(widget.id)).asData?.value.answers.destination ??
-        '';
+  /// Everything that can go on a day. [first] is only where it opens: the day
+  /// can be changed at the top. [at] puts it between two items of that day.
+  Future<void> _addSheet(
+    PlanDay first, [
+    String start = 'Search',
+    int? at,
+  ]) async {
+    final plan = ref.read(planProvider(widget.id)).asData?.value;
+    if (plan == null) return;
+    final country = plan.answers.destination;
+    var d = first;
+    Map<String, dynamic> here(Map<String, dynamic> item) => {
+      ...item,
+      if (at != null && d.n == first.n) 'at': at,
+    };
     var tab = start;
-    var time = '';
-    final note = TextEditingController();
     await showHueSheet<void>(
       context,
-      title: 'Add to ${_dayName(d)}',
-      sub: d.place,
+      title: 'Add to your trip',
+      sub: at == null || at < 1 ? '' : 'After ${first.items[at - 1].title}',
       builder: (sheetContext, setSheet) {
         final offers = ref.watch(
           dayOffersProvider((planId: widget.id, day: d.n)),
@@ -917,7 +1065,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   addLabel: 'Add to day ${d.n}',
                   onAdd: (p) async {
                     Navigator.of(sheetContext).pop();
-                    await _addNearby(d.n, p);
+                    await _run(
+                      () => _plan.addItem(nearbyItemBody(d.n, p)),
+                      'Added to day ${d.n}',
+                    );
                   },
                 ),
             ],
@@ -926,6 +1077,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (plan.days.length > 1) ...[
+              HueDayPicker(
+                label: 'Which day?',
+                days: planDayOptions(plan.days),
+                value: d.n,
+                onChanged: (n) => setSheet(() => d = plan.days[n - 1]),
+              ),
+              const SizedBox(height: 16),
+            ],
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -956,7 +1116,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 place: d.place,
                 destination: country,
                 date: DateTime.tryParse(d.date),
-                onPick: (p) => _plan.addItem(placeItemBody(d.n, p)),
+                onPick: (p) => _plan.addItem(here(placeItemBody(d.n, p))),
               ),
             if (tab == 'Get around')
               GettingAround(
@@ -964,7 +1124,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 day: d,
                 onAdd: (item) async {
                   Navigator.of(sheetContext).pop();
-                  await _run(() => _plan.addItem(item), 'Added to day ${d.n}');
+                  await _run(
+                    () => _plan.addItem(here(item)),
+                    'Added to day ${d.n}',
+                  );
                 },
               ),
             if (tab == 'Ideas')
@@ -988,59 +1151,36 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               ),
             if (tab == 'Activities') offerList('Activities'),
             if (tab == 'Food') offerList('Food'),
-            if (tab == 'Note') ...[
-              TextField(
-                controller: note,
-                maxLines: 3,
-                maxLength: 160,
-                style: Hue.body(14),
-                decoration: InputDecoration(
-                  hintText: 'Anything you want to remember: "Meet Riya for lunch", "Carry cash for the night market"',
-                  filled: true,
-                  fillColor: Hue.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: const BorderSide(color: Hue.line),
-                  ),
-                ),
-              ),
-              TimeField(
-                label: 'Time (optional)',
-                value: time,
-                onChanged: (v) => setSheet(() => time = v),
-              ),
-              const SizedBox(height: 10),
-              HueButton(
-                'Add to this day',
-                onPressed: () async {
-                  final text = note.text.trim();
-                  if (text.isEmpty) return;
+            if (tab == 'Note')
+              _NoteForm(
+                day: d.n,
+                focus: start == 'Note',
+                onAdd: (text, time) async {
                   Navigator.of(sheetContext).pop();
                   await _run(
-                    () => _plan.addItem({
-                      'day': d.n,
-                      'kind': 'Note',
-                      'title': text,
-                      'time': time,
-                      'source': 'note',
-                    }),
-                    'Added to day ${d.n}',
+                    () => _plan.addItem(
+                      here({
+                        'day': d.n,
+                        'kind': 'Note',
+                        'title': text,
+                        'time': time,
+                        'source': 'note',
+                      }),
+                    ),
+                    'Note added to day ${d.n}',
                   );
                 },
               ),
-            ],
           ],
         );
       },
     );
-    note.dispose();
   }
 
   Future<void> _bookSheet(PlanItem item) async {
     if (item.done) {
       return showItemSheet(context, ref, widget.id, item.id, booking: true);
     }
-    final code = TextEditingController(text: item.confirmation);
     final plan = ref.read(planProvider(widget.id)).asData?.value;
     await showHueSheet<void>(
       context,
@@ -1065,35 +1205,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 onPressed: () => openExternal(sheetContext, item.url),
               ),
             if (plan != null && item.kind == 'Stay')
-              StaysNear(plan: plan, item: item, surface: 'bookings-nearby'),
+              StaysNear(
+                plan: plan,
+                item: item,
+                surface: 'bookings-nearby',
+                onAdded: Navigator.of(sheetContext).pop,
+              ),
             const SizedBox(height: 16),
             Text('ALREADY BOOKED?', style: Hue.label()),
             const SizedBox(height: 8),
-            TextField(
-              controller: code,
-              style: Hue.body(14),
-              decoration: InputDecoration(
-                hintText: 'Booking code (optional)',
-                filled: true,
-                fillColor: Hue.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Hue.line),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            HueButton(
-              'I booked it: add my ticket',
-              secondary: true,
-              onPressed: () async {
+            _CodeForm(
+              code: item.confirmation,
+              onBooked: (code) async {
                 Navigator.of(sheetContext).pop();
                 await _run(
-                  () => _plan.setBooking(
-                    item.id,
-                    'attached',
-                    confirmation: code.text.trim(),
-                  ),
+                  () =>
+                      _plan.setBooking(item.id, 'attached', confirmation: code),
                 );
                 if (mounted) {
                   await showItemSheet(
@@ -1111,16 +1238,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 plan: plan,
                 item: item,
                 surface: 'bookings-nearby',
-                onAdd: (p) async {
-                  Navigator.of(sheetContext).pop();
-                  await _addNearby(item.day, p);
-                },
+                onAdded: Navigator.of(sheetContext).pop,
               ),
           ],
         );
       },
     );
-    code.dispose();
   }
 
   // ── Bookings tab ──
@@ -1258,6 +1381,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           title:
               'Stays for your ${bed.nights == 1 ? 'night' : '${bed.nights} nights'} in ${bed.place}',
           tripId: widget.id,
+          onAdd: !plan.canEdit
+              ? null
+              : (p) => addStay(
+                  context,
+                  ref,
+                  widget.id,
+                  p,
+                  place: bed.place,
+                  day: bed.day,
+                ),
         ),
     ];
   }
@@ -1280,16 +1413,114 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   ];
 }
 
+/// Something to remember on a day, with a time if it has one.
+class _NoteForm extends StatefulWidget {
+  const _NoteForm({
+    required this.day,
+    required this.focus,
+    required this.onAdd,
+  });
+  final int day;
+  final bool focus;
+  final void Function(String text, String time) onAdd;
+
+  @override
+  State<_NoteForm> createState() => _NoteFormState();
+}
+
+class _NoteFormState extends State<_NoteForm> {
+  final _text = TextEditingController();
+  String _time = '';
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        controller: _text,
+        autofocus: widget.focus,
+        onChanged: (_) => setState(() {}),
+        minLines: 2,
+        maxLines: 5,
+        maxLength: 160,
+        textCapitalization: TextCapitalization.sentences,
+        style: Hue.body(15, height: 1.4),
+        decoration: hueField(
+          'Meet Riya for lunch, carry cash for the night market',
+        ),
+      ),
+      TimeField(
+        label: 'Time (optional)',
+        value: _time,
+        onChanged: (v) => setState(() => _time = v),
+      ),
+      const SizedBox(height: 12),
+      HueButton(
+        'Add the note to day ${widget.day}',
+        onPressed: _text.text.trim().isEmpty
+            ? null
+            : () => widget.onAdd(_text.text.trim(), _time),
+      ),
+    ],
+  );
+}
+
+/// The code of a booking made elsewhere.
+class _CodeForm extends StatefulWidget {
+  const _CodeForm({required this.code, required this.onBooked});
+  final String code;
+  final ValueChanged<String> onBooked;
+
+  @override
+  State<_CodeForm> createState() => _CodeFormState();
+}
+
+class _CodeFormState extends State<_CodeForm> {
+  late final _code = TextEditingController(text: widget.code);
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        controller: _code,
+        style: Hue.body(14),
+        decoration: hueField('Booking code (optional)'),
+      ),
+      const SizedBox(height: 10),
+      HueButton(
+        'I booked it: add my ticket',
+        secondary: true,
+        onPressed: () => widget.onBooked(_code.text.trim()),
+      ),
+    ],
+  );
+}
+
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.plan,
     required this.onBack,
     required this.onShare,
+    required this.onView,
     required this.menu,
   });
   final PlanView plan;
   final VoidCallback onBack;
   final VoidCallback onShare;
+  final VoidCallback onView;
   final Widget menu;
 
   @override
@@ -1357,7 +1588,14 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          if (plan.canEdit) menu else const SizedBox(width: 8),
+          if (plan.canEdit)
+            menu
+          else
+            IconButton(
+              tooltip: 'View itinerary',
+              onPressed: onView,
+              icon: const Icon(Icons.menu_book_rounded, color: Hue.ink),
+            ),
         ],
       ),
     );

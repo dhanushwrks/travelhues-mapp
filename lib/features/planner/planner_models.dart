@@ -56,6 +56,7 @@ class TripCard {
     required this.buyers,
     required this.saves,
     required this.status,
+    this.reviews = 0,
   });
 
   final String id;
@@ -69,6 +70,7 @@ class TripCard {
   final double price;
   final CreatorRef? creator;
   final double? rating;
+  final int reviews;
   final int buyers;
   final int saves;
   final String status;
@@ -91,6 +93,62 @@ class TripCard {
     buyers: _i(m['buyers']),
     saves: _i(m['saves']),
     status: _s(m['status']),
+    reviews: _i(m['reviews']),
+  );
+}
+
+/// What one traveler said of a creator's trip.
+class TripReview {
+  const TripReview({
+    required this.by,
+    required this.avatarUrl,
+    required this.rating,
+    required this.text,
+    required this.createdAt,
+  });
+  final String by;
+  final String avatarUrl;
+  final int rating;
+  final String text;
+  final String createdAt;
+
+  factory TripReview.fromJson(Map<String, dynamic> m) => TripReview(
+    by: _s(m['by']),
+    avatarUrl: _s(m['avatarUrl']),
+    rating: _i(m['rating']),
+    text: _s(m['text']),
+    createdAt: _s(m['createdAt']),
+  );
+}
+
+class TripReviewList {
+  const TripReviewList({
+    required this.rating,
+    required this.reviews,
+    required this.items,
+    required this.mine,
+    required this.canReview,
+  });
+  final double? rating;
+  final int reviews;
+  final List<TripReview> items;
+  final TripReview? mine;
+
+  /// Only someone who planned with the trip.
+  final bool canReview;
+
+  factory TripReviewList.fromJson(Map<String, dynamic> m) => TripReviewList(
+    rating: m['rating'] == null ? null : _d(m['rating']),
+    reviews: _i(m['reviews']),
+    items: [
+      if (m['items'] is List)
+        for (final r in m['items'] as List)
+          TripReview.fromJson((r as Map).cast<String, dynamic>()),
+    ],
+    mine: m['mine'] is Map
+        ? TripReview.fromJson((m['mine'] as Map).cast<String, dynamic>())
+        : null,
+    canReview: m['canReview'] == true,
   );
 }
 
@@ -222,11 +280,7 @@ class TripBudget {
     days: _i(m['days']),
     levels: [
       for (final c in _maps(m['levels']))
-        (
-          level: _s(c['level']),
-          perDay: _d(c['perDay']),
-          total: _d(c['total']),
-        ),
+        (level: _s(c['level']), perDay: _d(c['perDay']), total: _d(c['total'])),
     ],
   );
 }
@@ -848,6 +902,29 @@ class CommuteOption {
   final String title;
   final String sub;
   final String url;
+
+  static List<CommuteOption> list(dynamic value) => [
+    for (final o in _maps(value))
+      CommuteOption(
+        mode: _s(o['mode']),
+        kind: _s(o['kind']),
+        title: _s(o['title']),
+        sub: _s(o['sub']),
+        url: _s(o['url']),
+      ),
+  ];
+}
+
+/// How to get from one item of a day to the next one on the map.
+class Hop {
+  const Hop({required this.from, required this.to, required this.options});
+
+  /// Item ids.
+  final String from;
+  final String to;
+
+  /// What most people would do comes first.
+  final List<CommuteOption> options;
 }
 
 /// Ways to get from one place to the next on a day.
@@ -864,17 +941,7 @@ class CommuteGroup {
   factory CommuteGroup.fromJson(Map<String, dynamic> m) => CommuteGroup(
     from: _s(m['from']),
     to: _s(m['to']),
-    options: _maps(m['options'])
-        .map(
-          (o) => CommuteOption(
-            mode: _s(o['mode']),
-            kind: _s(o['kind']),
-            title: _s(o['title']),
-            sub: _s(o['sub']),
-            url: _s(o['url']),
-          ),
-        )
-        .toList(),
+    options: CommuteOption.list(m['options']),
   );
 }
 
@@ -1571,6 +1638,7 @@ class PlanDay {
     required this.stay,
     required this.last,
     required this.items,
+    this.hops = const [],
   });
   final int n;
   final String date;
@@ -1582,6 +1650,19 @@ class PlanDay {
   final bool last;
   final List<PlanItem> items;
 
+  /// The ways between its items, where the traveler has not added their own.
+  final List<Hop> hops;
+
+  /// "Wat Pho, Chinatown, Night market and 2 more". Empty: a free day.
+  String get planned {
+    final names = [
+      for (final i in items)
+        if (i.kind != 'Note') i.title,
+    ];
+    final more = names.length - 3;
+    return '${names.take(3).join(', ')}${more > 0 ? ' and $more more' : ''}';
+  }
+
   factory PlanDay.fromJson(Map<String, dynamic> m) => PlanDay(
     n: _i(m['n']),
     date: _s(m['date']),
@@ -1592,6 +1673,12 @@ class PlanDay {
     stay: _s(m['stay']),
     last: _b(m['last']),
     items: _maps(m['items']).map(PlanItem.fromJson).toList(),
+    hops: [
+      for (final h in _maps(m['hops']))
+        if (CommuteOption.list(h['options']) case final ways
+            when ways.isNotEmpty)
+          Hop(from: _s(h['from']), to: _s(h['to']), options: ways),
+    ],
   );
 }
 
@@ -1636,6 +1723,9 @@ class PlanStop {
 }
 
 /// One way to settle a line, such as "Buy at the airport".
+/// An app worth having in the country, with its page in each store. Empty: it
+/// is not in that store.
+typedef LocalApp = ({String name, String why, String android, String ios});
 typedef CheckChoice = ({String key, String label, String sub});
 
 /// One person's passport against the trip. The expiry date is empty for
@@ -1736,8 +1826,12 @@ class PlanCheck {
     this.files = const [],
     this.savedLinks = const [],
     this.passports,
+    this.apps = const [],
   });
   final String id;
+
+  /// What to download before going, on the apps line only.
+  final List<LocalApp> apps;
   final String title;
   final String sub;
   final bool urgent;
@@ -1790,6 +1884,15 @@ class PlanCheck {
         (key: _s(m['key']), label: _s(m['label']), sub: _s(m['sub'])),
     ],
     choice: _s(c['choice']),
+    apps: [
+      for (final a in _maps(c['apps']))
+        (
+          name: _s(a['name']),
+          why: _s(a['why']),
+          android: _s(a['android']),
+          ios: _s(a['ios']),
+        ),
+    ],
     files: PlanFile.list(c['files']),
     savedLinks: SavedLink.list(c['savedLinks']),
     passports: c['passports'] is Map<String, dynamic>
@@ -1832,8 +1935,8 @@ class PlanView {
 
   bool get canEdit => summary.share.role != 'viewer';
 
-  /// The same plan with one day's items in a new order, shown while it saves.
-  PlanView withOrder(int day, List<PlanItem> items) => PlanView(
+  /// The same plan with other items on some days, shown while it saves.
+  PlanView withItems(Map<int, List<PlanItem>> items) => PlanView(
     summary: summary,
     stops: stops,
     checks: checks,
@@ -1843,7 +1946,7 @@ class PlanView {
     entry: entry,
     days: [
       for (final d in days)
-        d.n != day
+        items[d.n] == null
             ? d
             : PlanDay(
                 n: d.n,
@@ -1854,7 +1957,8 @@ class PlanView {
                 place: d.place,
                 stay: d.stay,
                 last: d.last,
-                items: items,
+                items: items[d.n]!,
+                hops: d.hops,
               ),
     ],
   );
@@ -2527,11 +2631,7 @@ class PackingList {
     ],
     others: [
       for (final o in _maps(m['others']))
-        (
-          planId: _s(o['planId']),
-          title: _s(o['title']),
-          count: _i(o['count']),
-        ),
+        (planId: _s(o['planId']), title: _s(o['title']), count: _i(o['count'])),
     ],
   );
 }

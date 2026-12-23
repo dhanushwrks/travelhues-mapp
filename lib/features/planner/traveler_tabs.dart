@@ -6,6 +6,7 @@ import '../../core/session_controller.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
+import 'creator_card.dart';
 import 'plan_extras.dart';
 import 'planner_models.dart';
 import 'refer_sheet.dart';
@@ -82,6 +83,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
       title: 'Discover',
       sub: 'Ready-made trips by creators and by TravelHues',
       onRefresh: () async => ref.invalidate(catalogProvider),
+      tab: source,
       children: [
         TextField(
           controller: _search,
@@ -404,6 +406,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       back: true,
       title: 'Help',
       sub: 'Quick answers, or ask a creator who has been there',
+      tab: tab,
       children: [
         HueSegment(
           options: const ['AI', 'Creator', 'Community'],
@@ -476,47 +479,13 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (var i = 0; i < list.length; i++) ...[
-                  HueCard(
-                    padding: const EdgeInsets.all(12),
-                    onTap: () => context.push('/u/${list[i].username}'),
-                    child: Row(
-                      children: [
-                        HueAvatar(
-                          name: list[i].displayName,
-                          image: list[i].avatarUrl.isEmpty
-                              ? 'p${i % 3 + 1}'
-                              : list[i].avatarUrl,
-                          size: 48,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                list[i].displayName,
-                                style: Hue.body(15, weight: FontWeight.w700),
-                              ),
-                              Text(
-                                list[i].blurb.isEmpty
-                                    ? '${list[i].countries} countries'
-                                    : list[i].blurb,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Hue.body(12, color: Hue.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: Hue.muted,
-                        ),
-                      ],
-                    ),
+                for (final c in list) ...[
+                  CreatorCard(
+                    width: null,
+                    creator: c,
+                    onTap: () => context.push('/u/${c.username}'),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                 ],
                 if (_signedIn(ref)) const ReferCard(),
               ],

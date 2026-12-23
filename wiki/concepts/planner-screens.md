@@ -2,7 +2,7 @@
 title: Planner and creator studio screens
 tags: [flutter, planner, studio, navigation]
 sources: [Design canvas "TravelHues traveler and creator app mock", rounds 5 and 6]
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Planner and creator studio screens
@@ -32,8 +32,9 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/trips` | Plans with progress; plan a new trip |
 | `/trips/new` | One page. Say the trip in a sentence (`POST /planner/wish` fills the answers) or open Where, When, Who, Style. "Plan it with AI" reads an unread sentence first, so typing it is enough. "Start with empty days" saves at once. Ready-made trips are linked below. Answers live in `newTripProvider` so they survive sign-in and browsing ready-made trips; leaving the page or saving a trip clears them, so a new trip starts empty |
 | `/trips/new/ai` | `ai_plan_screen.dart`: the draft is written right away (one quiet retry when the agent is busy). Remove items, tap a change or say one, then "Save this trip". Says so when the standard plan is shown |
-| `/trips/plan/:id/packing` | `packing.dart`: your own packing list, seen by nobody else on the trip. Starts from ideas for this trip or the list of an earlier one; type several things with commas; tap to tick; the dots rename, move or remove with Undo; "Untick all for the way home" when all is packed. `PackingCard` opens it from the overview and Before you go |
+| `/trips/plan/:id/packing` | `packing.dart`: your own packing list, seen by nobody else on the trip. Starts from ideas for this trip or the list of an earlier one; type several things with commas in the field at the bottom; one card per group, folded when it was packed before, with + to add to it and its ideas as chips; tap to tick, swipe to remove with Undo, the dots rename or move; "Hide packed"; "Untick all for the way home" when all is packed. `PackingCard` opens it from the overview and Before you go |
 | `/trips/plan/:id` | The trip, three tabs. **Plan** opens on the overview (`plan_overview.dart`): cover, one next step (flights, then each stay, then move; `plan_steps.dart`), bookings and checklist progress, route, map and every day in one line. The day strip starts with "Overview"; a day opens all days in one scroll, nights stepper per place, drag to reorder, swipe to remove with Undo. **Bookings**: everything booked with tap-to-copy codes and tickets, then what is still to sort. **Before you go**: see below. The bottom bar holds the assistant and "+". `?day=` opens a day (during the trip, today is the default), `?tab=` opens a tab, `?ask=` opens the assistant with a question. Shared trips refresh every 30 seconds; viewers cannot change anything |
+| `/trips/plan/:id/view` | `itinerary_view.dart`: the trip to read, like the trip page on app.travelhues.in. Overview, then a page per day with numbered stops, how to get to the next one, notes, Book now and tonight's stay. `?day=` opens a day. Opened from the overview, the menu, or the book icon for viewers |
 | (sheet) Add a booking | `add_booking_sheet.dart`: paste a message, upload a ticket, or type it. Shows what was found, with the day, before saving |
 | (sheet) Plan it together | `share_trip_sheet.dart`: invite link with "Can edit" or "Can only look", people, leave |
 | (sheet) Trip assistant | `ask_sheet.dart`: answers and proposed changes with checkboxes; applied changes can be undone |
@@ -79,9 +80,15 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 
 Rules come from the API ([entry-rules.md](../../../travelhues-api/wiki/concepts/entry-rules.md)); the app shows the date they were checked and links only to official sites. Written rules: `entryCountries`.
 
+Apps for the country have a section of their own (`apps_to_download.dart`), only those in this phone's store. "Get visa support" stands at the top while a visa is still to get.
+
+## Adding to a day
+
+`add_to_day.dart` is the one way in from a card: `addToDay` asks "Which day?" (days in that place first; not asked on a one-day trip), `addStay` asks "Which nights?" and offers only nights without a booked stay; one nobody booked is replaced. `between_items.dart` is the row between two stops: + adds a place or a note right there, the way opens "Getting there".
+
 ## Partner cards
 
-`nearby_rail.dart` shows real places to book around what is on screen (`POST /planner/nearby`): Google photo, rating and distance. A card opens its own sheet with the partners, "Add to day" and Google Maps; nothing opens a partner from the card itself.
+`nearby_rail.dart` shows real places to book around what is on screen (`POST /planner/nearby`): Google photo, rating and distance. A card opens its own sheet with the partners, "Add to a day" or "Add as my stay", and Google Maps; nothing opens a partner from the card itself.
 
 `deal_cards.dart` adds prices, and only a partner's own. `DealRail` sits above every "things to do" row when `POST /planner/deals` has tours: photo, discount, "From ₹2,100". `PriceCard` is GetYourGuide's card in a web view inside `BookWith`, for links with a `card`; it takes no room until loaded, and a tap in it goes through `openPartner` so it is counted.
 
@@ -103,7 +110,7 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 
 ## Tests
 
-`test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+`test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
 
 ## Trip videos on Home
 
@@ -130,6 +137,32 @@ Use `lib/shared/hue/hue_pickers.dart`, not Flutter's own dialogs: `HueDayPicker`
 ## Referring a creator
 
 `showReferSheet`, from Me and Help › Creator.
+
+## Moving things between days
+
+`day_drag.dart`. Hold an item anywhere, or pull its grip, and let go in any day: a red line shows the spot, the card says the day, and the page scrolls near its edges. A tap on the grip picks the day from a list instead. Screen readers get "Move up" and "Move down". It saves with `PUT /planner/plans/:id/days/:n/order`; if that fails the item goes back.
+
+## Reels shared into the app (`lib/features/reels/`)
+
+`lib/app.dart` sends a shared Instagram, YouTube, TikTok or X video link to `/account/reels/add?url=`; everything else still goes to the older share screens. A long text is a booking email, never a reel. `reel_screen.dart` keeps the reel first (`POST /me/reels`), then shows its places: ticked when clear, "Which one is it?" when not. Save them, or put them on a day of a trip. A reel nothing could be read from is still kept, with "Try again". Saved (`/account/saved`) has Reels, Places and Itineraries, and takes a pasted link.
+
+## Creator cards and reviews
+
+`CreatorCard` is the one card for a creator (Home, `/creators`, Help). Trips, countries, the average and the Instagram name come from the server; what is not known is left out, and there is no follower number until Instagram is connected. `trip_reviews.dart` shows reviews on a creator's trip page. Only someone who planned with the trip can write one.
+
+## Say it in
+
+`say_it.dart`: six phrases in 13 languages. It starts with the language of the trip's country; a language picked by hand is kept for that country. Native speakers have not checked the words yet.
+
+## Motion
+
+Short and soft, all from `lib/shared/hue/hue_motion.dart`:
+
+- Android pages fade in with a small step from the side (300 ms). iPhone keeps its own slide.
+- `HuePage` fades in what was loading, and any child with a `ValueKey` that comes later. Give late sections a key. Nothing replays when scrolling back.
+- A `HuePage` with a `HueSegment` passes `tab`; the parts under the segment fade when it changes. Leave `tab` out when the segment is a form field.
+- `HueSwap` fades in a new child, `HueTick` is the round tick, `HuePress` is the small shrink while held.
+- With less motion set on the phone everything is there at once.
 
 ## Map colours
 
