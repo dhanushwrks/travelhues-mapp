@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import 'month_guide_models.dart';
 import 'planner_models.dart';
 
 final plannerRepositoryProvider = Provider<PlannerRepository>(
@@ -401,6 +402,13 @@ class PlannerRepository {
       _list(await _dio.get<dynamic>('/planner/seasons'))
           .map(SeasonCard.fromJson)
           .toList();
+
+  Future<MonthGuides> monthGuides() async =>
+      MonthGuides.fromJson(_map(await _dio.get('/planner/month-guides')));
+
+  Future<MonthGuide> monthGuide(String id) async => MonthGuide.fromJson(
+    _map(await _dio.get('/planner/month-guides/${Uri.encodeComponent(id)}')),
+  );
 
   Future<List<TripReel>> reels() async =>
       _list(await _dio.get<dynamic>('/planner/videos'))
@@ -900,6 +908,7 @@ class PlannerRepository {
   /// Similar stays or more to do around what is on screen.
   Future<NearbyPlaces> nearby(NearbyAsk ask) async => NearbyPlaces.fromJson(
     _map(await _dio.post<dynamic>('/planner/nearby', data: ask.toJson())),
+    sold: !ask.food,
   );
 
   Future<Deals> deals(NearbyAsk ask) async => Deals.fromJson(

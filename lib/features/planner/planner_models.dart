@@ -1552,7 +1552,7 @@ class NearbyAsk {
     this.infants = 0,
   });
 
-  /// `stay` or `do`.
+  /// `stay`, `do` or `eat`.
   final String want;
   final String destination;
   final String place;
@@ -1569,6 +1569,7 @@ class NearbyAsk {
   final int infants;
 
   bool get stays => want == 'stay';
+  bool get food => want == 'eat';
   bool get around => lat != null && lng != null;
 
   /// For a trip: its people and, for a stay, the nights.
@@ -1697,14 +1698,16 @@ class NearbyPlaces {
   final bool similar;
   final bool fromGoogle;
 
-  factory NearbyPlaces.fromJson(Map<String, dynamic> m) => NearbyPlaces(
-    similar: m['similar'] == true,
-    fromGoogle: m['source'] == 'google',
-    items: [
-      for (final row in _maps(m['items']))
-        if (_s(row['name']).isNotEmpty) NearbyPlace.fromJson(row),
-    ].where((p) => p.bookAt.isNotEmpty).toList(),
-  );
+  /// [sold]: only what a partner sells. Nobody sells a table at a food stall.
+  factory NearbyPlaces.fromJson(Map<String, dynamic> m, {bool sold = true}) =>
+      NearbyPlaces(
+        similar: m['similar'] == true,
+        fromGoogle: m['source'] == 'google',
+        items: [
+          for (final row in _maps(m['items']))
+            if (_s(row['name']).isNotEmpty) NearbyPlace.fromJson(row),
+        ].where((p) => !sold || p.bookAt.isNotEmpty).toList(),
+      );
 }
 
 class PlanItem {

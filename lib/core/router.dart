@@ -30,6 +30,7 @@ import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
 import '../features/creator_studio/studio_videos.dart';
 import '../features/planner/ai_plan_screen.dart';
+import '../features/planner/month_guide_screen.dart';
 import '../features/planner/new_trip_screen.dart';
 import '../features/planner/share_trip_sheet.dart';
 import '../features/trips/shared_booking.dart';
@@ -463,6 +464,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/account/settings',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AccountSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/best/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => MonthGuideScreen(id: state.pathParameters['id']!),
       ),
       // Trip planner (traveler).
       GoRoute(
