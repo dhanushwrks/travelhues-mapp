@@ -157,7 +157,7 @@ Use `lib/shared/hue/hue_pickers.dart`, not Flutter's own dialogs: `HueDayPicker`
 
 ## Say it in
 
-`say_it.dart`: six phrases in 13 languages. It starts with the language of the trip's country; a language picked by hand is kept for that country. Native speakers have not checked the words yet.
+`say_it.dart`: six phrases in 13 languages. It starts with the language of the trip's country; a language picked by hand is kept for that country. Native speakers have not checked the words yet. **Listen** on a card says it with the phone's own voice (`lib/shared/mouth.dart`, `flutter_tts`; Google's voices on Android when they are there), and turns the card to read along. A phone without that voice says how to add one.
 
 ## Motion
 
