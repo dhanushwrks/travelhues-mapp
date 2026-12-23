@@ -383,6 +383,7 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
             _at.country.isEmpty ? widget.answers.destination : _at.country,
             _place,
             q,
+            kind: 'Stay',
           );
       if (!mounted || seq != _seq) return;
       final stays = found.results.where((r) => r.kind == 'Stay').toList();

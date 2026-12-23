@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../core/private_box.dart';
+import '../india/india_models.dart';
+import '../places/place_page_models.dart';
 import 'month_guide_models.dart';
 import 'planner_models.dart';
 import 'trip_mode.dart' show clockProvider;
@@ -559,8 +561,61 @@ class PlannerRepository {
   Future<MonthGuides> monthGuides() async =>
       MonthGuides.fromJson(_map(await _dio.get('/planner/month-guides')));
 
-  Future<MonthGuide> monthGuide(String id) async => MonthGuide.fromJson(
-    _map(await _dio.get('/planner/month-guides/${Uri.encodeComponent(id)}')),
+  static String _page(String id, GuideKind kind) =>
+      '/planner/guide/${kind.path}/${Uri.encodeComponent(id)}';
+
+  Future<GuidePage> guidePage(
+    String id, {
+    GuideKind kind = GuideKind.place,
+  }) async =>
+      GuidePage.fromJson(_map(await _dio.get(_page(id, kind))), kind: kind);
+
+  Future<List<IndiaState>> indiaStates() async => [
+    for (final m
+        in (_map(await _dio.get('/planner/guide/states'))['states'] as List? ??
+                const [])
+            .whereType<Map>())
+      IndiaState.fromJson(m.cast()),
+  ];
+
+  Future<List<IndiaPlace>> indiaPlaces() async => [
+    for (final m
+        in (_map(await _dio.get('/planner/guide/india/places'))['places']
+                    as List? ??
+                const [])
+            .whereType<Map>())
+      IndiaPlace.fromJson(m.cast()),
+  ];
+
+  /// The countries with a page: their name, and the id of the page.
+  Future<Map<String, String>> guideCountries() async => {
+    for (final m
+        in (_map(await _dio.get('/planner/guide/places'))['countries']
+                    as List? ??
+                const [])
+            .whereType<Map>())
+      _s(m['name']): _s(m['id']),
+  };
+
+  /// A question about a place or a country, without a trip.
+  Future<String> askGuide(
+    String id,
+    String message, {
+    GuideKind kind = GuideKind.place,
+    List<({bool me, String text})> history = const [],
+  }) async => _s(
+    _map(
+      await _dio.post<dynamic>(
+        '${_page(id, kind)}/ask',
+        data: {
+          'message': message,
+          'history': [
+            for (final h in history) {'me': h.me, 'text': h.text},
+          ],
+        },
+        options: _slow,
+      ),
+    )['answer'],
   );
 
   Future<List<TripReel>> reels() async =>
@@ -922,12 +977,18 @@ class PlannerRepository {
   Future<PlaceSearchResult> searchAround(
     String destination,
     String place,
-    String q,
-  ) async => PlaceSearchResult.fromJson(
+    String q, {
+    String kind = '',
+  }) async => PlaceSearchResult.fromJson(
     _map(
       await _dio.get<dynamic>(
         '/planner/search',
-        queryParameters: {'destination': destination, 'place': place, 'q': q},
+        queryParameters: {
+          'destination': destination,
+          'place': place,
+          'q': q,
+          if (kind.isNotEmpty) 'kind': kind,
+        },
       ),
     ),
   );

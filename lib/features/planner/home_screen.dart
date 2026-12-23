@@ -13,6 +13,11 @@ import 'book_with.dart';
 import 'creator_card.dart';
 import 'home_destinations.dart';
 import 'add_to_day.dart';
+import '../india/india_models.dart';
+import '../india/india_parts.dart';
+import '../notifications/notifications.dart';
+import '../notifications/notifications_screen.dart' show NoticeBell;
+import '../places/place_page_screen.dart' show guideCountriesProvider;
 import 'month_guides_rail.dart';
 import 'nearby_rail.dart';
 import 'found_bookings.dart';
@@ -49,6 +54,7 @@ class PlannerHomeScreen extends ConsumerWidget {
     // Extras: when one does not load, Home simply goes without it.
     final seasons = ref.watch(seasonsProvider).asData?.value ?? const [];
     final month = ref.watch(monthGuidesProvider).asData?.value;
+    final india = ref.watch(indiaStatesProvider).asData?.value ?? const [];
     final reels = ref.watch(tripReelsProvider).asData?.value ?? const [];
     final places = ref.watch(destinationsProvider).asData?.value ?? const [];
     // Indian until the profile says otherwise, as everywhere in the app.
@@ -66,12 +72,15 @@ class PlannerHomeScreen extends ConsumerWidget {
     Future<void> refresh() async {
       ref.invalidate(myPlansProvider);
       ref.invalidate(foundInboxProvider);
+      ref.invalidate(inboxProvider);
       ref.invalidate(catalogProvider);
       ref.invalidate(thingsProvider);
       ref.invalidate(destinationsProvider);
       ref.invalidate(homeCreatorsProvider);
       ref.invalidate(seasonsProvider);
       ref.invalidate(monthGuidesProvider);
+      ref.invalidate(guideCountriesProvider);
+      ref.invalidate(indiaStatesProvider);
       ref.invalidate(tripReelsProvider);
       if (next != null) ref.invalidate(planProvider(next.id));
     }
@@ -88,6 +97,7 @@ class PlannerHomeScreen extends ConsumerWidget {
           onTap: () => context.go('/discover'),
         ),
         const SizedBox(width: 8),
+        if (session != null) ...[const NoticeBell(), const SizedBox(width: 8)],
         HueRoundButton(
           icon: Icons.person_outline_rounded,
           label: 'Me',
@@ -127,6 +137,8 @@ class PlannerHomeScreen extends ConsumerWidget {
           SeasonDeck(key: const ValueKey('seasons'), cards: seasons),
         if (month != null && month.guides.isNotEmpty)
           MonthGuidesRail(key: const ValueKey('month'), month: month),
+        if (india.isNotEmpty)
+          ExploreIndia(key: const ValueKey('india'), states: india),
         // Ideas can wait for a connection; the trip above cannot.
         if (trips.hasValue || !ref.watch(offlineProvider))
           KeyedSubtree(
@@ -923,77 +935,83 @@ class _ThingsToDo extends ConsumerWidget {
 }
 
 /// Every country we plan. A tap starts a trip there.
-class _WhereTo extends StatelessWidget {
+class _WhereTo extends ConsumerWidget {
   const _WhereTo({super.key, required this.places});
   final List<DestinationPreset> places;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const HueSectionHeader('Where to?'),
-      const SizedBox(height: 10),
-      HueRail(
-        height: 190,
-        children: [
-          for (final p in places)
-            SizedBox(
-              width: 140,
-              child: Material(
-                color: Hue.sand,
-                borderRadius: BorderRadius.circular(22),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.push(
-                    '/trips/new?to=${Uri.encodeQueryComponent(p.name)}',
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      StockArt(p.cover),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCC12232A)],
-                            stops: [0.4, 1],
+  Widget build(BuildContext context, WidgetRef ref) {
+    // An extra: without it a tap starts a trip.
+    final pages = ref.watch(guideCountriesProvider).asData?.value ?? const {};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HueSectionHeader('Where to?'),
+        const SizedBox(height: 10),
+        HueRail(
+          height: 190,
+          children: [
+            for (final p in places)
+              SizedBox(
+                width: 140,
+                child: Material(
+                  color: Hue.sand,
+                  borderRadius: BorderRadius.circular(22),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => context.push(
+                      pages[p.name] != null
+                          ? '/country/${pages[p.name]}'
+                          : '/trips/new?to=${Uri.encodeQueryComponent(p.name)}',
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        StockArt(p.cover),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, Color(0xCC12232A)],
+                              stops: [0.4, 1],
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        bottom: 12,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.name,
-                              style: Hue.display(20, color: Colors.white),
-                            ),
-                            Text(
-                              p.sub,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Hue.body(
-                                12,
-                                color: Colors.white,
-                                height: 1.3,
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          bottom: 12,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                p.name,
+                                style: Hue.display(20, color: Colors.white),
                               ),
-                            ),
-                          ],
+                              Text(
+                                p.sub,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Hue.body(
+                                  12,
+                                  color: Colors.white,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
-    ],
-  );
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _NextTripHero extends StatelessWidget {

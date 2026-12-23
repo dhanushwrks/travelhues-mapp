@@ -279,7 +279,12 @@ class _Hero extends StatelessWidget {
                     [
                       TripOverview._count(plan.days.length, 'day'),
                       TripOverview._count(s.travellers, 'traveller'),
-                      s.dateRange,
+                      // Without dates the range repeats the number of days.
+                      plan.answers.specific
+                          ? s.dateRange
+                          : plan.answers.month.isEmpty
+                          ? 'Dates open'
+                          : plan.answers.month,
                     ].where((e) => e.isNotEmpty).join(' · '),
                     style: Hue.body(14, color: Colors.white),
                   ),

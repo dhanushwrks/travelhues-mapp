@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
+import '../notifications/notifications.dart';
 import '../planner/attachments.dart' show openExternal;
 import '../planner/add_to_day.dart';
 import '../planner/planner_models.dart';
@@ -96,6 +97,8 @@ class _ReelScreenState extends ConsumerState<ReelScreen> {
       _next = Timer(_every, _load);
     } else if (first) {
       ref.invalidate(myReelsProvider);
+      // It may have become ready while they watched.
+      ref.read(inboxProvider.notifier).seen('reel:${reel.id}', live: true);
     }
   }
 

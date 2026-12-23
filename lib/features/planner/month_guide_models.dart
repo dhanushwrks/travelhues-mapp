@@ -1,6 +1,8 @@
 /// Best places of the coming month, as `GET /planner/month-guides` gives them.
 library;
 
+import 'planner_models.dart' show PlacePhoto;
+
 String _s(Object? v) => v is String ? v : '';
 double _d(Object? v) => v is num ? v.toDouble() : 0;
 List<T> _list<T>(Object? v, T Function(Map<String, dynamic>) read) => [
@@ -22,6 +24,7 @@ class MonthGuideCard {
     this.high = 0,
     this.rain = 0,
     this.growth,
+    this.page = '',
   });
   final String id;
   final String place;
@@ -43,6 +46,15 @@ class MonthGuideCard {
   /// Percent more people reading about it than four weeks before.
   final int? growth;
 
+  final String page;
+
+  /// The page about the place: "hanoi" of "hanoi-2027-01".
+  String get placeId =>
+      page.isNotEmpty ? page : id.replaceFirst(RegExp(r'-\d{4}-\d{2}$'), '');
+
+  /// 1 is January.
+  int get monthNumber => int.tryParse(id.split('-').last) ?? 0;
+
   String get sky => skyFor(rain);
   bool get rising => (growth ?? 0) >= 15;
 
@@ -58,6 +70,7 @@ class MonthGuideCard {
     high: _d(m['high']).round(),
     rain: _d(m['rain']),
     growth: m['growth'] is num ? (m['growth'] as num).round() : null,
+    page: _s(m['page']),
   );
 }
 
@@ -70,15 +83,23 @@ String skyFor(double rain) => switch (rain) {
 };
 
 class MonthGuides {
-  const MonthGuides({this.name = '', this.guides = const []});
+  const MonthGuides({
+    this.name = '',
+    this.guides = const [],
+    this.months = const [],
+  });
 
   /// "January".
   final String name;
   final List<MonthGuideCard> guides;
 
+  /// This one and those after it, as far as they are ready.
+  final List<MonthGuides> months;
+
   factory MonthGuides.fromJson(Map<String, dynamic> m) => MonthGuides(
     name: _s(m['name']),
     guides: _list(m['guides'], MonthGuideCard.fromJson),
+    months: _list(m['months'], MonthGuides.fromJson),
   );
 }
 
@@ -101,6 +122,8 @@ class GuideLine {
     this.source = const GuideSource(),
     this.when = '',
     this.mode = '',
+    this.veg = false,
+    this.photo,
   });
   final String title;
   final String text;
@@ -108,12 +131,20 @@ class GuideLine {
   final String when;
   final String mode;
 
+  /// A dish without meat or fish.
+  final bool veg;
+
+  /// Free to use, with who took it.
+  final PlacePhoto? photo;
+
   factory GuideLine.fromJson(Map<String, dynamic> m) => GuideLine(
-    title: _s(m['title']),
+    title: _s(m['title'] ?? m['name']),
     text: _s(m['text']),
     source: GuideSource.fromJson(m['source']),
     when: _s(m['when']),
     mode: _s(m['mode']),
+    veg: m['veg'] == true,
+    photo: PlacePhoto.free(m['photo']),
   );
 }
 
@@ -162,93 +193,4 @@ class GuidePoint {
     views: _d(m['views']).round(),
     url: _s(m['url']),
   );
-}
-
-class MonthGuide {
-  const MonthGuide({
-    required this.card,
-    this.monthIndex = 0,
-    this.monthName = '',
-    this.rain = const [],
-    this.high = const [],
-    this.low = const [],
-    this.why = const [],
-    this.know = const [],
-    this.ease = '',
-    this.easeText = '',
-    this.easeSource = const GuideSource(),
-    this.arriving = const [],
-    this.around = const [],
-    this.festivals = const [],
-    this.food = const [],
-    this.scams = const [],
-    this.safety = const [],
-    this.points = const [],
-    this.trending = const [],
-    this.sources = const [],
-    this.writtenAt,
-  });
-  final MonthGuideCard card;
-
-  /// 0 is January.
-  final int monthIndex;
-  final String monthName;
-
-  /// Twelve months each, January first.
-  final List<double> rain;
-  final List<double> high;
-  final List<double> low;
-  final List<GuideLine> why;
-  final List<GuideLine> know;
-
-  /// "Easy", "Some planning" or "Hard" without your own vehicle.
-  final String ease;
-  final String easeText;
-  final GuideSource easeSource;
-  final List<GuideLine> arriving;
-  final List<GuideLine> around;
-  final List<GuideLine> festivals;
-  final List<GuideLine> food;
-  final List<GuideLine> scams;
-  final List<GuideLine> safety;
-  final List<GuidePoint> points;
-  final List<GuidePoint> trending;
-  final List<GuideSource> sources;
-  final DateTime? writtenAt;
-
-  factory MonthGuide.fromJson(Map<String, dynamic> m) {
-    final climate = m['climate'] is Map ? m['climate'] as Map : const {};
-    final ease = m['ease'] is Map ? m['ease'] as Map : const {};
-    List<double> year(Object? v) => [
-      if (v is List && v.length == 12)
-        for (final n in v) _d(n),
-    ];
-    List<GuideLine> lines(String key) => _list(m[key], GuideLine.fromJson);
-    return MonthGuide(
-      card: MonthGuideCard.fromJson(m),
-      monthIndex: _d(m['monthIndex']).round().clamp(0, 11),
-      monthName: _s(m['name']),
-      rain: year(climate['rain']),
-      high: year(climate['high']),
-      low: year(climate['low']),
-      why: lines('why'),
-      know: lines('know'),
-      ease: _s(ease['level']),
-      easeText: _s(ease['text']),
-      easeSource: GuideSource.fromJson(ease['source']),
-      arriving: lines('arriving'),
-      around: lines('around'),
-      festivals: lines('festivals'),
-      food: lines('food'),
-      scams: lines('scams'),
-      safety: lines('safety'),
-      points: _list(m['points'], GuidePoint.fromJson),
-      trending: _list(m['trending'], GuidePoint.fromJson),
-      sources: [
-        if (m['sources'] is List)
-          for (final row in m['sources'] as List) GuideSource.fromJson(row),
-      ],
-      writtenAt: DateTime.tryParse(_s(m['writtenAt'])),
-    );
-  }
 }

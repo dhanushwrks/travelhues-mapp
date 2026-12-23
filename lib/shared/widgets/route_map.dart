@@ -1,7 +1,8 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -29,6 +30,7 @@ class RouteMapPoint {
     this.area = false,
     this.byRoad = true,
     this.named = false,
+    this.dot,
   });
 
   final String id;
@@ -50,6 +52,9 @@ class RouteMapPoint {
   /// Its name is written under the pin.
   final bool named;
 
+  /// A small dot of this colour in place of a numbered pin.
+  final Color? dot;
+
   LatLng get latLng => LatLng(lat, lng);
 
   bool get hasCoords => lat.abs() > 0.0001 || lng.abs() > 0.0001;
@@ -67,6 +72,8 @@ class RouteMap extends ConsumerStatefulWidget {
     this.fitMargin = 48,
     this.areaZoom = 11,
     this.active = '',
+    this.live = false,
+    this.you = false,
   });
 
   final List<RouteMapPoint> points;
@@ -84,6 +91,12 @@ class RouteMap extends ConsumerStatefulWidget {
 
   /// The picked point: its pin turns red and the map goes there.
   final String active;
+
+  /// The map takes every drag and pinch on it, also inside a page that scrolls.
+  final bool live;
+
+  /// Shows where the phone is. Only after they said yes to it.
+  final bool you;
 
   @override
   ConsumerState<RouteMap> createState() => _RouteMapState();
@@ -136,7 +149,7 @@ List<NameSide> nameSides(List<Offset> pins, List<String> names, Size size) {
 }
 
 typedef _Line = ({List<LatLng> path, bool road});
-typedef _Pin = ({int number, String name, NameSide side, bool on});
+typedef _Pin = ({int number, String name, NameSide side, bool on, Color? dot});
 
 class _RouteMapState extends ConsumerState<RouteMap> {
   GoogleMapController? _controller;
@@ -171,9 +184,14 @@ class _RouteMapState extends ConsumerState<RouteMap> {
         oldWidget.connected != widget.connected) {
       _loadLines();
       _fit();
-    } else if (oldWidget.active != widget.active) {
+    } else if (oldWidget.active != widget.active ||
+        oldWidget.padding != widget.padding) {
       final to = _valid.where((p) => p.id == widget.active).firstOrNull;
-      if (to != null) _move(CameraUpdate.newLatLng(to.latLng));
+      if (to != null) {
+        _show(to.latLng);
+      } else if (oldWidget.padding != widget.padding) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
+      }
     }
   }
 
@@ -191,6 +209,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
           a[i].lng != b[i].lng ||
           a[i].number != b[i].number ||
           a[i].byRoad != b[i].byRoad ||
+          a[i].dot != b[i].dot ||
           a[i].area != b[i].area) {
         return false;
       }
@@ -268,6 +287,15 @@ class _RouteMapState extends ConsumerState<RouteMap> {
   /// Null: Google's own pin, for a place without a number.
   _Pin? _pinOf(List<RouteMapPoint> points, int i) {
     final p = points[i];
+    if (p.dot case final dot?) {
+      return (
+        number: 0,
+        name: '',
+        side: NameSide.none,
+        on: p.id == widget.active,
+        dot: dot,
+      );
+    }
     final number = p.number ?? (p.area ? null : i + 1);
     return number == null
         ? null
@@ -276,6 +304,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
             name: p.named && _sides[i] != NameSide.none ? p.label : '',
             side: p.named ? _sides[i] : NameSide.none,
             on: p.id == widget.active,
+            dot: null,
           );
   }
 
@@ -287,6 +316,23 @@ class _RouteMapState extends ConsumerState<RouteMap> {
     } catch (_) {
       // The map is not laid out yet; it stays on its starting position.
     }
+  }
+
+  /// Goes to one point, near enough to tell it from its neighbours.
+  Future<void> _show(LatLng at) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    var near = 0.0;
+    try {
+      near = await _controller?.getZoomLevel() ?? 0;
+    } catch (_) {
+      // Not laid out yet.
+    }
+    await _move(
+      widget.live && near < 13
+          ? CameraUpdate.newLatLngZoom(at, math.min(near + 1.5, 13))
+          : CameraUpdate.newLatLng(at),
+    );
   }
 
   Future<void> _fit() async {
@@ -344,6 +390,13 @@ class _RouteMapState extends ConsumerState<RouteMap> {
           mapToolbarEnabled: false,
           zoomControlsEnabled: false,
           myLocationButtonEnabled: false,
+          myLocationEnabled: widget.you,
+          gestureRecognizers: {
+            if (widget.live)
+              Factory<OneSequenceGestureRecognizer>(
+                EagerGestureRecognizer.new,
+              ),
+          },
           polylines: {
             for (final (i, l) in _lines.indexed) ...{
               // White under the colour, so it reads on any street.
@@ -369,7 +422,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
                 Marker(
                   // A new marker for a new picture, see [_loadPins].
                   markerId: MarkerId(
-                    '${points[i].id} ${pin?.number} ${pin?.on} ${pin?.side.name}',
+                    '${points[i].id} ${pin?.number} ${pin?.on} ${pin?.side.name} ${pin?.dot?.toARGB32()}',
                   ),
                   position: points[i].latLng,
                   icon: _pins[pin]?.$1 ?? BitmapDescriptor.defaultMarker,
@@ -377,6 +430,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
                   zIndexInt: (pin?.on ?? false) ? 1000 : points.length - i,
                   consumeTapEvents: true,
                   onTap: () => widget.onSelect(points[i].id),
+                  infoWindow: InfoWindow.noText,
                 ),
           },
         );
@@ -465,7 +519,12 @@ List<LatLng> _bend(LatLng from, LatLng to) {
 /// middle is in the picture.
 Future<(BitmapDescriptor, Offset)> _drawPin(_Pin pin) async {
   const scale = 3.0;
-  final disc = pin.on ? 38.0 : _disc;
+  // Dots keep room around them, so a finger finds them.
+  final disc = pin.dot != null
+      ? 36.0
+      : pin.on
+      ? 38.0
+      : _disc;
   TextPainter text(String value, double size, Color color) => TextPainter(
     text: TextSpan(
       text: value,
@@ -497,6 +556,26 @@ Future<(BitmapDescriptor, Offset)> _drawPin(_Pin pin) async {
   final anchor = Offset(center.dx / width, center.dy / height);
 
   void paint(Canvas canvas) {
+    if (pin.dot case final dot?) {
+      if (pin.on) {
+        canvas.drawCircle(
+          center,
+          17,
+          Paint()..color = dot.withValues(alpha: 0.25),
+        );
+      }
+      canvas.drawCircle(
+        center,
+        pin.on ? 12.5 : 9.5,
+        Paint()..color = Colors.white,
+      );
+      canvas.drawCircle(
+        center,
+        pin.on ? 9.5 : 7,
+        Paint()..color = dot,
+      );
+      return;
+    }
     if (name != null) {
       final at = box!.shift(center);
       canvas.drawRRect(
@@ -522,7 +601,16 @@ Future<(BitmapDescriptor, Offset)> _drawPin(_Pin pin) async {
       (height * scale).round(),
     );
     final colors = await image.toByteData();
-    if (!pinDrawn(colors!, image.width, center * scale, disc * scale / 2)) {
+    final drawn = pin.dot == null
+        ? pinDrawn(colors!, image.width, center * scale, disc * scale / 2)
+        : colors!.getUint8(
+                ((center.dy * scale).round() * image.width +
+                            (center.dx * scale).round()) *
+                        4 +
+                    3,
+              ) >
+              200;
+    if (!drawn) {
       image.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 60));
       continue;

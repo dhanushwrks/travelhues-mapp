@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -54,6 +56,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   String mood = 'All';
   String q = '';
   final _search = TextEditingController();
+  Timer? _typing;
 
   @override
   void didUpdateWidget(covariant DiscoverScreen old) {
@@ -66,6 +69,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
   @override
   void dispose() {
+    _typing?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -89,7 +93,17 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
         TextField(
           controller: _search,
           textInputAction: TextInputAction.search,
-          onSubmitted: (v) => setState(() => q = v.trim()),
+          onChanged: (v) {
+            _typing?.cancel();
+            _typing = Timer(
+              const Duration(milliseconds: 400),
+              () => setState(() => q = v.trim()),
+            );
+          },
+          onSubmitted: (v) {
+            _typing?.cancel();
+            setState(() => q = v.trim());
+          },
           style: Hue.body(14),
           decoration: InputDecoration(
             hintText: 'Search a place, a country or a creator',
@@ -100,6 +114,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 : IconButton(
                     tooltip: 'Clear search',
                     onPressed: () => setState(() {
+                      _typing?.cancel();
                       _search.clear();
                       q = '';
                     }),

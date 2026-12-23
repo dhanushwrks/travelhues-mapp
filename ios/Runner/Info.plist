@@ -70,6 +70,8 @@
 	<string>Choose photos and videos for your Travelhues page and trips.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take photos for your trips and your Travelhues page.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Shows places near you and fills in where your trips start. It stays on your phone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Speak instead of typing when you plan a trip or ask Niya.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
