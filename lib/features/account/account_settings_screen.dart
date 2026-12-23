@@ -94,13 +94,12 @@ class _SettingsState extends ConsumerState<_Settings> {
       context: context,
       builder: (context) => _ConfirmLeave(
         title: disabling ? 'Pause account?' : 'Delete account?',
-        body: !widget.person.isCreator
-            ? disabling
-                  ? 'You are signed out. Your trips and bookings are kept, and come back when you sign in again.'
-                  : 'You lose your trips, bookings and tickets here, and you cannot sign in with this account again. Bookings made with other companies are not cancelled. This cannot be undone.'
-            : disabling
-            ? 'Your profile and the stories, finds, plans, blogs, and hues you published stay hidden until you sign in again.'
-            : 'Your account and the content that belongs to it are marked deleted. Sign-in stops working for this account. This cannot be undone from the app.',
+        body: disabling
+            ? widget.person.isCreator
+                  ? 'Your profile and the stories, finds, plans, blogs, and hues you published stay hidden until you sign in again.'
+                  : 'You are signed out. Your trips and bookings are kept, and come back when you sign in again.'
+            : 'This cannot be undone. We delete your profile, trips, bookings, tickets and saved places${widget.person.isCreator ? ', and your page with everything on it' : ''}.\n\nTrips you own also disappear for people you shared them with. Bookings made with other companies are not cancelled. Finished orders stay as payment records, without your name.',
+        typeToConfirm: disabling ? '' : 'DELETE',
         confirmLabel: disabling ? 'Pause account' : 'Delete account',
         pendingLabel: disabling ? 'Pausing' : 'Deleting',
         run: () async {
@@ -115,7 +114,9 @@ class _SettingsState extends ConsumerState<_Settings> {
     );
     if (ok != true) return;
     await ref.read(authRepositoryProvider).logout();
-    if (mounted) context.go('/login');
+    if (!mounted) return;
+    if (!disabling) hueToast(context, 'Your account is deleted');
+    context.go('/login');
   }
 
   @override
@@ -184,7 +185,7 @@ class _SettingsState extends ConsumerState<_Settings> {
             HueRow(
               icon: Icons.delete_outline_rounded,
               title: 'Delete account',
-              sub: 'For good. This cannot be undone',
+              sub: 'Remove your account, trips and bookings for good',
               warn: true,
               onTap: () => _leave(_AccountAction.delete),
             ),
@@ -322,6 +323,7 @@ class _ConfirmLeave extends StatefulWidget {
     required this.confirmLabel,
     required this.pendingLabel,
     required this.run,
+    this.typeToConfirm = '',
   });
 
   final String title;
@@ -330,13 +332,26 @@ class _ConfirmLeave extends StatefulWidget {
   final String pendingLabel;
   final Future<void> Function() run;
 
+  /// When set, the button stays off until this word is typed.
+  final String typeToConfirm;
+
   @override
   State<_ConfirmLeave> createState() => _ConfirmLeaveState();
 }
 
 class _ConfirmLeaveState extends State<_ConfirmLeave> {
+  final _typed = TextEditingController();
   var _pending = false;
   var _error = '';
+
+  bool get _ready =>
+      _typed.text.trim().toUpperCase() == widget.typeToConfirm.toUpperCase();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
 
   Future<void> _confirm() async {
     setState(() {
@@ -359,12 +374,27 @@ class _ConfirmLeaveState extends State<_ConfirmLeave> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(widget.body),
+          if (widget.typeToConfirm.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _typed,
+              enabled: !_pending,
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: 'Type ${widget.typeToConfirm} to confirm',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(_error, style: Hue.body(14, color: Hue.warn)),
@@ -381,7 +411,7 @@ class _ConfirmLeaveState extends State<_ConfirmLeave> {
             minimumSize: const Size(110, 44),
             backgroundColor: Hue.warn,
           ),
-          onPressed: _pending ? null : _confirm,
+          onPressed: _pending || !_ready ? null : _confirm,
           child: Text(_pending ? widget.pendingLabel : widget.confirmLabel),
         ),
       ],

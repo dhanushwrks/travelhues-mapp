@@ -169,6 +169,15 @@ class _Auth extends Fake implements AuthRepository {
 class _People extends PeopleRepository {
   _People() : super(Dio(), _NoAuth());
   final sent = <Map<String, dynamic>>[];
+  var deletes = 0;
+
+  /// Like a server that will not delete yet: the dialog has to stay open.
+  @override
+  Future<void> deleteMe() async {
+    deletes++;
+    throw StateError('Not yet');
+  }
+
   @override
   Future<Person> updateMe(Map<String, dynamic> patch) async {
     sent.add(patch);
@@ -615,7 +624,8 @@ void main() {
   });
 
   testWidgets('settings asks before leaving', (tester) async {
-    await _open(tester, const AccountSettingsScreen());
+    final people = _People();
+    await _open(tester, const AccountSettingsScreen(), people: people);
     expect(find.text('Current password'), findsOneWidget);
     await tester.tap(find.text('Change password').last);
     await _settle(tester);
@@ -624,6 +634,21 @@ void main() {
     await tester.tap(find.text('Delete account'));
     await _settle(tester);
     expect(find.text('Delete account?'), findsOneWidget);
+    expect(find.textContaining('Trips you own also disappear'), findsOneWidget);
+    final confirm = find.widgetWithText(FilledButton, 'Delete account');
+    await tester.tap(confirm);
+    await _settle(tester);
+    expect(people.deletes, 0, reason: 'nothing happens before DELETE is typed');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Type DELETE to confirm'),
+      'delete',
+    );
+    await _settle(tester);
+    await tester.tap(confirm);
+    await _settle(tester);
+    expect(people.deletes, 1);
+    expect(find.text('Delete account?'), findsOneWidget);
+    expect(find.textContaining('Something went wrong'), findsOneWidget);
   });
 
   testWidgets('home: what a trip costs follows the comfort you pick', (

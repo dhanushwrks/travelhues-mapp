@@ -50,6 +50,7 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/me` | `lib/features/account/me_screen.dart`: photo and name (tap to edit), one next step (passport date, then home airport; gone once done), your things (calls and messages, `/account/bought`, saved), how you travel (all saved in place), help. Changing the passport also changes your own row in Travellers and drops its old expiry date |
 | `/account/bought` | Creators' trips the person bought or had made for them, from `GET /me/bought-trips` |
 | `/account` | Titled Settings, one step behind Me and Profile: email (hidden until tapped), `/account/settings` (password, hide, pause, delete), small print, sign out. A guest is sent to `/me`. `/account/edit` and `/account/saved` share the look; `HueFormTheme` dresses the shared form fields |
+| `/account/settings` | Password, hide profile (creators), pause, delete. Delete lists what goes, needs DELETE typed, and shows the server's reason when a paid order is unfinished |
 | `/how` | How Travelhues works, in the app's own look. `/intro` is only the first-run tour |
 | `/creator-account` | Titled Profile, from the person button on a creator's Home: edit card, one note (hidden page, or what the page lacks), see and share the page, services, call hours, passport |
 | `/u/:username` | Public page: header card, `CreatorShelves`, countries, stories. Same page for the creator's own Shop tab |

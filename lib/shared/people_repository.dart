@@ -9,7 +9,10 @@ import 'models/person.dart';
 import 'models/story.dart';
 
 final peopleRepositoryProvider = Provider<PeopleRepository>((ref) {
-  return PeopleRepository(ref.watch(dioProvider), ref.watch(authRepositoryProvider));
+  return PeopleRepository(
+    ref.watch(dioProvider),
+    ref.watch(authRepositoryProvider),
+  );
 });
 
 /// Profiles, onboarding (waitlist / invite), saved marks and the admin desk.
@@ -45,11 +48,14 @@ class PeopleRepository {
     required String confirmPassword,
     String? currentPassword,
   }) async {
-    await _dio.post<dynamic>('/me/password', data: {
-      'password': password,
-      'confirmPassword': confirmPassword,
-      'currentPassword': ?currentPassword,
-    });
+    await _dio.post<dynamic>(
+      '/me/password',
+      data: {
+        'password': password,
+        'confirmPassword': confirmPassword,
+        'currentPassword': ?currentPassword,
+      },
+    );
   }
 
   /// Hides the account and everything it published until the next sign-in.
@@ -57,7 +63,8 @@ class PeopleRepository {
     await _dio.post<dynamic>('/me/disable');
   }
 
-  /// Marks the account and its content deleted. Sign-in stops working.
+  /// Deletes the account, trips, bookings and files for good. The server says
+  /// no while a paid order is unfinished.
   Future<void> deleteMe() async {
     await _dio.delete<dynamic>('/me');
   }
@@ -139,7 +146,10 @@ class PeopleRepository {
   // ── Creator studio ──────────────────────────────────────────────────────
 
   Future<Story> createStory(Map<String, dynamic> body) async {
-    final response = await _dio.post<Map<String, dynamic>>('/stories', data: body);
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/stories',
+      data: body,
+    );
     return Story.fromJson(response.data ?? const {});
   }
 
@@ -154,7 +164,10 @@ class PeopleRepository {
   }
 
   Future<void> setWaitlistStatus(String id, String status) async {
-    await _dio.post<dynamic>('/admin/waitlist/$id/status', data: {'status': status});
+    await _dio.post<dynamic>(
+      '/admin/waitlist/$id/status',
+      data: {'status': status},
+    );
   }
 
   Future<List<CreatorInvite>> loadInvites() async {
