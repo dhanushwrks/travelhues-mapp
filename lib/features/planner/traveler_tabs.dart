@@ -339,7 +339,7 @@ class _TripRow extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: HueBadge(
                         plan.countdown,
-                        bg: plan.daysToGo >= 0 ? Hue.mint : Hue.hair,
+                        bg: plan.isCurrent() ? Hue.mint : Hue.hair,
                         fg: Hue.green,
                       ),
                     ),

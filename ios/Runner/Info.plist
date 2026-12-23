@@ -69,7 +69,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos and videos for your Travelhues page and trips.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a profile photo for your Travelhues page.</string>
+	<string>Take photos for your trips and your Travelhues page.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Shows places near you and fills in where your trips start. It stays on your phone.</string>
 	<key>NSMicrophoneUsageDescription</key>

@@ -4,14 +4,27 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
+import '../../core/private_box.dart';
 import '../india/india_models.dart';
 import '../places/place_page_models.dart';
 import 'month_guide_models.dart';
 import 'planner_models.dart';
+import 'trip_mode.dart' show clockProvider;
+import 'trip_offline.dart';
+import 'trip_photos.dart' show Journal;
+import 'trip_reminders.dart';
 import 'trip_weather.dart';
 
 final plannerRepositoryProvider = Provider<PlannerRepository>(
-  (ref) => PlannerRepository(ref.watch(dioProvider)),
+  (ref) => PlannerRepository(
+    ref.watch(dioProvider),
+    copies: ref.watch(privateBoxProvider),
+    onAnswer: (came) {
+      if (!ref.mounted) return;
+      final offline = ref.read(offlineProvider.notifier);
+      came ? offline.back() : offline.lost();
+    },
+  ),
 );
 
 typedef CatalogQuery = ({String country, String source, String mood, String q});
@@ -37,9 +50,20 @@ final templateProvider = FutureProvider.autoDispose
       (ref, id) => ref.watch(plannerRepositoryProvider).template(id),
     );
 
-final myPlansProvider = FutureProvider.autoDispose<List<PlanSummary>>(
-  (ref) => ref.watch(plannerRepositoryProvider).myPlans(),
-);
+final myPlansProvider = FutureProvider.autoDispose<List<PlanSummary>>((
+  ref,
+) async {
+  final outbox = ref.read(tripOutboxProvider.notifier);
+  final plans = await ref.watch(plannerRepositoryProvider).myPlans();
+  await outbox.ready;
+  final waiting = outbox.waiting;
+  return [
+    for (final p in plans)
+      p.raw.isEmpty
+          ? p
+          : PlanSummary.fromJson(withWaiting(p.raw, p.id, waiting)),
+  ];
+});
 
 final dayOffersProvider = FutureProvider.autoDispose
     .family<DayOffers, ({String planId, int day})>(
@@ -63,7 +87,64 @@ class PlanController extends AsyncNotifier<PlanView> {
   PlannerRepository get _repo => ref.read(plannerRepositoryProvider);
 
   @override
-  Future<PlanView> build() => _repo.plan(id);
+  Future<PlanView> build() async {
+    listenSelf((_, now) {
+      if (now.asData?.value case final plan?) {
+        unawaited(ref.read(remindersProvider.notifier).follow(plan));
+      }
+    });
+    // Back online: what others changed meanwhile.
+    ref.listen(offlineProvider, (before, now) {
+      if (before == true && !now) refreshQuietly();
+    });
+    final outbox = _outbox;
+    final plan = await _repo.plan(id);
+    await outbox.ready;
+    return ref.mounted ? _withWaiting(plan) : plan;
+  }
+
+  TripOutbox get _outbox => ref.read(tripOutboxProvider.notifier);
+
+  PlanView _withWaiting(PlanView plan) => plan.raw.isEmpty || !_outbox.has(id)
+      ? plan
+      : PlanView.fromJson(
+          withWaiting(plan.raw, id, ref.read(tripOutboxProvider)),
+        );
+
+  /// What the server says now, with what it does not know yet.
+  void show(PlanView plan) {
+    if (!ref.mounted) return;
+    if (plan.raw.isNotEmpty) _repo.keepCopy(id, plan.raw);
+    state = AsyncData(_withWaiting(plan));
+  }
+
+  /// Sends it, or keeps it on the phone until there is a connection. The page
+  /// shows it either way.
+  Future<void> _change(TripChangeLater change) async {
+    final outbox = _outbox;
+    final offline = ref.read(offlineProvider.notifier);
+    await outbox.ready;
+    // In line behind what was done before it.
+    if (!outbox.has(id) && !ref.read(offlineProvider)) {
+      try {
+        return await _apply(() => change.send(_repo).timeout(changePatience));
+      } catch (e) {
+        if (!isOffline(e)) rethrow;
+      }
+      offline.lost();
+    }
+    await outbox.add(change);
+    if (!ref.mounted) return;
+    if (!ref.read(offlineProvider)) unawaited(offline.send());
+    _writes++;
+    if (state.asData?.value case final now? when now.raw.isNotEmpty) {
+      final raw = withWaiting(now.raw, id, [change]);
+      state = AsyncData(PlanView.fromJson(raw));
+    }
+    ref.invalidate(myPlansProvider);
+  }
+
+  DateTime get _now => ref.read(clockProvider)();
 
   /// Counts writes, so a quiet refresh never replaces something newer.
   int _writes = 0;
@@ -73,7 +154,7 @@ class PlanController extends AsyncNotifier<PlanView> {
     try {
       final next = await call();
       if (!ref.mounted) return;
-      state = AsyncData(next);
+      show(next);
       ref.invalidate(myPlansProvider);
     } finally {
       _writes++;
@@ -86,7 +167,7 @@ class PlanController extends AsyncNotifier<PlanView> {
     final at = _writes;
     try {
       final next = await _repo.itemGuide(id, itemId);
-      if (ref.mounted && at == _writes) state = AsyncData(next);
+      if (ref.mounted && at == _writes) show(next);
     } catch (_) {
       // Asked again the next time it is opened.
     }
@@ -97,7 +178,7 @@ class PlanController extends AsyncNotifier<PlanView> {
     final at = _writes;
     try {
       final next = await _repo.plan(id);
-      if (ref.mounted && at == _writes) state = AsyncData(next);
+      if (ref.mounted && at == _writes) state = AsyncData(_withWaiting(next));
     } catch (_) {
       // The next refresh tries again.
     }
@@ -217,6 +298,18 @@ class PlanController extends AsyncNotifier<PlanView> {
   /// How they get there (`there`) or back (`home`).
   Future<void> setJourney(String leg, String mode, {bool booked = false}) =>
       _apply(() => _repo.setJourney(id, leg, mode, booked: booked));
+
+  // ── During the trip ──
+
+  Future<void> start(bool on) => _change(TripChangeLater.start(id, on, _now));
+
+  /// `visited`, `skipped`, or empty to clear it.
+  Future<void> setVisit(String itemId, String state) =>
+      _change(TripChangeLater.visit(id, itemId, state));
+  Future<void> closeDay(int day, Map<String, dynamic> body) =>
+      _change(TripChangeLater.close(id, day, body, _now));
+  Future<void> reopenDay(int day) => _change(TripChangeLater.reopen(id, day));
+
   Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
       _apply(() => _repo.patchItem(id, itemId, body));
 
@@ -373,8 +466,67 @@ final entryProvider = FutureProvider.autoDispose.family<EntryInfo, String>(
 );
 
 class PlannerRepository {
-  PlannerRepository(this._dio);
+  PlannerRepository(this._dio, {this.copies, this.onAnswer});
   final Dio _dio;
+
+  /// Trips on this phone, to read without a connection.
+  final PrivateBox? copies;
+
+  /// Tells whether the server could be reached.
+  final void Function(bool came)? onAnswer;
+
+  /// How long a page waits when there is a copy to show.
+  static const _patience = Duration(seconds: 4);
+
+  /// An answer that came after the copy was shown, for whoever asks again.
+  final _late = <String, ({Object? json, DateTime at})>{};
+
+  /// The latest from the server, or the copy when that does not come.
+  Future<Object?> _kept(String path) async {
+    final came = _late.remove(path);
+    if (came != null &&
+        DateTime.now().difference(came.at) < const Duration(seconds: 2)) {
+      return came.json;
+    }
+    final box = copies;
+    if (box == null) return (await _dio.get<dynamic>(path)).data;
+    var shown = false;
+    final ask = _dio.get<dynamic>(path).then((r) {
+      unawaited(box.writeJson(path, r.data).catchError((_) {}));
+      if (shown) _late[path] = (json: r.data, at: DateTime.now());
+      onAnswer?.call(true);
+      return r.data as Object?;
+    });
+    try {
+      final copy = await box.readJson(path);
+      if (copy == null) return await ask;
+      try {
+        return await ask.timeout(_patience);
+      } catch (e) {
+        if (!isOffline(e)) rethrow;
+        shown = true;
+        // It may still come.
+        unawaited(ask.then((_) {}, onError: (_) {}));
+        onAnswer?.call(false);
+        return copy;
+      }
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      // Deleted, or not theirs any more.
+      if (status == 403 || status == 404) await box.remove(path);
+      if (isOffline(e)) onAnswer?.call(false);
+      rethrow;
+    }
+  }
+
+  void keepCopy(String planId, Map<String, dynamic> json) =>
+      unawaited(copies?.writeJson('/plans/$planId', json).catchError((_) {}));
+
+  /// Whether the server answers at all.
+  Future<void> reach() async {
+    final r = await _dio.get<dynamic>('/me/plans');
+    unawaited(copies?.writeJson('/me/plans', r.data).catchError((_) {}));
+  }
 
   Map<String, dynamic> _map(Response<dynamic> r) =>
       (r.data as Map).cast<String, dynamic>();
@@ -893,8 +1045,9 @@ class PlannerRepository {
           .toList();
 
   Future<List<PlanSummary>> myPlans() async =>
-      _list(await _dio.get<dynamic>('/me/plans'))
-          .map(PlanSummary.fromJson)
+      ((await _kept('/me/plans')) as List)
+          .whereType<Map>()
+          .map((e) => PlanSummary.fromJson(e.cast<String, dynamic>()))
           .toList();
 
   Future<PlanView> create({
@@ -921,8 +1074,9 @@ class PlannerRepository {
     ),
   );
 
-  Future<PlanView> plan(String id) async =>
-      PlanView.fromJson(_map(await _dio.get<dynamic>('/plans/$id')));
+  Future<PlanView> plan(String id) async => PlanView.fromJson(
+    ((await _kept('/plans/$id')) as Map).cast<String, dynamic>(),
+  );
 
   /// The weather of each day. Empty while the trip has no dates.
   Future<TripWeather> weather(String id) async =>
@@ -964,6 +1118,78 @@ class PlannerRepository {
     Map<String, dynamic> body,
   ) async => PlanView.fromJson(
     _map(await _dio.patch<dynamic>('/plans/$id/items/$itemId', data: body)),
+  );
+
+  Future<Journal> journal(String id) async => Journal.fromJson(
+    ((await _kept('/plans/$id/journal')) as Map).cast<String, dynamic>(),
+  );
+
+  /// [photoId] is made on the phone: sent twice, it is still one photo.
+  Future<Journal> addPhoto(
+    String id,
+    int day,
+    String dataUrl,
+    String photoId,
+  ) async => Journal.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/photos',
+        data: {'id': photoId, 'day': day, 'dataUrl': dataUrl},
+        // A large picture on a slow connection.
+        options: Options(
+          sendTimeout: const Duration(minutes: 2),
+          receiveTimeout: const Duration(minutes: 1),
+        ),
+      ),
+    ),
+  );
+
+  Future<Journal> patchPhoto(
+    String id,
+    String photoId,
+    Map<String, dynamic> body,
+  ) async => Journal.fromJson(
+    _map(await _dio.patch<dynamic>('/plans/$id/photos/$photoId', data: body)),
+  );
+
+  Future<Journal> removePhoto(String id, String photoId) async =>
+      Journal.fromJson(
+        _map(await _dio.delete<dynamic>('/plans/$id/photos/$photoId')),
+      );
+
+  Future<Journal> shareJournal(String id, Map<String, dynamic> body) async =>
+      Journal.fromJson(
+        _map(await _dio.put<dynamic>('/plans/$id/journal/share', data: body)),
+      );
+
+  Future<PlanView> startTrip(String id, bool on) async => PlanView.fromJson(
+    _map(
+      on
+          ? await _dio.put<dynamic>('/plans/$id/start')
+          : await _dio.delete<dynamic>('/plans/$id/start'),
+    ),
+  );
+
+  Future<PlanView> setVisit(String id, String itemId, String state) async =>
+      PlanView.fromJson(
+        _map(
+          await _dio.put<dynamic>(
+            '/plans/$id/items/$itemId/visit',
+            data: {'state': state},
+          ),
+        ),
+      );
+
+  Future<PlanView> closeDay(
+    String id,
+    int day,
+    Map<String, dynamic> body,
+  ) async => PlanView.fromJson(
+    _map(await _dio.put<dynamic>('/plans/$id/days/$day/close', data: body)),
+  );
+
+  Future<PlanView> reopenDay(String id, int day) async => PlanView.fromJson(
+    _map(await _dio.delete<dynamic>('/plans/$id/days/$day/close')),
   );
 
   Future<PlanView> removeItem(String id, String itemId) async =>

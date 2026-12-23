@@ -27,6 +27,8 @@ import 'planner_widgets.dart';
 import 'say_it.dart';
 import 'season_cards.dart';
 import 'traveler_tabs.dart';
+import 'trip_mode.dart';
+import 'trip_offline.dart';
 import 'trip_reels.dart';
 
 const _allTrips = (country: '', source: '', mood: '', q: '');
@@ -42,7 +44,10 @@ class PlannerHomeScreen extends ConsumerWidget {
     final plans = session == null
         ? const AsyncData(<PlanSummary>[])
         : ref.watch(myPlansProvider);
-    final next = plans.asData?.value.where((p) => p.daysToGo >= 0).firstOrNull;
+    // A trip that is going on comes before the next one.
+    final current = [...?plans.asData?.value.where((p) => p.isCurrent())];
+    final next =
+        current.where((p) => p.isLive()).firstOrNull ?? current.firstOrNull;
     final country = next?.destination ?? 'Thailand';
     final trips = ref.watch(catalogProvider(_allTrips));
     final things = ref.watch(thingsProvider(country)).asData?.value ?? const [];
@@ -100,6 +105,8 @@ class PlannerHomeScreen extends ConsumerWidget {
         ),
       ],
       children: [
+        if (session != null && OfflineNote.shows(ref))
+          const OfflineNote(key: ValueKey('offline')),
         // Named, so a part that comes late fades in and the rest stay put.
         if (FoundBookingsCard.shows(ref))
           const FoundBookingsCard(key: ValueKey('found')),
@@ -109,8 +116,16 @@ class PlannerHomeScreen extends ConsumerWidget {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _NextTripHero(plan: next),
-                    _GetReady(planId: next.id),
+                    if (next.isLive())
+                      TripNowCard(planId: next.id)
+                    else ...[
+                      if (next.canStart()) ...[
+                        StartTripCard(trip: next),
+                        const SizedBox(height: 12),
+                      ],
+                      _NextTripHero(plan: next),
+                      _GetReady(planId: next.id),
+                    ],
                   ],
                 )
               : plans.isLoading
@@ -124,18 +139,21 @@ class PlannerHomeScreen extends ConsumerWidget {
           MonthGuidesRail(key: const ValueKey('month'), month: month),
         if (india.isNotEmpty)
           ExploreIndia(key: const ValueKey('india'), states: india),
-        KeyedSubtree(
-          key: const ValueKey('mood'),
-          child: trips.when(
-            loading: () => const HueLoading(height: 320),
-            error: (e, _) => HueError(
-              error: e,
-              onRetry: () => ref.invalidate(catalogProvider),
+        // Ideas can wait for a connection; the trip above cannot.
+        if (trips.hasValue || !ref.watch(offlineProvider))
+          KeyedSubtree(
+            key: const ValueKey('mood'),
+            child: trips.when(
+              loading: () => const HueLoading(height: 320),
+              error: (e, _) => HueError(
+                error: e,
+                onRetry: () => ref.invalidate(catalogProvider),
+              ),
+              data: (list) => list.isEmpty
+                  ? const SizedBox.shrink()
+                  : _MoodDeck(trips: list),
             ),
-            data: (list) =>
-                list.isEmpty ? const SizedBox.shrink() : _MoodDeck(trips: list),
           ),
-        ),
         if (reels.isNotEmpty)
           TripReels(key: const ValueKey('reels'), reels: reels),
         if (things.isNotEmpty)
@@ -757,7 +775,7 @@ class _ThingsToDo extends ConsumerWidget {
         .watch(myPlansProvider)
         .asData
         ?.value
-        .where((p) => p.daysToGo >= 0 && p.share.role != 'viewer')
+        .where((p) => p.isCurrent() && p.share.role != 'viewer')
         .firstOrNull;
     const colors = [
       (Hue.blush, Hue.rust),
@@ -1027,7 +1045,11 @@ class _NextTripHero extends StatelessWidget {
                 Positioned(
                   left: 14,
                   top: 14,
-                  child: HueBadge('Your next trip · ${plan.countdown}'),
+                  child: HueBadge(
+                    (plan.dayAt(DateTime.now()) ?? 0) > 0
+                        ? 'Your trip · ${plan.countdown}'
+                        : 'Your next trip · ${plan.countdown}',
+                  ),
                 ),
                 if (plan.share.shared)
                   Positioned(
