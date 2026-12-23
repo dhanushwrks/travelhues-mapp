@@ -63,93 +63,165 @@ class BeforeYouGo extends ConsumerWidget {
         ],
       );
     }
+    if (plan.entries.length > 1) return _byCountry(context, ref);
     final apps = plan.checks.where((c) => appsFor(c).isNotEmpty).firstOrNull;
     final needed = plan.checks.where((c) => !c.optional).toList();
     final extra = [
       for (final c in plan.checks)
         if (c.optional && c != apps) c,
     ];
-    final visa = plan.checks
-        .where((c) => c.id == 'visa' && !c.done && c.partners.isNotEmpty)
-        .firstOrNull;
-    final ready = needed.where((c) => c.done).length;
-    Widget list(List<PlanCheck> checks) => HueCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Column(
-        children: [
-          for (final (i, c) in checks.indexed) ...[
-            if (i > 0) const Divider(height: 1, color: Hue.hair),
-            _CheckRow(
-              check: c,
-              onTick: !plan.canEdit || c.auto
-                  ? null
-                  : () => _tick(context, ref, c, !c.done),
-              onTap: () => showCheck(
-                context,
-                planId: plan.summary.id,
-                checkId: c.id,
-                title: c.title,
-                onBooked: onBooked,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (entry != null) ...[
-          EntryHeader(
-            entry: entry,
-            todo: plan.checks.any(
-              (c) => c.id == 'visa' && c.attach.isNotEmpty && !c.done,
-            ),
-          ),
+          _header(entry, plan.checks),
           const SizedBox(height: 12),
         ],
-        if (visa != null) ...[
-          BookWith(
-            links: visa.partners,
-            title: visa.partnersTitle.isEmpty
-                ? 'Get visa support'
-                : visa.partnersTitle,
-            surface: 'before-you-go',
-            tripId: plan.summary.id,
-            after: 'Keep the visa under its line below when it arrives.',
-          ),
-          const SizedBox(height: 18),
-        ],
+        ?_visaHelp(plan.checks),
         PackingCard(planId: plan.summary.id),
         const SizedBox(height: 18),
         if (needed.isNotEmpty) ...[
-          HueSectionHeader(
-            ready == needed.length ? 'You are ready to go' : 'Sort these out',
-            note: '$ready of ${needed.length} done',
-          ),
-          const SizedBox(height: 8),
-          HueProgress(ready / needed.length),
+          ..._ready(needed),
           const SizedBox(height: 12),
-          list(needed),
+          _list(context, ref, needed),
         ],
         if (apps != null) ...[
           const SizedBox(height: 20),
-          AppsToDownload(
-            check: apps,
-            onDone: plan.canEdit
-                ? () => _tick(context, ref, apps, !apps.done)
-                : null,
-          ),
+          _apps(context, ref, apps),
         ],
         if (extra.isNotEmpty) ...[
           const SizedBox(height: 20),
           const HueSectionHeader('Good to have'),
           const SizedBox(height: 8),
-          list(extra),
+          _list(context, ref, extra),
         ],
       ],
     );
   }
+
+  /// Several countries: what counts once for the trip, then each country with
+  /// its own rules, lines and apps.
+  Widget _byCountry(BuildContext context, WidgetRef ref) {
+    final whole = plan.checks.where((c) => c.country.isEmpty).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._ready(plan.checks.where((c) => !c.optional).toList()),
+        const SizedBox(height: 16),
+        PackingCard(planId: plan.summary.id),
+        if (whole.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          const HueSectionHeader('For the whole trip'),
+          const SizedBox(height: 8),
+          _list(context, ref, whole),
+        ],
+        for (final entry in plan.entries) ..._country(context, ref, entry),
+      ],
+    );
+  }
+
+  List<Widget> _country(BuildContext context, WidgetRef ref, EntryInfo entry) {
+    final here = plan.checks.where((c) => c.country == entry.code).toList();
+    final apps = here.where((c) => appsFor(c).isNotEmpty).firstOrNull;
+    final lines = [
+      for (final c in here)
+        if (c != apps) c,
+    ];
+    return [
+      const SizedBox(height: 28),
+      HueSectionHeader(
+        entry.countryName,
+        note: entry.visits.length == 1 ? entry.visits.single : null,
+      ),
+      const SizedBox(height: 8),
+      _header(entry, here),
+      const SizedBox(height: 12),
+      ?_visaHelp(here),
+      if (lines.isNotEmpty) _list(context, ref, lines, short: true),
+      if (apps != null) ...[
+        const SizedBox(height: 16),
+        _apps(context, ref, apps),
+      ],
+    ];
+  }
+
+  Widget _header(EntryInfo entry, List<PlanCheck> checks) => EntryHeader(
+    entry: entry,
+    todo: checks.any((c) => c.rule == 'visa' && c.attach.isNotEmpty && !c.done),
+  );
+
+  /// Who helps with a visa that is still open.
+  Widget? _visaHelp(List<PlanCheck> checks) {
+    final visa = checks
+        .where((c) => c.rule == 'visa' && !c.done && c.partners.isNotEmpty)
+        .firstOrNull;
+    if (visa == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: BookWith(
+        links: visa.partners,
+        title: visa.partnersTitle.isEmpty
+            ? 'Get visa support'
+            : visa.partnersTitle,
+        surface: 'before-you-go',
+        tripId: plan.summary.id,
+        after: 'Keep the visa under its line below when it arrives.',
+      ),
+    );
+  }
+
+  List<Widget> _ready(List<PlanCheck> needed) {
+    final ready = needed.where((c) => c.done).length;
+    return [
+      if (needed.isNotEmpty) ...[
+        HueSectionHeader(
+          ready == needed.length ? 'You are ready to go' : 'Sort these out',
+          note: '$ready of ${needed.length} done',
+        ),
+        const SizedBox(height: 8),
+        HueProgress(ready / needed.length),
+      ],
+    ];
+  }
+
+  Widget _apps(BuildContext context, WidgetRef ref, PlanCheck apps) =>
+      AppsToDownload(
+        check: apps,
+        onDone: plan.canEdit
+            ? () => _tick(context, ref, apps, !apps.done)
+            : null,
+      );
+
+  /// [short]: the country is above them already.
+  Widget _list(
+    BuildContext context,
+    WidgetRef ref,
+    List<PlanCheck> checks, {
+    bool short = false,
+  }) => HueCard(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    child: Column(
+      children: [
+        for (final (i, c) in checks.indexed) ...[
+          if (i > 0) const Divider(height: 1, color: Hue.hair),
+          _CheckRow(
+            check: c,
+            title: short && c.name.isNotEmpty ? c.name : c.title,
+            onTick: !plan.canEdit || c.auto
+                ? null
+                : () => _tick(context, ref, c, !c.done),
+            onTap: () => showCheck(
+              context,
+              planId: plan.summary.id,
+              checkId: c.id,
+              title: c.title,
+              onBooked: onBooked,
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 const _icons = {
@@ -182,7 +254,9 @@ class _CheckRow extends StatelessWidget {
     required this.check,
     required this.onTap,
     required this.onTick,
+    required this.title,
   });
+  final String title;
   final PlanCheck check;
   final VoidCallback onTap;
   final VoidCallback? onTick;
@@ -218,7 +292,7 @@ class _CheckRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    c.title,
+                    title,
                     style: Hue.body(
                       15,
                       weight: FontWeight.w700,
@@ -248,7 +322,7 @@ class _CheckRow extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Icon(
-              _icons[c.id] ?? Icons.checklist_rounded,
+              _icons[c.rule] ?? Icons.checklist_rounded,
               size: 20,
               color: Hue.faint,
             ),
@@ -387,7 +461,7 @@ class _CheckSheetState extends ConsumerState<_CheckSheet> {
     final c = _find(plan, widget.checkId);
     if (plan == null || c == null) return const HueLoading(height: 200);
     final when = checkDates(c);
-    final booking = switch (c.id) {
+    final booking = switch (c.rule) {
       'flights' => 'Flight',
       'stay' => 'Stay',
       _ => '',
@@ -489,7 +563,7 @@ class _CheckSheetState extends ConsumerState<_CheckSheet> {
           gap,
           Attachments(
             planId: widget.planId,
-            at: 'checks/${c.id}',
+            at: 'checks/${Uri.encodeComponent(c.id)}',
             title: c.attach.isEmpty ? 'Kept here' : c.attach,
             files: c.files,
             links: c.savedLinks,

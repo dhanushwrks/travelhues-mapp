@@ -126,7 +126,8 @@ class NextStepCard extends ConsumerWidget {
           key: 'stay-${t.place}-${t.day}',
           kind: 'Stay',
           title: 'Is your stay in ${t.place} booked?',
-          sub: '${nights(t.nights)} from ${plan.answers.dayLabel(t.day)}',
+          sub:
+              '${nights(t.nights)} from ${plan.answers.dayLabel(t.day)}${t.nightBefore ? ', so your room is ready when you land' : ''}',
           yes: 'Yes, booked',
           onYes: () => onSort(t, booked: true),
           no: 'Not yet',
@@ -148,7 +149,9 @@ class NextStepCard extends ConsumerWidget {
           key: 'move-${t.from}-${t.place}-${t.day}',
           kind: 'Commute',
           title: 'Is ${t.from} to ${t.place} booked?',
-          sub: 'You move on ${plan.answers.dayLabel(t.day)}',
+          sub: t.overnight
+              ? 'You travel in the night of ${plan.answers.dayLabel(t.day)}'
+              : 'You move on ${plan.answers.dayLabel(t.day)}',
           yes: 'Yes, booked',
           onYes: () => onSort(t, booked: true),
           no: 'See ways',

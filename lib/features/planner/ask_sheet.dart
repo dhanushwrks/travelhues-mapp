@@ -189,7 +189,9 @@ class _AskTripState extends ConsumerState<_AskTrip> {
     final d = plan.days.where((d) => d.n == widget.day).firstOrNull;
     final empty = plan.days
         .where(
-          (d) => d.items.every((i) => i.kind == 'Stay' || i.kind == 'Flight'),
+          (d) =>
+              !d.home &&
+              d.items.every((i) => i.kind == 'Stay' || i.kind == 'Flight'),
         )
         .firstOrNull;
     return [
@@ -423,6 +425,8 @@ class _AskTripState extends ConsumerState<_AskTrip> {
       'add' => (Icons.add_circle_outline_rounded, Hue.link),
       'remove' => (Icons.remove_circle_outline_rounded, Hue.warn),
       'move' => (Icons.swap_vert_rounded, Hue.ink2),
+      'addPlace' => (Icons.add_location_alt_outlined, Hue.link),
+      'removePlace' => (Icons.wrong_location_outlined, Hue.warn),
       _ => (Icons.nights_stay_outlined, Hue.ink2),
     };
     void toggle() => setState(

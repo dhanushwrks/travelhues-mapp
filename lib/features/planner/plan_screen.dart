@@ -23,6 +23,7 @@ import 'day_parts.dart';
 import 'day_strip.dart';
 import 'getting_there.dart';
 import 'nearby_rail.dart';
+import 'on_the_way.dart';
 import 'plan_edits.dart';
 import 'plan_extras.dart';
 import 'plan_map.dart';
@@ -426,9 +427,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   Future<void> _setDates(PlanView plan) =>
       editDates(context, ref, widget.id, plan);
 
-  Future<void> _addFlights(PlanView plan) async {
+  Future<void> _addFlights(PlanView plan, int day) async {
     if (!await showFlightSheet(context, plan) || !mounted) return;
-    await showAddBooking(context, ref, plan, kind: 'Flight', day: _onDay);
+    await showAddBooking(context, ref, plan, kind: 'Flight', day: day);
   }
 
   Future<void> _addStay(
@@ -473,9 +474,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 kind: 'Flight',
                 day: t.day,
               )
-            : await _addFlights(plan);
+            : await _addFlights(plan, t.day);
       case 'Stay':
         await _addStay(plan, t, booked: booked);
+      // From one country to the next: flights for that hop, with its date.
+      case _ when !booked && t.bookAt.isNotEmpty:
+        await showHueSheet<void>(
+          context,
+          title: '${t.from} to ${t.place}',
+          sub: plan.answers.dayLabel(t.day),
+          builder: (_, _) => BookWith(
+            links: t.bookAt,
+            title: 'Compare flights',
+            surface: 'find-hop',
+            tripId: widget.id,
+            after: 'Add the ticket under Bookings when you have it.',
+          ),
+        );
       default:
         booked
             ? await showAddBooking(
@@ -549,6 +564,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       onDay: _goTo,
       onTab: (t) => setState(() => tab = t),
       onRoute: plan.canEdit ? () => _editRoute(plan) : null,
+      nudge: plan.nudges.isEmpty
+          ? null
+          : NudgeCard(
+              planId: widget.id,
+              nudge: plan.nudges.first,
+              margin: const EdgeInsets.only(bottom: 14),
+            ),
       nextStep: !plan.canEdit
           ? null
           : NextStepCard(
@@ -568,6 +590,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       ),
       toBook: PlacesToBook(
         destination: plan.answers.destination,
+        countryOf: plan.countryOf,
         places: [for (final s in plan.stops) s.place],
         surface: 'overview',
         tripId: widget.id,
@@ -645,10 +668,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       ];
     }
     _drag.days = plan.days;
+    // A place they only pass through or visit for the day has no nights to set.
     final firsts = <int, PlanStop>{};
     var n = 1;
     for (final s in plan.stops) {
-      firsts[n] = s;
+      if (s.nights > 0) firsts[s.day > 0 ? s.day : n] = s;
       n += s.nights;
     }
     return [
@@ -674,7 +698,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   Widget _stopHeader(PlanView plan, PlanStop stop) {
     void nights(int n) => _run(() => _plan.setNights(stop.id, n));
-    final label = '${stop.nights} ${stop.nights == 1 ? 'night' : 'nights'}';
+    final label = nightsText(stop.nights);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -682,9 +706,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           const Icon(Icons.place_outlined, size: 20, color: Hue.link),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              stop.place,
-              style: Hue.body(17, weight: FontWeight.w700),
+            child: Text.rich(
+              TextSpan(
+                text: stop.place,
+                style: Hue.body(17, weight: FontWeight.w700),
+                children: [
+                  if (plan.summary.countries.length > 1 &&
+                      stop.country != stop.place)
+                    TextSpan(
+                      text: '  ${stop.country}',
+                      style: Hue.body(13, color: Hue.muted),
+                    ),
+                ],
+              ),
             ),
           ),
           if (plan.canEdit)
@@ -719,7 +753,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 over: [
                   'Day ${d.n} of ${plan.days.length}',
                   if (d.date.isNotEmpty) d.label,
-                  if (d.last) 'last day' else d.place,
+                  if (d.last) 'last day' else d.where,
                 ].where((e) => e.isNotEmpty).join(', '),
                 title: dayTitle(d),
               ),
@@ -741,7 +775,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (d.items.isEmpty)
+              if (d.arrivals.isNotEmpty)
+                MorningArrivals(day: d, onTap: _details),
+              if (d.items.isEmpty && d.home)
+                const SizedBox(height: 12)
+              else if (d.items.isEmpty)
                 _emptyDay(plan, d)
               else if (!plan.canEdit)
                 for (final (i, item) in d.items.indexed) ...[
@@ -791,9 +829,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   divider: d.items.isNotEmpty,
                   onTap: () => _sort(plan, noStay, booked: false),
                 ),
+              if (d.overnight.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: NightOnTheWay(to: d.overnight),
+                ),
             ],
           ),
         ),
+        for (final n in plan.nudges)
+          if (n.day == d.n) NudgeCard(planId: widget.id, nudge: n),
       ],
     );
   }
@@ -1013,8 +1058,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   ]) async {
     final plan = ref.read(planProvider(widget.id)).asData?.value;
     if (plan == null) return;
-    final country = plan.answers.destination;
     var d = first;
+    String country() => plan.countryOn(d);
     Map<String, dynamic> here(Map<String, dynamic> item) => {
       ...item,
       if (at != null && d.n == first.n) 'at': at,
@@ -1048,7 +1093,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                           about: PlaceAsk(
                             name: row.title,
                             place: d.place,
-                            destination: country,
+                            destination: country(),
                             kind: row.kind,
                           ),
                           links: row.bookAt,
@@ -1077,7 +1122,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 NearbyRail(
                   ask: NearbyAsk(
                     want: 'do',
-                    destination: country,
+                    destination: country(),
                     place: d.place,
                   ),
                   surface: 'add-to-day-nearby',
@@ -1135,7 +1180,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 planId: widget.id,
                 day: d.n,
                 place: d.place,
-                destination: country,
+                destination: country(),
                 date: DateTime.tryParse(d.date),
                 onPick: (p) => _plan.addItem(here(placeItemBody(d.n, p))),
               ),
@@ -1155,7 +1200,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               DayIdeas(
                 planId: widget.id,
                 day: d,
-                destination: country,
+                destination: country(),
                 onAdd: (items) async {
                   await _run(() async {
                     final left = await _plan.addItems(items);
@@ -1726,7 +1771,7 @@ class _StayGap extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'No stay yet for ${todo.nights} ${todo.nights == 1 ? 'night' : 'nights'}',
+              'No stay yet for ${todo.nights} ${todo.nights == 1 ? 'night' : 'nights'}${todo.nightBefore ? ', from before you land' : ''}',
               style: Hue.body(14, color: Hue.ink2),
             ),
           ),
@@ -1824,6 +1869,7 @@ class _TodoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = todo;
+    final nights = '${t.nights} ${t.nights == 1 ? 'night' : 'nights'}';
     final (title, sub) = switch (t.kind) {
       'Flight' when t.byLand => (
         '${t.mode.isEmpty ? 'Getting' : t.mode} ${t.leg == 'home' ? 'home' : 'to ${t.place}'}',
@@ -1833,7 +1879,9 @@ class _TodoRow extends StatelessWidget {
       'Flight' => ('Flight to ${t.place}', label),
       'Stay' => (
         'Stay in ${t.place}',
-        '${t.nights} ${t.nights == 1 ? 'night' : 'nights'} from $label',
+        t.nightBefore
+            ? '$nights from $label, plus the night before'
+            : '$nights from $label',
       ),
       _ => ('${t.from} to ${t.place}', 'How to get there, $label'),
     };

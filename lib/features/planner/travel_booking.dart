@@ -280,14 +280,9 @@ Future<TripBooking?> showBookedStaySheet(
 );
 
 /// Where the trip is on a night.
-String placeOnDay(List<RouteStop> route, int day) {
-  var left = day;
-  for (final s in route) {
-    if (left <= s.nights) return s.place;
-    left -= s.nights;
-  }
-  return route.isEmpty ? '' : route.last.place;
-}
+RouteDay placeOnDay(List<RouteStop> route, int day) =>
+    routeDays(route).elementAtOrNull(day - 1) ??
+    (place: '', country: '', to: '');
 
 /// The days of a trip that is not saved yet, for the day picker.
 List<TripDayOption> tripDayOptions(
@@ -302,7 +297,7 @@ List<TripDayOption> tripDayOptions(
         dow: date == null ? '' : shortDate(date).split(' ').first,
         num: date == null ? '' : '${date.day}',
         label: a.dayLabel(n),
-        place: placeOnDay(route, n),
+        place: placeOnDay(route, n).place,
       ),
     },
 ];
@@ -315,13 +310,9 @@ List<TripDayOption> planDayOptions(List<PlanDay> days) => [
       dow: d.date.isEmpty ? '' : d.dow,
       num: d.date.isEmpty ? '' : d.num,
       label: d.date.isEmpty ? '' : d.label,
-      place: d.place,
+      place: d.home ? 'Home' : d.place,
     ),
 ];
-
-/// The first day at each stop.
-int firstDayOf(List<RouteStop> route, int index) =>
-    1 + route.take(index).fold(0, (a, s) => a + s.nights);
 
 class _BookedStayForm extends ConsumerStatefulWidget {
   const _BookedStayForm({
@@ -357,7 +348,8 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
   String _note = '';
 
   int get _lastNight => widget.answers.nights;
-  String get _place => placeOnDay(widget.route, _day);
+  RouteDay get _at => placeOnDay(widget.route, _day);
+  String get _place => _at.place;
 
   @override
   void dispose() {
@@ -387,7 +379,11 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
     try {
       final found = await ref
           .read(plannerRepositoryProvider)
-          .searchAround(widget.answers.destination, _place, q);
+          .searchAround(
+            _at.country.isEmpty ? widget.answers.destination : _at.country,
+            _place,
+            q,
+          );
       if (!mounted || seq != _seq) return;
       final stays = found.results.where((r) => r.kind == 'Stay').toList();
       setState(() => _results = found.fromGoogle ? stays : const []);

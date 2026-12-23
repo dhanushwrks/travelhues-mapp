@@ -9,6 +9,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import 'getting_there.dart';
 import 'new_trip_screen.dart';
+import 'on_the_way.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart';
@@ -138,18 +139,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         made: _signature,
         draft: d.copyWith(
           days: [
-            for (final row in d.days)
-              row.n != day
-                  ? row
-                  : DraftDay(
-                      n: row.n,
-                      dow: row.dow,
-                      num: row.num,
-                      label: row.label,
-                      place: row.place,
-                      last: row.last,
-                      items: [...row.items]..remove(item),
-                    ),
+            for (final row in d.days) row.n != day ? row : row.without(item),
           ],
         ),
       ));
@@ -174,7 +164,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
 
   Widget _failed(Answers a) => HuePage(
     back: true,
-    title: a.destination.isEmpty ? 'Plan a trip' : 'Trip to ${a.destination}',
+    title: a.destination.isEmpty ? 'Plan a trip' : 'Trip to ${a.where}',
     children: [
       if (a.destination.isEmpty)
         HueButton('Start a new trip', onPressed: () => context.go('/trips/new'))
@@ -188,7 +178,9 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     title: d.headline,
     sub: d.stops
         .map(
-          (s) => '${s.place} ${s.nights} ${s.nights == 1 ? 'night' : 'nights'}',
+          (s) => s.nights == 0
+              ? '${s.place} for the day'
+              : '${s.place} ${nightsText(s.nights)}',
         )
         .join(' · '),
     footer: HueButton(
@@ -312,7 +304,7 @@ class _WritingState extends State<_Writing> {
     ];
     return HuePage(
       back: true,
-      title: 'Planning ${widget.answers.destination}',
+      title: 'Planning ${widget.answers.where}',
       sub: lines[_at.clamp(0, lines.length - 1)],
       children: const [
         HueLoading(height: 90),
@@ -349,7 +341,9 @@ class _DayCard extends StatelessWidget {
           [
             'Day ${day.n}',
             if (day.label != 'Day ${day.n}') day.label,
-            day.place,
+            if (day.home) 'Home' else day.place,
+            if (day.trips.isNotEmpty)
+              'day trip to ${joinNames([for (final t in day.trips) t.place])}',
           ].join(' · '),
           style: Hue.body(15, weight: FontWeight.w700),
         ),
@@ -358,9 +352,10 @@ class _DayCard extends StatelessWidget {
           JourneyRow(
             leg: leg,
             there: true,
+            leaving: day.home,
             onPick: (m) => onTravel(m, there: true),
           ),
-        if (day.items.isEmpty && home == null)
+        if (day.items.isEmpty && home == null && !day.home)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
@@ -411,6 +406,11 @@ class _DayCard extends StatelessWidget {
                 onPressed: () => onRemove(i),
               ),
             ],
+          ),
+        if (day.overnight.isNotEmpty && !day.home)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, right: 8, bottom: 6),
+            child: NightOnTheWay(to: day.overnight),
           ),
         if (home case final leg?)
           JourneyRow(

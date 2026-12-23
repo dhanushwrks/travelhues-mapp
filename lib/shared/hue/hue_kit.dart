@@ -163,6 +163,7 @@ class StockArt extends StatelessWidget {
     'mauritius',
     'kazakhstan',
     'macao',
+    'hongkong',
     'sakura',
     'songkran',
     'rhododendron',
@@ -199,7 +200,8 @@ class StockArt extends StatelessWidget {
     if (p.contains(RegExp('bhutan|thimphu|punakha'))) return 'bhutan';
     if (p.contains(RegExp('mauritius|fiji'))) return 'mauritius';
     if (p.contains(RegExp('kazakhstan|almaty'))) return 'kazakhstan';
-    if (p.contains('macao')) return 'macao';
+    if (p.contains(RegExp('maca[ou]|taipa|cotai'))) return 'macao';
+    if (p.contains(RegExp('hong ?kong|kowloon|lantau'))) return 'hongkong';
     if (p.contains('georgia')) return 'georgia';
     if (p.contains('korea') || p.contains('seoul')) return 'korea';
     return null;

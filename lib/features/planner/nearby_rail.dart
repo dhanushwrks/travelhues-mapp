@@ -277,8 +277,12 @@ class PlacesToBook extends StatefulWidget {
     this.tripId = '',
     this.onAdd,
     this.onStay,
+    this.countryOf,
   });
   final String destination;
+
+  /// For a trip to several countries.
+  final String Function(String place)? countryOf;
   final List<String> places;
   final String surface;
 
@@ -300,8 +304,11 @@ class _PlacesToBookState extends State<PlacesToBook> {
     final places = widget.places.toSet().toList();
     if (places.isEmpty) return const SizedBox.shrink();
     final place = places[_at.clamp(0, places.length - 1)];
-    NearbyAsk ask(String want) =>
-        NearbyAsk(want: want, destination: widget.destination, place: place);
+    NearbyAsk ask(String want) => NearbyAsk(
+      want: want,
+      destination: widget.countryOf?.call(place) ?? widget.destination,
+      place: place,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

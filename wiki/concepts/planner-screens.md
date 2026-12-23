@@ -52,6 +52,16 @@ Earlier tab screens stay reachable inside the new branches: `/explore`, `/search
 | `/u/:username` | Public page: header card, `CreatorShelves`, countries, stories. Same page for the creator's own Shop tab |
 | `/login`, `/login/*`, `/signup`, `/join` | The sign-in pages sit in the middle of the screen under the logo (`_CenteredPage`). `/login` offers traveller or creator only: the team signs in on the admin website, or at `/login/admin`, which nothing links to. The rest: `HuePage`, or `OnboardingFrame` for the step by step ones. Travellers get Google first, and Facebook as soon as it is on in Supabase (`social_sign_in.dart` asks `/auth/v1/settings`). Instagram has no sign-in for people any more: they use the Facebook account behind it. Without the ticked box, one sheet asks for the Terms |
 
+## Several countries, going back, nights on the way
+
+- **Where** (`where_picker.dart`): more than one country, and a place can be added again. Order, nights, "Overnight" and day trips are set in `route_list.dart`, the same list as "Places and nights" in a trip (`trip_route.dart` holds the rules). The first place always has a night.
+- **Getting there** has "I travel overnight". Day 1 is then the evening they leave home and reads "Home" everywhere, also in day pickers.
+- Nights said in a sentence make the number of days when none was said.
+- **In a trip** (`on_the_way.dart`): `NightOnTheWay` in place of tonight's stay, `MorningArrivals` on the next day, and `NudgeCard` on the overview for a question from the API (`nudges`).
+- **Before you go** is grouped by country after the lines for the whole trip.
+- A country without a place keeps its nights; Niya picks the town. A place named like its country shows once.
+- The map names a place once, also when the trip comes back to it.
+
 ## The itinerary parts
 
 `day_strip.dart` (Overview and day chips) and `day_parts.dart` (day head, numbered stop, tonight, next day) are shared by the itinerary, the plan and creators' trips. `plan_map.dart` gives the points: day 0 is the places of the trip, named and numbered by the day you get there; a day is its pinned items, numbered as in the list. `RouteMap` draws the way in red by road and as a blue curve by train, ferry, flight or on foot (`byRoad`). The map is flat: the app's Google map has no 3D like the website's.

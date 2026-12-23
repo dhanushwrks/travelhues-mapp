@@ -25,7 +25,10 @@ class DayStrip extends StatefulWidget {
     for (final d in days)
       (
         date: d.date.isEmpty ? '' : d.label.split(' ').skip(1).join(' '),
-        spoken: [d.label, d.place].where((e) => e.isNotEmpty).join(', '),
+        spoken: [
+          if (d.date.isNotEmpty) d.label,
+          d.home ? 'Home' : d.place,
+        ].where((e) => e.isNotEmpty).join(', '),
       ),
   ];
 

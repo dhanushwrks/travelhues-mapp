@@ -371,8 +371,7 @@ class _GetReady extends ConsumerWidget {
         _ReadyRow(
           key: ValueKey('stay ${stay.place} ${stay.day}'),
           title: 'A stay in ${stay.place}',
-          sub:
-              '${stay.nights} ${stay.nights == 1 ? 'night' : 'nights'} from ${plan.answers.dayLabel(stay.day)}',
+          sub: stay.nightsFrom(plan.answers),
           kind: 'Stay',
           onTap: open,
         ),

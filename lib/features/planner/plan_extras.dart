@@ -439,7 +439,9 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       placeId: item.place?.placeId ?? '',
       name: item.title,
       place: day?.place ?? '',
-      destination: plan.summary.destination,
+      destination: (day?.country ?? '').isEmpty
+          ? plan.summary.destination
+          : day!.country,
       kind: item.kind,
     );
     // Notes, transport and flights are not places.
@@ -795,6 +797,11 @@ class EntryHeader extends StatelessWidget {
             entry.headline,
             style: Hue.display(20, color: good ? Hue.green : Hue.rust),
           ),
+          if (entry.visits.length > 1)
+            Text(
+              'You enter ${entry.visits.length == 2 ? 'twice' : '${entry.visits.length} times'}: ${joinNames(entry.visits)}',
+              style: Hue.body(13, weight: FontWeight.w700, height: 1.45),
+            ),
           const SizedBox(height: 4),
           Text(entry.summary, style: Hue.body(13, height: 1.45)),
           const SizedBox(height: 8),

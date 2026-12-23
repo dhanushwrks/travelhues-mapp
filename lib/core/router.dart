@@ -469,7 +469,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/trips/new',
         parentNavigatorKey: _rootKey,
         builder: (_, state) => NewTripScreen(
-          destination: state.uri.queryParameters['to'] ?? '',
+          destination: state.uri.queryParametersAll['to']?.firstOrNull ?? '',
+          more: state.uri.queryParametersAll['to']?.skip(1).toList() ?? const [],
           wish: state.uri.queryParameters['wish'] ?? '',
           budget: state.uri.queryParameters['budget'] ?? '',
           from: DateTime.tryParse(state.uri.queryParameters['from'] ?? ''),

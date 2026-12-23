@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
-import 'new_trip_screen.dart' show areasProvider;
 import 'plan_sheets.dart' show showRouteSheet;
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -33,15 +32,7 @@ Future<void> editRoute(
   String planId,
   PlanView plan,
 ) async {
-  List<TripArea> known;
-  try {
-    known = await ref.read(areasProvider(plan.summary.destination).future);
-  } catch (_) {
-    // Typing a place still works.
-    known = const [];
-  }
-  if (!context.mounted) return;
-  final stops = await showRouteSheet(context, plan, known);
+  final stops = await showRouteSheet(context, plan);
   if (stops == null || !context.mounted) return;
   await _save(
     context,

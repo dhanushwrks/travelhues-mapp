@@ -9,6 +9,7 @@ import 'stop_photo.dart';
 
 /// A day in a few words: its first two things to do, or where it is.
 String dayTitle(PlanDay d) {
+  if (d.home) return 'Overnight to ${d.overnight}';
   final names = [
     for (final i in d.items)
       if (const {'Activity', 'Sight', 'Food'}.contains(i.kind)) i.title,
@@ -16,6 +17,8 @@ String dayTitle(PlanDay d) {
   return names.isEmpty
       ? (d.place.isEmpty
             ? 'Day ${d.n}'
+            : d.items.isEmpty && d.trips.isNotEmpty
+            ? 'Day trip to ${joinNames([for (final t in d.trips) t.place])}'
             : d.items.isEmpty
             ? 'Free day in ${d.place}'
             : d.place)

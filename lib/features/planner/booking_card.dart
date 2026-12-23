@@ -66,7 +66,9 @@ class BookingCard extends StatelessWidget {
     final facts = [
       when,
       if (b.time.isNotEmpty)
-        b.endTime.isEmpty ? b.time : '${b.time} to ${b.endTime}',
+        b.endTime.isEmpty
+            ? b.time
+            : '${b.time} to ${b.endTime}${b.nextDay ? ' the next day' : ''}',
       if (b.kind == 'Stay')
         '${b.nights < 1 ? 1 : b.nights} ${b.nights > 1 ? 'nights' : 'night'}',
     ].where((e) => e.isNotEmpty).join(' · ');
@@ -184,7 +186,8 @@ class BookingCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: TimeField(
-                      label: 'Arrives',
+                      // Before it left: that is the next morning.
+                      label: b.nextDay ? 'Arrives next day' : 'Arrives',
                       value: b.endTime,
                       onChanged: (v) => set(() => b.endTime = v),
                     ),

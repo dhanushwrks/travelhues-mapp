@@ -4,6 +4,10 @@ library;
 
 import 'package:flutter/foundation.dart' show immutable, mapEquals;
 
+import 'trip_route.dart';
+
+export 'trip_route.dart';
+
 String _s(Object? v) => v is String ? v : (v?.toString() ?? '');
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 double _d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -435,7 +439,17 @@ class TripArea {
     this.region = '',
     this.sub = '',
     this.nights = 2,
+    this.country = '',
+    this.stay,
+    this.overnight = false,
   });
+  final String country;
+
+  /// The nights they want there; 0 is a day trip. Null: not said.
+  final int? stay;
+
+  /// They travel there through the night.
+  final bool overnight;
   final String name;
   final String region;
   final String sub;
@@ -448,10 +462,19 @@ class TripArea {
     region: _s(m['region']),
     sub: _s(m['sub']),
     nights: _i(m['nights']) == 0 ? 2 : _i(m['nights']),
+    country: _s(m['country']),
+  );
+
+  TripArea copyWith({String? country, int? stay, bool? overnight}) => TripArea(
+    name: name,
+    region: region,
+    sub: sub,
+    nights: nights,
+    country: country ?? this.country,
+    stay: stay ?? this.stay,
+    overnight: overnight ?? this.overnight,
   );
 }
-
-typedef RouteStop = ({String place, int nights});
 
 /// How they get there and back. Everything may be empty: not sure yet.
 class Getting {
@@ -460,7 +483,11 @@ class Getting {
     this.mode = '',
     this.arrive = '',
     this.leave = '',
+    this.overnight = false,
   });
+
+  /// They leave home on day 1 and get there on day 2.
+  final bool overnight;
 
   /// The town they start from.
   final String from;
@@ -468,23 +495,29 @@ class Getting {
   /// Flight, Train, Bus, Drive or Taxi.
   final String mode;
 
-  /// Morning, Afternoon or Evening, on the first and the last day.
+  /// Morning, Afternoon, Evening or Night, on the first and the last day.
   final String arrive;
   final String leave;
 
   bool get empty =>
-      from.isEmpty && mode.isEmpty && arrive.isEmpty && leave.isEmpty;
+      from.isEmpty &&
+      mode.isEmpty &&
+      arrive.isEmpty &&
+      leave.isEmpty &&
+      !overnight;
 
   Getting copyWith({
     String? from,
     String? mode,
     String? arrive,
     String? leave,
+    bool? overnight,
   }) => Getting(
     from: from ?? this.from,
     mode: mode ?? this.mode,
     arrive: arrive ?? this.arrive,
     leave: leave ?? this.leave,
+    overnight: overnight ?? this.overnight,
   );
 
   Map<String, dynamic> toJson() => {
@@ -492,6 +525,7 @@ class Getting {
     'mode': mode,
     'arrive': arrive,
     'leave': leave,
+    if (overnight) 'overnight': true,
   };
 }
 
@@ -572,6 +606,7 @@ List<int> fitNights(List<int> usual, int target) {
 class Answers {
   const Answers({
     this.destination = '',
+    this.more = const [],
     this.areas = const [],
     this.dateMode = '',
     this.start,
@@ -593,9 +628,21 @@ class Answers {
   static const maxDays = 31;
   static const maxPeople = 12;
 
+  /// The first country.
   final String destination;
 
-  /// Parts of the country in visit order. Empty: not sure yet.
+  /// The other countries of the trip, in order.
+  final List<String> more;
+
+  List<String> get countries => [
+    if (destination.isNotEmpty) destination,
+    ...more,
+  ];
+
+  /// "Korea, Hong Kong and Macao".
+  String get where => joinNames(countries);
+
+  /// Places in visit order; one can come back later. Empty: not sure yet.
   final List<TripArea> areas;
 
   /// '' until answered, then `specific` (start and end) or `flexible`
@@ -621,6 +668,7 @@ class Answers {
 
   Answers copyWith({
     String? destination,
+    List<String>? more,
     List<TripArea>? areas,
     String? dateMode,
     DateTime? start,
@@ -638,6 +686,7 @@ class Answers {
     Getting? getting,
   }) => Answers(
     destination: destination ?? this.destination,
+    more: more ?? this.more,
     areas: areas ?? this.areas,
     dateMode: dateMode ?? this.dateMode,
     start: start ?? this.start,
@@ -685,9 +734,44 @@ class Answers {
       ? 'Pick an end date after the start date.'
       : tripDays > maxDays
       ? 'We plan trips of up to $maxDays days.'
-      : areas.length > nights
-      ? '${areas.length} places need at least ${areas.length + 1} days. Add days, or go back and pick fewer places.'
+      : _least > nights
+      ? '${areas.isEmpty ? 'This trip needs' : '${_rows.length} ${_rows.length == 1 ? 'place needs' : 'places need'}'} at least ${_least + 1} days. Add days, or take out a place or a night.'
       : '';
+
+  /// The night spent getting there, unless the first place says it already.
+  int get _wayThere =>
+      getting.overnight && !(areas.firstOrNull?.overnight ?? false) ? 1 : 0;
+
+  /// The nights that are asked for: one for each place left open.
+  int get _least =>
+      _wayThere +
+      _rows.fold<int>(
+        0,
+        (sum, a) => sum + (a.stay ?? 1) + (a.overnight ? 1 : 0),
+      );
+
+  /// Countries of the trip without a place yet.
+  List<String> get placeless => [
+    for (final c in countries)
+      if (!areas.any((a) => (a.country.isEmpty ? destination : a.country) == c))
+        c,
+  ];
+
+  /// The places in order. A country without one stands there by its own name,
+  /// so it keeps its nights and Niya can pick a place in it.
+  List<TripArea> get _rows {
+    final rows = [...areas];
+    for (final c in placeless) {
+      final k = countries.indexOf(c);
+      final at = rows.indexWhere((a) => countries.indexOf(a.country) > k);
+      rows.insert(at < 0 ? rows.length : at, TripArea(name: c, country: c));
+    }
+    return rows;
+  }
+
+  /// Nights nobody said where to spend. They go to the places left open.
+  int get spareNights =>
+      areas.isEmpty || _rows.any((a) => a.stay == null) ? 0 : nights - _least;
 
   String get when => !datesReady
       ? ''
@@ -716,19 +800,63 @@ class Answers {
       ? DateTime(start!.year, start!.month, start!.day + n - 1)
       : null;
 
-  /// The places with their nights, from the areas picked.
+  /// The places with their nights. What they said comes first; the rest is
+  /// shared over the places left open. The API does the same.
   List<RouteStop> get route {
-    if (areas.isEmpty) return [(place: destination, nights: nights)];
-    final fitted = fitNights([for (final a in areas) a.nights], nights);
+    final rows = _rows;
+    int guess(TripArea a) => a.stay ?? a.nights;
+    final travelling = _wayThere + rows.where((a) => a.overnight).length;
+    final sleeping = [
+      for (final a in rows)
+        if (a.stay != 0) a,
+    ];
+    final open = [
+      for (final a in sleeping)
+        if (a.stay == null) a,
+    ];
+    final left =
+        nights -
+        travelling -
+        sleeping.fold<int>(0, (sum, a) => sum + (a.stay ?? 0));
+    final some = open.isNotEmpty && left >= open.length;
+    final fitted =
+        (!datesReady && areas.isNotEmpty
+                ? sleeping.map(guess)
+                : some
+                ? fitNights([for (final a in open) a.nights], left)
+                : fitNights([
+                    for (final a in sleeping) guess(a),
+                  ], nights - travelling))
+            .iterator;
+    final shared = !datesReady || !some;
     return [
-      for (var i = 0; i < areas.length; i++)
-        (place: areas[i].name, nights: fitted[i]),
+      for (final (i, a) in rows.indexed)
+        RouteStop(
+          place: a.name,
+          country: a.country,
+          overnight: a.overnight || (i == 0 && getting.overnight),
+          nights: a.stay == 0
+              ? 0
+              : shared || a.stay == null
+              ? (fitted..moveNext()).current
+              : a.stay!,
+        ),
     ];
   }
 
   Map<String, dynamic> toJson() => {
     'destination': destination,
     'areas': [for (final a in areas) a.name],
+    'countries': countries,
+    'places': [
+      for (final a in areas.isEmpty ? areas : _rows)
+        {
+          'place': a.name,
+          if (a.country.isNotEmpty) 'country': a.country,
+          'nights': a.stay,
+          'overnight': a.overnight,
+        },
+    ],
     // A creator trip can be used before the dates are answered.
     'dateMode': specific && start != null ? 'specific' : 'flexible',
     if (specific && start != null) 'startDate': ymd(start!),
@@ -755,7 +883,16 @@ class Answers {
     final specific = _s(m['dateMode']) != 'flexible';
     return Answers(
       destination: _s(plan['destination']),
-      areas: [for (final a in _strings(m['areas'])) TripArea(name: a)],
+      more: _strings(plan['countries']).skip(1).toList(),
+      areas: [
+        for (final s in _maps(plan['stops']))
+          TripArea(
+            name: _s(s['place']),
+            country: _s(s['country']),
+            stay: _i(s['nights']),
+            overnight: _b(s['overnight']),
+          ),
+      ],
       dateMode: specific ? 'specific' : 'flexible',
       start: specific ? DateTime.tryParse(_s(plan['startDate'])) : null,
       end: specific ? DateTime.tryParse(_s(plan['endDate'])) : null,
@@ -802,6 +939,17 @@ class DraftItem {
   };
 }
 
+/// A place visited on a day without a night there.
+typedef DayTrip = ({String place, String country});
+
+List<DayTrip> _trips(Object? v) => [
+  for (final t in v is List ? v : const [])
+    if (t is Map)
+      (place: _s(t['place']), country: _s(t['country']))
+    else
+      (place: _s(t), country: ''),
+];
+
 class DraftDay {
   const DraftDay({
     required this.n,
@@ -811,7 +959,33 @@ class DraftDay {
     required this.place,
     this.last = false,
     this.items = const [],
+    this.country = '',
+    this.overnight = '',
+    this.home = false,
+    this.trips = const [],
   });
+  final String country;
+
+  /// Where they travel to that night. Empty: they sleep in [place].
+  final String overnight;
+
+  /// Day 1 of a trip that starts with a night journey: still at home.
+  final bool home;
+  final List<DayTrip> trips;
+
+  DraftDay without(DraftItem item) => DraftDay(
+    n: n,
+    dow: dow,
+    num: num,
+    label: label,
+    place: place,
+    last: last,
+    items: [...items]..remove(item),
+    country: country,
+    overnight: overnight,
+    home: home,
+    trips: trips,
+  );
   final int n;
   final String dow;
   final String num;
@@ -873,9 +1047,7 @@ class Draft {
     home: DraftLeg.maybe(m['home']),
     headline: _s(m['headline']),
     summary: _s(m['summary']),
-    stops: _maps(m['stops'])
-        .map((s) => (place: _s(s['place']), nights: _i(s['nights'])))
-        .toList(),
+    stops: _maps(m['stops']).map(RouteStop.fromJson).toList(),
     days: _maps(m['days'])
         .map(
           (d) => DraftDay(
@@ -886,6 +1058,10 @@ class Draft {
             place: _s(d['place']),
             last: _b(d['last']),
             items: _maps(d['items']).map(DraftItem.fromJson).toList(),
+            country: _s(d['country']),
+            overnight: _s(d['overnight']),
+            home: _b(d['home']),
+            trips: _trips(d['trips']),
           ),
         )
         .toList(),
@@ -1001,7 +1177,21 @@ class PlanTodo {
     this.leg = '',
     this.mode = '',
     this.modes = const [],
+    this.country = '',
+    this.overnight = false,
+    this.nightBefore = false,
+    this.bookAt = const [],
   });
+  final String country;
+
+  /// A journey through the night.
+  final bool overnight;
+
+  /// They land long before check-in and want the room from the night before.
+  final bool nightBefore;
+
+  /// Flights from one country to the next.
+  final List<BookingLink> bookAt;
 
   /// `there` or `home` for the journey from home and back, how they want to
   /// go when they know, and every way there is.
@@ -1026,6 +1216,12 @@ class PlanTodo {
   final int day;
   final int nights;
 
+  /// "3 nights from Day 2, plus the night before".
+  String nightsFrom(Answers answers) => [
+    '$nights ${nights == 1 ? 'night' : 'nights'} from ${answers.dayLabel(day)}',
+    if (nightBefore) 'plus the night before',
+  ].join(', ');
+
   factory PlanTodo.fromJson(Map<String, dynamic> m) => PlanTodo(
     kind: _s(m['kind']),
     place: _s(m['place']),
@@ -1035,6 +1231,10 @@ class PlanTodo {
     leg: _s(m['leg']),
     mode: _s(m['mode']),
     modes: _strings(m['modes']),
+    country: _s(m['country']),
+    overnight: _b(m['overnight']),
+    nightBefore: _b(m['nightBefore']),
+    bookAt: BookingLink.list(m['bookAt']),
   );
 }
 
@@ -1140,7 +1340,14 @@ class PlanSummary {
     this.flexible = false,
     this.month = '',
     this.share = const TripShare(),
+    this.countries = const [],
   });
+
+  /// In the order they are visited.
+  final List<String> countries;
+
+  /// "Korea, Hong Kong and Macao".
+  String get where => countries.isEmpty ? destination : joinNames(countries);
 
   final TripShare share;
 
@@ -1194,6 +1401,7 @@ class PlanSummary {
     flexible: _s(m['dateMode']) == 'flexible',
     month: _s(m['month']),
     share: TripShare.fromJson(m['share']),
+    countries: _strings(m['countries']),
   );
 }
 
@@ -1376,7 +1584,7 @@ class NearbyAsk {
     final to = from == null ? null : plan.answers.dateOf(day! + nights);
     return NearbyAsk(
       want: want,
-      destination: plan.answers.destination,
+      destination: plan.countryOf(place),
       place: place,
       name: item?.title ?? '',
       placeId: item?.place?.placeId ?? '',
@@ -1526,7 +1734,11 @@ class PlanItem {
     this.mode = '',
     this.ways = const [],
     this.mapUrl = '',
+    this.landsAfter = 0,
   });
+
+  /// How many days after its own day a journey arrives.
+  final int landsAfter;
 
   /// `there` or `home`: the journey from home or back, with the way picked,
   /// the others, and its route on Google Maps until it is booked.
@@ -1607,6 +1819,7 @@ class PlanItem {
     mode: _s((m['details'] as Map?)?['mode']),
     ways: TravelWay.list((m['details'] as Map?)?['ways']),
     mapUrl: _s(m['mapUrl']),
+    landsAfter: _i(m['landsAfter']),
   );
 }
 
@@ -1823,7 +2036,15 @@ class EntryInfo {
     required this.checkedOn,
     required this.sources,
     this.rules = const [],
+    this.code = '',
+    this.visits = const [],
   });
+
+  /// As on its lines of the list. One for the whole Schengen area.
+  final String code;
+
+  /// "5 May to 9 May", for every time they enter.
+  final List<String> visits;
   final String countryName;
   final String passport;
   final bool passportAssumed;
@@ -1844,6 +2065,8 @@ class EntryInfo {
     checkedOn: _s(m['checkedOn']),
     sources: EntryLink.list(m['sources']),
     rules: _maps(m['rules']).map(PlanCheck.fromJson).toList(),
+    code: _s(m['code']),
+    visits: [for (final v in _maps(m['visits'])) _s(v['label'])],
   );
 }
 
@@ -1859,7 +2082,53 @@ class PlanDay {
     required this.last,
     required this.items,
     this.hops = const [],
+    this.country = '',
+    this.overnight = '',
+    this.home = false,
+    this.trips = const [],
+    this.arrivals = const [],
   });
+  final String country;
+
+  /// Where they travel to that night. Empty: they sleep in [place].
+  final String overnight;
+
+  /// Day 1 of a trip that starts with a night journey: still at home.
+  final bool home;
+
+  /// Places visited from here without a night there.
+  final List<DayTrip> trips;
+
+  /// What arrives that morning, after a night on the way.
+  final List<({String itemId, String kind, String title, String time})>
+  arrivals;
+
+  /// "Home", or "Kowloon, day trip to Taipa".
+  String get where => home
+      ? 'Home'
+      : [
+          place,
+          if (trips.isNotEmpty)
+            'day trip to ${joinNames([for (final t in trips) t.place])}',
+        ].where((e) => e.isNotEmpty).join(', ');
+
+  PlanDay withItems(List<PlanItem> items) => PlanDay(
+    n: n,
+    date: date,
+    dow: dow,
+    num: num,
+    label: label,
+    place: place,
+    stay: stay,
+    last: last,
+    items: items,
+    hops: hops,
+    country: country,
+    overnight: overnight,
+    home: home,
+    trips: trips,
+    arrivals: arrivals,
+  );
   final int n;
   final String date;
   final String dow;
@@ -1899,6 +2168,19 @@ class PlanDay {
             when ways.isNotEmpty)
           Hop(from: _s(h['from']), to: _s(h['to']), options: ways),
     ],
+    country: _s(m['country']),
+    overnight: _s(m['overnight']),
+    home: _b(m['home']),
+    trips: _trips(m['trips']),
+    arrivals: [
+      for (final a in _maps(m['arrivals']))
+        (
+          itemId: _s(a['itemId']),
+          kind: _s(a['kind']),
+          title: _s(a['title']),
+          time: _s(a['time']),
+        ),
+    ],
   );
 }
 
@@ -1914,7 +2196,23 @@ class PlanStop {
     required this.itemId,
     this.lat,
     this.lng,
+    this.country = '',
+    this.overnight = false,
+    this.early = '',
+    this.dayTrip = false,
+    this.day = 0,
   });
+  final String country;
+
+  /// They travel here through the night.
+  final bool overnight;
+
+  /// `before`, `bags` or empty. See [RouteStop.early].
+  final String early;
+  final bool dayTrip;
+
+  /// The first day there.
+  final int day;
   final String id;
   final int position;
   final String place;
@@ -1939,6 +2237,48 @@ class PlanStop {
     itemId: m['itemId'] as String?,
     lat: m['lat'] is num ? (m['lat'] as num).toDouble() : null,
     lng: m['lng'] is num ? (m['lng'] as num).toDouble() : null,
+    country: _s(m['country']),
+    overnight: _b(m['overnight']),
+    early: _s(m['early']),
+    dayTrip: _b(m['dayTrip']),
+    day: _i(m['day']),
+  );
+}
+
+/// Something worth a tap: a night on the way means one hotel night less, and
+/// landing at dawn means hours without a room.
+class TripNudge {
+  const TripNudge({
+    required this.id,
+    required this.stopId,
+    required this.day,
+    required this.title,
+    required this.sub,
+    required this.actions,
+  });
+  final String id;
+  final String stopId;
+  final int day;
+  final String title;
+  final String sub;
+
+  /// What a button says, and what it changes about the stop.
+  final List<({String label, Map<String, dynamic> body})> actions;
+
+  factory TripNudge.fromJson(Map<String, dynamic> m) => TripNudge(
+    id: _s(m['id']),
+    stopId: _s(m['stopId']),
+    day: _i(m['day']),
+    title: _s(m['title']),
+    sub: _s(m['sub']),
+    actions: [
+      for (final a in _maps(m['actions']))
+        if (a['body'] is Map)
+          (
+            label: _s(a['label']),
+            body: (a['body'] as Map).cast<String, dynamic>(),
+          ),
+    ],
   );
 }
 
@@ -2122,8 +2462,21 @@ class PlanCheck {
     this.passports,
     this.visas,
     this.apps = const [],
+    this._rule = '',
+    this.name = '',
+    this.country = '',
   });
   final String id;
+  final String _rule;
+
+  /// The kind of line, whatever its country: `visa` for `visa@HK` too.
+  String get rule => _rule.isEmpty ? id : _rule;
+
+  /// The title without its country, for under the name of that country.
+  final String name;
+
+  /// The [EntryInfo.code] it belongs to. Empty: the whole trip.
+  final String country;
 
   /// What to download before going, on the apps line only.
   final List<LocalApp> apps;
@@ -2164,6 +2517,9 @@ class PlanCheck {
 
   factory PlanCheck.fromJson(Map<String, dynamic> c) => PlanCheck(
     id: _s(c['key']).isNotEmpty ? _s(c['key']) : _s(c['id']),
+    rule: _s(c['rule']),
+    name: _s(c['name']),
+    country: _s(c['country']),
     title: _s(c['title']),
     sub: _s(c['sub']),
     urgent: _b(c['urgent']),
@@ -2221,7 +2577,24 @@ class PlanView {
     this.todo = const [],
     this.created = const {},
     this.entry,
+    this.entries = const [],
+    this.nudges = const [],
   });
+
+  /// The rules of every country, in the order they are visited.
+  final List<EntryInfo> entries;
+  final List<TripNudge> nudges;
+
+  String countryOn(PlanDay d) =>
+      d.country.isEmpty ? summary.destination : d.country;
+
+  /// Which country a place is in, for what to show and search there.
+  String countryOf(String place) =>
+      stops
+          .where((s) => s.place == place && s.country.isNotEmpty)
+          .firstOrNull
+          ?.country ??
+      summary.destination;
   final PlanSummary summary;
   final List<PlanStop> stops;
   final List<PlanDay> days;
@@ -2245,22 +2618,10 @@ class PlanView {
     homeAirport: homeAirport,
     todo: todo,
     entry: entry,
+    entries: entries,
+    nudges: nudges,
     days: [
-      for (final d in days)
-        items[d.n] == null
-            ? d
-            : PlanDay(
-                n: d.n,
-                date: d.date,
-                dow: d.dow,
-                num: d.num,
-                label: d.label,
-                place: d.place,
-                stay: d.stay,
-                last: d.last,
-                items: items[d.n]!,
-                hops: d.hops,
-              ),
+      for (final d in days) items[d.n] == null ? d : d.withItems(items[d.n]!),
     ],
   );
 
@@ -2283,6 +2644,8 @@ class PlanView {
     entry: m['entry'] is Map
         ? EntryInfo.fromJson((m['entry'] as Map).cast<String, dynamic>())
         : null,
+    entries: _maps(m['entries']).map(EntryInfo.fromJson).toList(),
+    nudges: _maps(m['nudges']).map(TripNudge.fromJson).toList(),
   );
 }
 
@@ -2450,7 +2813,8 @@ class TripChange {
   const TripChange(this.label, this.type, this.body);
   final String label;
 
-  /// `add`, `remove`, `move` or `nights`.
+  /// `add`, `remove`, `move`, `nights`, `addPlace`, `removePlace` or
+  /// `overnight`.
   final String type;
   final Map<String, dynamic> body;
 
@@ -2464,7 +2828,21 @@ class TripWish {
   final Map<String, dynamic> _m;
 
   String get destination => _s(_m['destination']);
+  List<String> get countries => destination.isEmpty
+      ? const []
+      : {destination, ..._strings(_m['countries'])}.toList();
   List<String> get areas => _strings(_m['areas']);
+
+  /// The places that were named, with what was said about each.
+  List<TripArea> get _places => [
+    for (final p in _maps(_m['places']))
+      TripArea(
+        name: _s(p['place']),
+        country: _s(p['country']),
+        stay: p['nights'] is num ? _i(p['nights']) : null,
+        overnight: _b(p['overnight']),
+      ),
+  ];
   DateTime? get start => DateTime.tryParse(_s(_m['startDate']));
   DateTime? get end => DateTime.tryParse(_s(_m['endDate']));
 
@@ -2477,7 +2855,7 @@ class TripWish {
 
   /// [a] with everything that was said. [known] gives the areas their nights.
   Answers fill(Answers a, List<TripArea> known) {
-    final days = _i(_m['days']);
+    var days = _i(_m['days']);
     final month = _s(_m['month']);
     final who = _s(_m['who']);
     var next = a.copyWith(
@@ -2485,18 +2863,39 @@ class TripWish {
       areas: destination.isEmpty
           ? null
           : [
-              for (final name in areas)
-                known
-                        .where(
-                          (k) => k.name.toLowerCase() == name.toLowerCase(),
-                        )
-                        .firstOrNull ??
-                    TripArea(name: name),
+              for (final p
+                  in _places.isEmpty
+                      ? [for (final name in areas) TripArea(name: name)]
+                      : _places)
+                (known
+                            .where(
+                              (k) =>
+                                  k.name.toLowerCase() ==
+                                      p.name.toLowerCase() &&
+                                  (p.country.isEmpty || k.country == p.country),
+                            )
+                            .firstOrNull ??
+                        p)
+                    .copyWith(
+                      country: p.country.isEmpty ? destination : p.country,
+                      stay: p.stay,
+                      overnight: p.overnight,
+                    ),
             ],
+      more: destination.isEmpty ? null : countries.skip(1).toList(),
+      getting: _b(_m['overnight']) ? a.getting.copyWith(overnight: true) : null,
       budget: _s(_m['budget']).isEmpty ? null : _s(_m['budget']),
       pace: _s(_m['pace']).isEmpty ? null : _s(_m['pace']),
       interests: {...a.interests, ..._strings(_m['interests'])},
     );
+    // No number of days, but nights: those make the days.
+    if (days == 0 && next.areas.any((p) => p.stay != null)) {
+      final nights = next._rows.fold<int>(
+        next._wayThere,
+        (sum, p) => sum + (p.stay ?? p.nights) + (p.overnight ? 1 : 0),
+      );
+      days = (nights + 1).clamp(2, Answers.maxDays);
+    }
     if (start != null) {
       next = next.copyWith(
         dateMode: 'specific',
@@ -2550,7 +2949,16 @@ class FoundBooking {
     this.day = 0,
     this.duplicate = false,
     this.existing,
+    this.arriveDay = 0,
   });
+
+  /// How many days later it arrives, from the ticket.
+  final int arriveDay;
+
+  /// Said by the ticket, or an arrival earlier than it leaves.
+  bool get nextDay =>
+      arriveDay > 0 ||
+      (time.isNotEmpty && endTime.isNotEmpty && endTime.compareTo(time) < 0);
   String kind;
   String title;
   String sub;
@@ -2593,6 +3001,7 @@ class FoundBooking {
     day: _i(m['day']),
     duplicate: m['duplicate'] == true,
     existing: OnTrip.maybe(m['existing']),
+    arriveDay: _i(m['arriveDay']),
   );
 
   Map<String, dynamic> toJson() => {
@@ -2610,6 +3019,7 @@ class FoundBooking {
       'carrier': carrier,
       'number': number,
       'arrive': endTime,
+      if (arriveDay > 0) 'arriveDay': arriveDay,
     },
   };
 }
@@ -2668,7 +3078,7 @@ class FoundMail {
   final List<TripOption> trips;
 
   /// To start a trip from, when none fits.
-  final ({String destination, String startDate, String endDate})? newTrip;
+  final ({List<String> countries, String startDate, String endDate})? newTrip;
   final String startDate;
   final String startLabel;
   final List<FoundBooking> bookings;
@@ -2698,7 +3108,10 @@ class FoundMail {
       ],
       newTrip: trip is Map
           ? (
-              destination: _s(trip['destination']),
+              countries: {
+                _s(trip['destination']),
+                ..._strings(trip['countries']),
+              }.toList(),
               startDate: _s(trip['startDate']),
               endDate: _s(trip['endDate']),
             )

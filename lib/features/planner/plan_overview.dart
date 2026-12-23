@@ -16,6 +16,7 @@ class TripOverview extends StatelessWidget {
     required this.map,
     this.onRoute,
     this.nextStep,
+    this.nudge,
     this.toBook,
     required this.onView,
   });
@@ -30,6 +31,9 @@ class TripOverview extends StatelessWidget {
   /// Null: only looking.
   final VoidCallback? onRoute;
   final Widget? nextStep;
+
+  /// A question about a night on the way.
+  final Widget? nudge;
 
   /// Things to do at each stop.
   final Widget? toBook;
@@ -56,6 +60,7 @@ class TripOverview extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         ?nextStep,
+        ?nudge,
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,9 +133,10 @@ class TripOverview extends StatelessWidget {
 
   List<Widget> _route() {
     final rows = <Widget>[];
+    final many = plan.summary.countries.length > 1;
     var day = 1;
     for (final (i, stop) in plan.stops.indexed) {
-      final from = day;
+      final from = stop.day > 0 ? stop.day : day;
       day += stop.nights;
       final last = i == plan.stops.length - 1;
       rows.add(
@@ -180,7 +186,12 @@ class TripOverview extends StatelessWidget {
                           style: Hue.body(16, weight: FontWeight.w700),
                         ),
                         Text(
-                          'From ${plan.answers.dayLabel(from)}',
+                          [
+                            if (many && stop.country != stop.place)
+                              stop.country,
+                            '${stop.nights == 0 ? 'On' : 'From'} ${plan.answers.dayLabel(from)}',
+                            if (stop.overnight) 'after a night on the way',
+                          ].where((e) => e.isNotEmpty).join(' · '),
                           style: Hue.body(13, color: Hue.muted),
                         ),
                       ],
@@ -189,7 +200,7 @@ class TripOverview extends StatelessWidget {
                 ),
                 Center(
                   child: Text(
-                    _count(stop.nights, 'night'),
+                    nightsText(stop.nights),
                     style: Hue.body(14, weight: FontWeight.w600),
                   ),
                 ),
@@ -313,7 +324,13 @@ class _DayLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final planned = day.planned;
+    final planned = [
+      for (final a in day.arrivals)
+        if (a.time.isNotEmpty) 'You arrive at ${a.time}',
+      if (day.planned.isNotEmpty) day.planned,
+      if (day.overnight.isNotEmpty && (!day.home || day.planned.isEmpty))
+        'Overnight to ${day.overnight}',
+    ].join(' · ');
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -336,7 +353,7 @@ class _DayLine extends StatelessWidget {
                       children: [
                         TextSpan(
                           text:
-                              '   ${[day.place, if (day.date.isNotEmpty) day.label].join(' · ')}',
+                              '   ${[day.where, if (day.date.isNotEmpty) day.label].join(' · ')}',
                           style: Hue.body(13, color: Hue.muted),
                         ),
                       ],
