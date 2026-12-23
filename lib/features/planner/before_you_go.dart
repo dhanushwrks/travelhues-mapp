@@ -12,6 +12,7 @@ import 'plan_extras.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travelers.dart';
+import 'visas.dart';
 
 /// The before-you-go tab: how far you are, what the country asks for, and one
 /// line for each thing to sort out. A line opens to everything about it.
@@ -451,6 +452,10 @@ class _CheckSheetState extends ConsumerState<_CheckSheet> {
         if (c.passports case final people?) ...[
           const SizedBox(height: 16),
           _Passports(planId: widget.planId, passports: people),
+        ],
+        if (c.visas case final held?) ...[
+          const SizedBox(height: 16),
+          TripVisaList(visas: held),
         ],
         if (c.partners.isNotEmpty) ...[
           gap,

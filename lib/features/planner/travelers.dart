@@ -12,6 +12,7 @@ import 'attachments.dart' show hueField;
 import 'plan_extras.dart' show showEntrySheet;
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'visas.dart';
 
 /// Me > Travellers and passports: who you travel with, and when each passport
 /// runs out. Trips check these dates on their own.
@@ -23,7 +24,7 @@ class TravelersScreen extends ConsumerWidget {
     final people = ref.watch(travelersProvider);
     return HuePage(
       title: 'Travellers and passports',
-      sub: 'Add each person once. Every trip checks their passport for you.',
+      sub: 'Add each person once. Every trip checks their passport and visa for you.',
       back: true,
       onRefresh: () async => ref.invalidate(travelersProvider),
       children: [
@@ -75,7 +76,7 @@ class TravelersScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'We keep the name, the passport country and the expiry date. Never the passport number.',
+                'We keep names, countries and dates. Never a passport or visa number.',
                 style: Hue.body(12, color: Hue.muted, height: 1.4),
               ),
             ],
@@ -102,6 +103,9 @@ class TravelersScreen extends ConsumerWidget {
 /// Countries with rules we wrote and checked.
 const entryCountries = [
   'Thailand',
+  'Vietnam',
+  'Japan',
+  'Korea',
   'Indonesia',
   'Malaysia',
   'Nepal',
@@ -130,14 +134,21 @@ const entryCountries = [
   return (text: 'Valid until $long', warn: false);
 }
 
-class _TravelerRow extends StatelessWidget {
+class _TravelerRow extends ConsumerWidget {
   const _TravelerRow({required this.traveler, required this.onTap});
   final TravelerProfile traveler;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final note = passportNote(traveler.passportExpiry);
+    final countries =
+        ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
+    final now = DateTime.now();
+    final active = [
+      for (final v in traveler.visas)
+        if (v.activeOn(now)) visaCountry(v.country, countries),
+    ];
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -161,6 +172,11 @@ class _TravelerRow extends StatelessWidget {
                       color: note.warn ? Hue.orange : Hue.muted,
                     ),
                   ),
+                  if (active.isNotEmpty)
+                    Text(
+                      '${active.length == 1 ? 'Visa' : 'Visas'}: ${active.join(', ')}',
+                      style: Hue.body(13, color: Hue.green),
+                    ),
                 ],
               ),
             ),
@@ -203,6 +219,7 @@ class _TravelerFormState extends ConsumerState<_TravelerForm> {
   late String _country = widget.traveler?.passportCountry ?? '';
   late String _expiry = widget.traveler?.passportExpiry ?? '';
   late bool _isMe = widget.traveler?.isMe ?? widget.isMe;
+  late var _visas = [...?widget.traveler?.visas];
   bool _busy = false;
   String _error = '';
   bool _filled = false;
@@ -239,6 +256,7 @@ class _TravelerFormState extends ConsumerState<_TravelerForm> {
               passportCountry: country,
               passportExpiry: _expiry,
               isMe: _isMe,
+              visas: _visas,
             ),
           );
       ref.invalidate(travelersProvider);
@@ -253,6 +271,18 @@ class _TravelerFormState extends ConsumerState<_TravelerForm> {
     }
   }
 
+  Future<void> _visa(List<CountryItem> countries, [HeldVisa? old]) async {
+    final visa = await showVisa(context, countries: countries, visa: old);
+    if (visa == null || !mounted) return;
+    setState(
+      () => _visas = [
+        for (final v in _visas)
+          if (v != old) v,
+        visa,
+      ],
+    );
+  }
+
   Future<void> _delete() async {
     final traveler = widget.traveler!;
     final ok = await showDialog<bool>(
@@ -260,7 +290,7 @@ class _TravelerFormState extends ConsumerState<_TravelerForm> {
       builder: (c) => AlertDialog(
         title: Text('Remove ${traveler.name}?'),
         content: const Text(
-          'Their passport date is deleted, and your trips stop checking it.',
+          'Their passport date and visas are deleted, and your trips stop checking them.',
         ),
         actions: [
           TextButton(
@@ -357,6 +387,25 @@ class _TravelerFormState extends ConsumerState<_TravelerForm> {
               setState(() => _expiry = ymd(picked));
             }
           },
+        ),
+        const SizedBox(height: 16),
+        Text(
+          _isMe ? 'YOUR VISAS' : 'VISAS THEY HOLD',
+          style: Hue.label(),
+        ),
+        const SizedBox(height: 6),
+        for (final v in _visas)
+          VisaRow(
+            visa: v,
+            countries: countries,
+            onTap: () => _visa(countries, v),
+            onRemove: () => setState(() => _visas = [..._visas]..remove(v)),
+          ),
+        HueButton(
+          'Add a visa',
+          icon: Icons.add_rounded,
+          secondary: true,
+          onPressed: () => _visa(countries),
         ),
         const SizedBox(height: 6),
         HueSwitchRow(

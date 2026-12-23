@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show tripInput;
@@ -27,12 +28,14 @@ final askChatProvider = Provider.family<List<AskMessage>, String>(
   (ref, planId) => [],
 );
 
-/// The trip assistant: ask anything, or say what to change.
+/// Niya, the AI trip assistant: ask anything, or say what to change. [listen]
+/// opens the microphone right away.
 Future<void> showAskTrip(
   BuildContext context,
   PlanView plan, {
   int day = 0,
   String question = '',
+  bool listen = false,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: false,
@@ -47,7 +50,7 @@ Future<void> showAskTrip(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: FractionallySizedBox(
       heightFactor: 0.92,
-      child: _AskTrip(plan: plan, day: day, question: question),
+      child: _AskTrip(plan: plan, day: day, question: question, listen: listen),
     ),
   ),
 );
@@ -57,10 +60,12 @@ class _AskTrip extends ConsumerStatefulWidget {
     required this.plan,
     required this.day,
     required this.question,
+    required this.listen,
   });
   final PlanView plan;
   final int day;
   final String question;
+  final bool listen;
 
   @override
   ConsumerState<_AskTrip> createState() => _AskTripState();
@@ -70,6 +75,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   final _text = TextEditingController();
   final _scroll = ScrollController();
   bool _thinking = false;
+  bool _listening = false;
   bool _applying = false;
   String _error = '';
   String _failed = '';
@@ -207,16 +213,16 @@ class _AskTripState extends ConsumerState<_AskTrip> {
           padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
           child: Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, color: Hue.link),
-              const SizedBox(width: 10),
+              const NiyaMark(size: 40),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Trip assistant', style: Hue.display(21)),
+                    Text('Niya', style: Hue.display(21)),
                     Text(
                       left == null || left > 10
-                          ? 'It suggests, you decide.'
+                          ? 'Your AI trip assistant. You decide.'
                           : left == 0
                           ? 'No questions left today'
                           : '$left ${left == 1 ? 'question' : 'questions'} left today',
@@ -260,20 +266,35 @@ class _AskTripState extends ConsumerState<_AskTrip> {
               onSubmitted: _send,
               onChanged: (_) => setState(() {}),
               style: Hue.body(14),
-              decoration: tripInput('Ask or change anything').copyWith(
-                suffixIcon: IconButton(
-                  tooltip: 'Send',
-                  onPressed: _thinking || _text.text.trim().isEmpty
-                      ? null
-                      : () => _send(_text.text),
-                  icon: Icon(
-                    Icons.arrow_upward_rounded,
-                    color: _thinking || _text.text.trim().isEmpty
-                        ? Hue.faint
-                        : Hue.green,
-                  ),
-                ),
-              ),
+              decoration:
+                  tripInput(_listening ? 'Listening' : 'Ask or change anything')
+                      .copyWith(
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            VoiceButton(
+                              controller: _text,
+                              auto: widget.listen,
+                              maxLength: 600,
+                              onChanged: () => setState(() {}),
+                              onListening: (on) =>
+                                  setState(() => _listening = on),
+                            ),
+                            IconButton(
+                              tooltip: 'Send',
+                              onPressed: _thinking || _text.text.trim().isEmpty
+                                  ? null
+                                  : () => _send(_text.text),
+                              icon: Icon(
+                                Icons.arrow_upward_rounded,
+                                color: _thinking || _text.text.trim().isEmpty
+                                    ? Hue.faint
+                                    : Hue.green,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
             ),
           ),
         ),
@@ -285,7 +306,10 @@ class _AskTripState extends ConsumerState<_AskTrip> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 8),
-      Text('Try one of these', style: Hue.body(13, color: Hue.muted)),
+      Text(
+        'Hi, I am Niya. Type or speak, or try one of these.',
+        style: Hue.body(15, height: 1.4),
+      ),
       const SizedBox(height: 10),
       for (final q in _suggestions(plan)) ...[
         HueCard(
@@ -458,6 +482,24 @@ class _Bubble extends StatelessWidget {
         boxShadow: me ? null : Hue.cardShadow,
       ),
       child: IntrinsicWidth(child: child),
+    ),
+  );
+}
+
+/// Niya's face in the app.
+class NiyaMark extends StatelessWidget {
+  const NiyaMark({super.key, this.size = 32});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: const BoxDecoration(color: Hue.brand, shape: BoxShape.circle),
+    child: Icon(
+      Icons.auto_awesome_rounded,
+      size: size * 0.52,
+      color: Colors.white,
     ),
   );
 }

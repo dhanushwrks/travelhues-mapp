@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
 import '../trips/attachment_picker.dart';
+import 'airport_ride.dart';
 import 'plan_sheets.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -44,6 +45,27 @@ Future<void> showAddBooking(
       if (context.mounted) hueToast(context, hueError(e));
     }
     return;
+  }
+  // A new flight: offer the way to the airport while they think of it.
+  final known = {
+    for (final d in plan.days) ...d.items.map((i) => i.id),
+  };
+  final flight = ref
+      .read(planProvider(plan.summary.id))
+      .value
+      ?.days
+      .expand((d) => d.items)
+      .where((i) => !known.contains(i.id) && i.ride?.itemId == '')
+      .firstOrNull;
+  if (flight != null) {
+    final added = await showAirportRide(
+      context,
+      ref,
+      plan.summary.id,
+      flight,
+      justSaved: true,
+    );
+    if (added || !context.mounted) return;
   }
   toastUndo(context, ref, plan.summary.id, done.message, done.undo);
 }

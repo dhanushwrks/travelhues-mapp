@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
 import '../account/account_screen.dart' show meProvider;
 import 'book_with.dart';
 import 'creator_card.dart';
@@ -233,7 +234,7 @@ class _IdeaBoxState extends State<_IdeaBox> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Say it in a few words. We turn it into days.',
+          'Type it or say it. Niya turns it into days.',
           style: Hue.body(14, color: Colors.white),
         ),
         const SizedBox(height: 14),
@@ -253,14 +254,20 @@ class _IdeaBoxState extends State<_IdeaBox> {
             enabledBorder: _border,
             focusedBorder: _border,
             border: _border,
-            suffixIcon: IconButton(
-              tooltip: 'Plan this trip',
-              onPressed: () => _go(_text.text),
-              icon: const Icon(
-                Icons.arrow_circle_right_rounded,
-                size: 32,
-                color: Hue.link,
-              ),
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                VoiceButton(controller: _text),
+                IconButton(
+                  tooltip: 'Plan this trip',
+                  onPressed: () => _go(_text.text),
+                  icon: const Icon(
+                    Icons.arrow_circle_right_rounded,
+                    size: 32,
+                    color: Hue.link,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1069,7 +1076,7 @@ class _QuickActions extends StatelessWidget {
       ),
       (
         icon: Icons.auto_awesome_rounded,
-        label: 'Ask AI',
+        label: 'Ask Niya',
         go: () => next != null
             ? context.push('/trips/plan/${next!.id}?ask=')
             : context.push('/help'),

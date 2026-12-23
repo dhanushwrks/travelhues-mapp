@@ -378,9 +378,9 @@ class _SignInCard extends StatelessWidget {
 // ───────────────────────────── Help ─────────────────────────────
 
 class HelpScreen extends ConsumerStatefulWidget {
-  const HelpScreen({super.key, this.tab = 'AI'});
+  const HelpScreen({super.key, this.tab = 'Niya'});
 
-  /// AI, Creator or Community.
+  /// Niya, Creator or Community.
   final String tab;
 
   @override
@@ -409,31 +409,31 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       tab: tab,
       children: [
         HueSegment(
-          options: const ['AI', 'Creator', 'Community'],
+          options: const ['Niya', 'Creator', 'Community'],
           value: tab,
           onChanged: (v) => setState(() => tab = v),
         ),
-        if (tab == 'AI') ...[
+        if (tab == 'Niya') ...[
           HueCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   trips.isEmpty
-                      ? 'The assistant works on your trip'
+                      ? 'Niya works on your trip'
                       : 'Ask about ${trips.first.title}',
                   style: Hue.display(20),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   trips.isEmpty
-                      ? 'Plan a trip first. Then ask it anything, or tell it what to change.'
-                      : 'It knows your days and what is still open. It can also change the plan, and you approve every change.',
+                      ? 'Niya is our AI trip assistant. Plan a trip first, then ask or say what to change.'
+                      : 'Niya, our AI trip assistant, knows your days and what is still open. It can also change the plan, and you approve every change.',
                   style: Hue.body(13, color: Hue.muted, height: 1.4),
                 ),
                 const SizedBox(height: 14),
                 HueButton(
-                  trips.isEmpty ? 'Plan a trip' : 'Open the assistant',
+                  trips.isEmpty ? 'Plan a trip' : 'Ask Niya',
                   icon: trips.isEmpty ? null : Icons.auto_awesome_rounded,
                   onPressed: () => ask(''),
                 ),

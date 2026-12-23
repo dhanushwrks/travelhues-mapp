@@ -13,20 +13,32 @@ const _dayPin = 'day-';
 int dayOfPin(String id) =>
     id.startsWith(_dayPin) ? int.parse(id.substring(_dayPin.length)) : 0;
 
+const _notByRoad = {'Train', 'Ferry', 'Flight'};
+
 /// What the map shows for one [day], or for the whole trip when it is 0.
-/// Items with a Google place come in visit order, numbered as in the day's
-/// list, or by day for the whole trip. A place without a pinned item is there
-/// itself, so there is always a real map to look at.
+///
+/// The whole trip is its places, named and numbered by the day you get there.
+/// A day is its items with a Google place, numbered as in the day's list. A
+/// place without a pinned item is there itself, so there is always a real map
+/// to look at.
 List<RouteMapPoint> planPoints(PlanView plan, int day) {
   final whole = day == 0;
+  if (whole) {
+    final places = _placePoints(plan);
+    if (places.length > 1) return places;
+  }
   final days = whole ? plan.days : [plan.days[day - 1]];
   bool pinned(PlanDay d) => d.items.any((i) => i.place?.hasPoint ?? false);
   final points = <RouteMapPoint>[];
   for (final d in days) {
+    final hops = {for (final h in d.hops) h.to: h.options.first};
     var n = 0;
+    var byRoad = true;
     for (final i in d.items) {
+      if (_notByRoad.contains(i.kind)) byRoad = false;
       if (!(i.place?.hasPoint ?? false)) continue;
       n++;
+      final way = hops[i.id];
       points.add(
         RouteMapPoint(
           id: i.id,
@@ -34,8 +46,13 @@ List<RouteMapPoint> planPoints(PlanView plan, int day) {
           lng: i.place!.lng!,
           label: i.title,
           number: whole ? d.n : n,
+          byRoad:
+              byRoad &&
+              way?.mode.toLowerCase() != 'walk' &&
+              !_notByRoad.contains(way?.kind),
         ),
       );
+      byRoad = true;
     }
   }
   final areas = <String, RouteMapPoint>{};
@@ -43,9 +60,7 @@ List<RouteMapPoint> planPoints(PlanView plan, int day) {
     final empty = whole
         ? !plan.days.any((o) => o.place == d.place && pinned(o))
         : !pinned(d);
-    final stop = plan.stops
-        .where((s) => s.place == d.place && s.lat != null && s.lng != null)
-        .firstOrNull;
+    final stop = _stopOf(plan, d.place);
     if (!empty || stop == null) continue;
     areas.putIfAbsent(
       d.place,
@@ -60,6 +75,33 @@ List<RouteMapPoint> planPoints(PlanView plan, int day) {
     );
   }
   return [...points, ...areas.values];
+}
+
+PlanStop? _stopOf(PlanView plan, String place) => plan.stops
+    .where((s) => s.place == place && s.lat != null && s.lng != null)
+    .firstOrNull;
+
+/// The places of the trip in the order you get to them.
+List<RouteMapPoint> _placePoints(PlanView plan) {
+  final points = <RouteMapPoint>[];
+  for (final (i, d) in plan.days.indexed) {
+    if (i > 0 && plan.days[i - 1].place == d.place) continue;
+    final stop = _stopOf(plan, d.place);
+    if (stop == null) continue;
+    points.add(
+      RouteMapPoint(
+        id: '$_dayPin${d.n}',
+        lat: stop.lat!,
+        lng: stop.lng!,
+        label: d.place,
+        number: d.n,
+        area: true,
+        named: true,
+        byRoad: !d.items.any((x) => _notByRoad.contains(x.kind)),
+      ),
+    );
+  }
+  return points;
 }
 
 /// The map on the whole screen, with a chip for every day.
@@ -146,7 +188,7 @@ class _PlanMapScreenState extends ConsumerState<_PlanMapScreen> {
                   : RouteMap(
                       key: ValueKey(day),
                       points: points,
-                      connected: day > 0 && points.length > 1,
+                      connected: joined(points),
                       areaZoom:
                           plan.stops.length == 1 &&
                               plan.stops.first.place == plan.summary.destination
@@ -169,111 +211,94 @@ class _PlanMapScreenState extends ConsumerState<_PlanMapScreen> {
   }
 }
 
-/// The day or the whole trip on Google Maps. Without pinned items it opens on
-/// the place itself, so there is always a real map to look at.
+/// Whether a line joins them: the stops of a day, or the places of the trip.
+bool joined(List<RouteMapPoint> points) =>
+    points.length > 1 &&
+    (points.every((p) => p.named) ||
+        points.map((p) => p.number).toSet().length == points.length);
+
+/// A day, or the whole trip when [day] is 0, on Google Maps. It keeps the same
+/// map while the day changes, so the camera glides from one day to the next.
 class PlanMapCard extends StatelessWidget {
   const PlanMapCard({
     super.key,
     required this.plan,
     required this.day,
-    required this.whole,
-    this.onToggle,
     required this.onSelect,
     required this.onDay,
     required this.onExpand,
+    this.active = '',
+    this.height = 190,
+    this.onHide,
   });
-  final VoidCallback onExpand;
   final PlanView plan;
-  final PlanDay day;
-  final bool whole;
+  final int day;
 
-  /// Null: only one view, so no switch.
-  final ValueChanged<bool>? onToggle;
+  /// The item picked in the list.
+  final String active;
+  final double height;
   final ValueChanged<String> onSelect;
 
   /// Opens a day, from the pin of a place on the whole-trip map.
   final ValueChanged<int> onDay;
+  final VoidCallback onExpand;
+
+  /// Null: the map cannot be put away.
+  final VoidCallback? onHide;
 
   @override
   Widget build(BuildContext context) {
-    final points = planPoints(plan, whole ? 0 : day.n);
+    final points = planPoints(plan, day);
+    final place = plan.days[day == 0 ? 0 : day - 1].place;
+    Widget round(IconData icon, String tip, VoidCallback onTap) => IconButton(
+      tooltip: tip,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+        backgroundColor: Hue.white,
+        shadowColor: Hue.ink,
+        elevation: 1,
+      ),
+      icon: Icon(icon, size: 18, color: Hue.ink),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
       child: SizedBox(
-        height: 190,
+        height: height,
         child: Stack(
           children: [
             Positioned.fill(
               child: points.isNotEmpty
                   ? RouteMap(
                       points: points,
+                      active: active,
                       onSelect: (id) =>
                           dayOfPin(id) > 0 ? onDay(dayOfPin(id)) : onSelect(id),
-                      connected: !whole && points.length > 1,
+                      connected: joined(points),
                       // A plan for a whole country has no town to open on.
-                      areaZoom: day.place == plan.summary.destination ? 6 : 11,
-                      padding: EdgeInsets.only(top: onToggle == null ? 0 : 48),
-                      fitMargin: 22,
+                      areaZoom: place == plan.summary.destination ? 6 : 11,
+                      fitMargin: points.any((p) => p.named) ? 48 : 34,
                     )
                   : const MapMessage(
                       'Add a place from search and it shows here on the map.',
                     ),
             ),
-            if (onToggle != null)
-              Positioned(
-                left: 10,
-                top: 10,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: Hue.white,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: Hue.cardShadow,
-                  ),
-                  child: Row(
-                    children: [
-                      for (final opt in const ['This day', 'Whole trip'])
-                        GestureDetector(
-                          onTap: () => onToggle!(opt == 'Whole trip'),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: (opt == 'Whole trip') == whole
-                                  ? Hue.ink
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              opt,
-                              style: Hue.body(
-                                12,
-                                weight: FontWeight.w700,
-                                color: (opt == 'Whole trip') == whole
-                                    ? Colors.white
-                                    : Hue.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
             Positioned(
-              right: 8,
-              top: 6,
-              child: IconButton.filled(
-                tooltip: 'Open the full map',
-                onPressed: onExpand,
-                style: IconButton.styleFrom(backgroundColor: Hue.white),
-                icon: const Icon(
-                  Icons.open_in_full_rounded,
-                  size: 18,
-                  color: Hue.ink,
-                ),
+              right: 6,
+              top: 4,
+              child: Row(
+                children: [
+                  if (onHide != null)
+                    round(
+                      Icons.keyboard_arrow_up_rounded,
+                      'Hide the map',
+                      onHide!,
+                    ),
+                  round(
+                    Icons.open_in_full_rounded,
+                    'Open the full map',
+                    onExpand,
+                  ),
+                ],
               ),
             ),
           ],

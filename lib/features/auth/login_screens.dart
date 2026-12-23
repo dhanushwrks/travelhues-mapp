@@ -10,6 +10,7 @@ import '../account/account_kit.dart';
 import '../intro/intro_store.dart';
 import '../onboarding/onboarding_kit.dart';
 import 'auth_repository.dart';
+import 'social_sign_in.dart';
 
 class LoginChooserScreen extends StatelessWidget {
   const LoginChooserScreen({super.key});
@@ -115,7 +116,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   final _password = TextEditingController();
   final _displayName = TextEditingController();
   var _pending = false;
-  var _googlePending = false;
+  SocialAccount? _opening;
   var _error = '';
   var _consent = false;
 
@@ -131,7 +132,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   bool get _isCreator => widget.intent == 'tcc';
   bool get _isAdmin => widget.intent == 'admin';
   bool get _needsConsent => _isSignup || (!_isCreator && !_isAdmin);
-  bool get _offersGoogle => !_isCreator && !_isAdmin && AppEnv.supabaseReady;
+  bool get _offersSocial => !_isCreator && !_isAdmin && AppEnv.supabaseReady;
 
   Future<void> _submit() async {
     final email = _email.text.trim();
@@ -173,8 +174,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
         );
       }
       if (!mounted) return;
-      final back = safeReturnPath(widget.next);
-      final destination = back ?? (_isSignup ? '/welcome' : homeForRole(session.role));
+      final destination = landingAfterLogin(session.role, safeReturnPath(widget.next));
       // The walkthrough comes first, then on to where they were going.
       context.go(
         introRouteAfterLogin(
@@ -191,21 +191,23 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
     }
   }
 
-  Future<void> _google() async {
+  Future<void> _social(SocialAccount account) async {
+    FocusScope.of(context).unfocus();
     if (_needsConsent && !_consent) {
-      setState(() => _error = consentMessage);
-      return;
+      if (!await askConsent(context) || !mounted) return;
+      _consent = true;
     }
     setState(() {
-      _googlePending = true;
+      _opening = account;
       _error = '';
     });
     try {
-      await ref.read(authRepositoryProvider).signInWithGoogle();
+      await ref.read(authRepositoryProvider).signInWith(account);
     } catch (e) {
-      if (mounted) setState(() => _error = apiErrorMessage(e, 'Google sign-in is not available'));
+      final name = account == SocialAccount.google ? 'Google' : 'Facebook';
+      if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not open $name. Try again, or use your email.'));
     } finally {
-      if (mounted) setState(() => _googlePending = false);
+      if (mounted) setState(() => _opening = null);
     }
   }
 
@@ -246,6 +248,12 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_offersSocial)
+                  SocialButtons(
+                    busy: _opening,
+                    enabled: !_pending && _opening == null,
+                    onPick: _social,
+                  ),
                 if (_isSignup) ...[
                   StepField(
                     controller: _displayName,
@@ -284,18 +292,8 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                 HueButton(
                   _isSignup ? 'Create account' : 'Sign in',
                   busy: _pending,
-                  onPressed: _googlePending ? null : _submit,
+                  onPressed: _opening != null ? null : _submit,
                 ),
-                if (_offersGoogle) ...[
-                  const SizedBox(height: 10),
-                  HueButton(
-                    'Continue with Google',
-                    secondary: true,
-                    icon: Icons.g_mobiledata_rounded,
-                    busy: _googlePending,
-                    onPressed: _pending ? null : _google,
-                  ),
-                ],
               ],
             ),
           ),

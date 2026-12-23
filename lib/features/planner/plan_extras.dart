@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
+import 'airport_ride.dart';
 import 'apps_to_download.dart';
 import 'attachments.dart';
 import 'book_with.dart';
@@ -601,6 +602,13 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         value: item.time,
         onChanged: (v) => _run(() => _plan.patchItem(item.id, {'time': v})),
       ),
+      if (item.ride case final ride?) ...[
+        const SizedBox(height: 14),
+        AirportRideRow(
+          ride: ride,
+          onTap: () => showAirportRide(context, ref, widget.planId, item),
+        ),
+      ],
       if (item.bookAt.isNotEmpty) ...[
         const SizedBox(height: 18),
         _bookWith(item),
@@ -716,6 +724,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       'Activity' => 'Book it on',
       'Flight' => 'Compare on',
       'Stay' => 'Find one on',
+      'Commute' => 'Book a ride',
       _ => 'Tickets and tours',
     },
     surface: 'item',

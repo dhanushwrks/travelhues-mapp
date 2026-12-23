@@ -12,6 +12,7 @@ import 'package:travelhues_mapp/features/account/edit_profile_screen.dart';
 import 'package:travelhues_mapp/features/account/how_it_works_screen.dart';
 import 'package:travelhues_mapp/features/account/me_screen.dart';
 import 'package:travelhues_mapp/features/auth/login_screens.dart';
+import 'package:travelhues_mapp/features/auth/social_sign_in.dart';
 import 'package:travelhues_mapp/features/creator/creator_account_screen.dart';
 import 'package:travelhues_mapp/features/creators/creator_profile_screen.dart';
 import 'package:travelhues_mapp/features/orders/orders_repository.dart';
@@ -159,6 +160,12 @@ class _Planner extends PlannerRepository {
 
 class _NoAuth extends Fake implements AuthRepository {}
 
+class _Auth extends Fake implements AuthRepository {
+  final opened = <SocialAccount>[];
+  @override
+  Future<void> signInWith(SocialAccount account) async => opened.add(account);
+}
+
 class _People extends PeopleRepository {
   _People() : super(Dio(), _NoAuth());
   final sent = <Map<String, dynamic>>[];
@@ -206,6 +213,7 @@ Future<List<String>> _open(
   _People? people,
   Person me = _asha,
   SessionRole role = SessionRole.traveler,
+  AuthRepository? auth,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
@@ -224,6 +232,10 @@ Future<List<String>> _open(
         sessionProvider.overrideWith(() => _SignedIn(role)),
         plannerRepositoryProvider.overrideWithValue(planner ?? _Planner()),
         peopleRepositoryProvider.overrideWithValue(people ?? _People()),
+        authRepositoryProvider.overrideWithValue(auth ?? _NoAuth()),
+        socialAccountsProvider.overrideWith(
+          (ref) async => {...SocialAccount.values},
+        ),
         homeCreatorsProvider.overrideWith((ref) async => []),
         meProvider.overrideWith((ref) async => me),
         allCountriesProvider.overrideWith(
@@ -473,6 +485,28 @@ void main() {
     expect(find.text('Enter a valid email address'), findsOneWidget);
   });
 
+  testWidgets('one tap to Google or Facebook, after saying yes to the terms', (
+    tester,
+  ) async {
+    final auth = _Auth();
+    await _open(
+      tester,
+      const AuthFormScreen(mode: 'login', intent: 'traveler'),
+      auth: auth,
+    );
+    expect(find.textContaining('On Instagram?'), findsOneWidget);
+    await tester.tap(find.text('Continue with Facebook'));
+    await _settle(tester);
+    expect(auth.opened, isEmpty);
+    await tester.tap(find.text('Agree and continue'));
+    await _settle(tester);
+    expect(auth.opened, [SocialAccount.facebook]);
+    // Said yes once: not asked again.
+    await tester.tap(find.text('Continue with Google'));
+    await _settle(tester);
+    expect(auth.opened.last, SocialAccount.google);
+  });
+
   testWidgets('how it works leads to a new trip', (tester) async {
     final went = await _open(tester, const HowItWorksScreen());
     await tester.tap(find.text('Plan a trip'));
@@ -485,6 +519,9 @@ void main() {
   ) async {
     await _open(tester, const AccountScreen());
     expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('asha@example.test'), findsNothing);
+    await tester.tap(find.text('as***@example.test'));
+    await _settle(tester);
     expect(find.text('asha@example.test'), findsOneWidget);
     expect(find.text('Home airport'), findsNothing);
     await _scrollTo(tester, find.text('Sign out'));

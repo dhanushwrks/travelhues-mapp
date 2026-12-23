@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/voice.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'add_to_day.dart';
 import 'between_items.dart';
@@ -136,9 +137,13 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
           maxLines: 3,
           maxLength: 300,
           style: Hue.body(14),
-          decoration: tripInput(
-            'What do you feel like? You can leave it empty',
-          ),
+          decoration: tripInput('What do you feel like? You can leave it empty')
+              .copyWith(
+                suffixIcon: VoiceButton(
+                  controller: _ask,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
         ),
         const SizedBox(height: 10),
         HueChipWrap(
@@ -165,7 +170,7 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
         if (found != null) ...[
           if (!found.fromAi)
             const InfoNote(
-              'The assistant is not available right now. These are from our own list and do not use what you typed.',
+              'Niya is not available right now. These are from our own list and do not use what you typed.',
             ),
           if (found.ideas.isEmpty)
             Text(

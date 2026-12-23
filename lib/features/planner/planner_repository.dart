@@ -324,6 +324,21 @@ final placeGoogleProvider = FutureProvider.autoDispose
       return found;
     }, retry: (_, _) => null);
 
+/// One picture of a place for its card. Null: none, or no connection.
+final placePhotoProvider = FutureProvider.autoDispose
+    .family<PlacePhoto?, PlaceAsk>((ref, ask) async {
+      final keep = ref.keepAlive();
+      final timer = Timer(const Duration(minutes: 30), keep.close);
+      ref.onDispose(timer.cancel);
+      try {
+        return await ref.watch(plannerRepositoryProvider).placePhoto(ask);
+      } catch (_) {
+        // Asked again the next time it is on screen.
+        keep.close();
+        rethrow;
+      }
+    }, retry: (_, _) => null);
+
 /// Our guide, for a place that is not on a trip yet.
 final placeGuideProvider = FutureProvider.family<PlaceGuide?, PlaceAsk>(
   (ref, ask) => ref.watch(plannerRepositoryProvider).placeGuide(ask),
@@ -819,6 +834,19 @@ class PlannerRepository {
     )['google'],
   );
 
+  Future<PlacePhoto?> placePhoto(PlaceAsk ask) async {
+    final m = _map(
+      await _dio.post<dynamic>('/planner/photo', data: ask.toJson()),
+    )['photo'];
+    return m is Map && '${m['name'] ?? ''}'.isNotEmpty
+        ? PlacePhoto(
+            name: '${m['name']}',
+            by: '${m['by'] ?? ''}',
+            byUrl: '${m['byUrl'] ?? ''}',
+          )
+        : null;
+  }
+
   Future<PlaceGuide?> placeGuide(PlaceAsk ask) async => PlaceGuide.maybe(
     _map(
       await _dio.post<dynamic>('/planner/place-guide', data: ask.toJson()),
@@ -1024,6 +1052,7 @@ class PlannerRepository {
       'passportCountry': t.passportCountry,
       'passportExpiry': t.passportExpiry.isEmpty ? null : t.passportExpiry,
       'isMe': t.isMe,
+      'visas': [for (final v in t.visas) v.toJson()],
     };
     if (t.id.isEmpty) {
       return _s(

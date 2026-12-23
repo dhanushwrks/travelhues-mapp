@@ -29,6 +29,7 @@ dependencies:
   video_compress: ^3.1.4
   webview_flutter_android: ^4.14.1
   webview_flutter_wkwebview: ^3.27.2
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:

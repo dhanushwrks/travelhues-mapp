@@ -10,6 +10,7 @@ import 'package:travelhues_mapp/features/studio/commute_estimate.dart';
 import 'package:travelhues_mapp/features/trips/place_search.dart';
 import 'package:travelhues_mapp/shared/maps_repository.dart';
 import 'package:travelhues_mapp/shared/widgets/map_style.dart';
+import 'package:travelhues_mapp/shared/widgets/route_map.dart';
 
 /// Answers each request from [reply] and keeps what was asked.
 class _FakeApi implements HttpClientAdapter {
@@ -44,6 +45,59 @@ Map<String, Object> _route(List<LatLng> path) => {
     };
 
 void main() {
+  test('an empty picture of a pin is not kept', () {
+    const size = 30;
+    ByteData picture({required bool disc, required bool number}) {
+      final data = ByteData(size * size * 4);
+      for (var i = 0; i < size * size; i++) {
+        final onNumber = number && i % size == 15 && i ~/ size > 11 && i ~/ size < 19;
+        data.setUint8(i * 4 + 1, onNumber ? 255 : 35);
+        data.setUint8(i * 4 + 3, disc ? 255 : 0);
+      }
+      return data;
+    }
+
+    bool drawn({required bool disc, required bool number}) => pinDrawn(
+          picture(disc: disc, number: number),
+          size,
+          const Offset(15, 15),
+          14,
+        );
+    expect(drawn(disc: true, number: true), isTrue);
+    expect(drawn(disc: false, number: false), isFalse);
+    expect(drawn(disc: true, number: false), isFalse);
+  });
+
+  test('names of places close together do not cover each other', () {
+    const map = Size(360, 220);
+    // Tokyo far off; Osaka, Kyoto and Nara side by side.
+    final sides = nameSides(
+      const [
+        Offset(310, 70),
+        Offset(45, 140),
+        Offset(62, 112),
+        Offset(66, 142),
+      ],
+      const ['Tokyo', 'Osaka', 'Kyoto', 'Nara'],
+      map,
+    );
+    expect(sides, [
+      NameSide.below,
+      NameSide.below,
+      NameSide.right,
+      NameSide.right,
+    ]);
+    // Rather no name than one over another pin.
+    expect(
+      nameSides(
+        const [Offset(20, 20), Offset(20, 50), Offset(50, 20)],
+        const ['Osaka', '', ''],
+        const Size(70, 70),
+      ).first,
+      NameSide.none,
+    );
+  });
+
   test('the map style is a list Google can read', () {
     final rules = jsonDecode(mapStyle) as List;
     expect(rules, isNotEmpty);

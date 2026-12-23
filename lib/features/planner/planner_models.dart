@@ -1024,7 +1024,7 @@ class PlanSummary {
 
   String get modeTag => switch (mode) {
     'self' => 'Planning',
-    'ai' => 'AI draft',
+    'ai' => 'Planned with Niya',
     _ => 'From a creator plan',
   };
 
@@ -1372,7 +1372,11 @@ class PlanItem {
     this.addedBy = '',
     this.bookAt = const [],
     this.guide,
+    this.ride,
   });
+
+  /// Flights: how to get to the airport. Null for people who only look.
+  final AirportRide? ride;
 
   /// Partners to book it with. Empty once booked, and for things nobody books.
   final List<BookingLink> bookAt;
@@ -1436,7 +1440,59 @@ class PlanItem {
     addedBy: _s(m['addedBy']),
     bookAt: BookingLink.list(m['bookAt']),
     guide: PlaceGuide.maybe((m['details'] as Map?)?['guide']),
+    ride: m['ride'] is Map<String, dynamic>
+        ? AirportRide.fromJson(m['ride'] as Map<String, dynamic>)
+        : null,
   );
+}
+
+/// Getting to the airport a flight leaves from.
+class AirportRide {
+  const AirportRide({
+    required this.code,
+    required this.name,
+    this.sure = true,
+    this.hoursBefore = 3,
+    this.beThereBy = '',
+    this.dayBefore = false,
+    this.url = '',
+    this.itemId = '',
+    this.bookAt = const [],
+  });
+  final String code;
+  final String name;
+
+  /// False: the airport is our guess, so the ticket has the last word.
+  final bool sure;
+  final int hoursBefore;
+
+  /// HH:MM, or empty when the flight has no time.
+  final String beThereBy;
+
+  /// Early flights: [beThereBy] is on the evening before.
+  final bool dayBefore;
+
+  /// The way there in Google Maps.
+  final String url;
+
+  /// The ride on the plan. Empty: none yet.
+  final String itemId;
+  final List<BookingLink> bookAt;
+
+  factory AirportRide.fromJson(Map<String, dynamic> m) {
+    final airport = m['airport'] as Map? ?? const {};
+    return AirportRide(
+      code: _s(airport['code']),
+      name: _s(airport['name']),
+      sure: _b(m['sure']),
+      hoursBefore: _i(m['hoursBefore']),
+      beThereBy: _s(m['beThereBy']),
+      dayBefore: _b(m['dayBefore']),
+      url: _s(m['url']),
+      itemId: _s(m['itemId']),
+      bookAt: BookingLink.list(m['bookAt']),
+    );
+  }
 }
 
 /// A Google place pinned to a plan item.
@@ -1778,6 +1834,68 @@ class TripPassports {
   );
 }
 
+/// A visa someone holds. Never its number.
+class HeldVisa {
+  const HeldVisa({
+    required this.country,
+    required this.until,
+    this.from = '',
+    this.many = false,
+  });
+
+  /// Two letters, or EU for the Schengen area.
+  final String country;
+
+  /// The dates on it, yyyy-mm-dd. [from] can be empty.
+  final String from;
+  final String until;
+
+  /// More than one entry.
+  final bool many;
+
+  bool activeOn(DateTime day) => until.compareTo(ymd(day)) >= 0;
+
+  static List<HeldVisa> list(dynamic value) => [
+    for (final v in _maps(value))
+      HeldVisa(
+        country: _s(v['country']),
+        from: _s(v['validFrom']),
+        until: _s(v['validUntil']),
+        many: _s(v['entries']) == 'multiple',
+      ),
+  ];
+
+  Map<String, dynamic> toJson() => {
+    'country': country,
+    'entries': many ? 'multiple' : 'single',
+    'validFrom': from.isEmpty ? null : from,
+    'validUntil': until,
+  };
+}
+
+/// Everyone's visa for the country of a trip.
+class TripVisas {
+  const TripVisas({required this.country, required this.lines});
+  final String country;
+
+  /// Their state is ok, short (not every day of the trip) or none.
+  final List<PassportLine> lines;
+
+  factory TripVisas.fromJson(Map<String, dynamic> m) => TripVisas(
+    country: _s(m['country']),
+    lines: [
+      for (final p in _maps(m['lines']))
+        PassportLine(
+          id: _s(p['id']),
+          name: _s(p['name']),
+          mine: _b(p['mine']),
+          state: _s(p['state']),
+          expiry: _s(p['validUntil']),
+        ),
+    ],
+  );
+}
+
 /// Someone the traveler goes with, or the traveler. Never a passport number.
 class TravelerProfile {
   const TravelerProfile({
@@ -1786,6 +1904,7 @@ class TravelerProfile {
     required this.passportCountry,
     this.passportExpiry = '',
     this.isMe = false,
+    this.visas = const [],
   });
   final String id;
   final String name;
@@ -1794,6 +1913,16 @@ class TravelerProfile {
   /// yyyy-mm-dd, or empty.
   final String passportExpiry;
   final bool isMe;
+  final List<HeldVisa> visas;
+
+  TravelerProfile withVisas(List<HeldVisa> visas) => TravelerProfile(
+    id: id,
+    name: name,
+    passportCountry: passportCountry,
+    passportExpiry: passportExpiry,
+    isMe: isMe,
+    visas: visas,
+  );
 
   factory TravelerProfile.fromJson(Map<String, dynamic> m) => TravelerProfile(
     id: _s(m['id']),
@@ -1801,6 +1930,7 @@ class TravelerProfile {
     passportCountry: _s(m['passportCountry']),
     passportExpiry: _s(m['passportExpiry']),
     isMe: _b(m['isMe']),
+    visas: HeldVisa.list(m['visas']),
   );
 }
 
@@ -1826,6 +1956,7 @@ class PlanCheck {
     this.files = const [],
     this.savedLinks = const [],
     this.passports,
+    this.visas,
     this.apps = const [],
   });
   final String id;
@@ -1860,6 +1991,9 @@ class PlanCheck {
 
   /// On the passport line, for people who can change the trip.
   final TripPassports? passports;
+
+  /// On the visa line, when one is needed.
+  final TripVisas? visas;
 
   /// A starting point for how much money to take, on the money line only.
   final ({double perDay, int days, int people})? spending;
@@ -1897,6 +2031,9 @@ class PlanCheck {
     savedLinks: SavedLink.list(c['savedLinks']),
     passports: c['passports'] is Map<String, dynamic>
         ? TripPassports.fromJson(c['passports'] as Map<String, dynamic>)
+        : null,
+    visas: c['visas'] is Map<String, dynamic>
+        ? TripVisas.fromJson(c['visas'] as Map<String, dynamic>)
         : null,
     spending: switch (c['spending']) {
       {'perDay': final num a, 'days': final num d, 'people': final num p} => (
@@ -2142,9 +2279,9 @@ class TripInvite {
   );
 }
 
-// ───────────────────────────── The assistant ─────────────────────────────
+// ───────────────────────────── Niya ─────────────────────────────
 
-/// One change the assistant proposes: a line to show and what to send back.
+/// One change Niya proposes: a line to show and what to send back.
 class TripChange {
   const TripChange(this.label, this.type, this.body);
   final String label;

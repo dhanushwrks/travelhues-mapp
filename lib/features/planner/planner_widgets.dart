@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import 'day_parts.dart';
 import 'planner_models.dart';
 
 String priceText(double price) => price > 0 ? formatInr(price) : 'Free';
@@ -228,6 +229,7 @@ class PlanItemRow extends StatelessWidget {
     final note = item.kind == 'Note';
     final meta = [
       when,
+      if (pin > 0) kindName(item.kind),
       item.time,
       if (item.kind == 'Stay' && item.nights > 0)
         '${item.nights} ${item.nights == 1 ? 'night' : 'nights'}'
@@ -248,35 +250,14 @@ class PlanItemRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                KindMark(item.kind, size: 38),
-                if (pin > 0)
-                  Positioned(
-                    right: -4,
-                    bottom: -4,
-                    child: Container(
-                      width: 18,
-                      height: 18,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Hue.ink,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Hue.white, width: 1.5),
-                      ),
-                      child: Text(
-                        '$pin',
-                        textScaler: TextScaler.noScaling,
-                        style: Hue.body(
-                          9,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            // As on the day's map, or what kind of thing it is.
+            SizedBox(
+              width: 38,
+              child: Center(
+                child: pin > 0
+                    ? NumberDisc('$pin')
+                    : KindMark(item.kind, size: 38),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
