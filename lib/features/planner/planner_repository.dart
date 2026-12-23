@@ -825,12 +825,18 @@ class PlannerRepository {
   Future<PlaceSearchResult> searchAround(
     String destination,
     String place,
-    String q,
-  ) async => PlaceSearchResult.fromJson(
+    String q, {
+    String kind = '',
+  }) async => PlaceSearchResult.fromJson(
     _map(
       await _dio.get<dynamic>(
         '/planner/search',
-        queryParameters: {'destination': destination, 'place': place, 'q': q},
+        queryParameters: {
+          'destination': destination,
+          'place': place,
+          'q': q,
+          if (kind.isNotEmpty) 'kind': kind,
+        },
       ),
     ),
   );

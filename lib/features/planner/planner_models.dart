@@ -2,6 +2,8 @@
 /// Money arrives in rupees.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show immutable, mapEquals;
 
 import 'trip_route.dart';
@@ -2605,6 +2607,17 @@ class PlanView {
   final Answers answers;
   final String homeAirport;
   final List<PlanTodo> todo;
+
+  /// The nights still without a bed around [day], or else the first ones, so a
+  /// stay added from any day starts where it is needed.
+  ({int day, int nights}) bedFor(int day) {
+    final open = todo.where((t) => t.kind == 'Stay' && t.nights > 0);
+    final t =
+        open.where((t) => day >= t.day && day < t.day + t.nights).firstOrNull ??
+        open.firstOrNull;
+    if (t != null) return (day: t.day, nights: t.nights);
+    return (day: day.clamp(1, math.max(1, answers.nights)), nights: 1);
+  }
 
   /// Right after creating: the item ids by the keys the app sent.
   final Map<String, String> created;
