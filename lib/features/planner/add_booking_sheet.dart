@@ -31,11 +31,13 @@ Future<void> showAddBooking(
   );
   if (done == null || !context.mounted) return;
   if (done.stay) {
+    final at = plan.bedFor(day);
     final stay = await showBookedStaySheet(
       context,
       answers: plan.answers,
       route: routeOf(plan),
-      day: day,
+      day: at.day,
+      nights: at.nights,
     );
     if (stay == null || !context.mounted) return;
     try {

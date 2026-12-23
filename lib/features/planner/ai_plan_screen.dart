@@ -28,12 +28,23 @@ class AiDraftController extends Notifier<({Draft draft, String made})?> {
   void set(({Draft draft, String made})? next) => state = next;
 }
 
-const _changes = [
-  'Slower mornings',
-  'More food stops',
-  'One more beach day',
-  'Fewer temples',
-];
+/// Changes to offer for a draft: a beach day or fewer temples only when it
+/// has some.
+List<String> changesFor(Draft d) {
+  final text = [
+    d.headline,
+    d.summary,
+    for (final day in d.days)
+      for (final i in day.items) '${i.title} ${i.sub}',
+  ].join(' ').toLowerCase();
+  return [
+    'Slower mornings',
+    'More food stops',
+    if (RegExp(r'\bbeach(es)?\b').hasMatch(text)) 'One more beach day',
+    if (RegExp(r'\b(temples?|pagodas?|shrines?|wat)\b').hasMatch(text))
+      'Fewer temples',
+  ];
+}
 
 /// Plan with AI: writes a day-by-day plan from the answers right away, takes
 /// changes, and saves it.
@@ -215,7 +226,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
               ),
               const SizedBox(height: 10),
               HueChipWrap(
-                options: _changes,
+                options: changesFor(d),
                 isSelected: (c) => _change.text == c,
                 onTap: (c) => setState(() => _change.text = c),
               ),
