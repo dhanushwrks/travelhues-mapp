@@ -29,6 +29,7 @@ import 'plan_overview.dart';
 import 'plan_sheets.dart';
 import 'plan_steps.dart';
 import 'before_you_go.dart';
+import 'found_bookings.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -153,6 +154,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (day > 1 && tab == 'Plan') _goTo(day);
+      final waiting = ref.read(foundWaitingProvider.notifier).take(widget.id);
+      if (waiting.isNotEmpty && plan.canEdit) {
+        context.push('/found/$waiting?plan=${widget.id}');
+        return;
+      }
       final shared = ref.read(sharedBookingProvider);
       if (shared != null && plan.canEdit) {
         ref.read(sharedBookingProvider.notifier).set(null);
@@ -1292,6 +1298,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       ],
     );
     return [
+      if (plan.canEdit && FoundBookingsCard.shows(ref, planId: widget.id))
+        FoundBookingsCard(planId: widget.id),
       if (plan.canEdit)
         HueCard(
           color: Hue.mint,
@@ -1327,6 +1335,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           'Codes, notes and tickets are only shown to people who can edit this trip.',
           style: Hue.body(13, color: Hue.muted, height: 1.4),
         ),
+      if (plan.canEdit && (ref.watch(foundInboxProvider).value?.on ?? false))
+        const ForwardCard(),
       if (total > 0)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

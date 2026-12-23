@@ -16,9 +16,10 @@ class LoginChooserScreen extends StatelessWidget {
   const LoginChooserScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => HuePage(
+  Widget build(BuildContext context) => _CenteredPage(
     title: 'Sign in',
     sub: 'Travellers and creators have separate accounts',
+    onBack: () => context.canPop() ? context.pop() : context.go('/'),
     children: [
       _RoleCard(
         icon: Icons.luggage_outlined,
@@ -32,18 +33,83 @@ class LoginChooserScreen extends StatelessWidget {
         body: 'Your trips, calls, shop and earnings',
         onTap: () => context.push('/login/tcc'),
       ),
-      HueButton(
-        'Look around first',
-        secondary: true,
-        onPressed: () => context.go('/'),
-      ),
-      Center(
-        child: TextButton(
-          onPressed: () => context.push('/login/admin'),
-          child: Text('Admin', style: Hue.body(13, color: Hue.muted)),
-        ),
-      ),
     ],
+  );
+}
+
+/// The logo, title and what to fill in, in the middle of the screen. Scrolls
+/// when there is less room, as with the keyboard open.
+class _CenteredPage extends StatelessWidget {
+  const _CenteredPage({
+    required this.title,
+    required this.sub,
+    required this.onBack,
+    required this.children,
+  });
+
+  final String title;
+  final String sub;
+  final VoidCallback onBack;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Hue.ground,
+    body: SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: HueRoundButton(
+                icon: Icons.arrow_back_ios_new_rounded,
+                label: 'Back',
+                onTap: onBack,
+              ),
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                // The space under it makes up for the bar above.
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (box.maxHeight - 56).clamp(0, double.infinity),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: HueLogo(size: 52)),
+                      const SizedBox(height: 14),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: Hue.display(27),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        sub,
+                        textAlign: TextAlign.center,
+                        style: Hue.body(14, color: Hue.muted, height: 1.4),
+                      ),
+                      const SizedBox(height: 24),
+                      for (final (i, child) in children.indexed) ...[
+                        if (i > 0) const SizedBox(height: 18),
+                        child,
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -237,8 +303,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                 ? 'Desk access for the Travelhues team.'
                 : 'Your trips and bookings are waiting.';
 
-    return HuePage(
-      back: true,
+    return _CenteredPage(
       onBack: () => context.canPop() ? context.pop() : context.go('/login'),
       title: title,
       sub: lead,

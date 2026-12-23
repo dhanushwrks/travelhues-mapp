@@ -475,6 +475,18 @@ void main() {
     expect(from.last, '/t/t9');
   });
 
+  testWidgets('the sign-in pages: two choices, in the middle', (tester) async {
+    await _open(tester, const LoginChooserScreen());
+    expect(find.text('I am travelling'), findsOneWidget);
+    expect(find.text('I am a creator'), findsOneWidget);
+    expect(find.text('Admin'), findsNothing);
+    expect(find.text('Look around first'), findsNothing);
+    final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final top = tester.getTopLeft(find.byType(HueLogo)).dy;
+    final bottom = tester.getBottomLeft(find.byType(HueCard).last).dy;
+    expect((top + bottom) / 2, closeTo(height / 2, 40));
+  });
+
   testWidgets('sign in says what is missing before it sends', (tester) async {
     await _open(
       tester,

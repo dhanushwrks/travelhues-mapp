@@ -8,6 +8,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import 'creator_card.dart';
 import 'plan_extras.dart';
+import 'found_bookings.dart';
 import 'planner_models.dart';
 import 'refer_sheet.dart';
 import 'planner_repository.dart';
@@ -232,7 +233,10 @@ class TripsTabScreen extends ConsumerWidget {
     return HuePage(
       title: 'Your trips',
       sub: 'Every plan, booking and ticket in one place',
-      onRefresh: () async => ref.invalidate(myPlansProvider),
+      onRefresh: () async {
+        ref.invalidate(myPlansProvider);
+        ref.invalidate(foundInboxProvider);
+      },
       actions: [
         TextButton.icon(
           onPressed: () => showJoinTrip(context),
@@ -244,6 +248,8 @@ class TripsTabScreen extends ConsumerWidget {
         ),
       ],
       children: [
+        if (FoundBookingsCard.shows(ref))
+          const FoundBookingsCard(key: ValueKey('found')),
         plans.when(
           loading: () => const HueLoading(height: 220),
           error: (e, _) => HueError(

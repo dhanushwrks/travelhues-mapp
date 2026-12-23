@@ -13,6 +13,7 @@ import 'creator_card.dart';
 import 'home_destinations.dart';
 import 'add_to_day.dart';
 import 'nearby_rail.dart';
+import 'found_bookings.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -56,6 +57,7 @@ class PlannerHomeScreen extends ConsumerWidget {
 
     Future<void> refresh() async {
       ref.invalidate(myPlansProvider);
+      ref.invalidate(foundInboxProvider);
       ref.invalidate(catalogProvider);
       ref.invalidate(thingsProvider);
       ref.invalidate(destinationsProvider);
@@ -85,6 +87,8 @@ class PlannerHomeScreen extends ConsumerWidget {
       ],
       children: [
         // Named, so a part that comes late fades in and the rest stay put.
+        if (FoundBookingsCard.shows(ref))
+          const FoundBookingsCard(key: ValueKey('found')),
         KeyedSubtree(
           key: const ValueKey('top'),
           child: next != null

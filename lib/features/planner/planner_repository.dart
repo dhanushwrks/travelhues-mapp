@@ -585,6 +585,58 @@ class PlannerRepository {
     ),
   );
 
+  // ── Bookings by email ──
+
+  /// Nothing to show while the server does not know about it.
+  Future<FoundInbox> foundInbox() async {
+    try {
+      return FoundInbox.fromJson(
+        _map(await _dio.get<dynamic>('/me/found-bookings')),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const FoundInbox();
+      rethrow;
+    }
+  }
+
+  /// [planId]: with its days worked out for that trip.
+  Future<FoundMail> foundMail(String id, {String planId = ''}) async =>
+      FoundMail.fromJson(
+        _map(
+          await _dio.get<dynamic>(
+            '/me/found-bookings/$id',
+            queryParameters: {if (planId.isNotEmpty) 'planId': planId},
+          ),
+        ),
+      );
+
+  Future<({PlanView plan, String undo})> confirmFound(
+    String id,
+    String planId,
+    List<Map<String, dynamic>> bookings, {
+    String startDate = '',
+  }) async => _done(
+    await _dio.post<dynamic>(
+      '/me/found-bookings/$id/confirm',
+      data: {
+        'planId': planId,
+        'bookings': bookings,
+        if (startDate.isNotEmpty) 'startDate': startDate,
+      },
+      options: _slow,
+    ),
+  );
+
+  Future<void> dismissFound(String id) =>
+      _dio.delete<dynamic>('/me/found-bookings/$id');
+
+  Future<void> reopenFound(String id) =>
+      _dio.post<dynamic>('/me/found-bookings/$id/reopen');
+
+  Future<void> forgetSender(String address) => _dio.delete<dynamic>(
+    '/me/found-bookings/senders/${Uri.encodeComponent(address)}',
+  );
+
   Future<PlanView> setOrder(
     String id,
     int day,

@@ -37,6 +37,8 @@ import '../features/planner/itinerary_view.dart';
 import '../features/planner/packing.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/template_screen.dart';
+import '../features/planner/found_booking_screen.dart';
+import '../features/planner/found_bookings.dart';
 import '../features/planner/home_screen.dart';
 import '../features/planner/traveler_tabs.dart';
 import '../features/planner/travelers.dart';
@@ -106,6 +108,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == '/welcome' ||
           path == '/creator-account' ||
           path.startsWith('/orders') ||
+          path.startsWith('/found') ||
           path.startsWith('/account/');
 
       if (sessionAsync.isLoading) return null;
@@ -471,6 +474,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           budget: state.uri.queryParameters['budget'] ?? '',
           from: DateTime.tryParse(state.uri.queryParameters['from'] ?? ''),
           until: DateTime.tryParse(state.uri.queryParameters['until'] ?? ''),
+          found: state.uri.queryParameters['found'] ?? '',
         ),
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
@@ -499,6 +503,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => JoinTripScreen(code: state.pathParameters['code']!),
       ),
       GoRoute(path: '/trips/add', parentNavigatorKey: _rootKey, builder: (_, _) => const AddSharedScreen()),
+      // Bookings from emails people forwarded.
+      GoRoute(path: '/found', parentNavigatorKey: _rootKey, builder: (_, _) => const FoundBookingsScreen()),
+      GoRoute(
+        path: '/found/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) {
+          final id = state.pathParameters['id']!;
+          // Another email is another page, also when one is open.
+          return FoundBookingScreen(key: ValueKey(id), id: id, planId: state.uri.queryParameters['plan'] ?? '');
+        },
+      ),
       GoRoute(
         path: '/t/:id',
         parentNavigatorKey: _rootKey,
