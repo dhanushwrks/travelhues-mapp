@@ -4,6 +4,7 @@ import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import 'packing.dart';
 import 'planner_models.dart';
+import 'trip_weather.dart';
 
 /// The whole trip on one page, before Day 1: where, how long, what is planned
 /// each day, and what is still open. Every part opens the page it is about.
@@ -19,7 +20,9 @@ class TripOverview extends StatelessWidget {
     this.nudge,
     this.toBook,
     required this.onView,
+    this.weather = const TripWeather(),
   });
+  final TripWeather weather;
 
   /// Opens the whole trip to read, day by day.
   final VoidCallback onView;
@@ -107,17 +110,33 @@ class TripOverview extends StatelessWidget {
         const SizedBox(height: 10),
         map,
         const SizedBox(height: 22),
-        _head('Day by day'),
+        HueSectionHeader(
+          'Day by day',
+          action: weather.days.isEmpty ? null : 'Weather',
+          onAction: weather.days.isEmpty
+              ? null
+              : () => showTripWeather(context, plan, weather),
+        ),
         const SizedBox(height: 8),
         HueCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(
             children: [
               for (final (i, d) in plan.days.indexed)
-                _DayLine(day: d, divider: i > 0, onTap: () => onDay(d.n)),
+                _DayLine(
+                  day: d,
+                  weather: weather.days[d.n],
+                  divider: i > 0,
+                  onTap: () => onDay(d.n),
+                ),
             ],
           ),
         ),
+        if (weather.days.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: WeatherCredits(weather),
+          ),
         if (toBook != null) ...[
           const SizedBox(height: 22),
           _head('Worth booking'),
@@ -315,10 +334,12 @@ class _Progress extends StatelessWidget {
 class _DayLine extends StatelessWidget {
   const _DayLine({
     required this.day,
+    this.weather,
     required this.divider,
     required this.onTap,
   });
   final PlanDay day;
+  final DayWeather? weather;
   final bool divider;
   final VoidCallback onTap;
 
@@ -376,6 +397,21 @@ class _DayLine extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (weather case final w?)
+              Semantics(
+                label: w.line,
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    WeatherIcon(w.sky, size: 18),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${w.high}°',
+                      style: Hue.body(14, weight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
             const Icon(Icons.chevron_right_rounded, color: Hue.muted),
           ],
         ),

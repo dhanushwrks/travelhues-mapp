@@ -18,6 +18,7 @@ import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'share_trip_sheet.dart';
 import 'stop_photo.dart';
+import 'trip_weather.dart';
 
 /// The trip to read, like the itinerary page on the website: the days and the
 /// map stay in place, a page per day slides under them, and what is picked in
@@ -161,7 +162,12 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               ),
             ),
             if (plan.days.isNotEmpty) ...[
-              DayStrip(days: DayStrip.of(plan.days), selected: day, onTap: _go),
+              DayStrip(
+                days: DayStrip.of(plan.days),
+                weather: _weather(plan).days,
+                selected: day,
+                onTap: _go,
+              ),
               // On a very low screen the list needs the room more.
               if (tall > 560)
                 Padding(
@@ -297,7 +303,11 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
     ];
   }
 
+  TripWeather _weather(PlanView plan) =>
+      watchWeather(ref, widget.planId, plan);
+
   List<Widget> _day(PlanView plan, PlanDay d) {
+    final weather = _weather(plan);
     final hops = {for (final h in d.hops) h.to: h};
     final numbers = pinNumbers(d);
     final gap = !plan.canEdit || d.stay.isNotEmpty
@@ -324,6 +334,9 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
           d.where,
         ].where((e) => e.isNotEmpty).join(', '),
         title: dayTitle(d),
+        weather: weather.days[d.n] == null
+            ? null
+            : DayWeatherLine(plan: plan, weather: weather, day: d.n),
       ),
       const SizedBox(height: 18),
       if (d.arrivals.isNotEmpty)
@@ -406,6 +419,10 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
           ].join(' '),
           style: Hue.body(12, color: Hue.muted, height: 1.45),
         ),
+      ],
+      if (weather.days[d.n] != null) ...[
+        const SizedBox(height: 10),
+        WeatherCredits(weather),
       ],
       const SizedBox(height: 20),
       if (next != null)

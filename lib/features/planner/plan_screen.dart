@@ -37,6 +37,8 @@ import 'planner_repository.dart';
 import 'planner_widgets.dart';
 import 'share_trip_sheet.dart';
 import 'travel_booking.dart';
+import 'trip_nav.dart';
+import 'trip_weather.dart';
 
 /// The trip: every day in one scroll, all bookings in one place, the people
 /// on it, and an assistant that can change it.
@@ -298,17 +300,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               onView: _view,
               menu: _menu(plan),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-              child: HueSegment(
-                options: const ['Plan', 'Bookings', 'Before you go'],
-                value: tab,
-                onChanged: (v) => setState(() => tab = v),
-              ),
-            ),
+            const SizedBox(height: 10),
             if (tab == 'Plan' && plan.days.isNotEmpty)
               DayStrip(
                 days: DayStrip.of(plan.days),
+                weather: _weather(plan).days,
                 selected: day,
                 onTap: _goTo,
               ),
@@ -332,8 +328,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: switch (tab) {
-                        'Bookings' => _spaced(_bookingsTab(plan)),
-                        'Before you go' => _spaced(_checksTab(plan)),
+                        'Bookings' => _spaced([
+                          Text('Bookings', style: Hue.display(26)),
+                          ..._bookingsTab(plan),
+                        ]),
+                        'Before you go' => _spaced([
+                          Text('Before you go', style: Hue.display(26)),
+                          ..._checksTab(plan),
+                        ]),
                         _ =>
                           day == 0 && plan.days.isNotEmpty
                               ? _overview(plan)
@@ -344,10 +346,18 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 ),
               ),
             ),
-            _BottomBar(
+            TripNav(
               plan: plan,
-              onAsk: ({bool listen = false}) =>
-                  showAskTrip(context, plan, day: _onDay, listen: listen),
+              tab: tab,
+              onTab: (v) {
+                // "Plan" once more: back to the start of the trip.
+                if (v == tab && v == 'Plan') {
+                  if (day != 0) _goTo(0);
+                } else {
+                  setState(() => tab = v);
+                }
+              },
+              onAsk: () => showAskTrip(context, plan, day: _onDay),
               onAdd: () => _addMenu(plan),
             ),
           ],
@@ -611,6 +621,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             : (place, p) => addStay(context, ref, widget.id, p, place: place),
       ),
       onView: _view,
+      weather: _weather(plan),
     ),
   ];
 
@@ -684,6 +695,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           child: _daySection(plan, d),
         ),
       ],
+      const SizedBox(height: 14),
+      WeatherCredits(_weather(plan)),
     ];
   }
 
@@ -736,7 +749,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     );
   }
 
+  TripWeather _weather(PlanView plan) => watchWeather(ref, widget.id, plan);
+
   Widget _daySection(PlanView plan, PlanDay d) {
+    final weather = _weather(plan);
     final pins = pinNumbers(d);
     final hops = {for (final h in d.hops) h.to: h};
     final noStay = plan.todo
@@ -756,6 +772,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   if (d.last) 'last day' else d.where,
                 ].where((e) => e.isNotEmpty).join(', '),
                 title: dayTitle(d),
+                weather: weather.days[d.n] == null
+                    ? null
+                    : DayWeatherLine(plan: plan, weather: weather, day: d.n),
               ),
             ),
             if (plan.canEdit)
@@ -1653,95 +1672,6 @@ class _TopBar extends StatelessWidget {
           if (plan.canEdit) menu,
         ],
       ),
-    );
-  }
-}
-
-/// Niya and the add button, under the thumb on every tab.
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({
-    required this.plan,
-    required this.onAsk,
-    required this.onAdd,
-  });
-  final PlanView plan;
-  final void Function({bool listen}) onAsk;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final owner = plan.summary.share.people
-        .where((p) => p.role == 'owner')
-        .firstOrNull;
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        10,
-        16,
-        10 + MediaQuery.paddingOf(context).bottom,
-      ),
-      decoration: const BoxDecoration(
-        color: Hue.ground,
-        border: Border(top: BorderSide(color: Hue.line)),
-      ),
-      child: !plan.canEdit
-          ? Text(
-              'You can look at this trip.${owner == null ? '' : ' Ask ${owner.name.split(' ').first} to let you edit it.'}',
-              textAlign: TextAlign.center,
-              style: Hue.body(13, color: Hue.ink2),
-            )
-          : Row(
-              children: [
-                Expanded(
-                  child: Material(
-                    color: Hue.white,
-                    shape: const StadiumBorder(
-                      side: BorderSide(color: Hue.line),
-                    ),
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: () => onAsk(),
-                      child: Container(
-                        height: 50,
-                        padding: const EdgeInsets.only(left: 10, right: 2),
-                        child: Row(
-                          children: [
-                            const NiyaMark(),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Ask Niya anything',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Hue.body(14, color: Hue.ink2),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Speak to Niya',
-                              onPressed: () => onAsk(listen: true),
-                              icon: const Icon(
-                                Icons.mic_none_rounded,
-                                color: Hue.ink2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                IconButton.filled(
-                  tooltip: 'Add to your trip',
-                  onPressed: onAdd,
-                  style: IconButton.styleFrom(
-                    backgroundColor: Hue.brand,
-                    fixedSize: const Size(50, 50),
-                  ),
-                  icon: const Icon(Icons.add_rounded, color: Colors.white),
-                ),
-              ],
-            ),
     );
   }
 }

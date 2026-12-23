@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import 'month_guide_models.dart';
 import 'planner_models.dart';
+import 'trip_weather.dart';
 
 final plannerRepositoryProvider = Provider<PlannerRepository>(
   (ref) => PlannerRepository(ref.watch(dioProvider)),
@@ -861,6 +862,11 @@ class PlannerRepository {
 
   Future<PlanView> plan(String id) async =>
       PlanView.fromJson(_map(await _dio.get<dynamic>('/plans/$id')));
+
+  /// The weather of each day. Empty while the trip has no dates.
+  Future<TripWeather> weather(String id) async => TripWeather.fromJson(
+    _map(await _dio.get<dynamic>('/plans/$id/weather')),
+  );
 
   Future<void> deletePlan(String id) async =>
       _dio.delete<dynamic>('/plans/$id');

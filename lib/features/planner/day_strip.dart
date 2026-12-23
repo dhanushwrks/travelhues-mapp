@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import 'planner_models.dart';
+import 'trip_weather.dart';
 
 /// The overview and every day of a trip, always in reach. The chosen one comes
 /// to the middle by itself.
@@ -12,10 +13,14 @@ class DayStrip extends StatefulWidget {
     required this.days,
     required this.selected,
     required this.onTap,
+    this.weather = const {},
   });
 
   /// What to write under each "Day 1": its date, or nothing.
   final List<({String date, String spoken})> days;
+
+  /// By day number, shown under the date.
+  final Map<int, DayWeather> weather;
 
   /// 0 is the overview.
   final int selected;
@@ -80,7 +85,7 @@ class _DayStripState extends State<DayStrip> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 54,
+    height: widget.weather.isEmpty ? 54 : 72,
     child: ListView.builder(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
@@ -94,6 +99,7 @@ class _DayStripState extends State<DayStrip> {
       itemBuilder: (_, i) {
         final on = i == widget.selected;
         final d = i == 0 ? null : widget.days[i - 1];
+        final w = widget.weather[i];
         return Padding(
           padding: const EdgeInsets.only(right: 8, bottom: 6),
           child: Semantics(
@@ -101,7 +107,11 @@ class _DayStripState extends State<DayStrip> {
             button: true,
             label: d == null
                 ? 'Trip overview'
-                : ['Day $i', d.spoken].where((e) => e.isNotEmpty).join(', '),
+                : [
+                    'Day $i',
+                    d.spoken,
+                    if (w != null) w.line,
+                  ].where((e) => e.isNotEmpty).join(', '),
             excludeSemantics: true,
             child: GestureDetector(
               onTap: () {
@@ -135,6 +145,29 @@ class _DayStripState extends State<DayStrip> {
                           style: Hue.body(
                             11,
                             color: on ? Colors.white : Hue.muted,
+                          ),
+                        ),
+                      if (w != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              WeatherIcon(
+                                w.sky,
+                                size: 14,
+                                color: on ? Colors.white : null,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                '${w.high}°',
+                                style: Hue.body(
+                                  12,
+                                  weight: FontWeight.w600,
+                                  color: on ? Colors.white : Hue.ink,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                     ],

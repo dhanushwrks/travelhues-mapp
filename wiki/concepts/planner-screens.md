@@ -124,6 +124,12 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 
 `FindFlights` and `FindStays` in `travel_booking.dart` show partners with the route, dates and people filled in, then "I booked it". There are no sample fares, stays or quotes. The money line in "Before you go" has `SpendingGuide`, a rough amount the traveler can change. Brand offers, unlock payments and boosts are still samples. Legal, creator and story links use `AppEnv.webBaseUrl`, the live website.
 
+## Inside a trip
+
+`trip_nav.dart` is the bar inside a trip (`PlanScreen`), in place of the app's own: Plan, Bookings, the red Add button, Checklist ("Before you go") and Ask Niya. Numbers are what is still open. "Plan" once more goes back to the overview. Someone who may only look gets the three pages, without Add and Niya. It is the same `PillNav` as the app's bar, with other icons, so it feels known.
+
+`trip_weather.dart` shows the weather of each day (`GET /plans/:id/weather`): in the day strip under the date, as a line under the day's name, in "Day by day", and a sheet with all days. A trip without dates has none. Always say if it is a forecast or what the month is usually like, and keep `WeatherCredits` on every page with the numbers: Google and NASA ask for it. No answer means no weather, never an error.
+
 ## Tests
 
 `test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/month_guide_test.dart` covers the best places of the month and their guide. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.

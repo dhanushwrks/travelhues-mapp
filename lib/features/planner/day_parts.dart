@@ -82,7 +82,15 @@ class KindDisc extends StatelessWidget {
 
 /// "Day 2 of 6, Tokyo" over what the day is about.
 class DayHead extends StatelessWidget {
-  const DayHead({super.key, required this.over, required this.title});
+  const DayHead({
+    super.key,
+    required this.over,
+    required this.title,
+    this.weather,
+  });
+
+  /// Under the day and its date.
+  final Widget? weather;
   final String over;
   final String title;
 
@@ -91,6 +99,7 @@ class DayHead extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(over, style: Hue.body(14, color: Hue.muted)),
+      ?weather,
       const SizedBox(height: 4),
       Text(title, style: Hue.display(26, height: 1.2)),
     ],
