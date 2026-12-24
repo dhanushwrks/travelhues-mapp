@@ -247,7 +247,7 @@ class _Hero extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            StockArt(s.cover),
+            HueDrift(child: StockArt(s.cover)),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

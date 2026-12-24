@@ -1,9 +1,14 @@
+import 'dart:ui' show Color;
+
 import '../hue/hue_kit.dart';
 
 /// Travelhues colours for every map. The web app has the same list
 /// (`quietMapStyle` in `src/components/maps.tsx`); change both together.
 /// The dark one is only in the app.
 String get mapStyle => Hue.dark ? _night : _day;
+
+/// The land of the map, for what covers it until it is drawn.
+Color get mapGround => Color(Hue.dark ? 0xFF1B282E : 0xFFF0EEEA);
 
 const _day = '''
 [

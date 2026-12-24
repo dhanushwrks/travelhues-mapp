@@ -1126,6 +1126,7 @@ class _PageMap extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => RouteMap(
     connected: false,
     live: true,
+    globe: 'place ${page.kind.name} ${page.id}',
     you: ref.watch(whereProvider) != null,
     padding: padding,
     active: active,

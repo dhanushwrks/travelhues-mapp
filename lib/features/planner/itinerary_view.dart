@@ -179,11 +179,12 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
                     height: (tall * 0.27).clamp(150.0, 240.0),
                     onSelect: (id) => _pick(id, scroll: true),
                     onDay: _go,
-                    onExpand: () => openPlanMap(
+                    onExpand: (from) => openPlanMap(
                       context,
                       widget.planId,
                       day: day,
                       onSelect: _details,
+                      from: from,
                     ),
                   ),
                 ),
