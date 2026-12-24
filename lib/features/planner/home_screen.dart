@@ -1032,7 +1032,7 @@ class _NextTripHero extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                StockArt(plan.cover),
+                HueDrift(child: StockArt(plan.cover)),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

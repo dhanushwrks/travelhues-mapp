@@ -8,8 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../hue/hue_kit.dart' show Hue;
 import '../hue/hue_motion.dart';
 import '../maps_repository.dart';
+import 'globe.dart';
 import 'map_style.dart';
 import 'map_support.dart';
 
@@ -60,6 +62,67 @@ class RouteMapPoint {
   bool get hasCoords => lat.abs() > 0.0001 || lng.abs() > 0.0001;
 }
 
+/// Steers a [RouteMap] from the page around it.
+class MapPilot extends ChangeNotifier {
+  _RouteMapState? _map;
+  RouteMapPoint? _at;
+
+  /// Where the tour is, or null when there is none.
+  RouteMapPoint? get at => _at;
+
+  /// Flies from stop to stop, low and at an angle.
+  void tour() => _map?._tour();
+
+  /// Ends the tour and stays where it is.
+  void stop() => _map?._endTour();
+
+  /// Out to the globe and back.
+  void globe() => _map?._globe();
+
+  void _go(RouteMapPoint? to) {
+    if (_at == to) return;
+    _at = to;
+    notifyListeners();
+  }
+}
+
+/// The part of [path] drawn after [t] of the way, from 0 to 1.
+List<LatLng> grownPath(List<LatLng> path, double t) {
+  if (t >= 1 || path.length < 2) return path;
+  if (t <= 0) return const [];
+  double step(LatLng a, LatLng b) {
+    final up = b.latitude - a.latitude;
+    final right =
+        (b.longitude - a.longitude) * math.cos(a.latitude * math.pi / 180);
+    return math.sqrt(up * up + right * right);
+  }
+
+  var all = 0.0;
+  for (var i = 1; i < path.length; i++) {
+    all += step(path[i - 1], path[i]);
+  }
+  var left = all * t;
+  final part = [path.first];
+  for (var i = 1; i < path.length; i++) {
+    final (a, b) = (path[i - 1], path[i]);
+    final long = step(a, b);
+    if (long < left) {
+      left -= long;
+      part.add(b);
+      continue;
+    }
+    final k = long == 0 ? 0.0 : left / long;
+    part.add(
+      LatLng(
+        a.latitude + (b.latitude - a.latitude) * k,
+        a.longitude + (b.longitude - a.longitude) * k,
+      ),
+    );
+    break;
+  }
+  return part;
+}
+
 /// Map of the coordinates stored on each place. When [connected], a line joins
 /// them in visit order: along the road, or a gentle bend for any other way.
 class RouteMap extends ConsumerStatefulWidget {
@@ -74,6 +137,8 @@ class RouteMap extends ConsumerStatefulWidget {
     this.active = '',
     this.live = false,
     this.you = false,
+    this.globe = '',
+    this.pilot,
   });
 
   final List<RouteMapPoint> points;
@@ -97,6 +162,12 @@ class RouteMap extends ConsumerStatefulWidget {
 
   /// Shows where the phone is. Only after they said yes to it.
   final bool you;
+
+  /// What this map is of, such as a trip. The first time it opens it comes
+  /// down from the globe. Empty: it never does.
+  final String globe;
+
+  final MapPilot? pilot;
 
   @override
   ConsumerState<RouteMap> createState() => _RouteMapState();
@@ -151,7 +222,8 @@ List<NameSide> nameSides(List<Offset> pins, List<String> names, Size size) {
 typedef _Line = ({List<LatLng> path, bool road});
 typedef _Pin = ({int number, String name, NameSide side, bool on, Color? dot});
 
-class _RouteMapState extends ConsumerState<RouteMap> {
+class _RouteMapState extends ConsumerState<RouteMap>
+    with SingleTickerProviderStateMixin {
   GoogleMapController? _controller;
   List<_Line> _lines = const [];
 
@@ -168,20 +240,214 @@ class _RouteMapState extends ConsumerState<RouteMap> {
   /// The first look is there at once; after that the camera glides.
   var _framed = false;
 
+  /// The globe is over the map, which waits below at [_far].
+  bool _flying = false;
+
+  /// It stays a moment longer than [_flying], while it fades.
+  bool _overlay = false;
+  bool _again = false;
+  bool _asked = false;
+
+  /// The globe is there, but the map is further down the page: it starts once
+  /// it can be seen.
+  bool _waiting = false;
+  ScrollPosition? _page;
+  static const _far = 4.5;
+
+  /// Lines draw themselves from the first stop to the last. In steps: every
+  /// one is sent to Google's map.
+  static const _steps = 24;
+  var _drawn = _steps;
+  late final AnimationController _grow;
+
+  int _tourToken = 0;
+
+  /// Google has had time to draw: before that its map is an empty sheet.
+  bool _drawnOnce = false;
+
+  /// The look the map was last told, see [paintMaps].
+  bool? _dark;
+
+  void _looks() {
+    if (_controller == null || _dark == Hue.dark) return;
+    _dark = Hue.dark;
+    paintMaps(dark: Hue.dark);
+  }
+
   List<RouteMapPoint> get _valid =>
       widget.points.where((p) => p.hasCoords).toList(growable: false);
 
   @override
   void initState() {
     super.initState();
+    _grow = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+      value: 1,
+    )..addListener(_growing);
+    widget.pilot?._map = this;
     _loadLines();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    if (!mapsSupported ||
+        _valid.isEmpty ||
+        widget.globe.isEmpty ||
+        globeSeen(widget.globe) ||
+        HueMotion.still(context)) {
+      return;
+    }
+    _flying = _overlay = _waiting = true;
+    _page = Scrollable.maybeOf(context, axis: Axis.vertical)?.position
+      ?..addListener(_look);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+  }
+
+  /// Starts the globe when most of the map is on screen.
+  void _look() {
+    if (!mounted || !_waiting || !_inView()) return;
+    _page?.removeListener(_look);
+    _page = null;
+    setState(() {
+      _waiting = false;
+      // Another map of the same trip was first.
+      if (!globeDue(context, widget.globe)) _overlay = false;
+    });
+    if (!_overlay) {
+      _landed();
+      _drawLines();
+    }
+  }
+
+  bool _inView() {
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical);
+    final frame = page?.context.findRenderObject();
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    if (frame is! RenderBox || !frame.hasSize) return true;
+    final top = box.localToGlobal(Offset.zero, ancestor: frame).dy;
+    final seen =
+        math.min(top + box.size.height, frame.size.height) - math.max(top, 0);
+    return seen >= 0.6 * math.min(box.size.height, frame.size.height);
+  }
+
+  void _growing() {
+    final now = (Curves.easeInOut.transform(_grow.value) * _steps).round();
+    if (now != _drawn) setState(() => _drawn = now);
+  }
+
+  void _drawLines() {
+    if (_flying || _lines.isEmpty) return;
+    HueMotion.still(context) ? _grow.value = 1 : _grow.forward(from: 0);
+  }
+
+  void _landed() {
+    if (!mounted) return;
+    _flying = false;
+    _framed = true;
+    _fit(const Duration(milliseconds: 1500));
+  }
+
+  void _globe() {
+    if (_flying || _valid.isEmpty || !mapsSupported) return;
+    _endTour();
+    if (HueMotion.still(context)) {
+      _fit();
+      return;
+    }
+    setState(() {
+      _flying = _overlay = _again = true;
+      // The lines draw themselves again when it is down.
+      if (_lines.isNotEmpty) _drawn = 0;
+    });
+    // Below the globe, once it covers the map.
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (!mounted || !_flying) return;
+      final size = context.size;
+      if (size == null) return;
+      final to = _startCamera(_valid, size);
+      _jump(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(target: to.target, zoom: math.min(_far, to.zoom)),
+        ),
+      );
+    });
+  }
+
+  Future<void> _tour() async {
+    final stops = _withoutDuplicateStops(_valid);
+    if (stops.isEmpty || _flying) return;
+    final token = ++_tourToken;
+    bool over() => !mounted || token != _tourToken;
+    for (final (i, p) in stops.indexed) {
+      widget.pilot?._go(p);
+      setState(() {});
+      if (i > 0 && _apart(stops[i - 1], p) > 0.4) {
+        // Far: up first, so there is something to see on the way.
+        final (a, b) = (stops[i - 1], p);
+        await _move(
+          CameraUpdate.newLatLngBounds(
+            LatLngBounds(
+              southwest: LatLng(math.min(a.lat, b.lat), math.min(a.lng, b.lng)),
+              northeast: LatLng(math.max(a.lat, b.lat), math.max(a.lng, b.lng)),
+            ),
+            widget.fitMargin,
+          ),
+          const Duration(milliseconds: 1100),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 1150));
+        if (over()) return;
+      }
+      await _move(
+        CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: p.latLng,
+            // Low enough for Google's 3D houses, where it has them.
+            zoom: p.area ? 12.5 : 17,
+            tilt: 55,
+            bearing: i.isEven ? 20 : 340,
+          ),
+        ),
+        const Duration(milliseconds: 1800),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 3300));
+      if (over()) return;
+    }
+    _endTour();
+    await _fit(const Duration(milliseconds: 1400));
+  }
+
+  void _endTour() {
+    _tourToken++;
+    if (widget.pilot?.at == null) return;
+    widget.pilot?._go(null);
+    if (mounted) setState(() {});
+  }
+
+  /// About how far, in degrees.
+  static double _apart(RouteMapPoint a, RouteMapPoint b) =>
+      math.max((a.lat - b.lat).abs(), (a.lng - b.lng).abs());
+
+  String get _active => widget.pilot?.at?.id ?? widget.active;
+
+  @override
   void didUpdateWidget(covariant RouteMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.pilot != widget.pilot) {
+      if (oldWidget.pilot?._map == this) oldWidget.pilot?._map = null;
+      widget.pilot?._map = this;
+    }
     if (!_samePoints(oldWidget.points, widget.points) ||
         oldWidget.connected != widget.connected) {
+      _tourToken++;
+      if (widget.pilot case final pilot?) {
+        // The page is being built: tell it afterwards.
+        WidgetsBinding.instance.addPostFrameCallback((_) => pilot._go(null));
+      }
       _loadLines();
       _fit();
     } else if (oldWidget.active != widget.active ||
@@ -197,7 +463,11 @@ class _RouteMapState extends ConsumerState<RouteMap> {
 
   @override
   void dispose() {
+    _page?.removeListener(_look);
     _routeToken++;
+    _tourToken++;
+    if (widget.pilot?._map == this) widget.pilot?._map = null;
+    _grow.dispose();
     super.dispose();
   }
 
@@ -224,6 +494,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
       _lines = const [];
       return;
     }
+    _drawn = 0;
     // Neighbours joined by road are asked in one go.
     final parts = <_Line>[];
     for (var i = 1; i < points.length; i++) {
@@ -258,6 +529,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
       ];
     });
     _fit();
+    _drawLines();
   }
 
   /// Numbered pins, each drawn once. A pin goes on the map when its picture is
@@ -292,7 +564,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
         number: 0,
         name: '',
         side: NameSide.none,
-        on: p.id == widget.active,
+        on: p.id == _active,
         dot: dot,
       );
     }
@@ -303,25 +575,32 @@ class _RouteMapState extends ConsumerState<RouteMap> {
             number: number,
             name: p.named && _sides[i] != NameSide.none ? p.label : '',
             side: p.named ? _sides[i] : NameSide.none,
-            on: p.id == widget.active,
+            on: p.id == _active,
             dot: null,
           );
   }
 
-  Future<void> _move(CameraUpdate to) async {
+  Future<void> _move(CameraUpdate to, [Duration? over]) async {
+    if (!_framed || HueMotion.still(context)) return _jump(to);
     try {
-      _framed && !HueMotion.still(context)
-          ? await _controller?.animateCamera(to)
-          : await _controller?.moveCamera(to);
+      await _controller?.animateCamera(to, duration: over);
     } catch (_) {
       // The map is not laid out yet; it stays on its starting position.
+    }
+  }
+
+  Future<void> _jump(CameraUpdate to) async {
+    try {
+      await _controller?.moveCamera(to);
+    } catch (_) {
+      // As above.
     }
   }
 
   /// Goes to one point, near enough to tell it from its neighbours.
   Future<void> _show(LatLng at) async {
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    if (!mounted || _flying) return;
     var near = 0.0;
     try {
       near = await _controller?.getZoomLevel() ?? 0;
@@ -335,9 +614,9 @@ class _RouteMapState extends ConsumerState<RouteMap> {
     );
   }
 
-  Future<void> _fit() async {
+  Future<void> _fit([Duration? over]) async {
     final points = _valid;
-    if (_controller == null || points.isEmpty) return;
+    if (_controller == null || points.isEmpty || _flying) return;
     final coords = [
       for (final p in points) p.latLng,
       for (final l in _lines) ...l.path,
@@ -360,6 +639,7 @@ class _RouteMapState extends ConsumerState<RouteMap> {
               ),
               widget.fitMargin,
             ),
+      over,
     );
     _framed = true;
   }
@@ -376,14 +656,22 @@ class _RouteMapState extends ConsumerState<RouteMap> {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final start = _startCamera(points, box.biggest);
-        _sides = _sidesFor(points, start, box.biggest);
+        final fit = _startCamera(points, box.biggest);
+        final far = math.min(_far, fit.zoom);
+        _sides = _sidesFor(points, fit, box.biggest);
         _loadPins();
-        return GoogleMap(
+        _looks();
+        final map = GoogleMap(
           style: mapStyle,
-          initialCameraPosition: start,
+          initialCameraPosition: _flying
+              ? CameraPosition(target: fit.target, zoom: far)
+              : fit,
           onMapCreated: (controller) {
             _controller = controller;
+            _looks();
+            Future.delayed(const Duration(milliseconds: 450), () {
+              if (mounted) setState(() => _drawnOnce = true);
+            });
             WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
           },
           padding: widget.padding,
@@ -393,12 +681,10 @@ class _RouteMapState extends ConsumerState<RouteMap> {
           myLocationEnabled: widget.you,
           gestureRecognizers: {
             if (widget.live)
-              Factory<OneSequenceGestureRecognizer>(
-                EagerGestureRecognizer.new,
-              ),
+              Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
           },
           polylines: {
-            for (final (i, l) in _lines.indexed) ...{
+            for (final (i, l) in _shownLines.indexed) ...{
               // White under the colour, so it reads on any street.
               Polyline(
                 polylineId: PolylineId('edge$i'),
@@ -434,8 +720,50 @@ class _RouteMapState extends ConsumerState<RouteMap> {
                 ),
           },
         );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Listener(onPointerDown: (_) => _endTour(), child: map),
+            IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _drawnOnce ? 0 : 1,
+                duration: HueMotion.soft,
+                child: ColoredBox(color: mapGround),
+              ),
+            ),
+            if (_overlay)
+              GlobeFlight(
+                target: (lat: fit.target.latitude, lng: fit.target.longitude),
+                endRadius: globeRadius(far, fit.target.latitude),
+                padding: widget.padding,
+                fadeIn: _again,
+                hold: _waiting,
+                stops: [
+                  if (widget.connected)
+                    for (final p in _withoutDuplicateStops(points))
+                      (lat: p.lat, lng: p.lng),
+                ],
+                onLand: _landed,
+                onDone: () {
+                  setState(() => _overlay = _flying = false);
+                  _drawLines();
+                },
+              ),
+          ],
+        );
       },
     );
+  }
+
+  /// What is drawn of the lines so far, one after the other.
+  List<_Line> get _shownLines {
+    if (_drawn >= _steps) return _lines;
+    final along = _drawn / _steps * _lines.length;
+    return [
+      for (final (i, l) in _lines.indexed)
+        if (along > i)
+          (path: grownPath(l.path, math.min(1, along - i)), road: l.road),
+    ];
   }
 
   static double _mercator(double lat) =>
@@ -569,11 +897,7 @@ Future<(BitmapDescriptor, Offset)> _drawPin(_Pin pin) async {
         pin.on ? 12.5 : 9.5,
         Paint()..color = Colors.white,
       );
-      canvas.drawCircle(
-        center,
-        pin.on ? 9.5 : 7,
-        Paint()..color = dot,
-      );
+      canvas.drawCircle(center, pin.on ? 9.5 : 7, Paint()..color = dot);
       return;
     }
     if (name != null) {

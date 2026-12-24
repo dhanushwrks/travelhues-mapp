@@ -173,7 +173,16 @@ class HueTick extends StatelessWidget {
 /// that is already open, and is simply there otherwise, so scrolling back to it
 /// never plays anything.
 class HueArrive extends StatefulWidget {
-  const HueArrive({super.key, required this.arriving, required this.child});
+  const HueArrive({
+    super.key,
+    required this.arriving,
+    required this.child,
+    this.order = 0,
+  });
+
+  /// Its place on the page: with a page that opens, each part settles a
+  /// moment after the one above it.
+  final int order;
 
   /// Whether a part that is new in this frame should fade in; `always` also
   /// plays it for a part of the same kind.
@@ -197,12 +206,30 @@ class _HueArriveState extends State<HueArrive>
   );
   bool _mounting = true;
 
+  /// The page opening around it, when it was there from the start.
+  CurvedAnimation? _opening;
+
   static Widget _inner(Widget w) => w is KeyedSubtree ? w.child : w;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_mounting && widget.arriving().play) _play();
+    if (_mounting) {
+      final opening = ModalRoute.of(context)?.animation;
+      if (widget.arriving().play) {
+        _play();
+      } else if (opening != null &&
+          opening.status == AnimationStatus.forward &&
+          widget.order < 7 &&
+          !HueMotion.still(context)) {
+        _opening = CurvedAnimation(
+          parent: opening,
+          curve: Interval(0.05 * widget.order, 1, curve: HueMotion.curve),
+          // Leaving, the page goes as one.
+          reverseCurve: const Threshold(0),
+        );
+      }
+    }
     _mounting = false;
   }
 
@@ -220,21 +247,162 @@ class _HueArriveState extends State<HueArrive>
 
   @override
   void dispose() {
+    _opening?.dispose();
     _curve.dispose();
     _controller.dispose();
     super.dispose();
   }
 
+  double get _rise => 10.0 + 6 * widget.order;
+
   @override
   Widget build(BuildContext context) => FadeTransition(
     opacity: _curve,
     child: AnimatedBuilder(
-      animation: _curve,
+      animation: Listenable.merge([_curve, _opening]),
       builder: (_, child) => Transform.translate(
-        offset: Offset(0, 8 * (1 - _curve.value)),
+        offset: Offset(
+          0,
+          8 * (1 - _curve.value) + _rise * (1 - (_opening?.value ?? 1)),
+        ),
         child: child,
       ),
       child: widget.child,
     ),
+  );
+}
+
+/// Where the widget of [context] is on screen.
+Rect? rectOf(BuildContext context) {
+  final box = context.findRenderObject();
+  return box is RenderBox && box.hasSize
+      ? box.localToGlobal(Offset.zero) & box.size
+      : null;
+}
+
+/// A page that grows out of the card it was opened from, and shrinks back into
+/// it. Without [from] it fades.
+class HueGrowRoute<T> extends PageRouteBuilder<T> {
+  HueGrowRoute({required WidgetBuilder builder, this.from})
+    : super(
+        fullscreenDialog: true,
+        transitionDuration: const Duration(milliseconds: 380),
+        reverseTransitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (context, _, _) => builder(context),
+      );
+  final Rect? from;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final fade = FadeTransition(
+      opacity: animation.drive(CurveTween(curve: const Interval(0, 0.35))),
+      child: child,
+    );
+    final from = this.from;
+    if (from == null || HueMotion.still(context)) return fade;
+    return ClipPath(
+      clipper: _GrowClipper(
+        from,
+        animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
+      ),
+      child: fade,
+    );
+  }
+}
+
+class _GrowClipper extends CustomClipper<Path> {
+  _GrowClipper(this.from, this.at) : super(reclip: at);
+  final Rect from;
+  final Animation<double> at;
+
+  @override
+  Path getClip(Size size) => Path()
+    ..addRRect(
+      RRect.fromRectAndRadius(
+        Rect.lerp(from, Offset.zero & size, at.value)!,
+        Radius.circular(22 * (1 - at.value)),
+      ),
+    );
+
+  @override
+  bool shouldReclip(_GrowClipper old) => old.from != from || old.at != at;
+}
+
+/// A cover picture that moves a little slower than the page it is on.
+class HueDrift extends StatelessWidget {
+  const HueDrift({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Scrollable.maybeOf(context);
+    if (page == null || HueMotion.still(context)) return child;
+    return ClipRect(
+      child: Flow(delegate: _DriftDelegate(page, context), children: [child]),
+    );
+  }
+}
+
+class _DriftDelegate extends FlowDelegate {
+  _DriftDelegate(this.page, this.context) : super(repaint: page.position);
+  final ScrollableState page;
+  final BuildContext context;
+
+  static const _more = 0.12;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      BoxConstraints.tight(constraints.biggest);
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final around = page.context.findRenderObject();
+    final box = this.context.findRenderObject();
+    var part = 0.5;
+    if (around is RenderBox && box is RenderBox && box.attached) {
+      final middle = box.localToGlobal(
+        box.size.center(Offset.zero),
+        ancestor: around,
+      );
+      part = (middle.dy / around.size.height).clamp(0.0, 1.0);
+    }
+    final size = context.size;
+    // As far as the larger picture reaches past its frame, up to down.
+    context.paintChild(
+      0,
+      transform: Matrix4.translationValues(
+        -size.width * _more / 2,
+        -size.height * _more * part,
+        0,
+      )..scaleByDouble(1 + _more, 1 + _more, 1, 1),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DriftDelegate old) =>
+      old.page != page || old.context != context;
+}
+
+/// Pops softly when [value] changes, such as a number on a button.
+class HuePop extends StatelessWidget {
+  const HuePop({super.key, required this.value, required this.child});
+  final Object value;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: HueMotion.of(context, HueMotion.soft),
+    switchInCurve: Curves.easeOutBack,
+    reverseDuration: Duration.zero,
+    transitionBuilder: (child, animation) => ScaleTransition(
+      scale: animation.drive(Tween(begin: 0.6, end: 1)),
+      child: child,
+    ),
+    child: KeyedSubtree(key: ValueKey(value), child: child),
   );
 }

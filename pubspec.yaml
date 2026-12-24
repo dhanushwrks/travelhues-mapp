@@ -50,3 +50,4 @@ flutter:
     - assets/brand/
     - assets/stock/
     - assets/india/states.json
+    - assets/globe/land.json

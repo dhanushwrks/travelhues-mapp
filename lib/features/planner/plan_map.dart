@@ -119,9 +119,12 @@ Future<void> openPlanMap(
   String planId, {
   required int day,
   required ValueChanged<String> onSelect,
+
+  /// Where the small map is on screen: the large one grows out of it.
+  Rect? from,
 }) => Navigator.of(context, rootNavigator: true).push(
-  MaterialPageRoute<void>(
-    fullscreenDialog: true,
+  HueGrowRoute<void>(
+    from: from,
     builder: (_) =>
         _PlanMapScreen(planId: planId, day: day, onSelect: onSelect),
   ),
@@ -143,6 +146,13 @@ class _PlanMapScreen extends ConsumerStatefulWidget {
 
 class _PlanMapScreenState extends ConsumerState<_PlanMapScreen> {
   late int day = widget.day;
+  final _pilot = MapPilot();
+
+  @override
+  void dispose() {
+    _pilot.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -194,23 +204,42 @@ class _PlanMapScreenState extends ConsumerState<_PlanMapScreen> {
                   ? const MapMessage(
                       'Add a place from search and it shows here on the map.',
                     )
-                  : RouteMap(
-                      key: ValueKey(day),
-                      points: points,
-                      connected: joined(points),
-                      areaZoom:
-                          plan.stops.length == 1 &&
-                              plan.stops.first.place == plan.summary.destination
-                          ? 6
-                          : 12,
-                      onSelect: (id) {
-                        if (dayOfPin(id) > 0) {
-                          setState(() => day = dayOfPin(id));
-                          return;
-                        }
-                        Navigator.of(context).pop();
-                        widget.onSelect(id);
-                      },
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        RouteMap(
+                          points: points,
+                          globe: 'trip ${widget.planId}',
+                          pilot: _pilot,
+                          padding: EdgeInsets.only(
+                            bottom: 72 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          connected: joined(points),
+                          areaZoom:
+                              plan.stops.length == 1 &&
+                                  plan.stops.first.place ==
+                                      plan.summary.destination
+                              ? 6
+                              : 12,
+                          onSelect: (id) {
+                            if (dayOfPin(id) > 0) {
+                              setState(() => day = dayOfPin(id));
+                              return;
+                            }
+                            Navigator.of(context).pop();
+                            widget.onSelect(id);
+                          },
+                        ),
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 14 + MediaQuery.paddingOf(context).bottom,
+                          child: _MapControls(
+                            pilot: _pilot,
+                            canTour: points.length > 1,
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ],
@@ -218,6 +247,82 @@ class _PlanMapScreenState extends ConsumerState<_PlanMapScreen> {
       ),
     );
   }
+}
+
+/// Under the full map: the tour and the globe, or where the tour is now.
+class _MapControls extends StatelessWidget {
+  const _MapControls({required this.pilot, required this.canTour});
+  final MapPilot pilot;
+  final bool canTour;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: pilot,
+    builder: (context, _) {
+      final at = pilot.at;
+      return AnimatedSwitcher(
+        duration: HueMotion.of(context, HueMotion.soft),
+        switchInCurve: HueMotion.curve,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: animation.drive(
+              Tween(begin: const Offset(0, 0.25), end: Offset.zero),
+            ),
+            child: child,
+          ),
+        ),
+        child: at != null
+            ? HueCard(
+                key: ValueKey(at.id),
+                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        at.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Hue.body(16, weight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: pilot.stop,
+                      child: Text(
+                        'Stop',
+                        style: Hue.body(
+                          14,
+                          weight: FontWeight.w700,
+                          color: Hue.link,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : Row(
+                key: const ValueKey('controls'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (canTour) ...[
+                    HueButton(
+                      'Fly through',
+                      icon: Icons.flight_takeoff_rounded,
+                      expand: false,
+                      onPressed: pilot.tour,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  HueRoundButton(
+                    icon: Icons.public_rounded,
+                    label: 'See it on the globe',
+                    onTap: pilot.globe,
+                  ),
+                ],
+              ),
+      );
+    },
+  );
 }
 
 /// Whether a line joins them: the stops of a day, or the places of the trip.
@@ -250,7 +355,9 @@ class PlanMapCard extends StatelessWidget {
 
   /// Opens a day, from the pin of a place on the whole-trip map.
   final ValueChanged<int> onDay;
-  final VoidCallback onExpand;
+
+  /// With where this card is on screen, for the large map to grow out of.
+  final ValueChanged<Rect?> onExpand;
 
   /// Null: the map cannot be put away.
   final VoidCallback? onHide;
@@ -279,6 +386,7 @@ class PlanMapCard extends StatelessWidget {
               child: points.isNotEmpty
                   ? RouteMap(
                       points: points,
+                      globe: 'trip ${plan.summary.id}',
                       active: active,
                       onSelect: (id) =>
                           dayOfPin(id) > 0 ? onDay(dayOfPin(id)) : onSelect(id),
@@ -305,7 +413,7 @@ class PlanMapCard extends StatelessWidget {
                   round(
                     Icons.open_in_full_rounded,
                     'Open the full map',
-                    onExpand,
+                    () => onExpand(rectOf(context)),
                   ),
                 ],
               ),
