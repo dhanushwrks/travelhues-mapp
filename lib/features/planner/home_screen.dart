@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../onboarding/finish_setup_card.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
@@ -132,6 +133,8 @@ class PlannerHomeScreen extends ConsumerWidget {
               ? const HueLoading(height: 220)
               : const _IdeaBox(),
         ),
+        if (FinishSetupCard.shows(ref))
+          const FinishSetupCard(key: ValueKey('setup')),
         _QuickActions(key: const ValueKey('actions'), next: next),
         if (seasons.isNotEmpty)
           SeasonDeck(key: const ValueKey('seasons'), cards: seasons),

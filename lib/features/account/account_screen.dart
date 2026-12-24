@@ -9,6 +9,7 @@ import '../../core/session_controller.dart';
 import '../../features/auth/auth_repository.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/home_picker.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
 import '../onboarding/onboarding_kit.dart';
@@ -269,11 +270,10 @@ class HowYouTravel extends ConsumerWidget {
           ),
           HueRow(
             icon: Icons.flight_takeoff_rounded,
-            title: 'Home airport',
-            value: airport.isEmpty ? 'Add' : _homeCity(airport),
-            sub: 'Where your flights start',
-            onTap: () =>
-                showHomeLocationSheet(context, current: person.homeAirport),
+            title: 'Home city',
+            value: airport.isEmpty ? 'Add' : homeLine(person),
+            sub: 'And the airport you fly from',
+            onTap: () => showHomeLocationSheet(context, person: person),
           ),
         ],
         if (!person.isCreator)
@@ -510,41 +510,45 @@ class ProfileCard extends StatelessWidget {
   }
 }
 
-Future<void> showHomeLocationSheet(
-  BuildContext context, {
-  required String current,
-}) => showHueSheet<void>(
-  context,
-  title: 'Home airport',
-  sub: 'Where your trips start from',
-  builder: (_, _) => _HomeLocationSheet(current: current.trim().toUpperCase()),
-);
+Future<void> showHomeLocationSheet(BuildContext context, {Person? person}) =>
+    showHueSheet<void>(
+      context,
+      title: 'Where do you live?',
+      sub: 'New trips and flights start from there.',
+      builder: (_, _) => _HomeLocationSheet(person: person),
+    );
 
 class _HomeLocationSheet extends ConsumerStatefulWidget {
-  const _HomeLocationSheet({required this.current});
+  const _HomeLocationSheet({this.person});
 
-  final String current;
+  final Person? person;
 
   @override
   ConsumerState<_HomeLocationSheet> createState() => _HomeLocationSheetState();
 }
 
 class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
-  var _pending = '';
+  late Home _home = (
+    city: _cityOf(widget.person),
+    airport: widget.person?.homeAirport.trim().toUpperCase() ?? '',
+  );
+  var _pending = false;
   var _error = '';
   var _needsSignIn = false;
 
-  Future<void> _choose(String code) async {
-    if (_pending.isNotEmpty) return;
+  Future<void> _save() async {
     setState(() {
-      _pending = code;
+      _pending = true;
       _error = '';
     });
     try {
-      await ref.read(peopleRepositoryProvider).updateMe({'homeAirport': code});
+      await ref.read(peopleRepositoryProvider).updateMe({
+        'homeCity': _home.city,
+        'homeAirport': _home.airport,
+      });
       ref.invalidate(meProvider);
       if (!mounted) return;
-      hueToast(context, '${_homeCity(code)} saved as your home airport');
+      hueToast(context, '${_home.city} saved as your home city');
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
@@ -552,11 +556,11 @@ class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
       setState(() {
         _needsSignIn = expired;
         _error = expired
-            ? 'Sign in again to save your home airport'
-            : apiErrorMessage(e, 'Could not save your home airport');
+            ? 'Sign in again to save your home city'
+            : apiErrorMessage(e, 'Could not save your home city');
       });
     } finally {
-      if (mounted) setState(() => _pending = '');
+      if (mounted) setState(() => _pending = false);
     }
   }
 
@@ -564,68 +568,37 @@ class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      HueGroup(
-        children: [
-          for (final airport in homeAirports)
-            InkWell(
-              onTap: () => _choose(airport.$1),
-              child: SizedBox(
-                height: 54,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        airport.$2,
-                        style: Hue.body(15, weight: FontWeight.w600),
-                      ),
-                    ),
-                    Text(airport.$1, style: Hue.body(14, color: Hue.muted)),
-                    const SizedBox(width: 12),
-                    if (_pending == airport.$1)
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Hue.link,
-                        ),
-                      )
-                    else
-                      Icon(
-                        widget.current == airport.$1
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
-                        size: 22,
-                        color: widget.current == airport.$1
-                            ? Hue.link
-                            : Hue.faint,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+      HomePicker(value: _home, onChanged: (v) => setState(() => _home = v)),
       if (_error.isNotEmpty) ...[
         const SizedBox(height: 12),
         HueProblem(_error),
-        if (_needsSignIn)
-          HueButton(
-            'Sign in',
-            onPressed: () {
-              final router = GoRouter.of(context);
-              Navigator.pop(context);
-              router.push(signInFor('/account'));
-            },
-          ),
       ],
+      const SizedBox(height: 12),
+      if (_needsSignIn)
+        HueButton(
+          'Sign in',
+          onPressed: () {
+            final router = GoRouter.of(context);
+            Navigator.pop(context);
+            router.push(signInFor('/account'));
+          },
+        )
+      else if (_home.city.isNotEmpty)
+        HueButton('Save', busy: _pending, onPressed: _save),
     ],
   );
 }
 
-String _homeCity(String code) {
-  for (final airport in homeAirports) {
-    if (airport.$1 == code) return airport.$2;
-  }
-  return code;
+/// Accounts from before the city only have one of five airports.
+String _cityOf(Person? person) {
+  if (person == null) return '';
+  if (person.homeCity.isNotEmpty) return person.homeCity;
+  final code = person.homeAirport.trim().toUpperCase();
+  return homeAirports.where((a) => a.$1 == code).firstOrNull?.$2 ?? '';
 }
+
+/// "Mysuru, BLR"
+String homeLine(Person person) => [
+  _cityOf(person),
+  person.homeAirport.trim().toUpperCase(),
+].where((s) => s.isNotEmpty).join(', ');

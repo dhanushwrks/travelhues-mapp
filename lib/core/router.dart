@@ -211,7 +211,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/welcome',
-        builder: (_, state) => TravelerWelcomeScreen(onlyNew: state.uri.queryParameters['new'] == '1'),
+        builder: (_, state) => TravelerWelcomeScreen(
+          onlyNew: state.uri.queryParameters['new'] == '1',
+          next: safeReturnPath(state.uri.queryParameters['next']),
+        ),
       ),
       GoRoute(
         path: '/join',

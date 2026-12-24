@@ -3,7 +3,7 @@
 Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons), auth (email + Google), Explore, story detail, Hues, Account, Search, Deals, Destinations, Creators, **My plans** list/desk, **itinerary planner** (Timeline/Map), and — added in this pass:
 
 - **Creator onboarding** — `/join` waitlist (8 steps, last two optional) → request received → admin accepts → `/join/:token` invite redemption (4 steps: account, name and handle, country and birthday, main channel) → guided setup at `/creator/setup`. Paste-an-invite dialog on creator login; `travelhues://open/join/<token>` deep link.
-- **Traveler onboarding** — signup → `/welcome` (interests + home airport).
+- **Traveler onboarding** — signup from any page → `/welcome` (passport, home city and airport, interests, countries visited) → back to that page, or a first step. See [planner screens](concepts/planner-screens.md).
 - **Public creator profile** `/u/:username`, creator **Storefront** tab (own profile), **Saved** (`/account/saved`), **Edit profile** (`/account/edit`).
 - **Creator shell** — Home (stats + "get your page ready" checklist), Stories (studio), Create hub, **New story** form.
 - **Admin desk** `/admin` — waitlist (pending/accepted/declined), accept → creates invite and shows copyable link, invites list with revoke.

@@ -8,7 +8,8 @@ import '../core/session_controller.dart' show secureStorageProvider;
 import 'hue/hue_kit.dart';
 
 /// Roughly where the phone is. Kept in memory only: it is compared with places
-/// on the phone itself and never sent to our server.
+/// on the phone itself and never sent to our server. Only the name of their town
+/// is, once they save it as their home.
 class Where {
   const Where(this.lat, this.lng);
   final double lat;

@@ -51,3 +51,4 @@ flutter:
     - assets/stock/
     - assets/india/states.json
     - assets/globe/land.json
+    - assets/towns/towns.json
