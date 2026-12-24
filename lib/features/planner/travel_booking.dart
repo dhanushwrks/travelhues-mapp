@@ -116,23 +116,22 @@ Future<List<PendingAttachment>> _pick(BuildContext context) async {
 }
 
 const _readNote =
-    'Google\'s AI reads it to fill in the form. We keep the booking details, not the email.';
+    'Google\'s AI reads your ticket to fill in the form.';
 
 /// Asks the API to read a confirmation; explains itself when it cannot.
 Future<(ReadBooking?, String)> _readBooking(
   BuildContext context,
   WidgetRef ref,
-  String kind, {
-  String text = '',
+  String kind,
   String? dataUrl,
-}) async {
+) async {
   if (ref.read(sessionProvider).value == null) {
     return (null, 'Sign in and we can read it for you. Or type it below.');
   }
   try {
     final read = await ref
         .read(plannerRepositoryProvider)
-        .readBooking(kind, text: text, dataUrl: dataUrl);
+        .readBooking(kind, dataUrl: dataUrl);
     if (read.empty) {
       return (null, 'We could not find a booking in that. Type it below.');
     }
@@ -333,7 +332,6 @@ class _BookedStayForm extends ConsumerStatefulWidget {
 class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
   final _search = TextEditingController();
   final _code = TextEditingController();
-  final _email = TextEditingController();
   Timer? _debounce;
   int _seq = 0;
   bool _searching = false;
@@ -343,7 +341,6 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
   late int _day = widget.day;
   late int _nights = widget.nights ?? 1;
   List<PendingAttachment> _files = [];
-  bool _fromEmail = false;
   bool _busy = false;
   String _note = '';
 
@@ -356,7 +353,6 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
     _debounce?.cancel();
     _search.dispose();
     _code.dispose();
-    _email.dispose();
     super.dispose();
   }
 
@@ -404,14 +400,13 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
     _name = name;
   });
 
-  Future<void> _read({String text = '', String? dataUrl}) async {
+  Future<void> _read(String dataUrl) async {
     setState(() => _busy = true);
     final (read, message) = await _readBooking(
       context,
       ref,
       'stay',
-      text: text,
-      dataUrl: dataUrl,
+      dataUrl,
     );
     if (!mounted) return;
     setState(() {
@@ -484,7 +479,7 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
           TextField(
             controller: _search,
             onChanged: _typed,
-            autofocus: !_fromEmail,
+            autofocus: true,
             style: Hue.body(15),
             decoration: tripInput(
               'Hotel, hostel or apartment in $_place',
@@ -519,19 +514,26 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
               ),
               onTap: () => _choose(null, typed),
             ),
-          if (!_fromEmail)
-            TextButton.icon(
-              onPressed: () => setState(() => _fromEmail = true),
-              icon: Icon(
-                Icons.auto_awesome_rounded,
-                size: 18,
-                color: Hue.link,
-              ),
-              label: Text(
-                'Fill it from my confirmation instead',
-                style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
-              ),
-            ),
+          const SizedBox(height: 10),
+          HueButton(
+            'Upload my confirmation instead',
+            secondary: true,
+            icon: Icons.upload_file_rounded,
+            busy: _busy,
+            onPressed: _busy
+                ? null
+                : () async {
+                    final files = await _pick(context);
+                    if (files.isEmpty || !mounted) return;
+                    setState(() => _files = [..._files, ...files]);
+                    await _read(files.first.dataUrl);
+                  },
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _note.isEmpty ? _readNote : _note,
+            style: Hue.body(12, color: Hue.muted, height: 1.4),
+          ),
         ] else
           HueCard(
             padding: const EdgeInsets.all(12),
@@ -568,54 +570,7 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
               ],
             ),
           ),
-        if (_fromEmail && _name.isEmpty) ...[
-          const SizedBox(height: 10),
-          TextField(
-            controller: _email,
-            onChanged: (_) => setState(() {}),
-            minLines: 3,
-            maxLines: 6,
-            maxLength: 20000,
-            style: Hue.body(14),
-            decoration: tripInput('Paste the confirmation email here'),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: HueButton(
-                  'Read it',
-                  secondary: true,
-                  busy: _busy,
-                  onPressed: _email.text.trim().length < 6
-                      ? null
-                      : () => _read(text: _email.text.trim()),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: HueButton(
-                  'Upload it',
-                  secondary: true,
-                  icon: Icons.upload_file_rounded,
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          final files = await _pick(context);
-                          if (files.isEmpty || !mounted) return;
-                          setState(() => _files = [..._files, ...files]);
-                          await _read(dataUrl: files.first.dataUrl);
-                        },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _note.isEmpty ? _readNote : _note,
-            style: Hue.body(12, color: Hue.muted, height: 1.4),
-          ),
-        ] else if (_note.isNotEmpty) ...[
+        if (_name.isNotEmpty && _note.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(_note, style: Hue.body(12, color: Hue.link, height: 1.4)),
         ],

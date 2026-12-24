@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
@@ -11,8 +10,9 @@ import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart';
 
-/// One way in for every booking: paste the email, give us the ticket, or type
-/// it. What we read is shown first, on the day it belongs to.
+/// One way in for every booking: give us the ticket or type it. An email shared
+/// from another app comes in as [text]. What we read is shown first, on the day
+/// it belongs to.
 Future<void> showAddBooking(
   BuildContext context,
   WidgetRef ref,
@@ -125,7 +125,9 @@ class _AddBooking extends ConsumerStatefulWidget {
 
 class _AddBookingState extends ConsumerState<_AddBooking> {
   final _text = TextEditingController();
-  bool _pasting = false;
+
+  /// They shared an email or message from another app.
+  bool _sharing = false;
   bool _typing = false;
   bool _reading = false;
   bool _saving = false;
@@ -141,7 +143,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
   void initState() {
     super.initState();
     _text.text = widget.text;
-    _pasting = widget.text.isNotEmpty;
+    _sharing = widget.text.isNotEmpty;
     _file = widget.file;
     if (widget.text.isNotEmpty || widget.file != null) {
       Future.microtask(_readIt);
@@ -184,21 +186,6 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
         _reading = false;
         _note = hueError(e);
       });
-    }
-  }
-
-  Future<void> _paste() async {
-    setState(() => _pasting = true);
-    try {
-      final clip = await Clipboard.getData(Clipboard.kTextPlain);
-      final text = clip?.text?.trim() ?? '';
-      if (!mounted || text.length < 20) return;
-      setState(
-        () =>
-            _text.text = text.length > 20000 ? text.substring(0, 20000) : text,
-      );
-    } catch (_) {
-      // Pasting by hand still works.
     }
   }
 
@@ -348,14 +335,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
   );
 
   List<Widget> _start() => [
-    if (!_pasting) ...[
-      _Way(
-        icon: Icons.content_paste_rounded,
-        title: 'Paste a confirmation',
-        sub: 'Copy the whole email or message first',
-        onTap: _paste,
-      ),
-      const SizedBox(height: 10),
+    if (!_sharing) ...[
       _Way(
         icon: Icons.upload_file_rounded,
         title: 'Upload a ticket',
@@ -382,12 +362,11 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
       TextField(
         controller: _text,
         onChanged: (_) => setState(() {}),
-        autofocus: _text.text.isEmpty,
         minLines: 5,
         maxLines: 9,
         maxLength: 20000,
         style: Hue.body(14, height: 1.4),
-        decoration: tripInput('Paste the email or message here'),
+        decoration: tripInput('The email or message'),
       ),
       const SizedBox(height: 10),
       HueButton(
@@ -398,7 +377,7 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
       const SizedBox(height: 4),
       TextButton(
         onPressed: () => setState(() {
-          _pasting = false;
+          _sharing = false;
           _note = '';
         }),
         child: Text('Other ways to add', style: Hue.body(13, color: Hue.ink2)),
@@ -406,7 +385,9 @@ class _AddBookingState extends ConsumerState<_AddBooking> {
     ],
     const SizedBox(height: 12),
     Text(
-      'Google\'s AI reads it to fill in the form. We keep the booking details, not the email.',
+      _sharing
+          ? 'Google\'s AI reads it to fill in the form. We keep the booking details, not the email.'
+          : 'Google\'s AI reads your ticket to fill in the form.',
       style: Hue.body(12, color: Hue.muted, height: 1.4),
     ),
   ];

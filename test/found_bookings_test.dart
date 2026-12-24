@@ -374,7 +374,7 @@ void main() {
     expect(repo.said.sublist(1), ['remove p1 i1', 'dismiss']);
   });
 
-  testWidgets('an email without a booking can be pasted instead', (
+  testWidgets('an email without a booking can be added by hand', (
     tester,
   ) async {
     final repo = _Fake(

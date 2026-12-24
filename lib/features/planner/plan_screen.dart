@@ -561,7 +561,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               'booking',
               Icons.confirmation_number_outlined,
               'A booking',
-              'Paste an email or upload a ticket',
+              'Upload a ticket or type it in',
             ),
             (
               'Search',
@@ -1454,7 +1454,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                       ),
                     ),
                     Text(
-                      'Paste the email or upload the ticket. We put it on the right day.',
+                      'Upload the ticket or type it in. We put it on the right day.',
                       style: Hue.body(13, color: Hue.green, height: 1.35),
                     ),
                   ],

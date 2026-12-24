@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/core/session.dart';
 import 'package:travelhues_mapp/core/session_controller.dart';
+import 'package:travelhues_mapp/features/trips/share_intent.dart';
+import 'package:travelhues_mapp/features/trips/shared_booking.dart';
 import 'package:travelhues_mapp/features/creator_studio/build_trip_screen.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
@@ -883,13 +885,24 @@ class _NoneSkipped extends SkippedSteps {
   Future<Set<String>> build() async => {};
 }
 
+/// A booking email shared from another app.
+class _Shared extends SharedBooking {
+  _Shared(this.text);
+  final String text;
+  @override
+  SharedIn? build() => SharedIn(text: text);
+}
+
 Widget _app(
   Widget child, {
   PlannerRepository? planner,
   StudioApi? studio,
   Ear? ear,
+  String shared = '',
 }) => ProviderScope(
   overrides: [
+    if (shared.isNotEmpty)
+      sharedBookingProvider.overrideWith(() => _Shared(shared)),
     if (ear != null) earProvider.overrideWithValue(ear),
     sessionProvider.overrideWith(_SignedIn.new),
     if (planner != null) plannerRepositoryProvider.overrideWithValue(planner),
@@ -1945,35 +1958,18 @@ void main() {
     expect(planner.patched, {'day': 2});
   });
 
-  testWidgets('a pasted email becomes bookings on the right day', (
+  testWidgets('a shared email becomes bookings on the right day', (
     tester,
   ) async {
     _phone(tester);
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async => call.method == 'Clipboard.getData'
-          ? {'text': 'Your booking is confirmed. PNR AB12CD'}
-          : null,
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
     final planner = _FakePlanner();
     await tester.pumpWidget(
       _app(
         const PlanScreen(id: 'p1', tab: 'Bookings'),
         planner: planner,
+        shared: 'Your booking is confirmed. PNR AB12CD',
       ),
     );
-    await _settle(tester);
-    await tester.tap(find.text('Add a booking'));
-    await _settle(tester);
-    await tester.tap(find.text('Paste a confirmation'));
-    await _settle(tester);
-    await tester.tap(find.text('Read my booking'));
     await _settle(tester);
     expect(find.text('We found 2 bookings'), findsOneWidget);
     expect(find.text('Code AB12CD'), findsOneWidget);
@@ -1994,6 +1990,30 @@ void main() {
     expect(find.text('Undo'), findsOneWidget);
   });
 
+  testWidgets('a booking is uploaded or typed, never pasted', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _app(
+        const PlanScreen(id: 'p1', tab: 'Bookings'),
+        planner: _FakePlanner(),
+      ),
+    );
+    await _settle(tester);
+    expect(
+      find.text('Upload the ticket or type it in. We put it on the right day.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Add a booking'));
+    await _settle(tester);
+    expect(find.text('Upload a ticket'), findsOneWidget);
+    expect(find.text('OR TYPE IT IN'), findsOneWidget);
+    expect(find.textContaining(RegExp('paste', caseSensitive: false)), findsNothing);
+    await tester.tap(find.text('Stay'));
+    await _settle(tester);
+    expect(find.text('Upload my confirmation instead'), findsOneWidget);
+    expect(find.textContaining(RegExp('paste', caseSensitive: false)), findsNothing);
+  });
+
   testWidgets('a new flight brings the ride to its airport', (tester) async {
     _phone(tester);
     final planner = _FlyingPlanner();
@@ -2001,16 +2021,9 @@ void main() {
       _app(
         const PlanScreen(id: 'p1', tab: 'Bookings'),
         planner: planner,
+        shared: 'PNR AB12CD to Hanoi',
       ),
     );
-    await _settle(tester);
-    await tester.tap(find.text('Add a booking'));
-    await _settle(tester);
-    await tester.tap(find.text('Paste a confirmation'));
-    await _settle(tester);
-    await tester.enterText(find.byType(TextField).first, 'PNR AB12CD to Hanoi');
-    await _settle(tester);
-    await tester.tap(find.text('Read my booking'));
     await _settle(tester);
     await tester.tap(find.byType(Checkbox).last);
     await _settle(tester);
