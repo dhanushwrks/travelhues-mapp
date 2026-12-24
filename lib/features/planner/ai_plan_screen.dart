@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +12,7 @@ import 'on_the_way.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart';
+import 'writing_page.dart';
 
 /// The draft on screen, with the answers it was made from. Kept alive so it
 /// survives sign-in.
@@ -169,8 +169,21 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   Widget build(BuildContext context) {
     final a = ref.watch(newTripProvider);
     final d = _draft;
-    if (busy == 'new') return _Writing(answers: a);
-    return d == null ? _failed(a) : _review(a, d);
+    final writing = busy == 'new' || busy == 'change';
+    return AnimatedSwitcher(
+      duration: HueMotion.of(context, const Duration(milliseconds: 420)),
+      child: KeyedSubtree(
+        key: ValueKey(writing),
+        child: writing
+            ? WritingPage(
+                answers: a,
+                change: busy == 'change' ? _change.text.trim() : '',
+              )
+            : d == null
+            ? _failed(a)
+            : _review(a, d),
+      ),
+    );
   }
 
   Widget _failed(Answers a) => HuePage(
@@ -251,7 +264,6 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
                 'Change my plan',
                 icon: Icons.auto_awesome_rounded,
                 secondary: true,
-                busy: busy == 'change',
                 onPressed: _change.text.trim().isEmpty || busy.isNotEmpty
                     ? null
                     : () => _write(current: d, change: _change.text.trim()),
@@ -275,55 +287,6 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       ),
     ],
   );
-}
-
-/// Shown while the itinerary is written; says honestly how long it can take.
-class _Writing extends StatefulWidget {
-  const _Writing({required this.answers});
-  final Answers answers;
-
-  @override
-  State<_Writing> createState() => _WritingState();
-}
-
-class _WritingState extends State<_Writing> {
-  late final Timer _timer;
-  int _at = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(
-      const Duration(seconds: 4),
-      (_) => setState(() => _at++),
-    );
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final lines = [
-      'Reading what you want from the trip',
-      'Putting the places in order',
-      'Choosing things to do each day',
-      'Still going. It can take up to a minute',
-    ];
-    return HuePage(
-      back: true,
-      title: 'Planning ${widget.answers.where}',
-      sub: lines[_at.clamp(0, lines.length - 1)],
-      children: const [
-        HueLoading(height: 90),
-        HueLoading(height: 150),
-        HueLoading(height: 150),
-      ],
-    );
-  }
 }
 
 class _DayCard extends StatelessWidget {
