@@ -2,14 +2,14 @@
 class AppEnv {
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://13.235.93.245.sslip.io',
+    defaultValue: 'https://api.travelhues.in',
   );
 
-  /// Public website: Terms, Privacy, creator pages, stories and invites. Change
-  /// it here when the site moves to its own address.
+  /// Public website: invites, creator pages and stories, and where Google
+  /// sign-in returns. Supabase must list it under its redirect URLs.
   static const webBaseUrl = String.fromEnvironment(
     'WEB_BASE_URL',
-    defaultValue: 'https://travelhues.vercel.app',
+    defaultValue: 'https://app.travelhues.in',
   );
 
   /// The website's address as people read it.

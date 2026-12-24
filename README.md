@@ -28,7 +28,7 @@ Optional defines (defaults match travelhues-app):
 
 ```bash
 flutter run \
-  --dart-define=API_BASE_URL=https://13.235.93.245.sslip.io \
+  --dart-define=API_BASE_URL=https://api.travelhues.in \
   --dart-define=SUPABASE_URL=https://qiwhjjeaidwxhlnsmiug.supabase.co \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=your_key
 ```
@@ -51,3 +51,7 @@ lib/
   features/   # auth, explore, stories, hues, account, …
   shared/     # models, repositories, placeholders
 ```
+
+## Addresses
+
+The app uses `https://api.travelhues.in` and `https://app.travelhues.in` (`lib/core/env.dart`). Google sign-in returns through the website, which hands the token back to the app; Supabase must list that address under Authentication, URL Configuration. Until it does, Supabase falls back to its Site URL.
