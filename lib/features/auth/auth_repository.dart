@@ -64,10 +64,22 @@ class AuthRepository {
     return persistAuthPayload(response.data);
   }
 
-  Future<void> signInWith(SocialAccount account) async {
+  /// They left for Google or Facebook from the creator page.
+  var _asCreator = false;
+
+  /// Whether to stop here: they asked for their creator account, and this
+  /// address has none. Checked before our server makes a traveller of them.
+  bool notTheCreator(Map<String, dynamic> appMetadata) {
+    final wanted = _asCreator;
+    _asCreator = false;
+    return wanted && appMetadata['role'] != 'tcc';
+  }
+
+  Future<void> signInWith(SocialAccount account, {bool creator = false}) async {
     if (!AppEnv.supabaseReady) {
       throw StateError('Supabase is not configured');
     }
+    _asCreator = creator;
     // Supabase only allows the website as a return address, so the browser lands
     // there with the token in the hash. The site hands that straight back to
     // the app. Implicit flow is required: the phone holds no PKCE verifier
@@ -78,6 +90,8 @@ class AuthRepository {
         SocialAccount.facebook => OAuthProvider.facebook,
       },
       redirectTo: AppEnv.webBaseUrl,
+      // Creators often have two Google accounts: always let them choose.
+      queryParams: creator && account == SocialAccount.google ? const {'prompt': 'select_account'} : null,
       authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }

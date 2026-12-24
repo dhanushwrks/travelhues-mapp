@@ -37,6 +37,46 @@ class LoginChooserScreen extends StatelessWidget {
   );
 }
 
+/// Google or Facebook worked, but no creator account uses that email.
+class NotCreatorScreen extends StatelessWidget {
+  const NotCreatorScreen({super.key, this.email = ''});
+
+  /// The one they picked. Empty when the account gave none.
+  final String email;
+
+  @override
+  Widget build(BuildContext context) => _CenteredPage(
+    title: 'Not a creator account',
+    sub: email.isEmpty
+        ? 'The account you picked gave us no email, so we could not find you.'
+        : 'No creator account uses $email.',
+    onBack: () => context.go('/login'),
+    children: [
+      HueButton(
+        'Try another account',
+        onPressed: () => context.go('/login/tcc'),
+      ),
+      Text(
+        'Pick the one with the email you joined with.',
+        textAlign: TextAlign.center,
+        style: Hue.body(14, color: Hue.muted, height: 1.4),
+      ),
+      _RoleCard(
+        icon: Icons.person_add_alt_outlined,
+        title: 'Ask to join as a creator',
+        body: 'We read every request',
+        onTap: () => context.push('/join'),
+      ),
+      _RoleCard(
+        icon: Icons.luggage_outlined,
+        title: 'I am travelling',
+        body: 'Sign in to plan trips instead',
+        onTap: () => context.go('/login/user'),
+      ),
+    ],
+  );
+}
+
 /// The logo, title and what to fill in, in the middle of the screen. Scrolls
 /// when there is less room, as with the keyboard open.
 class _CenteredPage extends StatelessWidget {
@@ -198,7 +238,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   bool get _isCreator => widget.intent == 'tcc';
   bool get _isAdmin => widget.intent == 'admin';
   bool get _needsConsent => _isSignup || (!_isCreator && !_isAdmin);
-  bool get _offersSocial => !_isCreator && !_isAdmin && AppEnv.supabaseReady;
+  bool get _offersSocial => !_isAdmin && AppEnv.supabaseReady;
 
   Future<void> _submit() async {
     final email = _email.text.trim();
@@ -268,22 +308,13 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
       _error = '';
     });
     try {
-      await ref.read(authRepositoryProvider).signInWith(account);
+      await ref.read(authRepositoryProvider).signInWith(account, creator: _isCreator);
     } catch (e) {
       final name = account == SocialAccount.google ? 'Google' : 'Facebook';
       if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not open $name. Try again, or use your email.'));
     } finally {
       if (mounted) setState(() => _opening = null);
     }
-  }
-
-  Future<void> _pasteInvite() async {
-    final value = await showDialog<String>(
-      context: context,
-      builder: (_) => const _InviteLinkDialog(),
-    );
-    final token = _inviteToken(value ?? '');
-    if (token.isNotEmpty && mounted) context.push('/join/$token');
   }
 
   @override
@@ -296,7 +327,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                 ? 'Admin sign in'
                 : 'Sign in';
     final lead = _isCreator
-        ? 'Use the email from the invite that opened your creator account.'
+        ? 'Use the email you joined with as a creator.'
         : _isSignup
             ? 'Plan trips, keep every booking together, and share them.'
             : _isAdmin
@@ -373,11 +404,6 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                 sub: 'We read every request',
                 onTap: () => context.push('/join'),
               ),
-              HueRow(
-                icon: Icons.link_rounded,
-                title: 'I have an invite link',
-                onTap: _pasteInvite,
-              ),
             ],
           )
         else if (!_isAdmin)
@@ -403,60 +429,4 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
       ],
     );
   }
-}
-
-/// Asks for an invite link. The dialog owns its controller so the field is
-/// never left holding a disposed controller while the dialog animates out.
-class _InviteLinkDialog extends StatefulWidget {
-  const _InviteLinkDialog();
-
-  @override
-  State<_InviteLinkDialog> createState() => _InviteLinkDialogState();
-}
-
-class _InviteLinkDialogState extends State<_InviteLinkDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _open() => Navigator.pop(context, _controller.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Open your invite'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textInputAction: TextInputAction.go,
-        onSubmitted: (_) => _open(),
-        decoration: const InputDecoration(
-          labelText: 'Invite link',
-          hintText: 'Paste the link you were sent',
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        TextButton(onPressed: _open, child: const Text('Open')),
-      ],
-    );
-  }
-}
-
-/// Accepts a full invite link (`…/join/<token>`) or a bare token.
-String _inviteToken(String input) {
-  final text = input.trim();
-  if (text.isEmpty) return '';
-  final uri = Uri.tryParse(text);
-  if (uri != null && uri.pathSegments.isNotEmpty) {
-    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    final join = segments.indexOf('join');
-    if (join >= 0 && join + 1 < segments.length) return segments[join + 1];
-    return segments.last;
-  }
-  return text;
 }

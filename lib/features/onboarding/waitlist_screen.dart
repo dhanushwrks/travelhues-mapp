@@ -329,7 +329,7 @@ class RequestReceivedScreen extends StatelessWidget {
                               const SizedBox(height: 4),
                               TextButton(
                                 onPressed: () => context.go('/login/tcc'),
-                                child: const Text('I already have an invite'),
+                                child: const Text('Creator sign in'),
                               ),
                             ],
                           ),
