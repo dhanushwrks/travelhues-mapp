@@ -78,7 +78,7 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
   bool _busy = false;
   bool _adding = false;
   Object? _error;
-  ({bool fromAi, List<DraftItem> ideas})? _found;
+  ({bool fromAi, AiStop? stopped, List<DraftItem> ideas})? _found;
   final _ticked = <DraftItem>{};
 
   @override
@@ -181,8 +181,8 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
         if (_error != null) HueError(error: _error!, onRetry: _load),
         if (found != null) ...[
           if (!found.fromAi)
-            const InfoNote(
-              'Niya is not available right now. These are from our own list and do not use what you typed.',
+            InfoNote(
+              '${found.stopped?.message ?? 'Niya is not available right now.'} These are from our own list and do not use what you typed.',
             ),
           if (found.ideas.isEmpty)
             Text(

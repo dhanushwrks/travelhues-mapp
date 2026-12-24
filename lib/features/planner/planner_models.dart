@@ -998,9 +998,22 @@ class DraftDay {
 }
 
 /// An itinerary that is not saved yet.
+/// Why Niya was not asked: the day's requests are used up, or AI help is
+/// switched off for a while. [signIn] when an account gives more.
+class AiStop {
+  const AiStop(this.message, {this.signIn = false});
+  final String message;
+  final bool signIn;
+
+  static AiStop? maybe(Object? v) => v is Map && _s(v['message']).isNotEmpty
+      ? AiStop(_s(v['message']), signIn: _b(v['signIn']))
+      : null;
+}
+
 class Draft {
   const Draft({
     required this.fromAi,
+    this.stopped,
     required this.headline,
     required this.summary,
     required this.stops,
@@ -1016,6 +1029,7 @@ class Draft {
   Draft copyWith({List<DraftDay>? days, DraftLeg? there, DraftLeg? home}) =>
       Draft(
         fromAi: fromAi,
+        stopped: stopped,
         headline: headline,
         summary: summary,
         stops: stops,
@@ -1032,6 +1046,9 @@ class Draft {
 
   /// False when the AI was not available and this is our standard draft.
   final bool fromAi;
+
+  /// The reason, when it is one the traveler should know.
+  final AiStop? stopped;
   final String headline;
   final String summary;
   final List<RouteStop> stops;
@@ -1045,6 +1062,7 @@ class Draft {
 
   factory Draft.fromJson(Map<String, dynamic> m) => Draft(
     fromAi: _s(m['source']) == 'ai',
+    stopped: AiStop.maybe(m['stopped']),
     there: DraftLeg.maybe(m['there']),
     home: DraftLeg.maybe(m['home']),
     headline: _s(m['headline']),

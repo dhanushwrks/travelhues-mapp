@@ -1069,7 +1069,7 @@ class PlannerRepository {
     ),
   );
 
-  Future<({bool fromAi, List<DraftItem> ideas})> dayIdeas(
+  Future<({bool fromAi, AiStop? stopped, List<DraftItem> ideas})> dayIdeas(
     String id,
     int day,
     String ask,
@@ -1083,6 +1083,7 @@ class PlannerRepository {
     );
     return (
       fromAi: m['source'] == 'ai',
+      stopped: AiStop.maybe(m['stopped']),
       ideas: (m['ideas'] as List? ?? const [])
           .whereType<Map>()
           .map((e) => DraftItem.fromJson(e.cast<String, dynamic>()))

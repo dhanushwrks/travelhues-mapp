@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import 'getting_there.dart';
@@ -25,7 +26,13 @@ class AiDraftController extends Notifier<({Draft draft, String made})?> {
   @override
   ({Draft draft, String made})? build() => null;
 
-  void set(({Draft draft, String made})? next) => state = next;
+  /// They went to sign in so that Niya can write it: she is asked on return.
+  bool askOnReturn = false;
+
+  void set(({Draft draft, String made})? next) {
+    askOnReturn = false;
+    state = next;
+  }
 }
 
 /// Changes to offer for a draft: a beach day or fewer temples only when it
@@ -66,7 +73,10 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   void initState() {
     super.initState();
     final held = ref.read(aiDraftProvider);
-    if (held == null || held.made != _signature) {
+    final asked =
+        ref.read(aiDraftProvider.notifier).askOnReturn &&
+        ref.read(sessionProvider).value != null;
+    if (held == null || held.made != _signature || asked) {
       busy = 'new';
       Future.microtask(() {
         if (mounted) _write();
@@ -92,6 +102,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       return setState(() => busy = '');
     }
     FocusScope.of(context).unfocus();
+    ref.read(aiDraftProvider.notifier).askOnReturn = false;
     setState(() {
       busy = change.isEmpty ? 'new' : 'change';
       error = null;
@@ -104,7 +115,10 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       var draft = await repo.draft(answers, current: current, change: change);
       // Niya is sometimes busy for a moment: ask once more before
       // settling for the standard plan, unless that already took long.
-      if (!draft.fromAi && change.isEmpty && clock.elapsed.inSeconds < 15) {
+      if (!draft.fromAi &&
+          draft.stopped == null &&
+          change.isEmpty &&
+          clock.elapsed.inSeconds < 15) {
         final again = await repo.draft(answers);
         if (again.fromAi) draft = again;
       }
@@ -130,6 +144,8 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   }
 
   Future<void> _save(Draft d) async {
+    // Signing in to save keeps this plan.
+    ref.read(aiDraftProvider.notifier).askOnReturn = false;
     setState(() => busy = 'save');
     final id = await createPlan(
       context,
@@ -169,6 +185,16 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   Widget build(BuildContext context) {
     final a = ref.watch(newTripProvider);
     final d = _draft;
+    // This page can stay open under the sign-in page: ask once it is back.
+    if (busy.isEmpty &&
+        ref.read(aiDraftProvider.notifier).askOnReturn &&
+        ref.watch(sessionProvider).value != null &&
+        (ModalRoute.isCurrentOf(context) ?? true)) {
+      busy = 'new';
+      Future.microtask(() {
+        if (mounted) _write();
+      });
+    }
     final writing = busy == 'new' || busy == 'change';
     return AnimatedSwitcher(
       duration: HueMotion.of(context, const Duration(milliseconds: 420)),
@@ -197,6 +223,37 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     ],
   );
 
+  /// Why this is not Niya's plan, and what they can do about it.
+  List<Widget> _standard(Draft d) {
+    final stop = d.stopped;
+    final signedIn = ref.watch(sessionProvider).value != null;
+    final why = stop == null
+        ? 'Niya is not available right now.'
+        : stop.signIn && signedIn
+        ? 'You are signed in now, so Niya can write this for you.'
+        : stop.message;
+    return [
+      HueCard(
+        color: Hue.blush,
+        child: Text(
+          '$why This is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
+          style: Hue.body(14, color: Hue.rust, height: 1.5),
+        ),
+      ),
+      if (stop != null && stop.signIn && !signedIn)
+        HueButton(
+          'Sign in and ask Niya',
+          secondary: true,
+          onPressed: () {
+            ref.read(aiDraftProvider.notifier).askOnReturn = true;
+            signInFirst(context);
+          },
+        )
+      else
+        HueButton('Ask Niya again', secondary: true, onPressed: () => _write()),
+    ];
+  }
+
   Widget _review(Answers a, Draft d) => HuePage(
     back: true,
     title: d.headline,
@@ -213,22 +270,16 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       onPressed: busy.isEmpty ? () => _save(d) : null,
     ),
     children: [
-      HueCard(
-        color: d.fromAi ? Hue.mint : Hue.blush,
-        child: Text(
-          d.fromAi
-              ? d.summary
-              : 'Niya is not available right now, so this is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
-          style: Hue.body(
-            14,
-            color: d.fromAi ? Hue.green : Hue.rust,
-            height: 1.5,
+      if (!d.fromAi)
+        ..._standard(d)
+      else ...[
+        HueCard(
+          color: Hue.mint,
+          child: Text(
+            d.summary,
+            style: Hue.body(14, color: Hue.green, height: 1.5),
           ),
         ),
-      ),
-      if (!d.fromAi)
-        HueButton('Ask Niya again', secondary: true, onPressed: () => _write()),
-      if (d.fromAi)
         HueCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,6 +322,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
             ],
           ),
         ),
+      ],
       for (final day in d.days)
         _DayCard(
           day: day,
@@ -372,11 +424,7 @@ class _DayCard extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Remove ${i.title}',
-                icon: Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: Hue.faint,
-                ),
+                icon: Icon(Icons.close_rounded, size: 16, color: Hue.faint),
                 onPressed: () => onRemove(i),
               ),
             ],

@@ -24,6 +24,9 @@ class _Planner extends PlannerRepository {
   Map<String, dynamic>? created;
   bool aiUp = true;
 
+  /// Says the day's requests are used up, once per entry.
+  final stops = <AiStop>[];
+
   /// Holds the draft back, as Niya does while writing.
   Completer<void>? writing;
 
@@ -54,10 +57,12 @@ class _Planner extends PlannerRepository {
     drafts.add((brief: answers.brief, change: change));
     asked = answers;
     await writing?.future;
+    final stopped = stops.isEmpty ? null : stops.removeAt(0);
     return Draft(
       there: there,
       home: home,
-      fromAi: aiUp,
+      fromAi: aiUp && stopped == null,
+      stopped: stopped,
       headline: change.isEmpty ? 'Slow Thailand' : 'Slower Thailand',
       summary: 'Two calm places.',
       stops: const [
@@ -121,6 +126,13 @@ class _SignedIn extends SessionController {
   );
 }
 
+/// Not signed in until [arrive].
+class _Guest extends _SignedIn {
+  @override
+  Future<Session?> build() async => null;
+  Future<void> arrive() async => state = AsyncData(await super.build());
+}
+
 class _Given extends NewTripController {
   _Given(this.answers);
   final Answers answers;
@@ -141,6 +153,7 @@ Future<void> _pump(
   Widget child,
   _Planner planner, {
   Answers answers = const Answers(),
+  _SignedIn Function() session = _SignedIn.new,
 }) async {
   tester.view.physicalSize = const Size(360, 780);
   tester.view.devicePixelRatio = 1;
@@ -159,6 +172,18 @@ Future<void> _pump(
       ),
       GoRoute(path: '/trips/new/ai', builder: (_, _) => const AiPlanScreen()),
       GoRoute(
+        path: '/login/user',
+        builder: (context, s) => Consumer(
+          builder: (_, ref, _) => TextButton(
+            onPressed: () {
+              (ref.read(sessionProvider.notifier) as _Guest).arrive();
+              context.go(s.uri.queryParameters['next']!);
+            },
+            child: const Text('LOG IN'),
+          ),
+        ),
+      ),
+      GoRoute(
         path: '/trips/plan/:id',
         builder: (_, s) =>
             Scaffold(body: Text('PLAN ${s.pathParameters['id']}')),
@@ -168,7 +193,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(_SignedIn.new),
+        sessionProvider.overrideWith(session),
         meProvider.overrideWith((ref) async => null),
         newTripProvider.overrideWith(() => _Given(answers)),
         plannerRepositoryProvider.overrideWithValue(planner),
@@ -546,5 +571,74 @@ void main() {
     );
     expect(find.textContaining('does not use what you wrote'), findsOneWidget);
     expect(find.text('Change my plan'), findsNothing);
+  });
+
+  testWidgets('used-up requests: a member reads why, and is not asked twice', (
+    tester,
+  ) async {
+    final planner = _Planner()
+      ..stops.add(const AiStop("You have used today's 40 AI requests."));
+    await _pump(tester, const AiPlanScreen(), planner, answers: _flexible);
+    expect(find.textContaining("today's 40 AI requests"), findsOneWidget);
+    expect(find.textContaining('not available'), findsNothing);
+    expect(planner.drafts, hasLength(1));
+    await _tap(tester, find.text('Ask Niya again'));
+    expect(find.text('Change my plan'), findsOneWidget);
+  });
+
+  for (final open in ['/', '/trips/new/ai']) {
+    testWidgets('used-up requests: a guest signs in and Niya writes ($open)', (
+      tester,
+    ) async {
+      final planner = _Planner()
+        ..stops.add(
+          const AiStop(
+            "Today's 15 free AI requests are used up. Sign in for more.",
+            signIn: true,
+          ),
+        );
+      await _pump(
+        tester,
+        open == '/'
+            ? const AiPlanScreen()
+            : Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => context.go(open),
+                  child: const Text('PLAN'),
+                ),
+              ),
+        planner,
+        answers: _flexible,
+        session: _Guest.new,
+      );
+      if (open != '/') await _tap(tester, find.text('PLAN'));
+      expect(find.textContaining('requests are used up'), findsOneWidget);
+      expect(find.text('Ask Niya again'), findsNothing);
+      await _tap(tester, find.text('Sign in and ask Niya'));
+      expect(planner.drafts, hasLength(1));
+      await _tap(tester, find.text('LOG IN'));
+      expect(planner.drafts, hasLength(2));
+      expect(find.text('Change my plan'), findsOneWidget);
+    });
+  }
+
+  testWidgets('used-up requests: signing in to save keeps the plan', (
+    tester,
+  ) async {
+    final planner = _Planner()
+      ..stops.add(const AiStop('Used up.', signIn: true));
+    await _pump(
+      tester,
+      const AiPlanScreen(),
+      planner,
+      answers: _flexible,
+      session: _Guest.new,
+    );
+    await _tap(tester, find.text('Save this trip'));
+    await _tap(tester, find.text('LOG IN'));
+    expect(planner.drafts, hasLength(1));
+    expect(find.textContaining('You are signed in now'), findsOneWidget);
+    await _tap(tester, find.text('Ask Niya again'));
+    expect(find.text('Change my plan'), findsOneWidget);
   });
 }
