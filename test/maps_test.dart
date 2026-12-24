@@ -104,6 +104,15 @@ void main() {
     expect(rules.every((rule) => (rule as Map)['stylers'] is List), isTrue);
   });
 
+  test('towns are hidden from afar and shown close by', () {
+    Map towns(double zoom) => (jsonDecode(mapStyleAt(zoom)) as List)
+        .cast<Map>()
+        .lastWhere((rule) => rule['featureType'] == 'landscape.man_made');
+    expect(towns(13.5)['stylers'], [{'visibility': 'off'}]);
+    expect(towns(15.5)['stylers'], [{'visibility': 'off'}]);
+    expect(towns(17)['stylers'], [{'color': '#e8e4dc'}]);
+  });
+
   test('a route is asked once and then remembered', () async {
     final api = _FakeApi((_) => (200, _route([_a, _c, _b])));
     final maps = MapsRepository(_dio(api));

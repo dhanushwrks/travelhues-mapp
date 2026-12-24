@@ -7,6 +7,27 @@ import '../hue/hue_kit.dart';
 /// The dark one is only in the app.
 String get mapStyle => Hue.dark ? _night : _day;
 
+/// From this zoom on towns can be shown, see [mapStyleAt].
+const townZoom = 16.5;
+
+/// [mapStyle] for a map at [zoom]. In the light look Google lays a heavy grey
+/// over towns around zoom 13.5 and 15.5, whatever colour they are given, so
+/// they are hidden there. Closer they are back: the 3D houses are the same
+/// layer.
+String mapStyleAt(double zoom) => Hue.dark
+    ? _night
+    : zoom < townZoom
+    ? _dayFar
+    : _dayNear;
+
+final _dayFar = _towns('"visibility":"off"');
+final _dayNear = _towns('"color":"#e8e4dc"');
+
+String _towns(String look) => _day.replaceFirst(
+  '\n]',
+  ',\n{"featureType":"landscape.man_made","elementType":"geometry.fill","stylers":[{$look}]}\n]',
+);
+
 /// The land of the map, for what covers it until it is drawn.
 Color get mapGround => Color(Hue.dark ? 0xFF1B282E : 0xFFF0EEEA);
 
