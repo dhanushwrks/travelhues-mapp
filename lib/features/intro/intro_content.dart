@@ -50,7 +50,7 @@ final introSlides = <IntroSlide>[
   ),
   IntroSlide(
     title: 'Every booking in one place',
-    body: 'Paste the email or add the ticket. Codes and times land on the right day.',
+    body: 'Upload the ticket or type it in. Codes and times land on the right day.',
     art: 'lagoon',
     demo: (active) => BookingsDemo(active: active),
   ),

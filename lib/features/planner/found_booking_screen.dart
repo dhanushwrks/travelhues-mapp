@@ -563,11 +563,11 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
         : context.push('/trips/plan/$id?tab=bookings&add=1');
     return [
       Text(
-        'We found no booking in the email. Paste its text or upload the ticket, and we try again.',
+        'We found no booking in the email. Upload the ticket or type it in instead.',
         style: Hue.body(15, height: 1.45),
       ),
       if (widget.planId.isNotEmpty)
-        HueButton('Paste or upload it', onPressed: () => add(widget.planId))
+        HueButton('Add it myself', onPressed: () => add(widget.planId))
       else ...[
         Text('Which trip is it for?', style: Hue.display(20)),
         _Trips(mail: mail, picked: '', onPick: add),

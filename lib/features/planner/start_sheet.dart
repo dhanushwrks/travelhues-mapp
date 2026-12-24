@@ -39,7 +39,7 @@ class _Start extends ConsumerWidget {
         (
           icon: Icons.confirmation_number_outlined,
           title: 'Add a booking',
-          sub: 'Paste an email or upload a ticket for ${trip.title}',
+          sub: 'Upload a ticket for ${trip.title}, or type it in',
           go: '/trips/plan/${trip.id}?tab=bookings&add=1',
         ),
         (
