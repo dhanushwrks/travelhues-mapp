@@ -160,7 +160,7 @@ class _TripHelpState extends ConsumerState<TripHelpScreen> {
                 child: Column(
                   children: [
                     for (final (i, n) in help.numbers.indexed) ...[
-                      if (i > 0) const Divider(height: 1, color: Hue.hair),
+                      if (i > 0) Divider(height: 1, color: Hue.hair),
                       _NumberRow(n, big: true, onCall: () => _call(n.number)),
                     ],
                   ],
@@ -265,7 +265,7 @@ class _TripHelpState extends ConsumerState<TripHelpScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.health_and_safety_outlined, color: Hue.ink2),
+                Icon(Icons.health_and_safety_outlined, color: Hue.ink2),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -285,7 +285,7 @@ class _TripHelpState extends ConsumerState<TripHelpScreen> {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                Icon(Icons.chevron_right_rounded, color: Hue.muted),
               ],
             ),
           ),

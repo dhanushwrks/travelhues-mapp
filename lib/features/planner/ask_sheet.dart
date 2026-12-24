@@ -364,7 +364,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
                   style: Hue.body(14, weight: FontWeight.w700, color: Hue.rust),
                 ),
               ),
-              const Icon(Icons.call_rounded, size: 18, color: Hue.rust),
+              Icon(Icons.call_rounded, size: 18, color: Hue.rust),
             ],
           ),
         ),
