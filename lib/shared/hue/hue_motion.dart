@@ -8,6 +8,10 @@ abstract final class HueMotion {
   static const soft = Duration(milliseconds: 260);
   static const curve = Curves.easeOutCubic;
 
+  /// For a thumb that slides: a touch too far, then back into its place.
+  static const spring = Cubic(0.34, 1.18, 0.64, 1);
+  static const springy = Duration(milliseconds: 340);
+
   static bool still(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 

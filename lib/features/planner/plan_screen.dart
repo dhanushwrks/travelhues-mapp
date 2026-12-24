@@ -35,6 +35,7 @@ import 'saved_for_trip.dart';
 import 'plan_steps.dart';
 import 'before_you_go.dart';
 import 'found_bookings.dart';
+import 'journey_pass.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -421,21 +422,26 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final shared =
         ref.read(planProvider(widget.id)).asData?.value.summary.share.shared ??
         false;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete this trip?'),
-        content: Text(
-          '${shared ? 'It disappears for everyone on it. ' : ''}Its days, codes and tickets are removed and cannot be brought back. Bookings you made with partners are not cancelled.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep'),
+    final ok = await showHueSheet<bool>(
+      context,
+      title: 'Delete this trip?',
+      builder: (c, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${shared ? 'It disappears for everyone on it. ' : ''}Its days, codes and tickets are removed and cannot be brought back. Bookings you made with partners are not cancelled.',
+            style: Hue.body(14, color: Hue.ink2, height: 1.5),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Delete'),
+          const SizedBox(height: 18),
+          HueHoldButton(
+            'Hold to delete',
+            onHeld: () => Navigator.of(c).pop(true),
+          ),
+          const SizedBox(height: 10),
+          HueButton(
+            'Keep this trip',
+            secondary: true,
+            onPressed: () => Navigator.of(c).pop(false),
           ),
         ],
       ),
@@ -1393,6 +1399,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final bed = plan.todo.where((t) => t.kind == 'Stay').firstOrNull;
     // The count includes flights and nights with nothing added yet.
     final total = b.total;
+    // A journey with both ends known reads best as a ticket.
+    final passes = done.where((i) => journeyEnds(i) != null).toList();
+    final others = [
+      for (final i in done)
+        if (!passes.contains(i)) i,
+    ];
     Widget group(String label, List<PlanItem> list) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1481,7 +1493,24 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             HueProgress(b.done / total),
           ],
         ),
-      if (done.isNotEmpty) group('BOOKED', done),
+      if (passes.isNotEmpty)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('YOUR TICKETS', style: Hue.label()),
+            const SizedBox(height: 8),
+            for (final (i, item) in passes.indexed) ...[
+              if (i > 0) const SizedBox(height: 12),
+              JourneyPass(
+                item: item,
+                when: plan.answers.dayLabel(item.day),
+                actions: _BookedActions(planId: widget.id, item: item),
+                onTap: () => _details(item.id),
+              ),
+            ],
+          ],
+        ),
+      if (others.isNotEmpty) group('BOOKED', others),
       if (open.isNotEmpty) group('TO BOOK', open),
       if (plan.todo.isNotEmpty)
         Column(

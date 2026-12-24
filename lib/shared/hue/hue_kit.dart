@@ -7,8 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/api_client.dart';
 import 'hue_motion.dart';
+import 'hue_parts.dart';
 
 export 'hue_motion.dart';
+export 'hue_parts.dart';
 
 /// The look of the website's landing page (`globals.css` in travelhues-app): a
 /// cool light ground, deep teal ink, Sora for everything, outlined cards, and
@@ -665,8 +667,8 @@ class HueSegment extends StatelessWidget {
                       : 2 * at / (options.length - 1) - 1,
                   0,
                 ),
-                duration: HueMotion.of(context, HueMotion.soft),
-                curve: HueMotion.curve,
+                duration: HueMotion.of(context, HueMotion.springy),
+                curve: HueMotion.spring,
                 child: FractionallySizedBox(
                   widthFactor: 1 / options.length,
                   heightFactor: 1,
@@ -674,6 +676,13 @@ class HueSegment extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: dark && !Hue.dark ? Hue.panel : Hue.lifted,
                       borderRadius: BorderRadius.circular(999),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x1F12232A),
+                          blurRadius: 6,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -969,11 +978,7 @@ class HueCounter extends StatelessWidget {
       _round(Icons.remove, onLess, lessLabel),
       ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 76),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: Hue.body(14, weight: FontWeight.w700),
-        ),
+        child: HueRoll(text, style: Hue.body(14, weight: FontWeight.w700)),
       ),
       _round(Icons.add, onMore, moreLabel),
     ],
@@ -984,7 +989,12 @@ class HueCounter extends StatelessWidget {
     height: 44,
     child: IconButton.outlined(
       tooltip: label,
-      onPressed: onTap,
+      onPressed: onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
       style: IconButton.styleFrom(
         side: BorderSide(color: Hue.line),
         backgroundColor: Hue.white,
@@ -1449,7 +1459,8 @@ class HueError extends StatelessWidget {
   );
 }
 
-/// A quiet block where something is on its way; it breathes slowly.
+/// The shape of what is on its way: a row when low, a picture with two lines
+/// under it when there is room. A light passes over it.
 class HueLoading extends StatefulWidget {
   const HueLoading({super.key, this.height = 160});
   final double height;
@@ -1460,42 +1471,90 @@ class HueLoading extends StatefulWidget {
 
 class _HueLoadingState extends State<HueLoading>
     with SingleTickerProviderStateMixin {
-  late final _breath = AnimationController(
+  late final _light = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1000),
-    value: 1,
+    duration: const Duration(milliseconds: 1500),
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (HueMotion.still(context)) {
-      _breath.value = 1;
-    } else if (!_breath.isAnimating) {
-      _breath.repeat(reverse: true);
+      _light.value = 0;
+    } else if (!_light.isAnimating) {
+      _light.repeat();
     }
   }
 
   @override
   void dispose() {
-    _breath.dispose();
+    _light.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Loading',
-    child: FadeTransition(
-      opacity: _breath.drive(
-        Tween(begin: 0.55, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)),
-      ),
-      child: Container(
-        height: widget.height,
-        decoration: BoxDecoration(
-          color: Hue.sand.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(22),
-        ),
+    child: RepaintBoundary(
+      child: CustomPaint(
+        painter: _LoadingPainter(_light),
+        child: SizedBox(height: widget.height, width: double.infinity),
       ),
     ),
   );
+}
+
+class _LoadingPainter extends CustomPainter {
+  _LoadingPainter(this.light) : super(repaint: light);
+  final Animation<double> light;
+  final bool dark = Hue.dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final (w, h) = (size.width, size.height);
+    final card = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(22),
+    );
+    canvas.drawRRect(card, Paint()..color = Hue.white);
+    canvas.drawRRect(
+      card.deflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = Hue.hair,
+    );
+    // Well past both sides, so the light is gone for a moment.
+    final x = w * (light.value * 2.6 - 0.8);
+    final fill = Paint()
+      ..shader = LinearGradient(
+        colors: [Hue.hair, Hue.dark ? Hue.line : Hue.ground, Hue.hair],
+      ).createShader(Rect.fromLTWH(x - w * 0.3, 0, w * 0.6, h));
+    void bar(double left, double top, double width, double height, double r) =>
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(left, top, width, height),
+            Radius.circular(r),
+          ),
+          fill,
+        );
+    if (h < 150) {
+      final side = (h - 28).clamp(16.0, 56.0);
+      final top = (h - side) / 2;
+      bar(16, top, side, side, 12);
+      final left = 16 + side + 14;
+      bar(left, h / 2 - 13, (w - left) * 0.6, 11, 6);
+      bar(left, h / 2 + 5, (w - left) * 0.4, 9, 5);
+      return;
+    }
+    canvas.save();
+    canvas.clipRRect(card);
+    bar(0, 0, w, h - 74, 0);
+    canvas.restore();
+    bar(16, h - 56, w * 0.55, 13, 7);
+    bar(16, h - 32, w * 0.35, 10, 5);
+  }
+
+  @override
+  bool shouldRepaint(_LoadingPainter old) =>
+      old.light != light || old.dark != dark;
 }

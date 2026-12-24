@@ -1804,7 +1804,19 @@ class PlanItem {
     this.mapUrl = '',
     this.landsAfter = 0,
     this.visit = '',
+    this.from = '',
+    this.to = '',
+    this.carrier = '',
+    this.number = '',
+    this.arrive = '',
   });
+
+  /// Journeys: airport or town, who runs it, its number and when it gets in.
+  final String from;
+  final String to;
+  final String carrier;
+  final String number;
+  final String arrive;
 
   /// During the trip: `visited`, `skipped`, or empty.
   final String visit;
@@ -1891,6 +1903,11 @@ class PlanItem {
         ? AirportRide.fromJson(m['ride'] as Map<String, dynamic>)
         : null,
     leg: _s((m['details'] as Map?)?['leg']),
+    from: _s((m['details'] as Map?)?['from']),
+    to: _s((m['details'] as Map?)?['to']),
+    carrier: _s((m['details'] as Map?)?['carrier']),
+    number: _s((m['details'] as Map?)?['number']),
+    arrive: _s((m['details'] as Map?)?['arrive']),
     mode: _s((m['details'] as Map?)?['mode']),
     ways: TravelWay.list((m['details'] as Map?)?['ways']),
     mapUrl: _s(m['mapUrl']),
