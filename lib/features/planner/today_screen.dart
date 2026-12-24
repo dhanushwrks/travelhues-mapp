@@ -482,7 +482,7 @@ class _NextCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 item.ride != null
-                    ? 'Be at ${item.ride!.name} airport by ${item.ride!.beThereBy}${item.ride!.dayBefore ? ' the evening before' : ''}'
+                    ? 'Be at ${item.ride!.name} airport${airportBy(item.ride!)}'
                     : '${way!.mode}, ${way.sub}',
                 style: Hue.body(14, color: Hue.ink2, height: 1.4),
               ),

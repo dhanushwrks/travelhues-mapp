@@ -275,6 +275,26 @@ void main() {
     expect(repo.visits.last, ('eat', ''));
   });
 
+  testWidgets('a flight without a time does not say "by" nothing', (
+    tester,
+  ) async {
+    final json = _json();
+    ((json['days'] as List)[2]['items'] as List)[0] = _item(
+      'fly',
+      3,
+      '',
+      'Flight',
+      'BKK to BLR',
+      {
+        'ride': {
+          'airport': {'code': 'BKK', 'name': 'Bangkok'},
+        },
+      },
+    );
+    await _open(tester, _Repo(json), DateTime(2027, 3, 8, 9));
+    expect(find.text('Be at Bangkok airport'), findsOneWidget);
+  });
+
   testWidgets('a tick that did not save goes back', (tester) async {
     final repo = _Repo(_json())..fails = true;
     await _open(tester, repo, at(7, 12));

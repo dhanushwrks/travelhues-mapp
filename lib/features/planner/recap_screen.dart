@@ -136,13 +136,12 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
       }
       await WidgetsBinding.instance.endOfFrame;
       final files = <XFile>[];
-      for (final (i, card) in cards.indexed) {
+      for (final card in cards) {
         final box = _keys[card.id]!.currentContext!.findRenderObject()!;
         files.add(
           XFile.fromData(
             await cardPng(box as RenderRepaintBoundary),
             mimeType: 'image/png',
-            name: 'trip-${i + 1}.png',
           ),
         );
       }
@@ -151,7 +150,10 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: files,
-          fileNameOverrides: [for (final f in files) f.name],
+          // Not XFile's own name: on phones it is dropped, and nothing is saved.
+          fileNameOverrides: [
+            for (var i = 1; i <= files.length; i++) 'trip-$i.png',
+          ],
           sharePositionOrigin: Rect.fromLTWH(
             0,
             box.size.height - 90,
