@@ -53,6 +53,10 @@ final templateProvider = FutureProvider.autoDispose
 final myPlansProvider = FutureProvider.autoDispose<List<PlanSummary>>((
   ref,
 ) async {
+  // Back online: what is on the page may be the old copy.
+  ref.listen(offlineProvider, (before, now) {
+    if (before == true && !now) ref.invalidateSelf();
+  });
   final outbox = ref.read(tripOutboxProvider.notifier);
   final plans = await ref.watch(plannerRepositoryProvider).myPlans();
   await outbox.ready;
@@ -481,6 +485,62 @@ class PlannerRepository {
   /// An answer that came after the copy was shown, for whoever asks again.
   final _late = <String, ({Object? json, DateTime at})>{};
 
+  static const _plansPath = '/me/plans';
+
+  /// What a row of the list has of a trip.
+  static const _rowKeys = [
+    'id', 'title', 'destination', 'countries', 'cover', 'mode', 'dateMode', //
+    'month', 'startDate', 'endDate', 'nights', 'travellers', 'who', 'places',
+    'dateRange', 'daysToGo', 'bookings', 'progress', 'share',
+  ];
+
+  /// Writes to the copy of the list, one after the other.
+  Future<void> _listTurn = Future.value();
+  void _onList(Future<void> Function(PrivateBox box) write) {
+    final box = copies;
+    if (box == null) return;
+    _listTurn = _listTurn.then((_) => write(box)).catchError((_) {});
+  }
+
+  /// The list only comes from the server when a page shows it. A trip that was
+  /// just made, changed or deleted goes in here, so the copy is right when the
+  /// connection goes before that. [trip] is null when it is gone.
+  void _listed(String planId, Map<String, dynamic>? trip) =>
+      _onList((box) async {
+        final rows = await box.readJson(_plansPath);
+        // Never a list of one when there may be more.
+        if (rows is! List) return;
+        final at = rows.indexWhere((r) => r is Map && r['id'] == planId);
+        if (at >= 0) rows.removeAt(at);
+        if (trip != null) {
+          final row = {
+            for (final k in _rowKeys)
+              if (trip.containsKey(k)) k: trip[k],
+          };
+          final start = _s(row['startDate']);
+          final later = rows.indexWhere(
+            (r) => r is Map && _s(r['startDate']).compareTo(start) > 0,
+          );
+          rows.insert(
+            at >= 0
+                ? at
+                : start.isEmpty || later < 0
+                ? rows.length
+                : later,
+            row,
+          );
+        }
+        await box.writeJson(_plansPath, rows);
+      });
+
+  void _keep(String path, Object? json) {
+    if (path == _plansPath) return _onList((box) => box.writeJson(path, json));
+    unawaited(copies?.writeJson(path, json).catchError((_) {}));
+    if (json is Map<String, dynamic> && path == '/plans/${json['id']}') {
+      _listed('${json['id']}', json);
+    }
+  }
+
   /// The latest from the server, or the copy when that does not come.
   Future<Object?> _kept(String path) async {
     final came = _late.remove(path);
@@ -492,12 +552,15 @@ class PlannerRepository {
     if (box == null) return (await _dio.get<dynamic>(path)).data;
     var shown = false;
     final ask = _dio.get<dynamic>(path).then((r) {
-      unawaited(box.writeJson(path, r.data).catchError((_) {}));
+      _keep(path, r.data);
       if (shown) _late[path] = (json: r.data, at: DateTime.now());
       onAnswer?.call(true);
       return r.data as Object?;
     });
+    // It can fail while the copy is still being read, or after it was shown.
+    ask.ignore();
     try {
+      if (path == _plansPath) await _listTurn;
       final copy = await box.readJson(path);
       if (copy == null) return await ask;
       try {
@@ -505,27 +568,30 @@ class PlannerRepository {
       } catch (e) {
         if (!isOffline(e)) rethrow;
         shown = true;
-        // It may still come.
-        unawaited(ask.then((_) {}, onError: (_) {}));
         onAnswer?.call(false);
         return copy;
       }
     } on DioException catch (e) {
       final status = e.response?.statusCode;
       // Deleted, or not theirs any more.
-      if (status == 403 || status == 404) await box.remove(path);
+      if (status == 403 || status == 404) {
+        await box.remove(path);
+        if (path.startsWith('/plans/') && path.split('/').length == 3) {
+          _listed(path.split('/').last, null);
+        }
+      }
       if (isOffline(e)) onAnswer?.call(false);
       rethrow;
     }
   }
 
   void keepCopy(String planId, Map<String, dynamic> json) =>
-      unawaited(copies?.writeJson('/plans/$planId', json).catchError((_) {}));
+      _keep('/plans/$planId', json);
 
   /// Whether the server answers at all.
   Future<void> reach() async {
-    final r = await _dio.get<dynamic>('/me/plans');
-    unawaited(copies?.writeJson('/me/plans', r.data).catchError((_) {}));
+    final r = await _dio.get<dynamic>(_plansPath);
+    _keep(_plansPath, r.data);
   }
 
   Map<String, dynamic> _map(Response<dynamic> r) =>
@@ -920,8 +986,10 @@ class PlannerRepository {
       );
 
   /// A partner takes themself off the trip; there is no plan to show after.
-  Future<void> leave(String id, String userId) async =>
-      _dio.delete<dynamic>('/plans/$id/people/$userId');
+  Future<void> leave(String id, String userId) async {
+    await _dio.delete<dynamic>('/plans/$id/people/$userId');
+    _listed(id, null);
+  }
 
   Future<TripInvite> invite(String code) async => TripInvite.fromJson(
     _map(await _dio.get<dynamic>('/plan-invites/${Uri.encodeComponent(code)}')),
@@ -1053,7 +1121,7 @@ class PlannerRepository {
           .toList();
 
   Future<List<PlanSummary>> myPlans() async =>
-      ((await _kept('/me/plans')) as List)
+      ((await _kept(_plansPath)) as List)
           .whereType<Map>()
           .map((e) => PlanSummary.fromJson(e.cast<String, dynamic>()))
           .toList();
@@ -1065,8 +1133,8 @@ class PlannerRepository {
     List<RouteStop>? route,
     List<Map<String, dynamic>>? items,
     Map<String, dynamic> journey = const {},
-  }) async => PlanView.fromJson(
-    _map(
+  }) async {
+    final plan = _map(
       await _dio.post<dynamic>(
         '/plans',
         data: {
@@ -1079,8 +1147,10 @@ class PlannerRepository {
         },
         options: _slow,
       ),
-    ),
-  );
+    );
+    keepCopy(_s(plan['id']), plan);
+    return PlanView.fromJson(plan);
+  }
 
   Future<PlanView> plan(String id) async => PlanView.fromJson(
     ((await _kept('/plans/$id')) as Map).cast<String, dynamic>(),
@@ -1090,8 +1160,10 @@ class PlannerRepository {
   Future<TripWeather> weather(String id) async =>
       TripWeather.fromJson(_map(await _dio.get<dynamic>('/plans/$id/weather')));
 
-  Future<void> deletePlan(String id) async =>
-      _dio.delete<dynamic>('/plans/$id');
+  Future<void> deletePlan(String id) async {
+    await _dio.delete<dynamic>('/plans/$id');
+    _listed(id, null);
+  }
 
   Future<PlanView> setStop(
     String id,

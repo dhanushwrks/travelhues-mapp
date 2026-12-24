@@ -78,6 +78,9 @@ class _Server implements HttpClientAdapter {
   bool up = true;
   int refuse = 0;
   final trip = _trip();
+
+  /// What `/me/plans` says. Null: the one trip.
+  List<Object>? list;
   final got = <(String, Map<String, dynamic>)>[];
 
   @override
@@ -112,7 +115,7 @@ class _Server implements HttpClientAdapter {
         Map<String, dynamic>.from(o.data as Map? ?? const {}),
       ));
     }
-    if (o.path == '/me/plans') return json([trip]);
+    if (o.path == '/me/plans') return json(list ?? [trip]);
     if (o.path.contains('photos') || o.path.contains('journal')) {
       return json({'photos': []});
     }
@@ -226,6 +229,73 @@ void main() {
     );
     await expectLater(repo.plan('gone'), throwsA(isA<DioException>()));
     expect(await box.readJson('/plans/gone'), null);
+  });
+
+  /// The app as it opens on Home, which asks for the list.
+  Future<ProviderContainer> home(_Server server, PrivateBox box) async {
+    final c = ProviderContainer(
+      overrides: overrides(server, box, _Phone()).cast(),
+    );
+    addTearDown(c.dispose);
+    await c.read(sessionProvider.future);
+    c.listen(myPlansProvider, (_, _) {});
+    await c.read(myPlansProvider.future);
+    return c;
+  }
+
+  List<String> titles(ProviderContainer c) => [
+    for (final p in c.read(myPlansProvider).requireValue) p.title,
+  ];
+
+  test('a trip just made is in the list without a connection', () async {
+    final server = _Server()..list = [];
+    final box = MemoryBox();
+    final before = await home(server, box);
+    expect(titles(before), isEmpty);
+    final repo = before.read(plannerRepositoryProvider);
+    await repo.create(answers: const Answers(), mode: 'ai');
+    // The list was not asked for again before the connection went.
+    server.up = false;
+    final c = await home(server, box);
+    expect(titles(c), ['Thailand']);
+    final row = c.read(myPlansProvider).requireValue.single;
+    expect(row.startDate, '2027-03-06');
+    expect(row.startedAt, isNotEmpty);
+    expect(row.raw.containsKey('days'), false, reason: 'only what a list has');
+  });
+
+  test('the list without a connection follows changes and deleting', () async {
+    final other = {..._trip(), 'id': 'p0', 'title': 'Goa'};
+    final server = _Server();
+    server.list = [other, server.trip];
+    final box = MemoryBox();
+    final before = await home(server, box);
+    final repo = before.read(plannerRepositoryProvider);
+    server.trip['title'] = 'Thailand, longer';
+    await repo.plan('p1');
+    server.up = false;
+    expect(titles(await home(server, box)), ['Goa', 'Thailand, longer']);
+    server.up = true;
+    await repo.deletePlan('p1');
+    server.up = false;
+    expect(titles(await home(server, box)), ['Goa']);
+  });
+
+  test('an open list comes again by itself with the connection', () async {
+    final server = _Server()..list = [];
+    final box = MemoryBox();
+    await home(server, box);
+    server.up = false;
+    final c = await home(server, box);
+    expect(c.read(offlineProvider), true);
+    expect(titles(c), isEmpty);
+    server
+      ..up = true
+      ..list = null;
+    await c.read(offlineProvider.notifier).send();
+    await pumpEventQueue();
+    expect(c.read(offlineProvider), false);
+    expect(titles(c), ['Thailand']);
   });
 
   test('ticks and a closed day wait, also when the app closes', () async {

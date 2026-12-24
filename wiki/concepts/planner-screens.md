@@ -275,7 +275,7 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 
 - A trip never starts by itself, and a day never closes by itself. Yesterday is asked about once, in one card; older open days are in the list below.
 - "Next up" is the first thing not ticked. Something with a time still counts as going on for 90 minutes; what a later time has passed is left behind.
-- A tick shows at once and goes back when it does not save. It needs a connection: working offline comes later.
+- A tick shows at once and goes back when it does not save. Without a connection it waits in line (see Without a connection).
 - People who only look see today without buttons, and not the lines.
 - **Niya on the way**: under Ask Niya are four things people say in the middle of a day (`onTheWayQuestions`); a tap asks right away. On a day of a started trip the app sends the clock (`now`) with each question, never the place of the phone, which `lib/shared/where.dart` promises to keep. What to do with it is up to the API.
 - **Help** (`help_screen.dart`, `/trips/plan/:id/help`, the ring on Today and "I need help" in Niya's sheet): emergency numbers of the country they are in today, where they sleep with its address, Indian missions with the nearest first, what to do about a lost passport, their insurance. All of it comes with the plan (`help`), so it is in the copy on the phone and works without a connection. Nothing on it is from the AI. A tap opens the dialler and never calls by itself. No checked numbers: it says so.
@@ -303,6 +303,7 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 `core/private_box.dart` (sealed files), `trip_offline.dart` (what waits, sending it, the note on screen), `_kept` in `planner_repository.dart` (the copies).
 
 - `/me/plans`, `/plans/:id` and its journal are kept on the phone each time they load. A page waits 4 seconds for the server, then shows the copy. 403 or 404 removes the copy.
+- The list only loads when Home or Trips shows it. So a trip that was just made, opened, changed or deleted also goes into the copy of the list (`_listed`), or it would be missing when the connection goes first. An open list loads again by itself once the connection is back.
 - Starting a trip, ticks, closing and reopening a day show at once and wait in `tripOutboxProvider`, in order. `TripChangeLater.applyTo` shows them on the copy the way the API will: change both together.
 - Photos wait in `photoQueueProvider`, the picture in the box. The id is made on the phone, so a photo sent twice is kept once.
 - It tries again every 20 seconds while offline, when the app comes to the front, and at start. There is no background sending: the app has to be open.
