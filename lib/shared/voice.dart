@@ -168,7 +168,7 @@ class _VoiceButtonState extends ConsumerState<VoiceButton> {
           child: Semantics(
             liveRegion: true,
             child: Material(
-              color: Hue.ink,
+              color: Hue.panel,
               borderRadius: BorderRadius.circular(18),
               child: Padding(
                 padding: const EdgeInsets.symmetric(

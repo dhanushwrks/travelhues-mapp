@@ -222,7 +222,7 @@ class _ReferState extends ConsumerState<_Refer> {
                   if (r.stage == 'sent' || r.stage == 'contacted')
                     IconButton(
                       tooltip: 'Send ${r.name} the link',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.ios_share_rounded,
                         size: 20,
                         color: Hue.link,
@@ -254,7 +254,7 @@ class ReferCard extends StatelessWidget {
             color: Hue.brandSoft,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Icon(Icons.person_add_alt_1_rounded, color: Hue.link),
+          child: Icon(Icons.person_add_alt_1_rounded, color: Hue.link),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -272,7 +272,7 @@ class ReferCard extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+        Icon(Icons.chevron_right_rounded, color: Hue.muted),
       ],
     ),
   );

@@ -83,7 +83,7 @@ class StateCard extends StatelessWidget {
               ),
             ),
             if (here)
-              const Positioned(
+              Positioned(
                 left: 12,
                 top: 12,
                 child: HueBadge('You are here', bg: Hue.white, fg: Hue.ink),
@@ -131,14 +131,14 @@ class _NearMeCardState extends ConsumerState<NearMeCard> {
                 borderRadius: BorderRadius.circular(15),
               ),
               child: _busy
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.all(13),
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: Hue.green,
                       ),
                     )
-                  : const Icon(Icons.near_me_outlined, color: Hue.green),
+                  : Icon(Icons.near_me_outlined, color: Hue.green),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -156,7 +156,7 @@ class _NearMeCardState extends ConsumerState<NearMeCard> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Hue.faint),
+            Icon(Icons.chevron_right_rounded, color: Hue.faint),
           ],
         ),
       ),

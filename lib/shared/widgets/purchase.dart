@@ -113,7 +113,7 @@ class _PurchaseSheetState extends ConsumerState<_PurchaseSheet> {
               color: ThColors.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.lock_open_rounded, color: ThColors.primary, size: 30),
+            child: Icon(Icons.lock_open_rounded, color: ThColors.accent, size: 30),
           ),
           const SizedBox(height: 16),
           Text(
@@ -124,14 +124,14 @@ class _PurchaseSheetState extends ConsumerState<_PurchaseSheet> {
           Text(
             widget.title,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: ThColors.muted, height: 1.4),
+            style: TextStyle(color: ThColors.muted, height: 1.4),
           ),
           const SizedBox(height: 18),
           Text(
             formatInr(widget.priceInr),
             style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.5),
           ),
-          const Text('One time, yours to keep', style: TextStyle(color: ThColors.muted, fontSize: 13)),
+          Text('One time, yours to keep', style: TextStyle(color: ThColors.muted, fontSize: 13)),
           const SizedBox(height: 18),
           AnimatedMessage(message: _error),
           if (_error.isNotEmpty) const SizedBox(height: 10),

@@ -208,7 +208,7 @@ class _CreatorsScreenState extends ConsumerState<CreatorsScreen> {
                       const Text('\u{1F30D}', style: TextStyle(fontSize: 22)),
                   title: const Text('All countries'),
                   trailing: _country.isEmpty
-                      ? const Icon(Icons.check_rounded, color: ThColors.primary)
+                      ? Icon(Icons.check_rounded, color: ThColors.accent)
                       : null,
                   onTap: () => Navigator.pop(context, ''),
                 ),
@@ -220,8 +220,8 @@ class _CreatorsScreenState extends ConsumerState<CreatorsScreen> {
                     ),
                     title: Text(c.name),
                     trailing: c.code.toUpperCase() == _country
-                        ? const Icon(Icons.check_rounded,
-                            color: ThColors.primary)
+                        ? Icon(Icons.check_rounded,
+                            color: ThColors.accent)
                         : null,
                     onTap: () => Navigator.pop(context, c.code.toUpperCase()),
                   ),
@@ -332,14 +332,14 @@ class _CreatorsScreenState extends ConsumerState<CreatorsScreen> {
                 if (!_loading || _items.isNotEmpty)
                   Text(
                     _resultLabel,
-                    style: const TextStyle(color: ThColors.muted, fontSize: 13),
+                    style: TextStyle(color: ThColors.muted, fontSize: 13),
                   ),
                 if (_error.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       _error,
-                      style: const TextStyle(color: ThColors.primary, fontSize: 13),
+                      style: TextStyle(color: ThColors.accent, fontSize: 13),
                     ),
                   ),
               ],

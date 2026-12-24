@@ -203,7 +203,7 @@ class BeforeYouGo extends ConsumerWidget {
     child: Column(
       children: [
         for (final (i, c) in checks.indexed) ...[
-          if (i > 0) const Divider(height: 1, color: Hue.hair),
+          if (i > 0) Divider(height: 1, color: Hue.hair),
           _CheckRow(
             check: c,
             title: short && c.name.isNotEmpty ? c.name : c.title,
@@ -326,7 +326,7 @@ class _CheckRow extends StatelessWidget {
               size: 20,
               color: Hue.faint,
             ),
-            const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+            Icon(Icons.chevron_right_rounded, color: Hue.muted),
           ],
         ),
       ),
@@ -476,7 +476,7 @@ class _CheckSheetState extends ConsumerState<_CheckSheet> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 20,
                   color: Hue.green,
@@ -780,7 +780,7 @@ class _PassportRow extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 6),
       leading: Checkbox(
         value: line != null,
-        activeColor: Hue.green,
+        activeColor: Hue.done,
         semanticLabel: '$name is travelling',
         onChanged: onPick == null ? null : (v) => onPick!(v ?? false),
       ),
@@ -788,7 +788,7 @@ class _PassportRow extends StatelessWidget {
       subtitle: Text(text, style: Hue.body(13, color: color)),
       trailing: onTap == null
           ? null
-          : const Icon(Icons.edit_outlined, size: 20, color: Hue.muted),
+          : Icon(Icons.edit_outlined, size: 20, color: Hue.muted),
       onTap: onTap,
     );
   }

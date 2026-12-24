@@ -516,7 +516,7 @@ class _Way extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+        Icon(Icons.chevron_right_rounded, color: Hue.muted),
       ],
     ),
   );

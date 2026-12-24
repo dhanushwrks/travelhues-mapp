@@ -180,7 +180,7 @@ class _SavedForTripState extends ConsumerState<SavedForTrip> {
               child: Column(
                 children: [
                   for (final (i, k) in list.indexed) ...[
-                    if (i > 0) const Divider(height: 1, color: Hue.hair),
+                    if (i > 0) Divider(height: 1, color: Hue.hair),
                     _row(plan, day, k),
                   ],
                 ],

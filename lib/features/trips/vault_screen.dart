@@ -69,7 +69,7 @@ class VaultScreen extends ConsumerWidget {
               return TripCard(
                 child: Row(
                   children: [
-                    Icon(file.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: ThColors.primary),
+                    Icon(file.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: ThColors.accent),
                     const SizedBox(width: 12),
                     Expanded(child: Text(file.fileName, style: const TextStyle(fontWeight: FontWeight.w600))),
                     IconButton(

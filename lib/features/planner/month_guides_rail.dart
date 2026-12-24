@@ -75,7 +75,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 216,
     child: Material(
-      color: Hue.ink,
+      color: Hue.panel,
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

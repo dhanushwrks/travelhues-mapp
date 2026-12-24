@@ -11,6 +11,7 @@ import '../../shared/models/glimpse.dart';
 import '../../shared/models/person.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
 const _guestDestinationLimit = 3;
 const _guestCreatorLimit = 3;
@@ -86,7 +87,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               leading: const Text('\u{1F30D}', style: TextStyle(fontSize: 22)),
               title: const Text('All countries'),
               trailing: _country.isEmpty
-                  ? const Icon(Icons.check_rounded, color: ThColors.primary)
+                  ? Icon(Icons.check_rounded, color: ThColors.accent)
                   : null,
               onTap: () => Navigator.pop(context, ''),
             ),
@@ -98,7 +99,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
                 title: Text(c.name),
                 trailing: c.code == _country
-                    ? const Icon(Icons.check_rounded, color: ThColors.primary)
+                    ? Icon(Icons.check_rounded, color: ThColors.accent)
                     : null,
                 onTap: () => Navigator.pop(context, c.code),
               ),
@@ -264,7 +265,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   SizedBox(
                     height: 180,
                     child: shortPreview.isEmpty
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20),
                             child: Text(
                               'No hues yet.',
@@ -305,7 +306,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               place.isEmpty
                                   ? 'No destinations with itineraries yet.'
                                   : 'No itineraries in $place yet.',
-                              style: const TextStyle(color: ThColors.muted),
+                              style: TextStyle(color: ThColors.muted),
                             ),
                           )
                         : ListView.separated(
@@ -338,7 +339,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   SizedBox(
                     height: 160,
                     child: creatorPreview.isEmpty
-                        ? const Padding(
+                        ? Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20),
                             child: Text(
                               'No creators yet.',
@@ -442,16 +443,16 @@ class _StoryCard extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.92),
+                        color: Hue.white.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.route_rounded,
                             size: 14,
-                            color: ThColors.primary,
+                            color: ThColors.accent,
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -490,7 +491,7 @@ class _StoryCard extends StatelessWidget {
                           place,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: ThColors.muted,
                             fontSize: 12,
                           ),
@@ -552,7 +553,7 @@ class _ProfileOrb extends StatelessWidget {
           child: avatarUrl.isEmpty
               ? Text(
                   name.isEmpty ? '?' : name[0].toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: ThColors.foreground,
                   ),
@@ -591,7 +592,7 @@ class _SearchPill extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onSearch,
-              child: const Row(
+              child: Row(
                 children: [
                   Icon(Icons.search_rounded, color: ThColors.muted),
                   SizedBox(width: 10),
@@ -712,7 +713,7 @@ class _CountryBubble extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? ThColors.primary : ThColors.foreground,
+                color: selected ? ThColors.accent : ThColors.foreground,
               ),
             ),
           ],
@@ -800,7 +801,7 @@ class _CreatorCard extends StatelessWidget {
               '@${creator.username}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: ThColors.muted, fontSize: 12),
+              style: TextStyle(color: ThColors.muted, fontSize: 12),
             ),
           ],
         ),

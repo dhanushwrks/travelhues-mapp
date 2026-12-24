@@ -82,7 +82,7 @@ class _CommuteEstimateButtonState extends ConsumerState<CommuteEstimateButton> {
           label: const Text('Estimate from Maps'),
         ),
         if (_error.isNotEmpty)
-          Text(_error, style: const TextStyle(color: ThColors.primary, fontSize: 12)),
+          Text(_error, style: TextStyle(color: ThColors.accent, fontSize: 12)),
       ],
     );
   }

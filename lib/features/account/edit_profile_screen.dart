@@ -596,7 +596,7 @@ class _AvatarPicker extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: Hue.ink,
+                color: Hue.panel,
                 shape: BoxShape.circle,
                 border: Border.all(color: Hue.ground, width: 3),
               ),
@@ -712,7 +712,7 @@ class _SocialRow extends StatelessWidget {
           IconButton(
             tooltip: 'Remove link',
             onPressed: onRemove,
-            icon: const Icon(Icons.close_rounded, color: Hue.muted),
+            icon: Icon(Icons.close_rounded, color: Hue.muted),
           ),
         ],
       ),
@@ -777,7 +777,7 @@ class _IntroVideoTile extends StatelessWidget {
                 IconButton(
                   tooltip: 'Remove intro video',
                   onPressed: onRemove,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
                     color: Hue.muted,
                   ),

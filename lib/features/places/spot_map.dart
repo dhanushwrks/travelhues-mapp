@@ -65,7 +65,7 @@ class SpotKinds extends StatelessWidget {
                 button: true,
                 selected: group == name,
                 child: Material(
-                  color: group == name ? Hue.ink : Hue.white,
+                  color: group == name ? Hue.panel : Hue.white,
                   shape: const StadiumBorder(),
                   elevation: 2,
                   shadowColor: const Color(0x5512232A),

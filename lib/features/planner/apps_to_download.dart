@@ -23,7 +23,7 @@ class AppList extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     children: [
       for (final (i, app) in appsFor(check).indexed) ...[
-        if (i > 0) const Divider(height: 1, color: Hue.hair),
+        if (i > 0) Divider(height: 1, color: Hue.hair),
         InkWell(
           onTap: () => openExternal(context, _store(app)),
           child: Padding(
@@ -121,7 +121,7 @@ class AppsToDownload extends StatelessWidget {
                   : AppList(check: check),
             ),
             if (onDone != null) ...[
-              if (!check.done) const Divider(height: 1, color: Hue.hair),
+              if (!check.done) Divider(height: 1, color: Hue.hair),
               Semantics(
                 checked: check.done,
                 child: InkWell(

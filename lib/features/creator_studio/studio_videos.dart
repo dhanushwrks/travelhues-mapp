@@ -255,7 +255,7 @@ class _VideoRow extends StatelessWidget {
           IconButton(
             tooltip: 'Remove',
             onPressed: onRemove,
-            icon: const Icon(Icons.delete_outline_rounded, color: Hue.muted),
+            icon: Icon(Icons.delete_outline_rounded, color: Hue.muted),
           ),
         ],
       ),

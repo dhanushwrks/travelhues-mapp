@@ -156,7 +156,7 @@ class _AttachmentsState extends ConsumerState<Attachments> {
     onTap: onOpen,
     trailing: IconButton(
       tooltip: 'Remove $title',
-      icon: const Icon(Icons.delete_outline_rounded, color: Hue.muted),
+      icon: Icon(Icons.delete_outline_rounded, color: Hue.muted),
       onPressed: _busy.isNotEmpty ? null : onRemove,
     ),
   );
@@ -321,14 +321,14 @@ InputDecoration hueField(String hint) => InputDecoration(
   fillColor: Hue.white,
   border: OutlineInputBorder(
     borderRadius: BorderRadius.circular(16),
-    borderSide: const BorderSide(color: Hue.line),
+    borderSide: BorderSide(color: Hue.line),
   ),
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(16),
-    borderSide: const BorderSide(color: Hue.line),
+    borderSide: BorderSide(color: Hue.line),
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(16),
-    borderSide: const BorderSide(color: Hue.ink2, width: 1.5),
+    borderSide: BorderSide(color: Hue.ink2, width: 1.5),
   ),
 );

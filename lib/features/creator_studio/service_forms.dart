@@ -51,11 +51,11 @@ InputDecoration hueInput(String hint, {String? prefix, String? label}) =>
       counterText: '',
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
     );
 
@@ -528,7 +528,7 @@ class HoursForm extends StatelessWidget {
     final list = draft.weekly[key] ?? const <HourWindow>[];
     return Container(
       decoration: BoxDecoration(
-        border: line ? const Border(top: BorderSide(color: Hue.hair)) : null,
+        border: line ? Border(top: BorderSide(color: Hue.hair)) : null,
       ),
       child: Row(
         children: [

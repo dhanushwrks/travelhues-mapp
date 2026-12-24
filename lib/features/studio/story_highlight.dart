@@ -120,7 +120,7 @@ class StoryHighlightCard extends ConsumerWidget {
                             : hue.caption),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: ThColors.muted,
                     fontSize: 12,
                     height: 1.35,

@@ -207,7 +207,7 @@ class _StoryFormScreenState extends ConsumerState<StoryFormScreen> {
                     widget.trip
                         ? 'A trip is your private space for finds and day-by-day plans.'
                         : 'A story holds your finds, plans and blogs for one destination.',
-                    style: const TextStyle(color: ThColors.muted, height: 1.5),
+                    style: TextStyle(color: ThColors.muted, height: 1.5),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -292,7 +292,7 @@ class _StoryFormScreenState extends ConsumerState<StoryFormScreen> {
                   const SizedBox(height: 10),
                   Text(
                     'It will live at ${AppEnv.webHost}/stories/$username/${_previewSlug(_title.text)}',
-                    style: const TextStyle(color: ThColors.muted, fontSize: 12),
+                    style: TextStyle(color: ThColors.muted, fontSize: 12),
                   ),
                 ],
               ],
@@ -368,7 +368,7 @@ class _DestinationField extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Destination', style: TextStyle(fontSize: 12, color: ThColors.muted)),
+                  Text('Destination', style: TextStyle(fontSize: 12, color: ThColors.muted)),
                   const SizedBox(height: 3),
                   Text(
                     loading
@@ -386,7 +386,7 @@ class _DestinationField extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.expand_more_rounded, color: ThColors.muted),
+            Icon(Icons.expand_more_rounded, color: ThColors.muted),
           ],
         ),
       ),
@@ -456,7 +456,7 @@ class _DestinationSheetState extends State<_DestinationSheet> {
                               ? widget.label(place).split('·').last.trim()
                               : place.country),
                           trailing: selected
-                              ? const Icon(Icons.check_circle_rounded, color: ThColors.primary)
+                              ? Icon(Icons.check_circle_rounded, color: ThColors.accent)
                               : null,
                           onTap: () {
                             HapticFeedback.selectionClick();

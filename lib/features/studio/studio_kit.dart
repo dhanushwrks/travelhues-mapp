@@ -79,7 +79,7 @@ class FormSection extends StatelessWidget {
           Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           if (hint != null) ...[
             const SizedBox(height: 2),
-            Text(hint!, style: const TextStyle(color: ThColors.muted, fontSize: 13, height: 1.4)),
+            Text(hint!, style: TextStyle(color: ThColors.muted, fontSize: 13, height: 1.4)),
           ],
         ],
       ),
@@ -114,7 +114,7 @@ class ChoiceField<T> extends StatelessWidget {
       decoration: InputDecoration(labelText: label),
       borderRadius: BorderRadius.circular(16),
       items: [
-        DropdownMenuItem<T?>(value: null, child: Text(emptyLabel, style: const TextStyle(color: ThColors.muted))),
+        DropdownMenuItem<T?>(value: null, child: Text(emptyLabel, style: TextStyle(color: ThColors.muted))),
         for (final option in options)
           DropdownMenuItem<T?>(
             value: option,
@@ -228,7 +228,7 @@ class PhotoTray extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-            Text('${images.length}/$limit', style: const TextStyle(color: ThColors.muted, fontSize: 12)),
+            Text('${images.length}/$limit', style: TextStyle(color: ThColors.muted, fontSize: 12)),
           ],
         ),
         const SizedBox(height: 10),
@@ -246,10 +246,10 @@ class PhotoTray extends StatelessWidget {
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: ThColors.border),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_photo_alternate_outlined, color: ThColors.primary),
+                      Icon(Icons.add_photo_alternate_outlined, color: ThColors.accent),
                       SizedBox(height: 4),
                       Text('Add', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
@@ -382,7 +382,7 @@ class SaveBar extends StatelessWidget {
         color: ThColors.background,
         boxShadow: [
           BoxShadow(
-            color: ThColors.foreground.withValues(alpha: 0.07),
+            color: const Color(0xFF12232A).withValues(alpha: 0.07),
             blurRadius: 20,
             offset: const Offset(0, -6),
           ),
@@ -459,7 +459,7 @@ class PinTile extends StatelessWidget {
         child: Row(
           children: [
             Icon(set ? Icons.location_on_rounded : Icons.add_location_alt_outlined,
-                color: set ? ThColors.primary : ThColors.muted),
+                color: set ? ThColors.accent : ThColors.muted),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -470,7 +470,7 @@ class PinTile extends StatelessWidget {
               ),
             ),
             Text(set ? 'Change' : 'Open map',
-                style: const TextStyle(color: ThColors.primary, fontWeight: FontWeight.w600)),
+                style: TextStyle(color: ThColors.accent, fontWeight: FontWeight.w600)),
           ],
         ),
       ),

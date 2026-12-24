@@ -54,7 +54,7 @@ class TravelersScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (final (i, t) in list.indexed) ...[
-                        if (i > 0) const Divider(height: 1, color: Hue.hair),
+                        if (i > 0) Divider(height: 1, color: Hue.hair),
                         _TravelerRow(
                           traveler: t,
                           onTap: () => showTraveler(context, ref, traveler: t),
@@ -180,7 +180,7 @@ class _TravelerRow extends ConsumerWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+            Icon(Icons.chevron_right_rounded, color: Hue.muted),
           ],
         ),
       ),

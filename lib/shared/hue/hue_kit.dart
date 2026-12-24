@@ -14,34 +14,67 @@ export 'hue_motion.dart';
 /// cool light ground, deep teal ink, Sora for everything, outlined cards, and
 /// the Travelhues red for what can be tapped. Green only says "done" or "good".
 class Hue {
-  static const ground = Color(0xFFF4F7F6);
-  static const ink = Color(0xFF12232A);
-  static const ink2 = Color(0xFF2E444C);
-  static const muted = Color(0xFF4A6168);
-  static const faint = Color(0xFF8CA1A7);
-  static const line = Color(0xFFC9D8DB);
-  static const hair = Color(0xFFE5EEEF);
-  static const sand = Color(0xFFDDE8EA);
-  static const green = Color(0xFF1F5A4B);
-  static const mint = Color(0xFFD8EEE7);
-  static const peach = Color(0xFFF4B183);
-  static const blush = Color(0xFFFCEDE3);
-  static const rust = Color(0xFF6B300A);
-  static const orange = Color(0xFFB45309);
-  static const warn = Color(0xFF8F4700);
-  static const clay = Color(0xFFA63D17);
-  static const white = Colors.white;
+  /// Set by [HueLooks] only, which draws every open page again after it.
+  static bool dark = false;
+
+  /// The clock and signs at the top of the phone.
+  static SystemUiOverlayStyle get bars =>
+      (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+      );
+
+  static Color _of(int light, int night) => Color(dark ? night : light);
+
+  // Grounds and lines.
+  static Color get ground => _of(0xFFF4F7F6, 0xFF0F191E);
+
+  /// Cards, fields and round buttons: white, or a step above the dark ground.
+  /// For white words on a colour use [Colors.white].
+  static Color get white => _of(0xFFFFFFFF, 0xFF19272D);
+  static Color get line => _of(0xFFC9D8DB, 0xFF33474F);
+  /// The chosen part of a switch: it stands out from its track in both looks.
+  static Color get lifted => _of(0xFFFFFFFF, 0xFF435A63);
+  static Color get hair => _of(0xFFE5EEEF, 0xFF26373E);
+  static Color get sand => _of(0xFFDDE8EA, 0xFF2A3C43);
+  static Color get mint => _of(0xFFD8EEE7, 0xFF1D3B34);
+  static Color get blush => _of(0xFFFCEDE3, 0xFF3B2B22);
+  static Color get brandSoft => _of(0xFFFBE4E3, 0xFF46282B);
+
+  // Words and icons on those. They turn light in the dark, so none of them can
+  // be a ground for white words: that is what the fills below are for.
+  static Color get ink => _of(0xFF12232A, 0xFFEDF3F3);
+  static Color get ink2 => _of(0xFF2E444C, 0xFFC9D6D9);
+  static Color get muted => _of(0xFF4A6168, 0xFFA3B6BC);
+  static Color get faint => _of(0xFF8CA1A7, 0xFF72878F);
+  static Color get green => _of(0xFF1F5A4B, 0xFF8AD2BB);
+  static Color get rust => _of(0xFF6B300A, 0xFFF3B78F);
+  static Color get orange => _of(0xFFB45309, 0xFFF2A65A);
+  static Color get warn => _of(0xFF8F4700, 0xFFF5B06A);
+  static Color get clay => _of(0xFFA63D17, 0xFFF29E80);
+
+  /// The website's red, a touch deeper so small words stay easy to read.
+  static Color get link => _of(0xFFD4292A, 0xFFFF8B88);
+
+  // Fills that carry white words, in both looks.
+  static Color get panel => _of(0xFF12232A, 0xFF2A4049);
+  /// A ticked box: the tick in it is white.
+  static Color get done => _of(0xFF1F5A4B, 0xFF2C8168);
+  static const leaf = Color(0xFF1F5A4B);
+  static const brick = Color(0xFFD4292A);
+  static const amber = Color(0xFFB45309);
+  static const earth = Color(0xFF8F4700);
+  static const terracotta = Color(0xFFA63D17);
+  static const slate = Color(0xFF2E444C);
 
   /// The website's red, for buttons and what is chosen.
   static const brand = Color(0xFFE12E2F);
 
-  /// The same red, a touch deeper so small words stay easy to read.
-  static const link = Color(0xFFD4292A);
-  static const brandSoft = Color(0xFFFBE4E3);
+  /// Small words on [panel] and on pictures.
+  static const peach = Color(0xFFF4B183);
 
   static TextStyle display(
     double size, {
-    Color color = ink,
+    Color? color,
     double height = 1.12,
   }) => GoogleFonts.sora(
     // Sora runs wider than most, so titles are set a little smaller.
@@ -49,13 +82,13 @@ class Hue {
     fontWeight: FontWeight.w500,
     letterSpacing: -0.02 * size,
     height: height,
-    color: color,
+    color: color ?? ink,
   );
 
   static TextStyle body(
     double size, {
     FontWeight weight = FontWeight.w500,
-    Color color = ink,
+    Color? color,
     double? height,
   }) => GoogleFonts.sora(
     fontSize: size * 0.96,
@@ -68,15 +101,15 @@ class Hue {
     },
     // Not the app theme's wider spacing.
     letterSpacing: 0,
-    color: color,
+    color: color ?? ink,
     height: height,
   );
 
-  static TextStyle label({Color color = muted}) => GoogleFonts.sora(
+  static TextStyle label({Color? color}) => GoogleFonts.sora(
     fontSize: 11,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.6,
-    color: color,
+    color: color ?? muted,
   );
 
   static const cardShadow = [
@@ -93,7 +126,7 @@ class Hue {
       case 'Ferry':
         return (mint, green, 'BOAT');
       case 'Stay':
-        return (green, white, 'STAY');
+        return (leaf, Colors.white, 'STAY');
       case 'Activity':
         return (blush, rust, 'DO');
       case 'Food':
@@ -107,7 +140,7 @@ class Hue {
       case 'Buy':
         return (sand, ink2, 'BUY');
       case 'Reel':
-        return (ink, peach, 'REEL');
+        return (panel, peach, 'REEL');
       case 'Tip':
         return (white, muted, 'TIP');
       default:
@@ -246,13 +279,14 @@ class HueAvatar extends StatelessWidget {
     required this.name,
     this.image = '',
     this.size = 44,
-    this.color = Hue.green,
+    this._color,
   });
 
   final String name;
   final String image;
   final double size;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? Hue.leaf;
 
   @override
   Widget build(BuildContext context) {
@@ -293,7 +327,7 @@ class HueAvatars extends StatelessWidget {
   final double size;
   final int max;
 
-  static const _colors = [Hue.green, Hue.clay, Hue.rust, Hue.ink2];
+  static const _colors = [Hue.leaf, Hue.terracotta, Hue.earth, Hue.slate];
 
   @override
   Widget build(BuildContext context) {
@@ -343,7 +377,7 @@ class HueAvatars extends StatelessWidget {
 
   Widget _ring(Widget child) => Container(
     padding: const EdgeInsets.all(1.5),
-    decoration: const BoxDecoration(color: Hue.white, shape: BoxShape.circle),
+    decoration: BoxDecoration(color: Hue.white, shape: BoxShape.circle),
     child: child,
   );
 }
@@ -370,7 +404,9 @@ class HueWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Image.asset(
-    'assets/brand/travelhues-logo-transparent.png',
+    Hue.dark
+        ? 'assets/brand/travelhues-logo-on-dark.png'
+        : 'assets/brand/travelhues-logo-transparent.png',
     height: height,
     filterQuality: FilterQuality.medium,
     semanticLabel: 'Travelhues',
@@ -384,7 +420,7 @@ class HueCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
-    this.color = Hue.white,
+    this._color,
     this.radius = 22,
     this.border,
   });
@@ -392,7 +428,8 @@ class HueCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? Hue.white;
   final double radius;
   final Color? border;
 
@@ -402,7 +439,7 @@ class HueCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       side: border == null
           ? (color == Hue.white
-                ? const BorderSide(color: Hue.line)
+                ? BorderSide(color: Hue.line)
                 : BorderSide.none)
           : BorderSide(color: border!, width: 2),
     );
@@ -459,7 +496,7 @@ class HueButton extends StatelessWidget {
       ),
       shape: WidgetStatePropertyAll(
         StadiumBorder(
-          side: secondary ? const BorderSide(color: Hue.line) : BorderSide.none,
+          side: secondary ? BorderSide(color: Hue.line) : BorderSide.none,
         ),
       ),
       backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -638,7 +675,7 @@ class HueSegment extends StatelessWidget {
                   heightFactor: 1,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: dark ? Hue.ink : Hue.white,
+                      color: dark && !Hue.dark ? Hue.panel : Hue.lifted,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -691,12 +728,14 @@ class HueBadge extends StatelessWidget {
   const HueBadge(
     this.text, {
     super.key,
-    this.bg = Hue.white,
-    this.fg = Hue.ink,
+    this._bg,
+    this._fg,
   });
   final String text;
-  final Color bg;
-  final Color fg;
+  final Color? _bg;
+  Color get bg => _bg ?? Hue.white;
+  final Color? _fg;
+  Color get fg => _fg ?? Hue.ink;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -816,12 +855,13 @@ class HueProgress extends StatelessWidget {
   const HueProgress(
     this.value, {
     super.key,
-    this.track = Hue.sand,
+    this._track,
     this.fill = Hue.brand,
     this.height = 6,
   });
   final double value;
-  final Color track;
+  final Color? _track;
+  Color get track => _track ?? Hue.sand;
   final Color fill;
   final double height;
 
@@ -899,7 +939,7 @@ class HueSwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      border: divider ? const Border(top: BorderSide(color: Hue.hair)) : null,
+      border: divider ? Border(top: BorderSide(color: Hue.hair)) : null,
     ),
     child: SwitchListTile.adaptive(
       contentPadding: EdgeInsets.zero,
@@ -954,7 +994,7 @@ class HueCounter extends StatelessWidget {
       tooltip: label,
       onPressed: onTap,
       style: IconButton.styleFrom(
-        side: const BorderSide(color: Hue.line),
+        side: BorderSide(color: Hue.line),
         backgroundColor: Hue.white,
       ),
       icon: Icon(icon, size: 18, color: Hue.ink),
@@ -1140,7 +1180,7 @@ class _HuePageState extends State<HuePage> {
                   20,
                   12 + MediaQuery.paddingOf(context).bottom,
                 ),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: Hue.ground,
                   boxShadow: [
                     BoxShadow(
@@ -1185,7 +1225,7 @@ class HueRoundButton extends StatelessWidget {
         HuePress(
           scale: 0.92,
           builder: (_, press) => Material(
-            color: dark ? Hue.ink : Hue.white,
+            color: dark ? Hue.panel : Hue.white,
             shape: const CircleBorder(),
             elevation: 0.5,
             shadowColor: const Color(0x2212232A),
@@ -1215,7 +1255,7 @@ class HueRoundButton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: Hue.orange,
+                color: Hue.amber,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -1307,7 +1347,7 @@ Future<T?> showHueSheet<T>(
                     IconButton(
                       tooltip: 'Close',
                       onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close_rounded, color: Hue.ink),
+                      icon: Icon(Icons.close_rounded, color: Hue.ink),
                     ),
                   ],
                 ),
@@ -1346,7 +1386,7 @@ void hueToast(
   messenger?.showSnackBar(
     SnackBar(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: Hue.ink,
+      backgroundColor: Hue.panel,
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       duration: Duration(seconds: action == null ? 3 : 6),

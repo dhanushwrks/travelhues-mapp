@@ -288,7 +288,7 @@ class _ReelCard extends StatelessWidget {
         color: Hue.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Hue.line),
+          side: BorderSide(color: Hue.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -409,7 +409,7 @@ class _ReelCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         color: Hue.link,
                         size: 22,

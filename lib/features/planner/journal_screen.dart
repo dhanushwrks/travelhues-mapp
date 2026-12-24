@@ -313,7 +313,7 @@ class _Choice extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.ink),
+        Icon(Icons.chevron_right_rounded, color: Hue.ink),
       ],
     ),
   );
@@ -492,7 +492,7 @@ class JournalBar extends StatelessWidget {
               style: Hue.body(15, weight: FontWeight.w700),
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: Hue.ink),
+          Icon(Icons.chevron_right_rounded, color: Hue.ink),
         ],
       ),
     ),

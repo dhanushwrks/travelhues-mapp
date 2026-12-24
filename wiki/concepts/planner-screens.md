@@ -303,3 +303,13 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 - Times are those of the country (`_zones`), also when set at home. Countries with several time zones go by the phone, and are right once the app is opened there.
 - Android may show them up to an hour late (seen on Android 14), so they are set that much early. Exact alarms need a permission people have to find in their settings; Google Play keeps the automatic one for alarm and calendar apps.
 
+## Light and dark
+
+`shared/hue/hue_looks.dart` (the choice, and drawing again), `Hue` in `hue_kit.dart` (the colours), `core/theme.dart` (Flutter's own parts and the older screens). Set under Settings, Appearance, and on Me when signed out: Auto (as the phone is set), Light or Dark. The choice stays on the phone, also after signing out.
+
+- `Hue.*` and `ThColors.*` change with the look, so they cannot be `const`. `HueLooks` draws every open page again; nothing is lost.
+- Words (`ink`, `muted`, `green`, `link` and so on) turn light in the dark. Never use them as a ground for white words: take `panel`, `leaf`, `brick`, `amber`, `earth`, `terracotta` or `slate`.
+- `Hue.white` is a card or a field, and is dark in the dark. White words are `Colors.white`.
+- Shades over photos stay dark in both. The partner's price card keeps its own white page.
+- A painter that uses these colours has to compare the look in `shouldRepaint`.
+- `test/looks_test.dart` checks that words and grounds keep a contrast of 4.5.

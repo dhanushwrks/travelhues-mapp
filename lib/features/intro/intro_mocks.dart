@@ -188,7 +188,7 @@ class PlanDemo extends StatelessWidget {
               child: Column(
                 children: [
                   for (final (i, d) in _days.indexed) ...[
-                    if (i > 0) const Divider(height: 21, color: Hue.hair),
+                    if (i > 0) Divider(height: 21, color: Hue.hair),
                     _in(
                       t,
                       0.52 + i * 0.14,
@@ -226,8 +226,8 @@ class ExpertsDemo extends StatelessWidget {
                 width: 44,
                 height: 44,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: Hue.clay,
+                decoration: BoxDecoration(
+                  color: Hue.terracotta,
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -243,7 +243,7 @@ class ExpertsDemo extends StatelessWidget {
               'Travel creator, knows Bali',
               trailing: Transform.scale(
                 scale: _part(t, 0.14, 0.14),
-                child: const Icon(
+                child: Icon(
                   Icons.verified_rounded,
                   color: Hue.green,
                   size: 24,
@@ -526,7 +526,7 @@ class _MapPainter extends CustomPainter {
       canvas.drawCircle(
         o,
         12.5 * there,
-        Paint()..color = last ? Hue.brand : Hue.ink,
+        Paint()..color = last ? Hue.brand : Hue.panel,
       );
       if (there < 1) continue;
       final label = TextPainter(
@@ -574,7 +574,7 @@ class BookingsDemo extends StatelessWidget {
                     sub,
                     trailing: Transform.scale(
                       scale: _part(t, 0.24 + i * 0.22, 0.14),
-                      child: const Icon(
+                      child: Icon(
                         Icons.check_circle_rounded,
                         color: Hue.green,
                         size: 24,
@@ -635,10 +635,10 @@ class TogetherDemo extends StatelessWidget {
                   height: 40,
                   child: Stack(
                     children: [
-                      for (final (i, (letter, color)) in const [
-                        ('A', Hue.green),
-                        ('R', Hue.clay),
-                        ('Y', Hue.ink2),
+                      for (final (i, (letter, color)) in [
+                        ('A', Hue.leaf),
+                        ('R', Hue.terracotta),
+                        ('Y', Hue.slate),
                       ].indexed)
                         Positioned(
                           left: i * 26,
@@ -702,7 +702,7 @@ class TogetherDemo extends StatelessWidget {
                   ('Packing list', 'Made for the weather there'),
                   ('Apps to download', 'Taxi, trains and translation'),
                 ].indexed) ...[
-                  if (i > 0) const Divider(height: 21, color: Hue.hair),
+                  if (i > 0) Divider(height: 21, color: Hue.hair),
                   _line(
                     HueTick(
                       done: t > 0.48 + i * 0.17,

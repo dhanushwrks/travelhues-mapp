@@ -398,7 +398,7 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
           onTap: _busy ? null : _change,
           child: Row(
             children: [
-              const Icon(Icons.luggage_outlined, color: Hue.green),
+              Icon(Icons.luggage_outlined, color: Hue.green),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -459,7 +459,7 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
       if (mail.fileName.isNotEmpty)
         Row(
           children: [
-            const Icon(Icons.attach_file_rounded, size: 20, color: Hue.link),
+            Icon(Icons.attach_file_rounded, size: 20, color: Hue.link),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -655,7 +655,7 @@ class _TripRow extends StatelessWidget {
             ),
           ),
           if (trip.fits)
-            const HueBadge('Dates fit', bg: Hue.mint, fg: Hue.green),
+            HueBadge('Dates fit', bg: Hue.mint, fg: Hue.green),
           const SizedBox(width: 6),
           Icon(
             picked ? Icons.check_rounded : Icons.chevron_right_rounded,

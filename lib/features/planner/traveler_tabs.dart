@@ -108,7 +108,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           decoration: InputDecoration(
             hintText: 'Search a place, a country or a creator',
             hintStyle: Hue.body(14, color: Hue.faint),
-            prefixIcon: const Icon(Icons.search_rounded, color: Hue.muted),
+            prefixIcon: Icon(Icons.search_rounded, color: Hue.muted),
             suffixIcon: q.isEmpty
                 ? null
                 : IconButton(
@@ -125,11 +125,11 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(999),
-              borderSide: const BorderSide(color: Hue.line),
+              borderSide: BorderSide(color: Hue.line),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(999),
-              borderSide: const BorderSide(color: Hue.line),
+              borderSide: BorderSide(color: Hue.line),
             ),
           ),
         ),
@@ -255,7 +255,7 @@ class TripsTabScreen extends ConsumerWidget {
       actions: [
         TextButton.icon(
           onPressed: () => showJoinTrip(context),
-          icon: const Icon(Icons.group_add_outlined, size: 20, color: Hue.link),
+          icon: Icon(Icons.group_add_outlined, size: 20, color: Hue.link),
           label: Text(
             'Join with a code',
             style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),

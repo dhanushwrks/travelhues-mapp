@@ -34,7 +34,7 @@ InputDecoration tripInput(String hint, {String? label, Widget? prefix}) =>
       floatingLabelStyle: Hue.body(14, color: Hue.muted),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Hue.ink, width: 1.5),
+        borderSide: BorderSide(color: Hue.ink, width: 1.5),
       ),
       prefixIcon: prefix,
       filled: true,
@@ -42,11 +42,11 @@ InputDecoration tripInput(String hint, {String? label, Widget? prefix}) =>
       counterText: '',
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
     );
 
@@ -58,7 +58,7 @@ class InfoNote extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Icon(Icons.info_outline_rounded, size: 16, color: Hue.warn),
+      Icon(Icons.info_outline_rounded, size: 16, color: Hue.warn),
       const SizedBox(width: 6),
       Expanded(
         child: Text(text, style: Hue.body(12, color: Hue.warn, height: 1.4)),
@@ -95,7 +95,7 @@ class _PickedFiles extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Remove ${f.fileName}',
-              icon: const Icon(Icons.close_rounded, size: 18, color: Hue.muted),
+              icon: Icon(Icons.close_rounded, size: 18, color: Hue.muted),
               onPressed: () => onRemove(f),
             ),
           ],
@@ -508,7 +508,7 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
           if (typed.length >= 2)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.edit_outlined, color: Hue.link),
+              leading: Icon(Icons.edit_outlined, color: Hue.link),
               title: Text(
                 'Use "$typed"',
                 style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
@@ -522,7 +522,7 @@ class _BookedStayFormState extends ConsumerState<_BookedStayForm> {
           if (!_fromEmail)
             TextButton.icon(
               onPressed: () => setState(() => _fromEmail = true),
-              icon: const Icon(
+              icon: Icon(
                 Icons.auto_awesome_rounded,
                 size: 18,
                 color: Hue.link,

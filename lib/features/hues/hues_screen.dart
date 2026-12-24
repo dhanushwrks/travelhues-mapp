@@ -245,7 +245,7 @@ class _HuePage extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   g.link!.label,
-                  style: const TextStyle(color: ThColors.primary, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: ThColors.accent, fontWeight: FontWeight.w600),
                 ),
               ],
             ],

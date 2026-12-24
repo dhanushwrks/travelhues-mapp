@@ -223,7 +223,7 @@ class ReservationsEditor extends StatelessWidget {
                               '${reservationTypes[reservations[i]['type']] ?? ''} · ${reservationSummary(reservations[i])}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: ThColors.muted,
                                 fontSize: 12,
                               ),
@@ -235,7 +235,7 @@ class ReservationsEditor extends StatelessWidget {
                         tooltip: 'Remove reservation',
                         onPressed: () =>
                             onChanged([...reservations]..removeAt(i)),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
                           size: 20,
                           color: ThColors.muted,
@@ -417,7 +417,7 @@ class _ReservationSheetState extends State<ReservationSheet> {
                     fontSize: 18,
                   ),
                 ),
-                const Text(
+                Text(
                   'Shown to viewers on the days you pick',
                   style: TextStyle(color: ThColors.muted, fontSize: 13),
                 ),

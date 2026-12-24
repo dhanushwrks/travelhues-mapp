@@ -91,7 +91,7 @@ class _NearbyListingsSectionState extends ConsumerState<NearbyListingsSection> {
             ),
             const SizedBox(height: 18),
           ],
-          const Text(
+          Text(
             'Partner links. Travelhues may earn a commission if you book, at no extra cost to you.',
             style: TextStyle(color: ThColors.muted, fontSize: 12, height: 1.4),
           ),
@@ -169,7 +169,7 @@ class _ListingCard extends StatelessWidget {
                     [if (item.city.isNotEmpty) item.city, '${item.distanceKm} km away'].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: ThColors.muted, fontSize: 12),
+                    style: TextStyle(color: ThColors.muted, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -200,8 +200,8 @@ class _ListingCard extends StatelessWidget {
                     '${item.isStay ? 'Check availability' : 'Book on'} ${item.partnerName}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: ThColors.primary,
+                    style: TextStyle(
+                      color: ThColors.accent,
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),

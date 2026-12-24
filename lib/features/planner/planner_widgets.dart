@@ -133,7 +133,7 @@ class TripListCard extends StatelessWidget {
                   top: 12,
                   child: c != null
                       ? HueBadge('By ${c.first}', bg: Hue.blush, fg: Hue.rust)
-                      : const HueBadge(
+                      : HueBadge(
                           'By TravelHues',
                           bg: Hue.mint,
                           fg: Hue.green,
@@ -253,7 +253,7 @@ class PlanItemRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           border: divider
-              ? const Border(top: BorderSide(color: Hue.hair))
+              ? Border(top: BorderSide(color: Hue.hair))
               : null,
         ),
         child: Row(
@@ -315,7 +315,7 @@ class PlanItemRow extends StatelessWidget {
               trailing!,
             ] else if (item.done) ...[
               const SizedBox(width: 8),
-              const Icon(
+              Icon(
                 Icons.check_circle_rounded,
                 color: Hue.green,
                 size: 22,

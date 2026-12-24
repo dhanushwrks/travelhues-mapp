@@ -234,7 +234,7 @@ class NextStepCard extends ConsumerWidget {
                   Expanded(
                     child: FilledButton(
                       onPressed: s.onYes,
-                      style: _style(Hue.ink, Colors.white),
+                      style: _style(Hue.panel, Colors.white),
                       child: Text(s.yes),
                     ),
                   ),

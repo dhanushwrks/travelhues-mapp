@@ -28,7 +28,7 @@ class StudioCreateScreen extends StatelessWidget {
         title: 'Build a trip',
         sub: 'Stops, stays, days. Sell it or give it away.',
         go: '/creator/build',
-        bg: Hue.green,
+        bg: Hue.leaf,
         fg: Colors.white,
       ),
       (
@@ -52,7 +52,7 @@ class StudioCreateScreen extends StatelessWidget {
         title: 'Show a trip in a video',
         sub: 'Plays on the traveller Home. A tap opens your trip.',
         go: '/creator/videos',
-        bg: Hue.ink,
+        bg: Hue.panel,
         fg: Hue.peach,
       ),
       (
@@ -107,7 +107,7 @@ class StudioCreateScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                Icon(Icons.chevron_right_rounded, color: Hue.muted),
               ],
             ),
           ),
@@ -270,7 +270,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                         decoration: BoxDecoration(
                           border: i == 0
                               ? null
-                              : const Border(top: BorderSide(color: Hue.hair)),
+                              : Border(top: BorderSide(color: Hue.hair)),
                         ),
                         child: Row(
                           children: [
@@ -436,7 +436,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
               fillColor: Hue.white,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Hue.line),
+                borderSide: BorderSide(color: Hue.line),
               ),
             ),
           ),
@@ -547,7 +547,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                                 tooltip: 'Edit ${p.s('title')}',
                                 onPressed: () =>
                                     showPromoSheet(context, ref, item: p),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.edit_outlined,
                                   size: 20,
                                   color: Hue.muted,
@@ -556,7 +556,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                               IconButton(
                                 tooltip: 'Remove ${p.s('title')}',
                                 onPressed: () => _product(p, null),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline_rounded,
                                   size: 20,
                                   color: Hue.muted,

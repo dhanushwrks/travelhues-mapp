@@ -505,7 +505,7 @@ class OfflineNote extends ConsumerWidget {
               IconButton(
                 tooltip: 'Close',
                 onPressed: ref.read(refusedProvider.notifier).seen,
-                icon: const Icon(Icons.close_rounded, color: Hue.ink2),
+                icon: Icon(Icons.close_rounded, color: Hue.ink2),
               ),
           ],
         ),

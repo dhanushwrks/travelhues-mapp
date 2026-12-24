@@ -56,7 +56,7 @@ class NumberDisc extends StatelessWidget {
     height: 32,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: picked ? Hue.brand : Hue.ink,
+      color: picked ? Hue.brand : Hue.panel,
       shape: BoxShape.circle,
     ),
     child: Text(
@@ -76,7 +76,7 @@ class KindDisc extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 32,
     height: 32,
-    decoration: const BoxDecoration(color: Hue.sand, shape: BoxShape.circle),
+    decoration: BoxDecoration(color: Hue.sand, shape: BoxShape.circle),
     child: Icon(Hue.kindIcon(kind), size: 17, color: Hue.ink2),
   );
 }
@@ -269,7 +269,7 @@ class TripStop extends StatelessWidget {
           IntrinsicHeight(
             child: Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 32,
                   child: Center(child: VerticalDivider(color: Hue.line)),
                 ),
@@ -301,7 +301,7 @@ class TripStop extends StatelessWidget {
         Stack(
           children: [
             if (!last)
-              const Positioned(
+              Positioned(
                 left: 15.5,
                 top: 44,
                 bottom: 0,
@@ -418,7 +418,7 @@ class TripStop extends StatelessWidget {
                               ),
                             ),
                           if (booked)
-                            const HueBadge(
+                            HueBadge(
                               'Booked',
                               bg: Hue.mint,
                               fg: Hue.green,
@@ -480,7 +480,7 @@ class TonightCard extends StatelessWidget {
             style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
           )
         else if (onTap != null)
-          const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+          Icon(Icons.chevron_right_rounded, color: Hue.muted),
       ],
     ),
   );
@@ -519,7 +519,7 @@ class NextDay extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        const Icon(Icons.arrow_forward_rounded, color: Hue.link),
+        Icon(Icons.arrow_forward_rounded, color: Hue.link),
       ],
     ),
   );

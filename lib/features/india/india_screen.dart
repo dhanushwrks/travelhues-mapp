@@ -140,7 +140,7 @@ class _Picked extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.arrow_circle_right_rounded,
               size: 34,
               color: Hue.link,
@@ -233,11 +233,12 @@ class _MapState extends State<_Map> {
 }
 
 class _India extends CustomPainter {
-  const _India(this.map, this.tints, this.picked, this.you);
+  _India(this.map, this.tints, this.picked, this.you);
   final IndiaMap map;
   final Map<String, Color> tints;
   final String picked;
   final Where? you;
+  final bool _dark = Hue.dark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -248,7 +249,7 @@ class _India extends CustomPainter {
       ..scale(scale)
       ..translate(-box.left, -box.top);
     final line = Paint()
-      ..color = Colors.white
+      ..color = Hue.white
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
       ..strokeWidth = 1.2 / scale;
@@ -267,7 +268,8 @@ class _India extends CustomPainter {
                 ? Hue.brand
                 : HSLColor.fromColor(tint)
                       .withLightness(
-                        (HSLColor.fromColor(tint).lightness - 0.12).clamp(0, 1),
+                        (HSLColor.fromColor(tint).lightness +
+                                (Hue.dark ? 0.16 : -0.12)).clamp(0, 1),
                       )
                       .toColor(),
         )
@@ -286,6 +288,7 @@ class _India extends CustomPainter {
 
   @override
   bool shouldRepaint(_India old) =>
+      old._dark != _dark ||
       old.picked != picked ||
       old.you != you ||
       old.tints.length != tints.length;

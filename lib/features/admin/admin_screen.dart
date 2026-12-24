@@ -229,12 +229,12 @@ class _RequestCard extends StatelessWidget {
                 ),
               ),
               if (entry.handle.isNotEmpty)
-                Text('@${entry.handle}', style: const TextStyle(color: ThColors.muted)),
+                Text('@${entry.handle}', style: TextStyle(color: ThColors.muted)),
             ],
           ),
           if (entry.country.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(entry.country, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
+            Text(entry.country, style: TextStyle(color: ThColors.muted, fontSize: 13)),
           ],
           if (entry.bio.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -308,7 +308,7 @@ class _Pill extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: strong ? ThColors.primary : ThColors.foreground,
+          color: strong ? ThColors.accent : ThColors.foreground,
         ),
       ),
     );
@@ -326,9 +326,9 @@ Future<void> _showInvite(BuildContext context, String name, CreatorInvite invite
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.check_circle_rounded, color: ThColors.primary),
+              Icon(Icons.check_circle_rounded, color: ThColors.accent),
               SizedBox(width: 8),
               Text('Invite ready', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
             ],
@@ -336,7 +336,7 @@ Future<void> _showInvite(BuildContext context, String name, CreatorInvite invite
           const SizedBox(height: 8),
           Text(
             'Send this link to ${name.isEmpty ? 'the creator' : name}. It works once and expires in 7 days.',
-            style: const TextStyle(color: ThColors.muted, height: 1.45),
+            style: TextStyle(color: ThColors.muted, height: 1.45),
           ),
           const SizedBox(height: 16),
           Container(
@@ -427,7 +427,7 @@ class _InvitesTab extends ConsumerWidget {
                                 Flexible(
                                   child: Text(
                                     'Expires ${_shortDate(invite.expiresAt)}',
-                                    style: const TextStyle(color: ThColors.muted, fontSize: 12),
+                                    style: TextStyle(color: ThColors.muted, fontSize: 12),
                                   ),
                                 ),
                               ],
@@ -450,7 +450,7 @@ class _InvitesTab extends ConsumerWidget {
                         ),
                         IconButton(
                           tooltip: 'Revoke',
-                          icon: const Icon(Icons.block_rounded, size: 20, color: ThColors.primary),
+                          icon: Icon(Icons.block_rounded, size: 20, color: ThColors.accent),
                           onPressed: () => _revoke(context, ref, invite),
                         ),
                       ],

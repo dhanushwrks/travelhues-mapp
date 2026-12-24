@@ -98,7 +98,7 @@ class NotificationsScreen extends ConsumerWidget {
                     children: [
                       for (final (i, n) in part.items.indexed) ...[
                         if (i > 0)
-                          const Divider(height: 1, indent: 68, color: Hue.line),
+                          Divider(height: 1, indent: 68, color: Hue.line),
                         _NoticeRow(notice: n),
                       ],
                     ],
@@ -258,7 +258,7 @@ class _NoticeRow extends ConsumerWidget {
                 height: 20,
                 child: notice.read
                     ? null
-                    : const Align(
+                    : Align(
                         alignment: Alignment.centerRight,
                         child: CircleAvatar(
                           radius: 4.5,
@@ -329,11 +329,11 @@ class _Nothing extends StatelessWidget {
         Container(
           width: 72,
           height: 72,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: Hue.mint,
             shape: BoxShape.circle,
           ),
-          child: const Icon(
+          child: Icon(
             Icons.notifications_none_rounded,
             size: 32,
             color: Hue.green,

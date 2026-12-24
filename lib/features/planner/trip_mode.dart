@@ -138,7 +138,7 @@ class _StartTripCardState extends ConsumerState<StartTripCard> {
     ref.watch(planProvider(widget.trip.id));
     final at = widget.trip.dayAt(ref.watch(clockProvider)()) ?? 0;
     return HueCard(
-      color: Hue.ink,
+      color: Hue.panel,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -188,7 +188,7 @@ class TripNowCard extends ConsumerWidget {
     final next = day.closed ? null : nextUp(day, now);
     void open() => context.push('/trips/plan/$planId/today');
     return HueCard(
-      color: Hue.ink,
+      color: Hue.panel,
       padding: const EdgeInsets.all(18),
       onTap: open,
       child: Column(
@@ -266,7 +266,7 @@ class _TripModeBarState extends ConsumerState<TripModeBar> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
       child: HueCard(
-        color: Hue.ink,
+        color: Hue.panel,
         radius: 18,
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
         onTap: _busy ? null : _tap,

@@ -228,7 +228,7 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
     final deck = SpotDeck.height(context);
     final kinds = all.map((s) => s.group).toSet().length > 1 ? 52.0 : 0.0;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: Hue.bars,
       child: Scaffold(
         backgroundColor: Hue.ground,
         body: LayoutBuilder(
@@ -479,7 +479,7 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
       GuideKind.place => _place(page),
     };
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Hue.ground,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: [BoxShadow(color: Color(0x1A12232A), blurRadius: 18)],
@@ -1229,7 +1229,7 @@ class _Bottom extends StatelessWidget {
           ),
         ),
         child: Material(
-          color: Hue.ink,
+          color: Hue.panel,
           shape: const StadiumBorder(
             side: BorderSide(color: Colors.white, width: 2),
           ),
@@ -1263,7 +1263,7 @@ class _Bottom extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Material(
           color: Hue.white,
-          shape: const StadiumBorder(side: BorderSide(color: Hue.line)),
+          shape: StadiumBorder(side: BorderSide(color: Hue.line)),
           elevation: 3,
           shadowColor: const Color(0x5512232A),
           child: InkWell(
@@ -1294,11 +1294,11 @@ class _Bottom extends StatelessWidget {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: Hue.mint,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.arrow_upward_rounded,
                       size: 20,
                       color: Hue.green,
@@ -1386,7 +1386,7 @@ class _TabBar extends SliverPersistentHeaderDelegate {
       message: t.label,
       excludeFromSemantics: true,
       child: Material(
-        color: on ? Hue.white : Colors.transparent,
+        color: on ? Hue.lifted : Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -1397,7 +1397,7 @@ class _TabBar extends SliverPersistentHeaderDelegate {
               mainAxisSize: on ? MainAxisSize.min : MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(t.icon, size: 22, color: on ? Hue.link : Hue.muted),
+                Icon(t.icon, size: 22, color: on ? (Hue.dark ? Hue.ink : Hue.link) : Hue.muted),
                 if (on) ...[
                   const SizedBox(width: 7),
                   Flexible(

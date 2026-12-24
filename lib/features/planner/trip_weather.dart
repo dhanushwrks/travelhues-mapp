@@ -122,7 +122,8 @@ class WeatherIcon extends StatelessWidget {
     return Icon(icon, size: size, color: color ?? own);
   }
 
-  static const _rain = Color(0xFF2B6C8F);
+  static Color get _rain =>
+      Hue.dark ? const Color(0xFF7DBBDD) : const Color(0xFF2B6C8F);
 }
 
 /// Under "Day 1" and its date. A tap shows every day of the trip.
@@ -164,7 +165,7 @@ class DayWeatherLine extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2),
-              const Icon(Icons.chevron_right_rounded, size: 18, color: Hue.muted),
+              Icon(Icons.chevron_right_rounded, size: 18, color: Hue.muted),
             ],
           ),
         ),
@@ -211,7 +212,7 @@ Future<void> showTripWeather(BuildContext context, PlanView plan, TripWeather we
           Container(
             padding: const EdgeInsets.symmetric(vertical: 11),
             decoration: BoxDecoration(
-              border: i == 0 ? null : const Border(top: BorderSide(color: Hue.hair)),
+              border: i == 0 ? null : Border(top: BorderSide(color: Hue.hair)),
             ),
             child: MergeSemantics(
               child: Row(
