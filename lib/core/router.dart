@@ -192,6 +192,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: 'not-creator',
+            // The email stays out of the address.
+            builder: (_, state) => NotCreatorScreen(email: state.extra is String ? state.extra! as String : ''),
+          ),
+          GoRoute(
             path: 'admin',
             builder: (_, state) => AuthFormScreen(
               mode: 'login',
