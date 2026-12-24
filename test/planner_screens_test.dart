@@ -392,6 +392,7 @@ class _FakePlanner extends PlannerRepository {
     String message, {
     List<({bool me, String text})> history = const [],
     int day = 0,
+    DateTime? now,
   }) async {
     if (usedUp) {
       throw DioException(

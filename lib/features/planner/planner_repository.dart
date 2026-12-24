@@ -734,6 +734,7 @@ class PlannerRepository {
     String message, {
     List<({bool me, String text})> history = const [],
     int day = 0,
+    DateTime? now,
   }) async {
     final m = _map(
       await _dio.post<dynamic>(
@@ -744,6 +745,13 @@ class PlannerRepository {
             for (final h in history) {'me': h.me, 'text': h.text},
           ],
           if (day > 0) 'day': day,
+          // The clock where they are, never the place.
+          if (now != null)
+            'now': {
+              'date': ymd(now),
+              'time':
+                  '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+            },
         },
         options: _slow,
       ),

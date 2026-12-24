@@ -2653,6 +2653,80 @@ class PlanCheck {
   );
 }
 
+class HelpNumber {
+  const HelpNumber(this.label, this.number, [this.note = '']);
+  final String label;
+  final String number;
+  final String note;
+
+  static List<HelpNumber> list(Object? v) => [
+    for (final m in _maps(v))
+      if (_s(m['number']).isNotEmpty)
+        HelpNumber(_s(m['label']), _s(m['number']), _s(m['note'])),
+  ];
+}
+
+/// An embassy or consulate.
+class HelpMission {
+  const HelpMission({
+    required this.name,
+    required this.phones,
+    required this.address,
+    required this.mapUrl,
+    required this.lat,
+    required this.lng,
+  });
+  final String name;
+  final List<HelpNumber> phones;
+  final String address;
+  final String mapUrl;
+  final double lat;
+  final double lng;
+
+  factory HelpMission.fromJson(Map<String, dynamic> m) => HelpMission(
+    name: _s(m['name']),
+    phones: HelpNumber.list(m['phones']),
+    address: _s(m['address']),
+    mapUrl: _s(m['mapUrl']),
+    lat: (m['lat'] as num?)?.toDouble() ?? 0,
+    lng: (m['lng'] as num?)?.toDouble() ?? 0,
+  );
+}
+
+/// Who to call in one country of the trip.
+class CountryHelp {
+  const CountryHelp({
+    required this.country,
+    required this.countryName,
+    required this.names,
+    required this.numbers,
+    required this.missions,
+    required this.checkedOn,
+    required this.sources,
+  });
+  final String country;
+  final String countryName;
+
+  /// What the days of the trip call it: "Bali" for Indonesia.
+  final List<String> names;
+
+  /// Empty: we have none that are checked.
+  final List<HelpNumber> numbers;
+  final List<HelpMission> missions;
+  final String checkedOn;
+  final List<EntryLink> sources;
+
+  factory CountryHelp.fromJson(Map<String, dynamic> m) => CountryHelp(
+    country: _s(m['country']),
+    countryName: _s(m['countryName']),
+    names: [for (final n in m['names'] as List? ?? const []) '$n'],
+    numbers: HelpNumber.list(m['numbers']),
+    missions: _maps(m['missions']).map(HelpMission.fromJson).toList(),
+    checkedOn: _s(m['checkedOn']),
+    sources: EntryLink.list(m['sources']),
+  );
+}
+
 class PlanView {
   const PlanView({
     required this.summary,
@@ -2666,8 +2740,12 @@ class PlanView {
     this.entry,
     this.entries = const [],
     this.nudges = const [],
+    this.help = const [],
     this.raw = const {},
   });
+
+  /// Who to call, for every country of the trip.
+  final List<CountryHelp> help;
 
   /// What the server sent, for the copy on the phone. Empty: shown while it
   /// saves.
@@ -2750,6 +2828,7 @@ class PlanView {
         : null,
     entries: _maps(m['entries']).map(EntryInfo.fromJson).toList(),
     nudges: _maps(m['nudges']).map(TripNudge.fromJson).toList(),
+    help: _maps(m['help']).map(CountryHelp.fromJson).toList(),
   );
 }
 

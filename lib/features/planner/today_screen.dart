@@ -216,6 +216,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
           : 'Day ${day.n} of ${plan.days.length}, ${day.where}',
       onRefresh: () => _plan.refreshQuietly(),
       actions: [
+        if (!over) ...[
+          HueRoundButton(
+            icon: Icons.support_rounded,
+            label: 'Help',
+            onTap: () => context.push('/trips/plan/${widget.planId}/help'),
+          ),
+          const SizedBox(width: 8),
+        ],
         HueRoundButton(
           icon: Icons.calendar_view_day_outlined,
           label: 'Whole trip',
@@ -334,12 +342,26 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
             onTap: stayItem == null ? null : () => _details(stayItem),
           ),
         if (!over && plan.canEdit)
-          HueButton(
-            'Ask Niya',
+          Column(
             key: const ValueKey('ask'),
-            icon: Icons.auto_awesome_rounded,
-            secondary: true,
-            onPressed: () => showAskTrip(context, plan, day: day.n),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HueButton(
+                'Ask Niya',
+                icon: Icons.auto_awesome_rounded,
+                secondary: true,
+                onPressed: () => showAskTrip(context, plan, day: day.n),
+              ),
+              if (canTick) ...[
+                const SizedBox(height: 10),
+                HueChipWrap(
+                  options: onTheWayQuestions,
+                  isSelected: (_) => false,
+                  onTap: (q) =>
+                      showAskTrip(context, plan, day: day.n, question: q),
+                ),
+              ],
+            ],
           ),
         if (plan.canEdit && !before && !over)
           DayPhotos(

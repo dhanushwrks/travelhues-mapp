@@ -39,6 +39,7 @@ import '../features/trips/shared_booking.dart';
 import '../features/planner/itinerary_view.dart';
 import '../features/planner/packing.dart';
 import '../features/planner/close_day_screen.dart';
+import '../features/planner/help_screen.dart';
 import '../features/planner/journal_screen.dart';
 import '../features/planner/recap_screen.dart';
 import '../features/planner/plan_screen.dart';
@@ -529,6 +530,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(path: 'view', parentNavigatorKey: _rootKey, builder: (_, state) => ItineraryView(planId: state.pathParameters['id']!, day: int.tryParse(state.uri.queryParameters['day'] ?? '') ?? 0)),
           GoRoute(path: 'today', parentNavigatorKey: _rootKey, builder: (_, state) => TodayScreen(planId: state.pathParameters['id']!)),
+          GoRoute(path: 'help', parentNavigatorKey: _rootKey, builder: (_, state) => TripHelpScreen(planId: state.pathParameters['id']!)),
           GoRoute(path: 'journal', parentNavigatorKey: _rootKey, builder: (_, state) => JournalScreen(planId: state.pathParameters['id']!)),
           GoRoute(path: 'recap', parentNavigatorKey: _rootKey, builder: (_, state) => RecapScreen(planId: state.pathParameters['id']!)),
           GoRoute(path: 'close/:day', parentNavigatorKey: _rootKey, builder: (_, state) => CloseDayScreen(planId: state.pathParameters['id']!, day: int.tryParse(state.pathParameters['day'] ?? '') ?? 1)),

@@ -1,12 +1,22 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show tripInput;
+import 'trip_mode.dart' show clockProvider;
+
+/// What people ask in the middle of a day.
+const onTheWayQuestions = [
+  'What now?',
+  'I am running late',
+  'It is raining',
+  'Food nearby',
+];
 
 /// One message. The assistant's can carry changes, which stay proposals until
 /// the traveler applies them.
@@ -135,6 +145,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
                 ? history.sublist(history.length - 8)
                 : history,
             day: widget.day,
+            now: _underWay(widget.plan) ? ref.read(clockProvider)() : null,
           );
       _chat.add(AskMessage(me: false, text: r.answer, changes: r.changes));
       ref.invalidate(aiAllowanceProvider);
@@ -180,7 +191,20 @@ class _AskTripState extends ConsumerState<_AskTrip> {
     m.state = 'undone';
   });
 
+  bool _underWay(PlanView plan) =>
+      plan.summary.startedAt.isNotEmpty &&
+      !plan.summary.ended &&
+      plan.days.any((d) => d.date == ymd(ref.read(clockProvider)()));
+
+  /// The numbers are on a page of their own, not in the chat.
+  void _help() {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.push('/trips/plan/$_id/help');
+  }
+
   List<String> _suggestions(PlanView plan) {
+    if (_underWay(plan)) return onTheWayQuestions;
     final d = plan.days.where((d) => d.n == widget.day).firstOrNull;
     final empty = plan.days
         .where(
@@ -327,6 +351,23 @@ class _AskTripState extends ConsumerState<_AskTrip> {
         ),
         const SizedBox(height: 8),
       ],
+      if (_underWay(plan))
+        HueCard(
+          color: Hue.blush,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          onTap: _help,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'I need help',
+                  style: Hue.body(14, weight: FontWeight.w700, color: Hue.rust),
+                ),
+              ),
+              const Icon(Icons.call_rounded, size: 18, color: Hue.rust),
+            ],
+          ),
+        ),
     ],
   );
 
