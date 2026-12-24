@@ -80,7 +80,7 @@ class StorefrontHomeScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               FadeSlideIn.index(
                 2,
-                child: const Text(
+                child: Text(
                   'Your desk for stories, finds and plans.',
                   style: TextStyle(color: ThColors.muted),
                 ),
@@ -248,7 +248,7 @@ class _StatCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 20, color: ThColors.primary),
+            Icon(icon, size: 20, color: ThColors.accent),
             const SizedBox(height: 10),
             TweenAnimationBuilder<int>(
               tween: IntTween(begin: 0, end: value),
@@ -264,7 +264,7 @@ class _StatCard extends StatelessWidget {
             ),
             Text(
               label,
-              style: const TextStyle(color: ThColors.muted, fontSize: 12),
+              style: TextStyle(color: ThColors.muted, fontSize: 12),
             ),
           ],
         ),
@@ -411,10 +411,10 @@ class _EmptyDesk extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.edit_note_rounded,
             size: 40,
-            color: ThColors.primary,
+            color: ThColors.accent,
           ),
           const SizedBox(height: 12),
           const Text(
@@ -422,7 +422,7 @@ class _EmptyDesk extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Pick a destination, pin the places you loved, then lay out the days.',
             textAlign: TextAlign.center,
             style: TextStyle(color: ThColors.muted, height: 1.5),
@@ -531,7 +531,7 @@ class CreateHubScreen extends StatelessWidget {
             const SizedBox(height: 4),
             FadeSlideIn.index(
               1,
-              child: const Text(
+              child: Text(
                 'What are you making today?',
                 style: TextStyle(color: ThColors.muted),
               ),

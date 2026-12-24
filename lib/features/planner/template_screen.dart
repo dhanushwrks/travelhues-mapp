@@ -87,7 +87,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
               children: [
                 _line('Trip plan', formatInr(t.card.price)),
                 _line('Taxes', 'Included'),
-                const Divider(color: Hue.hair, height: 20),
+                Divider(color: Hue.hair, height: 20),
                 _line('You pay', formatInr(t.card.price), strong: true),
               ],
             ),
@@ -97,7 +97,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
             color: Hue.hair,
             child: Row(
               children: [
-                const Icon(Icons.qr_code_2_rounded, color: Hue.ink2),
+                Icon(Icons.qr_code_2_rounded, color: Hue.ink2),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -204,7 +204,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                               bg: Hue.blush,
                               fg: Hue.rust,
                             )
-                          : const HueBadge(
+                          : HueBadge(
                               'By TravelHues',
                               bg: Hue.mint,
                               fg: Hue.green,
@@ -246,7 +246,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                    Icon(Icons.chevron_right_rounded, color: Hue.muted),
                   ],
                 ),
               ),
@@ -255,7 +255,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
             _TemplateDays(key: _days, detail: t, day: day, onDay: _go),
             if (!open)
               HueCard(
-                color: Hue.ink,
+                color: Hue.panel,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -300,7 +300,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.check_rounded,
                               color: Hue.green,
                               size: 18,

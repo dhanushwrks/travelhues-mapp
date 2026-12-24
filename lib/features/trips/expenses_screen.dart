@@ -11,8 +11,9 @@ import '../studio/studio_kit.dart';
 import 'trip_models.dart';
 import 'trip_repository.dart';
 import 'trip_widgets.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
-const _positive = Color(0xFF2E7D4F);
+Color get _positive => Hue.dark ? Hue.green : const Color(0xFF2E7D4F);
 
 IconData categoryIcon(String category) => switch (category) {
       'food' => Icons.restaurant_outlined,
@@ -105,7 +106,7 @@ class ExpensesScreen extends ConsumerWidget {
                       ),
                     ),
                 ] else
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 28),
                     child: Text(
                       'Add the first expense. Say who paid and how to split it, and Travelhues keeps the tally.',
@@ -177,7 +178,7 @@ class _Summary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('TOTAL SPENT',
-              style: const TextStyle(color: ThColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+              style: TextStyle(color: ThColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
           const SizedBox(height: 4),
           Text(formatInrExact(ledger.totalInr), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
           const SizedBox(height: 6),
@@ -224,14 +225,14 @@ class _BalanceRow extends StatelessWidget {
               Text(isMe ? 'You' : member.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
               Text(
                 'Paid ${formatInrExact(balance?.paidInr ?? 0)} · share ${formatInrExact(balance?.owedInr ?? 0)}',
-                style: const TextStyle(color: ThColors.muted, fontSize: 12),
+                style: TextStyle(color: ThColors.muted, fontSize: 12),
               ),
             ],
           ),
         ),
         Text(
           even ? 'settled' : (net > 0 ? '+${formatInrExact(net)}' : formatInrExact(net)),
-          style: TextStyle(fontWeight: FontWeight.w700, color: even ? ThColors.muted : (net > 0 ? _positive : ThColors.primary)),
+          style: TextStyle(fontWeight: FontWeight.w700, color: even ? ThColors.muted : (net > 0 ? _positive : ThColors.accent)),
         ),
       ],
     );
@@ -317,7 +318,7 @@ class _SettlementRow extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
       child: Row(
         children: [
-          const Icon(Icons.swap_horiz_rounded, color: ThColors.muted),
+          Icon(Icons.swap_horiz_rounded, color: ThColors.muted),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -327,7 +328,7 @@ class _SettlementRow extends ConsumerWidget {
                   '${whoIs(info, selfId, settlement.fromUserId)} paid ${whoIs(info, selfId, settlement.toUserId)} ${formatInrExact(settlement.amountInr)}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Text(formatDay(settlement.settledOn), style: const TextStyle(color: ThColors.muted, fontSize: 12)),
+                Text(formatDay(settlement.settledOn), style: TextStyle(color: ThColors.muted, fontSize: 12)),
               ],
             ),
           ),
@@ -372,7 +373,7 @@ class _ExpenseRow extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(color: ThColors.primary.withValues(alpha: 0.1), shape: BoxShape.circle),
-              child: Icon(categoryIcon(expense.category), size: 20, color: ThColors.primary),
+              child: Icon(categoryIcon(expense.category), size: 20, color: ThColors.accent),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -383,7 +384,7 @@ class _ExpenseRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '$payer paid · ${formatDay(expense.spentOn)} · ${expense.shares.length == info.members.length ? 'all ${expense.shares.length}' : '${expense.shares.length} of ${info.members.length}'}',
-                    style: const TextStyle(color: ThColors.muted, fontSize: 12.5),
+                    style: TextStyle(color: ThColors.muted, fontSize: 12.5),
                   ),
                 ],
               ),
@@ -393,7 +394,7 @@ class _ExpenseRow extends StatelessWidget {
               children: [
                 Text(formatInrExact(expense.amountInr), style: const TextStyle(fontWeight: FontWeight.w800)),
                 if (myShare != null)
-                  Text('your share ${formatInrExact(myShare)}', style: const TextStyle(color: ThColors.muted, fontSize: 11.5)),
+                  Text('your share ${formatInrExact(myShare)}', style: TextStyle(color: ThColors.muted, fontSize: 11.5)),
               ],
             ),
           ],
@@ -433,10 +434,10 @@ class _ExpenseSheet extends ConsumerWidget {
             const SizedBox(height: 4),
             Text(
               '${formatInrExact(expense.amountInr)} · paid by ${whoIs(info, selfId, expense.paidBy)} · ${formatWhen(expense.spentOn)}',
-              style: const TextStyle(color: ThColors.muted, height: 1.4),
+              style: TextStyle(color: ThColors.muted, height: 1.4),
             ),
             const SizedBox(height: 4),
-            Text('Split ${splitLabel(expense.splitMode).toLowerCase()}', style: const TextStyle(color: ThColors.muted)),
+            Text('Split ${splitLabel(expense.splitMode).toLowerCase()}', style: TextStyle(color: ThColors.muted)),
             if (expense.notes.isNotEmpty) ...[
               const SizedBox(height: 10),
               Text(expense.notes, style: const TextStyle(height: 1.4)),

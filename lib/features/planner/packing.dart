@@ -58,7 +58,7 @@ class PackingCard extends ConsumerWidget {
               color: Hue.mint,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.luggage_rounded, color: Hue.green),
+            child: Icon(Icons.luggage_rounded, color: Hue.green),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -88,7 +88,7 @@ class PackingCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+          Icon(Icons.chevron_right_rounded, color: Hue.muted),
         ],
       ),
     );
@@ -247,7 +247,7 @@ class _PackingScreenState extends ConsumerState<PackingScreen> {
               InkResponse(
                 onTap: () => setState(() => _into = ''),
                 radius: 22,
-                child: const Icon(
+                child: Icon(
                   Icons.close_rounded,
                   size: 20,
                   color: Hue.muted,
@@ -573,7 +573,7 @@ class _Group extends StatelessWidget {
                           AnimatedRotation(
                             turns: open ? 0.5 : 0,
                             duration: HueMotion.of(context),
-                            child: const Icon(
+                            child: Icon(
                               Icons.expand_more_rounded,
                               color: Hue.muted,
                             ),
@@ -587,7 +587,7 @@ class _Group extends StatelessWidget {
               IconButton(
                 tooltip: 'Add to ${_name(group)}',
                 onPressed: onAdd,
-                icon: const Icon(Icons.add_rounded, color: Hue.link),
+                icon: Icon(Icons.add_rounded, color: Hue.link),
               ),
               const SizedBox(width: 6),
             ],
@@ -602,7 +602,7 @@ class _Group extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final item in shown) ...[
-                        const Divider(height: 1, color: Hue.hair),
+                        Divider(height: 1, color: Hue.hair),
                         _Row(
                           key: ValueKey(item.id),
                           item: item,
@@ -612,7 +612,7 @@ class _Group extends StatelessWidget {
                         ),
                       ],
                       if (ideas.isNotEmpty) ...[
-                        const Divider(height: 1, color: Hue.hair),
+                        Divider(height: 1, color: Hue.hair),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
                           child: _Ideas(
@@ -643,11 +643,11 @@ class _Ideas extends StatelessWidget {
     children: [
       for (final idea in ideas)
         ActionChip(
-          avatar: const Icon(Icons.add_rounded, size: 18, color: Hue.link),
+          avatar: Icon(Icons.add_rounded, size: 18, color: Hue.link),
           label: Text(idea.title, style: Hue.body(13)),
           tooltip: 'Add ${idea.title}',
           backgroundColor: Hue.white,
-          side: const BorderSide(color: Hue.line),
+          side: BorderSide(color: Hue.line),
           shape: const StadiumBorder(),
           onPressed: onAdd == null ? null : () => onAdd!(idea),
         ),
@@ -800,7 +800,7 @@ class _Row extends StatelessWidget {
       IconButton(
         tooltip: 'Change ${item.title}',
         onPressed: onEdit,
-        icon: const Icon(Icons.more_horiz_rounded, color: Hue.muted),
+        icon: Icon(Icons.more_horiz_rounded, color: Hue.muted),
       ),
     ],
   );

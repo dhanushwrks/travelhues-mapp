@@ -14,6 +14,7 @@ import '../../shared/spot_copy.dart';
 import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/purchase.dart';
 import '../../shared/widgets/spot_sheet.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
 final storyProvider = FutureProvider.family<Story?, String>((ref, slug) {
   return ref.watch(contentRepositoryProvider).loadStory(slug);
@@ -76,7 +77,7 @@ class StoryDetailScreen extends ConsumerWidget {
                   expandedHeight: 360,
                   pinned: true,
                   stretch: true,
-                  backgroundColor: ThColors.foreground,
+                  backgroundColor: ThColors.panel,
                   foregroundColor: Colors.white,
                   automaticallyImplyLeading: false,
                   leadingWidth: 64,
@@ -157,7 +158,7 @@ class _RoundIconButton extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Hue.white,
           shape: BoxShape.circle,
           boxShadow: ThShadows.soft,
         ),
@@ -341,10 +342,10 @@ class _StoryInfo extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.location_on_rounded,
                         size: 18,
-                        color: ThColors.primary,
+                        color: ThColors.accent,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -397,13 +398,13 @@ class _StoryInfo extends StatelessWidget {
                             'by ${story.creator.displayName}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: ThColors.muted,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right_rounded,
                           size: 18,
                           color: ThColors.muted,
@@ -424,7 +425,7 @@ class _StoryInfo extends StatelessWidget {
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFBFE6E9),
+                    color: Hue.dark ? const Color(0xFF1E3A40) : const Color(0xFFBFE6E9),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Column(
@@ -442,7 +443,7 @@ class _StoryInfo extends StatelessWidget {
                         ),
                       ),
                       if (lockedPrices.isNotEmpty)
-                        const Text(
+                        Text(
                           'unlock from',
                           style: TextStyle(fontSize: 10, color: ThColors.muted),
                         ),
@@ -457,7 +458,7 @@ class _StoryInfo extends StatelessWidget {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDCD9F6),
+                      color: Hue.dark ? const Color(0xFF2D2B45) : const Color(0xFFDCD9F6),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
@@ -517,7 +518,7 @@ class _StoryInfo extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           story.summary,
-          style: const TextStyle(height: 1.55, color: ThColors.muted),
+          style: TextStyle(height: 1.55, color: ThColors.muted),
         ),
       ],
     );
@@ -529,7 +530,7 @@ class SyncTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SliverPersistentHeader(
+    return SliverPersistentHeader(
       pinned: true,
       delegate: _TabBarDelegate(
         TabBar(
@@ -568,7 +569,7 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(covariant _TabBarDelegate oldDelegate) => false;
+  bool shouldRebuild(covariant _TabBarDelegate oldDelegate) => true;
 }
 
 Future<void> _unlock(
@@ -618,7 +619,7 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text(text, style: const TextStyle(color: ThColors.muted)),
+      child: Text(text, style: TextStyle(color: ThColors.muted)),
     );
   }
 }
@@ -869,8 +870,8 @@ class _PieceTile extends StatelessWidget {
                 children: [
                   Text(
                     eyebrow.toUpperCase(),
-                    style: const TextStyle(
-                      color: ThColors.primary,
+                    style: TextStyle(
+                      color: ThColors.accent,
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.7,
@@ -901,7 +902,7 @@ class _PieceTile extends StatelessWidget {
                       body,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: ThColors.muted,
                         fontSize: 13,
                         height: 1.35,
@@ -1019,7 +1020,7 @@ class BlogScreen extends ConsumerWidget {
                   onTap: () => context.push('/u/${story.creator.username}'),
                   child: Text(
                     'By ${story.creator.displayName} · ${story.title}',
-                    style: const TextStyle(color: ThColors.muted),
+                    style: TextStyle(color: ThColors.muted),
                   ),
                 ),
               ),

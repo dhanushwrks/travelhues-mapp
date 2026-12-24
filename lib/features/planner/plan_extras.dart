@@ -201,11 +201,11 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
             fillColor: Hue.white,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(999),
-              borderSide: const BorderSide(color: Hue.line),
+              borderSide: BorderSide(color: Hue.line),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(999),
-              borderSide: const BorderSide(color: Hue.line),
+              borderSide: BorderSide(color: Hue.line),
             ),
           ),
         ),
@@ -728,7 +728,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
       const SizedBox(height: 4),
       TextButton.icon(
         onPressed: _busy ? null : () => _removeItem(item),
-        icon: const Icon(
+        icon: Icon(
           Icons.delete_outline_rounded,
           size: 18,
           color: Hue.warn,
@@ -762,7 +762,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
     fillColor: Hue.white,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: Hue.line),
+      borderSide: BorderSide(color: Hue.line),
     ),
   );
 }
@@ -987,7 +987,7 @@ class SourcedSteps extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.check_rounded, size: 20, color: Hue.green),
+              Icon(Icons.check_rounded, size: 20, color: Hue.green),
               const SizedBox(width: 10),
               Expanded(child: Text(step, style: Hue.body(14, height: 1.45))),
             ],
@@ -1015,7 +1015,7 @@ class _OfficialLink extends StatelessWidget {
       alignment: Alignment.centerLeft,
     ),
     onPressed: () => openExternal(context, link.url),
-    icon: const Icon(Icons.open_in_new_rounded, size: 16, color: Hue.link),
+    icon: Icon(Icons.open_in_new_rounded, size: 16, color: Hue.link),
     label: Text(
       link.label,
       style: Hue.body(13, weight: FontWeight.w600, color: Hue.link),
@@ -1034,7 +1034,7 @@ class EntryChecklist extends StatelessWidget {
     child: Column(
       children: [
         for (final (i, c) in checks.indexed) ...[
-          if (i > 0) const Divider(height: 1, color: Hue.hair),
+          if (i > 0) Divider(height: 1, color: Hue.hair),
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(

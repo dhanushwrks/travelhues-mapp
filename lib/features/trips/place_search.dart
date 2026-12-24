@@ -174,7 +174,7 @@ class _PlaceSearchFieldState extends ConsumerState<PlaceSearchField> {
         if (_error.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error, style: const TextStyle(color: ThColors.primary)),
+            child: Text(_error, style: TextStyle(color: ThColors.accent)),
           ),
         if (_hits.isNotEmpty)
           Padding(
@@ -190,7 +190,7 @@ class _PlaceSearchFieldState extends ConsumerState<PlaceSearchField> {
                       subtitle: hit.detail.isEmpty ? null : Text(hit.detail),
                       onTap: () => _pick(hit),
                     ),
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: Align(
                       alignment: Alignment.centerLeft,

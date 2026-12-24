@@ -94,7 +94,7 @@ class _Start extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                Icon(Icons.chevron_right_rounded, color: Hue.muted),
               ],
             ),
           ),

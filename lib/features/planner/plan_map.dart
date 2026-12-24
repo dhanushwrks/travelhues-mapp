@@ -147,7 +147,7 @@ class _PlanMapScreenState extends ConsumerState<_PlanMapScreen> {
   @override
   Widget build(BuildContext context) {
     final plan = ref.watch(planProvider(widget.planId)).asData?.value;
-    if (plan == null) return const Scaffold(backgroundColor: Hue.ground);
+    if (plan == null) return Scaffold(backgroundColor: Hue.ground);
     if (day > plan.days.length) day = 0;
     final points = planPoints(plan, day);
     return Scaffold(

@@ -367,7 +367,7 @@ class ReelThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const blank = ColoredBox(
+    final blank = ColoredBox(
       color: Hue.sand,
       child: Center(
         child: Icon(Icons.play_arrow_rounded, color: Hue.ink2, size: 28),
@@ -412,7 +412,7 @@ class _DayPlaces extends StatelessWidget {
         child: Column(
           children: [
             for (final (i, p) in places.indexed) ...[
-              if (i > 0) const Divider(height: 1, color: Hue.hair),
+              if (i > 0) Divider(height: 1, color: Hue.hair),
               _row(context, p),
             ],
           ],

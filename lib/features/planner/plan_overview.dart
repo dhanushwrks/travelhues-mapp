@@ -363,7 +363,7 @@ class _DayLine extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           border: divider
-              ? const Border(top: BorderSide(color: Hue.hair))
+              ? Border(top: BorderSide(color: Hue.hair))
               : null,
         ),
         child: Row(
@@ -417,7 +417,7 @@ class _DayLine extends StatelessWidget {
                   ],
                 ),
               ),
-            const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+            Icon(Icons.chevron_right_rounded, color: Hue.muted),
           ],
         ),
       ),

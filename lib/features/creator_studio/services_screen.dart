@@ -259,7 +259,7 @@ class _HoursScreenState extends ConsumerState<HoursScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.event_busy_rounded,
                       size: 18,
                       color: Hue.muted,

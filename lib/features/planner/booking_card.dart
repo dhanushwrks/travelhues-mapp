@@ -119,7 +119,7 @@ class BookingCard extends StatelessWidget {
               if (!row.edit && !locked)
                 IconButton(
                   tooltip: 'Change ${b.title}',
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.edit_outlined,
                     size: 20,
                     color: Hue.ink2,

@@ -17,6 +17,7 @@ import 'features/reels/reels_repository.dart' show reelLink;
 import 'features/trips/share_intent.dart';
 import 'features/trips/shared_booking.dart';
 import 'shared/hue/hue_kit.dart' show hueToast;
+import 'shared/hue/hue_looks.dart';
 
 class TravelhuesApp extends ConsumerStatefulWidget {
   const TravelhuesApp({super.key});
@@ -102,11 +103,15 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
     final router = ref.watch(routerProvider);
     return PushRegistration(
       child: TripSync(
-        child: MaterialApp.router(
-          title: 'Travelhues',
-          debugShowCheckedModeBanner: false,
-          theme: buildTravelhuesTheme(),
-          routerConfig: router,
+        child: HueLooks(
+          builder: (_) => MaterialApp.router(
+            title: 'Travelhues',
+            debugShowCheckedModeBanner: false,
+            theme: buildTravelhuesTheme(),
+            // All colours change at once, not only the ones in the theme.
+            themeAnimationDuration: Duration.zero,
+            routerConfig: router,
+          ),
         ),
       ),
     );

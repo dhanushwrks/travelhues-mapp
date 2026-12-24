@@ -67,7 +67,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
     final signedIn = ref.watch(sessionProvider).value != null;
     final count = _slides.length;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: Hue.bars,
       child: Scaffold(
         backgroundColor: Hue.ground,
         body: ListenableBuilder(

@@ -339,7 +339,7 @@ class StudioTripScreen extends ConsumerWidget {
               onTap: () => context.push('/creator/videos?trip=$id&add=1'),
               child: Row(
                 children: [
-                  const Icon(Icons.smart_display_outlined, color: Hue.link),
+                  Icon(Icons.smart_display_outlined, color: Hue.link),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -356,7 +356,7 @@ class StudioTripScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                  Icon(Icons.chevron_right_rounded, color: Hue.muted),
                 ],
               ),
             ),
@@ -565,7 +565,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
             },
             child: Row(
               children: [
-                const Icon(Icons.event_rounded, color: Hue.link),
+                Icon(Icons.event_rounded, color: Hue.link),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -575,7 +575,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                     style: Hue.body(15, weight: FontWeight.w700),
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                Icon(Icons.chevron_right_rounded, color: Hue.muted),
               ],
             ),
           ),
@@ -597,7 +597,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                     ),
                   ],
                 ),
-                const Divider(color: Hue.hair),
+                Divider(color: Hue.hair),
                 Row(
                   children: [
                     Expanded(
@@ -705,7 +705,7 @@ class GroupManageScreen extends ConsumerWidget {
           onRefresh: () async => ref.invalidate(studioGroupProvider(id)),
           children: [
             HueCard(
-              color: Hue.link,
+              color: Hue.brick,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -803,7 +803,7 @@ class GroupManageScreen extends ConsumerWidget {
                             decoration: BoxDecoration(
                               border: i == 0
                                   ? null
-                                  : const Border(
+                                  : Border(
                                       top: BorderSide(color: Hue.hair),
                                     ),
                             ),

@@ -45,7 +45,7 @@ class TravellersScreen extends ConsumerWidget {
             children: [
               Text(
                 '${info.members.length} of ${info.maxMembers} travellers on ${info.title}',
-                style: const TextStyle(color: ThColors.muted, height: 1.45),
+                style: TextStyle(color: ThColors.muted, height: 1.45),
               ),
               const SizedBox(height: 16),
               for (final (i, member) in info.members.indexed)
@@ -71,7 +71,7 @@ class TravellersScreen extends ConsumerWidget {
                   onPressed: () => _invite(context, ref, info),
                 )
               else if (info.isOwner)
-                const Text(
+                Text(
                   'This trip is full. Remove someone to make room.',
                   style: TextStyle(color: ThColors.muted),
                 ),
@@ -84,7 +84,7 @@ class TravellersScreen extends ConsumerWidget {
                     children: [
                       SizedBox(width: 78, child: Align(alignment: Alignment.centerLeft, child: RoleChip(role))),
                       Expanded(
-                        child: Text(role.blurb, style: const TextStyle(color: ThColors.muted, height: 1.4)),
+                        child: Text(role.blurb, style: TextStyle(color: ThColors.muted, height: 1.4)),
                       ),
                     ],
                   ),
@@ -135,13 +135,13 @@ class TravellersScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(member.displayName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
-              Text('@${member.username}', style: const TextStyle(color: ThColors.muted)),
+              Text('@${member.username}', style: TextStyle(color: ThColors.muted)),
               const SizedBox(height: 8),
               for (final role in [TripRole.editor, TripRole.viewer])
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(member.role == role ? Icons.radio_button_checked : Icons.radio_button_off,
-                      color: member.role == role ? ThColors.primary : ThColors.muted),
+                      color: member.role == role ? ThColors.accent : ThColors.muted),
                   title: Text(role.label, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(role.blurb),
                   onTap: () => Navigator.of(sheet).pop(role.name),
@@ -149,8 +149,8 @@ class TravellersScreen extends ConsumerWidget {
               const Divider(),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.person_remove_outlined, color: ThColors.primary),
-                title: const Text('Remove from trip', style: TextStyle(color: ThColors.primary, fontWeight: FontWeight.w600)),
+                leading: Icon(Icons.person_remove_outlined, color: ThColors.accent),
+                title: Text('Remove from trip', style: TextStyle(color: ThColors.accent, fontWeight: FontWeight.w600)),
                 onTap: () => Navigator.of(sheet).pop('remove'),
               ),
             ],
@@ -221,12 +221,12 @@ class _MemberRow extends StatelessWidget {
                 Text(isMe ? '${member.displayName} (you)' : member.displayName,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 if (member.username.isNotEmpty)
-                  Text('@${member.username}', style: const TextStyle(color: ThColors.muted, fontSize: 13)),
+                  Text('@${member.username}', style: TextStyle(color: ThColors.muted, fontSize: 13)),
               ],
             ),
           ),
           RoleChip(member.role),
-          if (onTap != null) const Icon(Icons.chevron_right_rounded, color: ThColors.muted),
+          if (onTap != null) Icon(Icons.chevron_right_rounded, color: ThColors.muted),
         ],
       ),
     );
@@ -272,7 +272,7 @@ class _InviteSheetState extends State<_InviteSheet> {
           children: [
             const Text('Add a friend', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'They need a Travelhues traveller account. Ask for their @username.',
               style: TextStyle(color: ThColors.muted, height: 1.4),
             ),
@@ -296,7 +296,7 @@ class _InviteSheetState extends State<_InviteSheet> {
               onSelectionChanged: (v) => setState(() => _role = v.first),
             ),
             const SizedBox(height: 8),
-            Text(_role.blurb, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
+            Text(_role.blurb, style: TextStyle(color: ThColors.muted, fontSize: 13)),
             AnimatedMessage(message: _error),
             const SizedBox(height: 16),
             PendingButton(label: 'Add to trip', onPressed: _submit),

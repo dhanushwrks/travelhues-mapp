@@ -391,7 +391,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   Widget _menu(PlanView plan) => PopupMenuButton<String>(
     tooltip: 'More',
-    icon: const Icon(Icons.more_horiz_rounded, color: Hue.ink),
+    icon: Icon(Icons.more_horiz_rounded, color: Hue.ink),
     onSelected: (v) {
       switch (v) {
         case 'journal':
@@ -751,7 +751,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          const Icon(Icons.place_outlined, size: 20, color: Hue.link),
+          Icon(Icons.place_outlined, size: 20, color: Hue.link),
           const SizedBox(width: 6),
           Expanded(
             child: Text.rich(
@@ -815,7 +815,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             if (plan.canEdit)
               IconButton(
                 tooltip: 'Add to day ${d.n}',
-                icon: const Icon(Icons.add_rounded, color: Hue.link),
+                icon: Icon(Icons.add_rounded, color: Hue.link),
                 onPressed: () {
                   setState(() => day = d.n);
                   _addMenu(plan);
@@ -922,7 +922,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       ),
     );
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Hue.hair)),
       ),
       child: Row(
@@ -1417,7 +1417,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           onTap: () => showAddBooking(context, ref, plan, day: _onDay),
           child: Row(
             children: [
-              const Icon(Icons.add_circle_rounded, color: Hue.green, size: 30),
+              Icon(Icons.add_circle_rounded, color: Hue.green, size: 30),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1690,7 +1690,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             tooltip: 'View itinerary',
             onPressed: onView,
-            icon: const Icon(Icons.menu_book_rounded, color: Hue.ink),
+            icon: Icon(Icons.menu_book_rounded, color: Hue.ink),
           ),
           Tooltip(
             message: 'People on this trip',
@@ -1703,7 +1703,7 @@ class _TopBar extends StatelessWidget {
                 alignment: Alignment.center,
                 child: s.share.shared
                     ? HueAvatars(people: s.share.faces, size: 32)
-                    : const Icon(
+                    : Icon(
                         Icons.person_add_alt_1_outlined,
                         size: 22,
                         color: Hue.link,
@@ -1734,7 +1734,7 @@ class _StayGap extends StatelessWidget {
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Hue.hair)),
       ),
       child: Row(
@@ -1811,11 +1811,11 @@ class _BookedActions extends ConsumerWidget {
       if (item.files.isNotEmpty)
         IconButton(
           tooltip: 'Open the ticket for ${item.title}',
-          icon: const Icon(Icons.qr_code_2_rounded, color: Hue.link),
+          icon: Icon(Icons.qr_code_2_rounded, color: Hue.link),
           onPressed: () => _ticket(context, ref),
         )
       else if (item.confirmation.isEmpty)
-        const Icon(
+        Icon(
           Icons.check_circle_rounded,
           color: Hue.green,
           size: 22,
@@ -1863,7 +1863,7 @@ class _TodoRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           border: divider
-              ? const Border(top: BorderSide(color: Hue.hair))
+              ? Border(top: BorderSide(color: Hue.hair))
               : null,
         ),
         child: Row(

@@ -75,14 +75,14 @@ class TripHub extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             '${details.startDate} to ${details.endDate} · ${details.days} days',
-            style: const TextStyle(color: ThColors.muted, fontSize: 13),
+            style: TextStyle(color: ThColors.muted, fontSize: 13),
           ),
           if (details.source != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'Based on ${details.source!.creatorName}\'s ${details.source!.title}',
-                style: const TextStyle(color: ThColors.muted, fontSize: 13),
+                style: TextStyle(color: ThColors.muted, fontSize: 13),
               ),
             ),
           const SizedBox(height: 12),
@@ -136,7 +136,7 @@ class TripHub extends ConsumerWidget {
                           avatar: Icon(
                             item.$1 ? Icons.check_circle_rounded : Icons.circle_outlined,
                             size: 16,
-                            color: item.$1 ? ThColors.primary : ThColors.muted,
+                            color: item.$1 ? ThColors.accent : ThColors.muted,
                           ),
                           label: Text(item.$2),
                         ),
@@ -155,7 +155,7 @@ class TripHub extends ConsumerWidget {
               story.isViewer
                   ? '${story.collab!.ownerName}\'s trip · you can view it and add expenses'
                   : '${story.collab!.ownerName}\'s trip · you can edit it',
-              style: const TextStyle(color: ThColors.muted, fontSize: 13, height: 1.4),
+              style: TextStyle(color: ThColors.muted, fontSize: 13, height: 1.4),
             ),
           ),
         FadeSlideIn.index(
@@ -285,7 +285,7 @@ class _HubTile extends StatelessWidget {
                 color: ThColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 20, color: ThColors.primary),
+              child: Icon(icon, size: 20, color: ThColors.accent),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -299,7 +299,7 @@ class _HubTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: accent ? ThColors.primary : ThColors.muted,
+                      color: accent ? ThColors.accent : ThColors.muted,
                       fontSize: 12.5,
                       height: 1.3,
                       fontWeight: accent ? FontWeight.w600 : FontWeight.w400,

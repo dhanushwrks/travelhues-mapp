@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../hue/hue_kit.dart' show Hue;
 
 /// Shared motion language: one set of curves and durations so the whole app
 /// feels like it moves the same way.
@@ -202,7 +203,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
             end: Alignment(-0.6 + 3.2 * t, 0.3),
             colors: [
               ThColors.border,
-              Colors.white.withValues(alpha: 0.85),
+              Hue.white.withValues(alpha: 0.85),
               ThColors.border,
             ],
             stops: const [0.25, 0.5, 0.75],
@@ -329,7 +330,7 @@ class ThEmptyState extends StatelessWidget {
                   color: ThColors.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 32, color: ThColors.primary),
+                child: Icon(icon, size: 32, color: ThColors.accent),
               ),
               const SizedBox(height: 18),
               Text(
@@ -344,7 +345,7 @@ class ThEmptyState extends StatelessWidget {
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: ThColors.muted, height: 1.45),
+                  style: TextStyle(color: ThColors.muted, height: 1.45),
                 ),
               ],
               if (action != null) ...[const SizedBox(height: 20), action!],
@@ -670,7 +671,7 @@ class _ConfettiBurstState extends State<ConfettiBurst>
       Color(0xFFF2B134),
       Color(0xFF2A9D8F),
       Color(0xFF4C6EF5),
-      ThColors.foreground,
+      Color(0xFF7FB7C4),
     ];
     return List.generate(
       34,

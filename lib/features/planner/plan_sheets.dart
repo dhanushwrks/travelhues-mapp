@@ -200,7 +200,7 @@ class _DayIdeasState extends ConsumerState<DayIdeas> {
               secondary: IconButton(
                 tooltip: 'About ${i.title}',
                 onPressed: () => _look(i),
-                icon: const Icon(Icons.info_outline_rounded, color: Hue.link),
+                icon: Icon(Icons.info_outline_rounded, color: Hue.link),
               ),
               title: Text(
                 [if (i.time.isNotEmpty) i.time, i.title].join('  '),

@@ -109,7 +109,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
               child: Column(
                 children: [
                   for (final (i, k) in list.indexed) ...[
-                    if (i > 0) const Divider(height: 1, color: Hue.hair),
+                    if (i > 0) Divider(height: 1, color: Hue.hair),
                     _row(k),
                   ],
                 ],
@@ -140,7 +140,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
         SaveHeart(Wish.kept(k)),
         IconButton(
           tooltip: 'Add ${k.place.name} to a trip',
-          icon: const Icon(Icons.add_circle_outline_rounded, color: Hue.link),
+          icon: Icon(Icons.add_circle_outline_rounded, color: Hue.link),
           onPressed: add,
         ),
       ],
@@ -253,21 +253,21 @@ class _PasteReel extends StatelessWidget {
     decoration: InputDecoration(
       hintText: 'Paste a reel link',
       hintStyle: Hue.body(14, color: Hue.muted),
-      prefixIcon: const Icon(Icons.link_rounded, color: Hue.muted),
+      prefixIcon: Icon(Icons.link_rounded, color: Hue.muted),
       suffixIcon: IconButton(
         tooltip: 'Save this reel',
-        icon: const Icon(Icons.add_circle_rounded, color: Hue.link),
+        icon: Icon(Icons.add_circle_rounded, color: Hue.link),
         onPressed: onAdd,
       ),
       filled: true,
       fillColor: Hue.white,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
     ),
   );
@@ -344,7 +344,7 @@ class _ReelRow extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+        Icon(Icons.chevron_right_rounded, color: Hue.muted),
       ],
     ),
   );
@@ -397,7 +397,7 @@ class _Mark extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+        Icon(Icons.chevron_right_rounded, color: Hue.muted),
       ],
     ),
   );

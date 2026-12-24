@@ -614,7 +614,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
                         ),
                   ),
                   const SizedBox(height: 8),
-                  Text(_hint, style: const TextStyle(color: ThColors.muted, height: 1.4, fontSize: 16)),
+                  Text(_hint, style: TextStyle(color: ThColors.muted, height: 1.4, fontSize: 16)),
                   const SizedBox(height: 28),
                   ..._page(),
                 ],
@@ -627,7 +627,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
               child: Column(
                 children: [
                   if (_error.isNotEmpty) ...[
-                    Text(_error, style: const TextStyle(color: ThColors.primary)),
+                    Text(_error, style: TextStyle(color: ThColors.accent)),
                     const SizedBox(height: 8),
                   ],
                   PendingButton(
@@ -736,12 +736,12 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
         onTap: _chooseScratch,
       ),
       if (_loadingPlans)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: Text('Looking for plans for this place…', style: TextStyle(color: ThColors.muted)),
         )
       else if (_plans.isEmpty)
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: Text('No ready-made plans for this destination yet.', style: TextStyle(color: ThColors.muted)),
         ),
@@ -817,7 +817,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
       if (start != null && end != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text('${_short(start)} to ${_short(end)} · ${_days - 1} nights', style: const TextStyle(color: ThColors.muted)),
+          child: Text('${_short(start)} to ${_short(end)} · ${_days - 1} nights', style: TextStyle(color: ThColors.muted)),
         ),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -921,7 +921,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
       OutlinedButton.icon(onPressed: _pending ? null : _shareInvite, icon: const Icon(Icons.ios_share_rounded), label: const Text('Share an invite link')),
       if (_error.isNotEmpty) ...[
         const SizedBox(height: 8),
-        Text(_error, style: const TextStyle(color: ThColors.primary)),
+        Text(_error, style: TextStyle(color: ThColors.accent)),
       ],
     ];
   }
@@ -1147,9 +1147,9 @@ class _GettingThereState extends ConsumerState<_GettingThere> {
           const SizedBox(height: 8),
           OutlinedButton(onPressed: _pending ? null : _lookup, child: const Text('Fill from PNR')),
           if (_sample)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('Sample details, verify before you travel.', style: TextStyle(color: ThColors.primary, fontWeight: FontWeight.w600)),
+              child: Text('Sample details, verify before you travel.', style: TextStyle(color: ThColors.accent, fontWeight: FontWeight.w600)),
             ),
         ],
         const SizedBox(height: 12),
@@ -1190,7 +1190,7 @@ class _GettingThereState extends ConsumerState<_GettingThere> {
           value: _return,
           onChanged: (value) => setState(() => _return = value),
         ),
-        if (_error.isNotEmpty) Text(_error, style: const TextStyle(color: ThColors.primary)),
+        if (_error.isNotEmpty) Text(_error, style: TextStyle(color: ThColors.accent)),
         const SizedBox(height: 8),
         PendingButton(label: 'Save and continue', pendingLabel: 'Saving', pending: _pending, onPressed: () => _save(status: 'booked')),
         TextButton(onPressed: _pending ? null : () => _save(status: 'to_book'), child: const Text('Not booked yet')),
@@ -1249,7 +1249,7 @@ class _ChoiceCard extends StatelessWidget {
                   color: selected ? ThColors.primary : ThColors.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 20, color: selected ? Colors.white : ThColors.primary),
+                child: Icon(icon, size: 20, color: selected ? Colors.white : ThColors.accent),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1259,7 +1259,7 @@ class _ChoiceCard extends StatelessWidget {
                     Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(subtitle, style: const TextStyle(color: ThColors.muted, fontSize: 12.5, height: 1.3)),
+                      Text(subtitle, style: TextStyle(color: ThColors.muted, fontSize: 12.5, height: 1.3)),
                     ],
                   ],
                 ),
@@ -1270,7 +1270,7 @@ class _ChoiceCard extends StatelessWidget {
                 child: Text(
                   action,
                   key: ValueKey(action),
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: ThColors.primary),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: ThColors.accent),
                 ),
               ),
             ],

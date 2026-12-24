@@ -61,7 +61,7 @@ class PageHead extends StatelessWidget {
         const SizedBox(width: 8),
         Material(
           color: Hue.white,
-          shape: const StadiumBorder(side: BorderSide(color: Hue.line)),
+          shape: StadiumBorder(side: BorderSide(color: Hue.line)),
           child: InkWell(
             customBorder: const StadiumBorder(),
             onTap: onAll,
@@ -463,7 +463,7 @@ void openLine(
         const SizedBox(height: 14),
       ],
       if (line.veg)
-        const Align(
+        Align(
           alignment: Alignment.centerLeft,
           child: Padding(
             padding: EdgeInsets.only(bottom: 8),

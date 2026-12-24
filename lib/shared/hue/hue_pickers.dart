@@ -65,7 +65,7 @@ class HueField extends StatelessWidget {
       color: Hue.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Hue.line),
+        side: BorderSide(color: Hue.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -843,7 +843,7 @@ class _CalendarState extends State<_Calendar> {
           Row(
             children: [
               Expanded(child: _side(widget.startLabel, start, start == null)),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: Icon(
                   Icons.arrow_forward_rounded,
@@ -877,7 +877,7 @@ class _CalendarState extends State<_Calendar> {
           ),
         ),
         const SizedBox(height: 6),
-        const Divider(height: 1, color: Hue.hair),
+        Divider(height: 1, color: Hue.hair),
         SizedBox(
           height: math.min(360, MediaQuery.sizeOf(context).height * 0.42),
           child: ListView.builder(

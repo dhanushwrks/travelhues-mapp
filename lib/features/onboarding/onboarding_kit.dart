@@ -402,7 +402,7 @@ class ConsentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const link = TextStyle(
+    final link = TextStyle(
       fontWeight: FontWeight.w600,
       color: ThColors.foreground,
       decoration: TextDecoration.underline,
@@ -443,7 +443,7 @@ class ConsentRow extends StatelessWidget {
             Expanded(
               child: Text.rich(
                 TextSpan(
-                  style: const TextStyle(color: ThColors.muted, height: 1.5, fontSize: 14),
+                  style: TextStyle(color: ThColors.muted, height: 1.5, fontSize: 14),
                   children: [
                     const TextSpan(text: 'I agree to the '),
                     WidgetSpan(
@@ -451,7 +451,7 @@ class ConsentRow extends StatelessWidget {
                       baseline: TextBaseline.alphabetic,
                       child: GestureDetector(
                         onTap: () => openLegal('terms'),
-                        child: const Text('Terms', style: link),
+                        child: Text('Terms', style: link),
                       ),
                     ),
                     const TextSpan(text: ' and '),
@@ -460,7 +460,7 @@ class ConsentRow extends StatelessWidget {
                       baseline: TextBaseline.alphabetic,
                       child: GestureDetector(
                         onTap: () => openLegal('privacy'),
-                        child: const Text('Privacy Policy', style: link),
+                        child: Text('Privacy Policy', style: link),
                       ),
                     ),
                     const TextSpan(text: '.'),
@@ -683,8 +683,8 @@ class _CountrySheetState extends State<_CountrySheet> {
                           trailing: AnimatedSwitcher(
                             duration: ThMotion.fast,
                             child: on
-                                ? const Icon(Icons.check_circle_rounded,
-                                    key: ValueKey('on'), color: ThColors.primary)
+                                ? Icon(Icons.check_circle_rounded,
+                                    key: ValueKey('on'), color: ThColors.accent)
                                 : const SizedBox(key: ValueKey('off'), width: 24),
                           ),
                           onTap: () {

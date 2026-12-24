@@ -131,7 +131,7 @@ class _ReservationsScreenState extends ConsumerState<ReservationsScreen> {
                 const SizedBox(height: 8),
                 ..._nudges(context, all),
                 if (shown.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(32),
                     child: Text('Nothing of that type.', textAlign: TextAlign.center, style: TextStyle(color: ThColors.muted)),
                   ),
@@ -242,7 +242,7 @@ class _ReservationCard extends StatelessWidget {
                 color: ThColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(reservationIcon(item.kind), color: ThColors.primary),
+              child: Icon(reservationIcon(item.kind), color: ThColors.accent),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -251,9 +251,9 @@ class _ReservationCard extends StatelessWidget {
                 children: [
                   Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   const SizedBox(height: 3),
-                  Text(_when, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
+                  Text(_when, style: TextStyle(color: ThColors.muted, fontSize: 13)),
                   if (where.isNotEmpty)
-                    Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
+                    Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ThColors.muted, fontSize: 13)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -354,7 +354,7 @@ class ReservationSheet extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 104, child: Text(label, style: const TextStyle(color: ThColors.muted))),
+                SizedBox(width: 104, child: Text(label, style: TextStyle(color: ThColors.muted))),
                 Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35))),
               ],
             ),
@@ -371,10 +371,10 @@ class ReservationSheet extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(reservationIcon(item.kind), color: ThColors.primary),
+                  Icon(reservationIcon(item.kind), color: ThColors.accent),
                   const SizedBox(width: 8),
                   Text(reservationKindLabel(item.kind).toUpperCase(),
-                      style: const TextStyle(color: ThColors.muted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+                      style: TextStyle(color: ThColors.muted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
                 ],
               ),
               const SizedBox(height: 6),
@@ -393,7 +393,7 @@ class ReservationSheet extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Row(
                     children: [
-                      const SizedBox(width: 104, child: Text('Confirmation', style: TextStyle(color: ThColors.muted))),
+                      SizedBox(width: 104, child: Text('Confirmation', style: TextStyle(color: ThColors.muted))),
                       Expanded(
                         child: GestureDetector(
                           onTap: () {
@@ -407,7 +407,7 @@ class ReservationSheet extends ConsumerWidget {
                                     style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.6)),
                               ),
                               const SizedBox(width: 6),
-                              const Icon(Icons.copy_rounded, size: 15, color: ThColors.muted),
+                              Icon(Icons.copy_rounded, size: 15, color: ThColors.muted),
                             ],
                           ),
                         ),
@@ -447,18 +447,18 @@ class ReservationSheet extends ConsumerWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(file.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: ThColors.primary),
+                            Icon(file.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: ThColors.accent),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(file.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                  Text(fileSize(file.sizeBytes), style: const TextStyle(color: ThColors.muted, fontSize: 12)),
+                                  Text(fileSize(file.sizeBytes), style: TextStyle(color: ThColors.muted, fontSize: 12)),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.open_in_new_rounded, size: 18, color: ThColors.muted),
+                            Icon(Icons.open_in_new_rounded, size: 18, color: ThColors.muted),
                           ],
                         ),
                       ),

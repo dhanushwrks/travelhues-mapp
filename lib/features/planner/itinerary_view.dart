@@ -219,7 +219,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
                   16,
                   10 + MediaQuery.paddingOf(context).bottom,
                 ),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: Hue.ground,
                   border: Border(top: BorderSide(color: Hue.line)),
                 ),

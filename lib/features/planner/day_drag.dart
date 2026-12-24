@@ -261,7 +261,7 @@ class _DragRowState extends State<DragRow> with AutomaticKeepAliveClientMixin {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: widget.onGrip,
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 34,
                       height: 48,
                       child: Align(

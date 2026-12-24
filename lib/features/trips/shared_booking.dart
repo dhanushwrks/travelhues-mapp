@@ -120,7 +120,7 @@ class AddSharedScreen extends ConsumerWidget {
                                   ],
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 color: Hue.muted,
                               ),

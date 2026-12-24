@@ -2,48 +2,58 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../shared/hue/hue_motion.dart';
+import '../shared/hue/hue_kit.dart';
 
-/// Light palette mirrored from travelhues-app globals.
+/// The palette of the older screens, mirrored from travelhues-app globals. The
+/// same looks as [Hue]: words turn light in the dark, so white words go on
+/// [primary] or [panel], never on [foreground].
 class ThColors {
-  static const background = Color(0xFFD5E3E6);
-  static const foreground = Color(0xFF12232A);
-  static const primary = Color(0xFFE12E2F);
+  static Color get background =>
+      Hue.dark ? Hue.ground : const Color(0xFFD5E3E6);
+  static Color get foreground => Hue.ink;
+  static Color get card => Hue.dark ? Hue.white : const Color(0xFFF4F7F6);
+  static Color get muted => Hue.muted;
+  static Color get border => Hue.dark ? Hue.line : const Color(0xFFC5D4D8);
+  static Color get panel => Hue.panel;
+  static const primary = Hue.brand;
   static const primaryForeground = Color(0xFFFFFFFF);
-  static const card = Color(0xFFF4F7F6);
-  static const muted = Color(0xFF4A6168);
-  static const border = Color(0xFFC5D4D8);
+
+  /// [primary] for words, icons and thin lines.
+  static Color get accent => Hue.dark ? Hue.link : primary;
 }
 
 /// Soft elevation shared by cards, sheets and floating bars.
 class ThShadows {
-  static List<BoxShadow> soft = [
+  static const _shade = Color(0xFF12232A);
+
+  static List<BoxShadow> get soft => [
     BoxShadow(
-      color: ThColors.foreground.withValues(alpha: 0.05),
+      color: _shade.withValues(alpha: 0.05),
       blurRadius: 4,
       offset: const Offset(0, 1),
     ),
     BoxShadow(
-      color: ThColors.foreground.withValues(alpha: 0.07),
+      color: _shade.withValues(alpha: 0.07),
       blurRadius: 24,
       offset: const Offset(0, 8),
     ),
   ];
 
-  static List<BoxShadow> lifted = [
+  static List<BoxShadow> get lifted => [
     BoxShadow(
-      color: ThColors.foreground.withValues(alpha: 0.06),
+      color: _shade.withValues(alpha: 0.06),
       blurRadius: 6,
       offset: const Offset(0, 2),
     ),
     BoxShadow(
-      color: ThColors.foreground.withValues(alpha: 0.14),
+      color: _shade.withValues(alpha: 0.14),
       blurRadius: 36,
       offset: const Offset(0, 16),
     ),
   ];
 }
 
+/// In the look [Hue.dark] says.
 ThemeData buildTravelhuesTheme() {
   final fontFamily = GoogleFonts.sora().fontFamily;
   const stadium = StadiumBorder();
@@ -56,13 +66,22 @@ ThemeData buildTravelhuesTheme() {
 
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.light,
+    brightness: Hue.dark ? Brightness.dark : Brightness.light,
     fontFamily: fontFamily,
-    colorScheme: ColorScheme.light(
+    colorScheme: (Hue.dark ? const ColorScheme.dark() : const ColorScheme.light()).copyWith(
       primary: ThColors.primary,
       onPrimary: ThColors.primaryForeground,
       surface: ThColors.card,
       onSurface: ThColors.foreground,
+      onSurfaceVariant: ThColors.muted,
+      onSecondary: Hue.white,
+      error: ThColors.accent,
+      surfaceContainerHighest: Hue.sand,
+      surfaceContainerHigh: Hue.white,
+      surfaceContainer: Hue.white,
+      surfaceContainerLow: Hue.white,
+      inverseSurface: Hue.panel,
+      onInverseSurface: Colors.white,
       secondary: ThColors.muted,
       outline: ThColors.border,
       surfaceTint: Colors.transparent,
@@ -70,29 +89,29 @@ ThemeData buildTravelhuesTheme() {
     scaffoldBackgroundColor: ThColors.background,
     splashFactory: InkSparkle.splashFactory,
     // Same colours as the Hue screens; the default range band was dark on dark.
-    datePickerTheme: const DatePickerThemeData(
-      backgroundColor: Color(0xFFF4F7F6),
-      headerForegroundColor: Color(0xFF12232A),
-      rangePickerBackgroundColor: Color(0xFFF4F7F6),
-      rangePickerHeaderForegroundColor: Color(0xFF12232A),
-      rangeSelectionBackgroundColor: Color(0xFFFBE4E3),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: Hue.ground,
+      headerForegroundColor: Hue.ink,
+      rangePickerBackgroundColor: Hue.ground,
+      rangePickerHeaderForegroundColor: Hue.ink,
+      rangeSelectionBackgroundColor: Hue.brandSoft,
       dayForegroundColor: WidgetStateProperty.fromMap({
         WidgetState.selected: Colors.white,
-        WidgetState.disabled: Color(0xFF8CA1A7),
-        WidgetState.any: Color(0xFF12232A),
+        WidgetState.disabled: Hue.faint,
+        WidgetState.any: Hue.ink,
       }),
       dayBackgroundColor: WidgetStateProperty.fromMap({
-        WidgetState.selected: Color(0xFFE12E2F),
+        WidgetState.selected: Hue.brand,
       }),
       todayForegroundColor: WidgetStateProperty.fromMap({
         WidgetState.selected: Colors.white,
-        WidgetState.disabled: Color(0xFF8CA1A7),
-        WidgetState.any: Color(0xFFE12E2F),
+        WidgetState.disabled: Hue.faint,
+        WidgetState.any: ThColors.accent,
       }),
       todayBackgroundColor: WidgetStateProperty.fromMap({
-        WidgetState.selected: Color(0xFFE12E2F),
+        WidgetState.selected: Hue.brand,
       }),
-      todayBorder: BorderSide(color: Color(0xFFE12E2F)),
+      todayBorder: BorderSide(color: Hue.brand),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
@@ -134,7 +153,7 @@ ThemeData buildTravelhuesTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: ThColors.foreground,
-        side: const BorderSide(color: ThColors.border),
+        side: BorderSide(color: ThColors.border),
         shape: stadium,
         minimumSize: const Size.fromHeight(52),
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
@@ -166,7 +185,7 @@ ThemeData buildTravelhuesTheme() {
       labelStyle: TextStyle(fontFamily: fontFamily, color: ThColors.muted),
       floatingLabelStyle: TextStyle(
         fontFamily: fontFamily,
-        color: ThColors.primary,
+        color: ThColors.accent,
         fontWeight: FontWeight.w600,
       ),
       hintStyle: TextStyle(
@@ -189,7 +208,7 @@ ThemeData buildTravelhuesTheme() {
       backgroundColor: ThColors.card,
       selectedColor: ThColors.primary,
       disabledColor: ThColors.border,
-      side: const BorderSide(color: ThColors.border),
+      side: BorderSide(color: ThColors.border),
       shape: stadium,
       showCheckmark: false,
       labelStyle: TextStyle(
@@ -208,12 +227,12 @@ ThemeData buildTravelhuesTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: ThColors.foreground,
+      backgroundColor: ThColors.panel,
       contentTextStyle: TextStyle(fontFamily: fontFamily, color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: ThColors.card,
       showDragHandle: true,
       shape: RoundedRectangleBorder(
@@ -224,7 +243,7 @@ ThemeData buildTravelhuesTheme() {
       backgroundColor: ThColors.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     ),
-    dividerTheme: const DividerThemeData(color: ThColors.border, space: 1),
+    dividerTheme: DividerThemeData(color: ThColors.border, space: 1),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: ThColors.primary,
       linearTrackColor: Color(0x33FFFFFF),
@@ -251,13 +270,13 @@ ThemeData buildTravelhuesTheme() {
           fontFamily: fontFamily,
           fontSize: 11,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? ThColors.primary : ThColors.muted,
+          color: selected ? ThColors.accent : ThColors.muted,
         );
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return IconThemeData(
-          color: selected ? ThColors.primary : ThColors.muted,
+          color: selected ? ThColors.accent : ThColors.muted,
           size: selected ? 26 : 24,
         );
       }),
@@ -266,7 +285,7 @@ ThemeData buildTravelhuesTheme() {
       selectedLabelStyle: TextStyle(fontFamily: fontFamily),
       unselectedLabelStyle: TextStyle(fontFamily: fontFamily),
       backgroundColor: ThColors.card,
-      selectedItemColor: ThColors.primary,
+      selectedItemColor: ThColors.accent,
       unselectedItemColor: ThColors.muted,
       type: BottomNavigationBarType.fixed,
       elevation: 0,

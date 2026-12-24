@@ -235,7 +235,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: m.s('senderId') == me ? Hue.ink : Hue.white,
+                  color: m.s('senderId') == me ? Hue.panel : Hue.white,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(

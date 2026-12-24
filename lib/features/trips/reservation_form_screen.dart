@@ -430,7 +430,7 @@ class _DateTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(color: ThColors.muted, fontSize: 12)),
+                  Text(label, style: TextStyle(color: ThColors.muted, fontSize: 12)),
                   const SizedBox(height: 2),
                   Text(
                     set ? formatWhen(value) : 'Set date',
@@ -474,14 +474,14 @@ class _FileRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(pdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: ThColors.primary),
+            Icon(pdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined, color: ThColors.accent),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(detail, style: const TextStyle(color: ThColors.muted, fontSize: 12)),
+                  Text(detail, style: TextStyle(color: ThColors.muted, fontSize: 12)),
                 ],
               ),
             ),

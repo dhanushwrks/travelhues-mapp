@@ -87,7 +87,7 @@ Future<int?> askDay(
         child: Column(
           children: [
             for (final (i, d) in days.indexed) ...[
-              if (i > 0) const Divider(height: 1, color: Hue.hair),
+              if (i > 0) Divider(height: 1, color: Hue.hair),
               _DayChoice(
                 day: d,
                 suggested: d.n == suggest,
@@ -286,7 +286,7 @@ class _DayChoice extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.add_rounded, color: Hue.link),
+            Icon(Icons.add_rounded, color: Hue.link),
           ],
         ),
       ),

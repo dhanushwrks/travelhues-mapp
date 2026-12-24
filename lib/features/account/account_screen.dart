@@ -17,6 +17,7 @@ import '../planner/trip_offline.dart' show waitingOf;
 import '../planner/planner_models.dart' show TravelerProfile;
 import '../planner/planner_repository.dart';
 import 'account_kit.dart';
+import 'looks_card.dart';
 import 'me_screen.dart';
 
 final meProvider = FutureProvider<Person?>((ref) async {
@@ -104,6 +105,7 @@ class AccountScreen extends ConsumerWidget {
             ),
         ],
       ),
+      const LooksCard(),
       HueGroup(
         title: 'About Travelhues',
         children: [
@@ -580,7 +582,7 @@ class _HomeLocationSheetState extends ConsumerState<_HomeLocationSheet> {
                     Text(airport.$1, style: Hue.body(14, color: Hue.muted)),
                     const SizedBox(width: 12),
                     if (_pending == airport.$1)
-                      const SizedBox(
+                      SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(

@@ -1,6 +1,11 @@
+import '../hue/hue_kit.dart';
+
 /// Travelhues colours for every map. The web app has the same list
 /// (`quietMapStyle` in `src/components/maps.tsx`); change both together.
-const mapStyle = '''
+/// The dark one is only in the app.
+String get mapStyle => Hue.dark ? _night : _day;
+
+const _day = '''
 [
 {"elementType":"geometry","stylers":[{"color":"#f0eeea"}]},
 {"elementType":"labels.icon","stylers":[{"visibility":"off"}]},
@@ -22,5 +27,30 @@ const mapStyle = '''
 {"featureType":"water","elementType":"geometry","stylers":[{"color":"#a9cdc9"}]},
 {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#3b6764"}]},
 {"featureType":"water","elementType":"labels.text.stroke","stylers":[{"color":"#c2dcd9"}]}
+]
+''';
+
+const _night = '''
+[
+{"elementType":"geometry","stylers":[{"color":"#1b282e"}]},
+{"elementType":"labels.icon","stylers":[{"visibility":"off"}]},
+{"elementType":"labels.text.fill","stylers":[{"color":"#b4c3c7"}]},
+{"elementType":"labels.text.stroke","stylers":[{"color":"#152025"}]},
+{"featureType":"administrative","elementType":"geometry","stylers":[{"visibility":"off"}]},
+{"featureType":"administrative.country","elementType":"geometry.stroke","stylers":[{"visibility":"on"},{"color":"#4a5f67"}]},
+{"featureType":"administrative.locality","elementType":"labels.text.fill","stylers":[{"color":"#e6eeee"}]},
+{"featureType":"landscape.natural.terrain","elementType":"geometry","stylers":[{"color":"#1f2e32"}]},
+{"featureType":"poi","elementType":"labels","stylers":[{"visibility":"off"}]},
+{"featureType":"poi","elementType":"geometry","stylers":[{"color":"#22323a"}]},
+{"featureType":"poi.park","elementType":"geometry","stylers":[{"color":"#1f3a33"}]},
+{"featureType":"road","elementType":"geometry","stylers":[{"color":"#33464e"}]},
+{"featureType":"road","elementType":"geometry.stroke","stylers":[{"color":"#24343b"}]},
+{"featureType":"road","elementType":"labels.text.fill","stylers":[{"color":"#94a7ad"}]},
+{"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#5a4a40"}]},
+{"featureType":"road.highway","elementType":"geometry.stroke","stylers":[{"color":"#3f342e"}]},
+{"featureType":"transit","stylers":[{"visibility":"off"}]},
+{"featureType":"water","elementType":"geometry","stylers":[{"color":"#10232c"}]},
+{"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#7fa7b0"}]},
+{"featureType":"water","elementType":"labels.text.stroke","stylers":[{"color":"#10232c"}]}
 ]
 ''';

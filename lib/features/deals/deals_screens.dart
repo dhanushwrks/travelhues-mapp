@@ -33,7 +33,7 @@ class DealsScreen extends ConsumerWidget {
         error: (e, _) => Center(child: Text(apiErrorMessage(e))),
         data: (deals) {
           if (deals.isEmpty) {
-            return const Center(
+            return Center(
               child: Text(
                 'No flight deals right now.',
                 style: TextStyle(color: ThColors.muted),
@@ -72,15 +72,15 @@ class DealsScreen extends ConsumerWidget {
                           deal.headline.isNotEmpty
                               ? deal.headline
                               : deal.destinationCity,
-                          style: const TextStyle(color: ThColors.muted),
+                          style: TextStyle(color: ThColors.muted),
                         ),
                         const SizedBox(height: 12),
                         Row(
                           children: [
                             Text(
                               formatInr(deal.priceInr),
-                              style: const TextStyle(
-                                color: ThColors.primary,
+                              style: TextStyle(
+                                color: ThColors.accent,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 18,
                               ),
@@ -89,8 +89,8 @@ class DealsScreen extends ConsumerWidget {
                               const SizedBox(width: 8),
                               Text(
                                 '${deal.offerPercent}% off',
-                                style: const TextStyle(
-                                  color: ThColors.primary,
+                                style: TextStyle(
+                                  color: ThColors.accent,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -98,7 +98,7 @@ class DealsScreen extends ConsumerWidget {
                             const Spacer(),
                             Text(
                               deal.travelMonthLabel,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: ThColors.muted,
                                 fontSize: 12,
                               ),
@@ -146,7 +146,7 @@ class DealDetailScreen extends ConsumerWidget {
               ),
               if (deal.subtitle.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(deal.subtitle, style: const TextStyle(color: ThColors.muted)),
+                Text(deal.subtitle, style: TextStyle(color: ThColors.muted)),
               ],
               const SizedBox(height: 20),
               _row('Route', '${deal.originIata} → ${deal.destinationIata}'),
@@ -161,8 +161,8 @@ class DealDetailScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(
                 formatInr(deal.priceInr),
-                style: const TextStyle(
-                  color: ThColors.primary,
+                style: TextStyle(
+                  color: ThColors.accent,
                   fontWeight: FontWeight.w700,
                   fontSize: 28,
                 ),
@@ -170,7 +170,7 @@ class DealDetailScreen extends ConsumerWidget {
               if (deal.listPriceInr > deal.priceInr)
                 Text(
                   formatInr(deal.listPriceInr),
-                  style: const TextStyle(
+                  style: TextStyle(
                     decoration: TextDecoration.lineThrough,
                     color: ThColors.muted,
                   ),
@@ -217,7 +217,7 @@ class DealDetailScreen extends ConsumerWidget {
         children: [
           SizedBox(
             width: 88,
-            child: Text(label, style: const TextStyle(color: ThColors.muted)),
+            child: Text(label, style: TextStyle(color: ThColors.muted)),
           ),
           Expanded(child: Text(value)),
         ],

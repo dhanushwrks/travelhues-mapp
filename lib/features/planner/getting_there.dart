@@ -444,7 +444,7 @@ class WayList extends StatelessWidget {
                     ),
                   ),
                   if (w.mode == mode)
-                    const Icon(
+                    Icon(
                       Icons.check_circle_rounded,
                       size: 20,
                       color: Hue.green,

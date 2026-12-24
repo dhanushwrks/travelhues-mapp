@@ -32,7 +32,7 @@ class AirportRideRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.local_taxi_outlined, size: 19, color: Hue.link),
+          Icon(Icons.local_taxi_outlined, size: 19, color: Hue.link),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -51,7 +51,7 @@ class AirportRideRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, size: 20, color: Hue.muted),
+          Icon(Icons.chevron_right_rounded, size: 20, color: Hue.muted),
         ],
       ),
     ),
@@ -160,7 +160,7 @@ class _AirportRideState extends ConsumerState<_AirportRide> {
                   color: Hue.mint,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.directions_rounded,
                   size: 22,
                   color: Hue.green,
@@ -182,7 +182,7 @@ class _AirportRideState extends ConsumerState<_AirportRide> {
                   ],
                 ),
               ),
-              const Icon(Icons.open_in_new_rounded, size: 20, color: Hue.ink2),
+              Icon(Icons.open_in_new_rounded, size: 20, color: Hue.ink2),
             ],
           ),
         ),

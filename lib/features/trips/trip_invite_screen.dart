@@ -85,7 +85,7 @@ class _TripInviteScreenState extends ConsumerState<TripInviteScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('YOU ARE INVITED', style: TextStyle(color: ThColors.primary, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+                        Text('YOU ARE INVITED', style: TextStyle(color: ThColors.accent, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
                         const SizedBox(height: 8),
                         Text(item.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 6),
@@ -94,7 +94,7 @@ class _TripInviteScreenState extends ConsumerState<TripInviteScreen> {
                             if (item.destination.isNotEmpty) item.destination,
                             item.role == 'editor' ? 'You can edit the trip' : 'You can view the trip',
                           ].join(' · '),
-                          style: const TextStyle(color: ThColors.muted, height: 1.4),
+                          style: TextStyle(color: ThColors.muted, height: 1.4),
                         ),
                       ],
                     ),
@@ -108,7 +108,7 @@ class _TripInviteScreenState extends ConsumerState<TripInviteScreen> {
                 else if (item.full)
                   const Text('This trip is already full.')
                 else if (session == null) ...[
-                  const Text(
+                  Text(
                     'Create a traveller account to join. You will come straight back to this invite.',
                     style: TextStyle(color: ThColors.muted, height: 1.4),
                   ),
@@ -123,7 +123,7 @@ class _TripInviteScreenState extends ConsumerState<TripInviteScreen> {
                   PendingButton(label: 'Join trip', pendingLabel: 'Joining', pending: _pending, onPressed: blocked ? null : _join),
                 if (_error.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Text(_error, style: const TextStyle(color: ThColors.primary)),
+                  Text(_error, style: TextStyle(color: ThColors.accent)),
                 ],
               ],
             ),

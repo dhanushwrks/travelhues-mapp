@@ -137,7 +137,7 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   Widget build(BuildContext context) {
     if (!_new) {
       _check();
-      return const ColoredBox(
+      return ColoredBox(
         color: Hue.ground,
         child: Center(child: HueLogo(size: 56)),
       );
@@ -396,7 +396,7 @@ class _SetupPage extends StatelessWidget {
         if (!left && !busy) onBack();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: Hue.bars,
         child: Scaffold(
           backgroundColor: Hue.ground,
           body: Column(
@@ -613,7 +613,7 @@ class _Ready extends StatelessWidget {
   Widget build(BuildContext context) {
     final tall = MediaQuery.sizeOf(context).height;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: Hue.bars,
       child: Scaffold(
         backgroundColor: Hue.ground,
         body: Column(

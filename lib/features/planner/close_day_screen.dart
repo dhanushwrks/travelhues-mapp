@@ -166,7 +166,7 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
                 child: Column(
                   children: [
                     for (final (n, i) in places.indexed) ...[
-                      if (n > 0) const Divider(height: 1, color: Hue.hair),
+                      if (n > 0) Divider(height: 1, color: Hue.hair),
                       _place(plan, i, later, now),
                     ],
                   ],

@@ -271,7 +271,7 @@ class _RecapScreenState extends ConsumerState<RecapScreen> {
                       ),
                       Checkbox(
                         value: !_out.contains(card.id),
-                        activeColor: Hue.link,
+                        activeColor: Hue.brick,
                         semanticLabel: 'Share ${card.title}',
                         onChanged: _busy
                             ? null
@@ -380,7 +380,7 @@ class RecapPicture extends StatelessWidget {
       child: SizedBox.fromSize(
         size: size,
         child: DecoratedBox(
-          decoration: const BoxDecoration(color: Hue.green),
+          decoration: BoxDecoration(color: Hue.leaf),
           child: image == null
               ? inside
               : Stack(

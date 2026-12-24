@@ -147,7 +147,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 '$_total results',
-                style: const TextStyle(color: ThColors.muted, fontSize: 13),
+                style: TextStyle(color: ThColors.muted, fontSize: 13),
               ),
             ),
           Expanded(
@@ -156,7 +156,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 : _error.isNotEmpty
                     ? Center(child: Text(_error))
                     : _items.isEmpty
-                        ? const Center(
+                        ? Center(
                             child: Text(
                               'No matches yet.',
                               style: TextStyle(color: ThColors.muted),
@@ -188,7 +188,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 return ListTile(
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(16),
-                                    side: const BorderSide(color: ThColors.border),
+                                    side: BorderSide(color: ThColors.border),
                                   ),
                                   tileColor: ThColors.card,
                                   leading: ClipRRect(

@@ -65,7 +65,7 @@ class RouteList extends StatelessWidget {
                         index: i,
                         child: Semantics(
                           label: 'Move ${s.place}',
-                          child: const Padding(
+                          child: Padding(
                             padding: EdgeInsets.all(10),
                             child: Icon(
                               Icons.drag_handle_rounded,
@@ -91,7 +91,7 @@ class RouteList extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'Remove ${s.place}',
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
                           size: 18,
                           color: Hue.muted,
@@ -175,7 +175,7 @@ class _Overnight extends StatelessWidget {
           : 'Travel to ${stop.place} overnight',
       excludeSemantics: true,
       child: Material(
-        color: on ? Hue.ink : Hue.sand,
+        color: on ? Hue.panel : Hue.sand,
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),

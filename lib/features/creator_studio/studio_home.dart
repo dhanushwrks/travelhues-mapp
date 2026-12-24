@@ -73,7 +73,7 @@ class StudioHomeScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 HueCard(
-                  color: Hue.link,
+                  color: Hue.brick,
                   onTap: () => context.go('/creator/earn'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,7 +281,7 @@ class _Manage extends ConsumerWidget {
               subtitle: r.note.isEmpty
                   ? null
                   : Text(r.note, style: Hue.body(12, color: Hue.muted)),
-              trailing: const Icon(
+              trailing: Icon(
                 Icons.chevron_right_rounded,
                 color: Hue.muted,
               ),
@@ -303,8 +303,8 @@ class _TodoRow extends StatelessWidget {
     final (bg, fg) = switch (mark) {
       'DM' || 'CALL' => (Hue.blush, Hue.rust),
       'PLAN' => (Hue.mint, Hue.green),
-      'DEAL' => (Hue.ink, Hue.peach),
-      'GROUP' => (Hue.green, Colors.white),
+      'DEAL' => (Hue.panel, Hue.peach),
+      'GROUP' => (Hue.leaf, Colors.white),
       _ => (Hue.hair, Hue.ink),
     };
     return HueCard(
@@ -343,7 +343,7 @@ class _TodoRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+          Icon(Icons.chevron_right_rounded, color: Hue.muted),
         ],
       ),
     );
@@ -355,7 +355,7 @@ class _TodoRow extends StatelessWidget {
 class StudioEarnScreen extends ConsumerWidget {
   const StudioEarnScreen({super.key});
 
-  static const _colors = {
+  static Map<String, Color> get _colors => {
     'unlocks': Hue.green,
     'bookings': Color(0xFF3F7A64),
     'calls': Hue.orange,
@@ -397,7 +397,7 @@ class StudioEarnScreen extends ConsumerWidget {
                         child: SizedBox(
                           height: 14,
                           child: total <= 0
-                              ? const ColoredBox(color: Hue.sand)
+                              ? ColoredBox(color: Hue.sand)
                               : Row(
                                   children: [
                                     for (final r in rows.where(
@@ -431,7 +431,7 @@ class StudioEarnScreen extends ConsumerWidget {
                           decoration: BoxDecoration(
                             border: i == 0
                                 ? null
-                                : const Border(
+                                : Border(
                                     top: BorderSide(color: Hue.hair),
                                   ),
                           ),
