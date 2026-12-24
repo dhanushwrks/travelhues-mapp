@@ -223,6 +223,7 @@ Short and soft, all from `lib/shared/hue/hue_motion.dart`:
 - The first time a trip or a place shows its map while the app is open (`RouteMap.globe` says which), a globe turns to it and comes down, about 2.4 seconds. Further down a page it waits until most of the map can be seen. A tap skips it. With less motion set on the phone there is none.
 - It ends as large as Google's map is at that zoom (`globeRadius`), so one runs into the other. Its colours, light and dark, end on those of `map_style.dart`: change them together.
 - Tiles that are still loading: Google draws them white unless the map itself is dark. `paintMaps` tells it, through `MainActivity.kt` (Android only; not checked on an iPhone). `mapGround` covers a new map until it has drawn.
+- Google lays a heavy grey over towns around zoom 13.5 and 15.5 in the light look, whatever colour they are given. `mapStyleAt` hides that layer (`landscape.man_made`) below zoom 16.5; the 3D houses belong to it. Do not change the style as a flight starts: Google loads the map again and it is blank for a while. The tour circles each stop slowly, which also makes the houses rise.
 - The land is in `assets/globe` (Natural Earth, public domain): coastlines only. Do not add borders.
 - Routes draw themselves from the first stop to the last.
 - The full map (`openPlanMap`) has "Fly through", which visits every stop low and at an angle, and a button back to the globe. A touch on the map or "Stop" ends the tour. `MapPilot` steers it.
