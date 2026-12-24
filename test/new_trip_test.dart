@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import 'package:travelhues_mapp/features/planner/ai_plan_screen.dart';
 import 'package:travelhues_mapp/features/planner/new_trip_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/features/planner/writing_page.dart';
 
 const _bangkok = TripArea(name: 'Bangkok', region: 'Centre', nights: 2);
 const _krabi = TripArea(name: 'Krabi', region: 'South', nights: 3);
@@ -20,6 +23,9 @@ class _Planner extends PlannerRepository {
   final drafts = <({String brief, String change})>[];
   Map<String, dynamic>? created;
   bool aiUp = true;
+
+  /// Holds the draft back, as Niya does while writing.
+  Completer<void>? writing;
 
   /// How people can get there, and the journey in the draft.
   List<String> modes = const ['Flight'];
@@ -47,6 +53,7 @@ class _Planner extends PlannerRepository {
   }) async {
     drafts.add((brief: answers.brief, change: change));
     asked = answers;
+    await writing?.future;
     return Draft(
       there: there,
       home: home,
@@ -434,6 +441,32 @@ void main() {
       'Chinatown dinner',
     ]);
     expect(find.text('PLAN p9'), findsOneWidget);
+  });
+
+  testWidgets('a page of its own covers the screen while Niya writes', (
+    tester,
+  ) async {
+    final planner = _Planner()..writing = Completer();
+    await _pump(tester, const AiPlanScreen(), planner, answers: _flexible);
+    expect(find.text('Planning Thailand'), findsOneWidget);
+    expect(tester.getSize(find.byType(WritingPage)), const Size(360, 780));
+    planner.writing!.complete();
+    await _settle(tester);
+    expect(find.byType(WritingPage), findsNothing);
+    expect(find.text('Slow Thailand'), findsOneWidget);
+
+    // The same while a change is made; one that fails leaves the draft.
+    planner.writing = Completer();
+    await _tap(tester, find.text('More food stops'));
+    await _tap(tester, find.text('Change my plan'));
+    expect(find.text('Changing your plan'), findsOneWidget);
+    expect(find.text('More food stops'), findsOneWidget);
+    expect(find.text('Slow Thailand'), findsNothing);
+    planner.writing!.completeError(StateError('Niya is busy'));
+    await _settle(tester);
+    expect(find.byType(WritingPage), findsNothing);
+    expect(find.text('Slow Thailand'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('getting there: asked once after the dates, five ways in India', (
