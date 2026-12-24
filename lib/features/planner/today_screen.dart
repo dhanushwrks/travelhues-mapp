@@ -233,7 +233,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
         if (started && !trip.ended && (plan.canEdit || canRemind))
           PopupMenuButton<String>(
             tooltip: 'More',
-            icon: const Icon(Icons.more_horiz_rounded, color: Hue.ink),
+            icon: Icon(Icons.more_horiz_rounded, color: Hue.ink),
             onSelected: (v) =>
                 v == 'stop' ? _unstart() : _remind(reminders.value != true),
             itemBuilder: (_) => [
@@ -320,7 +320,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 child: Column(
                   children: [
                     for (final (n, i) in rest.indexed) ...[
-                      if (n > 0) const Divider(height: 1, color: Hue.hair),
+                      if (n > 0) Divider(height: 1, color: Hue.hair),
                       _TodayRow(
                         item: i,
                         visit: _visit(i),
@@ -504,7 +504,7 @@ class _NextCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 item.ride != null
-                    ? 'Be at ${item.ride!.name} airport by ${item.ride!.beThereBy}${item.ride!.dayBefore ? ' the evening before' : ''}'
+                    ? 'Be at ${item.ride!.name} airport${airportBy(item.ride!)}'
                     : '${way!.mode}, ${way.sub}',
                 style: Hue.body(14, color: Hue.ink2, height: 1.4),
               ),
@@ -524,7 +524,7 @@ class _NextCard extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.confirmation_number_outlined,
                         size: 20,
                         color: Hue.green,
@@ -545,7 +545,7 @@ class _NextCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: Hue.green),
+                      Icon(Icons.chevron_right_rounded, color: Hue.green),
                     ],
                   ),
                 ),
@@ -639,7 +639,7 @@ class _TodayRow extends StatelessWidget {
                     : 'Clear: ${item.title}',
                 onPressed: onTick,
                 icon: skipped
-                    ? const Icon(
+                    ? Icon(
                         Icons.remove_circle_outline_rounded,
                         color: Hue.muted,
                       )
@@ -675,7 +675,7 @@ class _TodayRow extends StatelessWidget {
               ),
             ),
             if (item.done)
-              const Icon(
+              Icon(
                 Icons.confirmation_number_outlined,
                 size: 20,
                 color: Hue.green,
@@ -768,7 +768,7 @@ class _LineCard extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.ink),
+        Icon(Icons.chevron_right_rounded, color: Hue.ink),
       ],
     ),
   );
@@ -791,7 +791,7 @@ class _PastDays extends StatelessWidget {
         child: Column(
           children: [
             for (final (i, d) in days.reversed.indexed) ...[
-              if (i > 0) const Divider(height: 1, color: Hue.hair),
+              if (i > 0) Divider(height: 1, color: Hue.hair),
               InkWell(
                 onTap: onTap == null ? null : () => onTap!(d.n),
                 child: Padding(
@@ -841,7 +841,7 @@ class _Finished extends StatelessWidget {
         .where((i) => i.isPlace && i.visit == 'visited')
         .length;
     return HueCard(
-      color: Hue.ink,
+      color: Hue.panel,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -28,7 +28,7 @@ class HueFormTheme extends StatelessWidget {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Hue.white,
-        outlineBorder: const BorderSide(color: Hue.line),
+        outlineBorder: BorderSide(color: Hue.line),
         border: border(Hue.line),
         enabledBorder: border(Hue.line),
         focusedBorder: border(Hue.brand, 1.6),
@@ -59,7 +59,7 @@ class HueFormTheme extends StatelessWidget {
           textStyle: Hue.body(15, weight: FontWeight.w700),
         ),
       ),
-      textSelectionTheme: const TextSelectionThemeData(
+      textSelectionTheme: TextSelectionThemeData(
         cursorColor: Hue.brand,
         selectionHandleColor: Hue.brand,
         selectionColor: Hue.brandSoft,
@@ -98,7 +98,7 @@ class HueGroup extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: i == 0
                       ? null
-                      : const Border(top: BorderSide(color: Hue.hair)),
+                      : Border(top: BorderSide(color: Hue.hair)),
                 ),
                 child: c,
               ),
@@ -175,7 +175,7 @@ class HueRow extends StatelessWidget {
             ],
             if (onTap != null && !warn) ...[
               const SizedBox(width: 6),
-              const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+              Icon(Icons.chevron_right_rounded, color: Hue.muted),
             ],
           ],
         ),
@@ -202,7 +202,7 @@ class HueProblem extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     size: 18,
                     color: Hue.warn,
@@ -271,7 +271,7 @@ class HueNote extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        const Icon(Icons.chevron_right_rounded, color: Hue.rust),
+        Icon(Icons.chevron_right_rounded, color: Hue.rust),
       ],
     ),
   );

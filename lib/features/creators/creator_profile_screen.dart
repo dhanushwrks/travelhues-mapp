@@ -191,7 +191,7 @@ class _Header extends StatelessWidget {
                   bottom: 0,
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: Hue.white,
                       shape: BoxShape.circle,
                     ),

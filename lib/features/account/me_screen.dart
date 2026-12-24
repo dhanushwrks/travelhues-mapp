@@ -16,6 +16,7 @@ import '../planner/planner_widgets.dart';
 import '../planner/refer_sheet.dart';
 import '../planner/travelers.dart';
 import 'account_kit.dart';
+import 'looks_card.dart';
 import 'account_screen.dart';
 
 /// Me (`/me`): who you are, what you kept, how you travel. The account itself
@@ -159,7 +160,7 @@ class _BecomeCreator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HueCard(
-    color: Hue.ink,
+    color: Hue.panel,
     onTap: () => context.push('/join'),
     child: Row(
       children: [
@@ -221,6 +222,7 @@ class _Guest extends StatelessWidget {
           ],
         ),
       ),
+      const LooksCard(),
       HueGroup(
         children: [
           HueRow(

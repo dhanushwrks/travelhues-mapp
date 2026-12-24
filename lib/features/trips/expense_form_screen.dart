@@ -16,6 +16,7 @@ import 'split_preview.dart';
 import 'trip_models.dart';
 import 'trip_repository.dart';
 import 'trip_widgets.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
 /// Adds or edits an expense: what it cost, who paid, and who shares it by
 /// equal parts, shares, percent, or exact amounts.
@@ -368,7 +369,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     SplitMode.percent => 'Set each person\'s percentage. They must add up to 100.',
                     SplitMode.amount => 'Type exactly what each person owes. They must add up to the total.',
                   },
-                  style: const TextStyle(color: ThColors.muted, fontSize: 13, height: 1.4),
+                  style: TextStyle(color: ThColors.muted, fontSize: 13, height: 1.4),
                 ),
                 const SizedBox(height: 10),
                 for (final m in info.members)
@@ -398,7 +399,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                         child: Text(
                           hint,
                           key: ValueKey(hint),
-                          style: TextStyle(fontWeight: FontWeight.w600, color: hintOk ? const Color(0xFF2E7D4F) : ThColors.primary),
+                          style: TextStyle(fontWeight: FontWeight.w600, color: hintOk ? (Hue.dark ? Hue.green : const Color(0xFF2E7D4F)) : ThColors.accent),
                         ),
                       ),
                     ),
@@ -484,7 +485,7 @@ class _ShareRow extends StatelessWidget {
                 Text(isMe ? 'You' : member.displayName,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                 if (included && owes != null && owes! > 0)
-                  Text(formatInrExact(owes! / 100), style: const TextStyle(color: ThColors.muted, fontSize: 12)),
+                  Text(formatInrExact(owes! / 100), style: TextStyle(color: ThColors.muted, fontSize: 12)),
               ],
             ),
           ),

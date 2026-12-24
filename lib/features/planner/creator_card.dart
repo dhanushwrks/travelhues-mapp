@@ -132,7 +132,7 @@ class CreatorCard extends StatelessWidget {
               top: 76,
               child: Container(
                 padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: Hue.white,
                   shape: BoxShape.circle,
                 ),

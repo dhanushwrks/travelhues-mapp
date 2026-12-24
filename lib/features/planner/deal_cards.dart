@@ -162,7 +162,7 @@ class _DealCard extends StatelessWidget {
                     child: HueBadge(
                       '${deal.percentOff}% off',
                       bg: Hue.brand,
-                      fg: Hue.white,
+                      fg: Colors.white,
                     ),
                   ),
               ],
@@ -288,7 +288,8 @@ class _PriceCardState extends ConsumerState<PriceCard> {
     final page = Uri.parse(mediaUrl(widget.link.card));
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Hue.white)
+      // The partner's card has its own white page, also in the dark.
+      ..setBackgroundColor(Colors.white)
       ..addJavaScriptChannel('PriceCard', onMessageReceived: _sized)
       ..setNavigationDelegate(
         NavigationDelegate(

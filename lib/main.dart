@@ -8,6 +8,7 @@ import 'app.dart';
 import 'core/env.dart';
 import 'core/private_box.dart';
 import 'features/planner/trip_reminders.dart';
+import 'shared/hue/hue_looks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,10 +28,12 @@ Future<void> main() async {
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
   final box = phone ? await SealedBox.open(const FlutterSecureStorage()) : null;
+  final looks = await const PhoneLooksStore().read();
 
   runApp(
     ProviderScope(
       overrides: [
+        savedLooksProvider.overrideWithValue(looks),
         if (box != null) privateBoxProvider.overrideWithValue(box),
         if (phone) reminderPhoneProvider.overrideWithValue(LocalReminders()),
       ],

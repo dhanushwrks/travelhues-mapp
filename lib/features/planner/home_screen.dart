@@ -261,7 +261,7 @@ class _IdeaBoxState extends State<_IdeaBox> {
 
   @override
   Widget build(BuildContext context) => HueCard(
-    color: Hue.ink,
+    color: Hue.panel,
     padding: const EdgeInsets.all(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -301,7 +301,7 @@ class _IdeaBoxState extends State<_IdeaBox> {
                 IconButton(
                   tooltip: 'Plan this trip',
                   onPressed: () => _go(_text.text),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.arrow_circle_right_rounded,
                     size: 32,
                     color: Hue.link,
@@ -441,7 +441,7 @@ class _GetReady extends ConsumerWidget {
             child: Column(
               children: [
                 for (final (i, row) in shown.indexed) ...[
-                  if (i > 0) const Divider(height: 1, color: Hue.hair),
+                  if (i > 0) Divider(height: 1, color: Hue.hair),
                   row,
                 ],
               ],
@@ -479,7 +479,7 @@ class _ReadyRow extends StatelessWidget {
             IconButton(
               tooltip: 'Mark done: $title',
               onPressed: onTick,
-              icon: const Icon(
+              icon: Icon(
                 Icons.circle_outlined,
                 size: 26,
                 color: Hue.link,
@@ -507,7 +507,7 @@ class _ReadyRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+          Icon(Icons.chevron_right_rounded, color: Hue.muted),
         ],
       ),
     ),
@@ -596,7 +596,7 @@ class _MoodDeckState extends State<_MoodDeck> {
                           Icon(
                             _icons[m],
                             size: 24,
-                            color: _mood == m ? Hue.white : Hue.brand,
+                            color: _mood == m ? Colors.white : Hue.brand,
                           ),
                           const SizedBox(height: 4),
                           FittedBox(
@@ -777,7 +777,7 @@ class _ThingsToDo extends ConsumerWidget {
         ?.value
         .where((p) => p.isCurrent() && p.share.role != 'viewer')
         .firstOrNull;
-    const colors = [
+    final colors = [
       (Hue.blush, Hue.rust),
       (Hue.mint, Hue.green),
       (Hue.sand, Hue.ink),

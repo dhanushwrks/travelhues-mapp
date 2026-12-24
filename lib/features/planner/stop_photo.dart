@@ -65,7 +65,7 @@ class StopPhoto extends ConsumerWidget {
                             label: ask.name,
                             child: StockArt(
                               photo.url(800),
-                              fallback: const ColoredBox(color: Hue.sand),
+                              fallback: ColoredBox(color: Hue.sand),
                             ),
                           ),
                           if (onTap != null)

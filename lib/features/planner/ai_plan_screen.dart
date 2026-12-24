@@ -409,7 +409,7 @@ class _DayCard extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Remove ${i.title}',
-                icon: const Icon(
+                icon: Icon(
                   Icons.close_rounded,
                   size: 16,
                   color: Hue.faint,

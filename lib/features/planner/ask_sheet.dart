@@ -255,7 +255,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
               IconButton(
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded, color: Hue.ink),
+                icon: Icon(Icons.close_rounded, color: Hue.ink),
               ),
             ],
           ),
@@ -341,7 +341,7 @@ class _AskTripState extends ConsumerState<_AskTrip> {
               Expanded(
                 child: Text(q, style: Hue.body(14, weight: FontWeight.w600)),
               ),
-              const Icon(
+              Icon(
                 Icons.arrow_outward_rounded,
                 size: 18,
                 color: Hue.muted,
@@ -517,7 +517,7 @@ class NiyaBubble extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: me ? Hue.ink : Hue.white,
+        color: me ? Hue.panel : Hue.white,
         borderRadius: BorderRadius.circular(18),
         boxShadow: me ? null : Hue.cardShadow,
       ),

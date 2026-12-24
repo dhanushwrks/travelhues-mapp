@@ -106,7 +106,7 @@ class FoundBookingsCard extends ConsumerWidget {
         color: Hue.mint,
         child: Row(
           children: [
-            const SizedBox(
+            SizedBox(
               width: 22,
               height: 22,
               child: CircularProgressIndicator(
@@ -145,7 +145,7 @@ class FoundBookingsCard extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.mark_email_read_outlined,
             color: Hue.green,
             size: 30,
@@ -177,7 +177,7 @@ class FoundBookingsCard extends ConsumerWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: Hue.green),
+          Icon(Icons.chevron_right_rounded, color: Hue.green),
         ],
       ),
     );
@@ -241,7 +241,7 @@ class FoundBookingsScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                  Icon(Icons.chevron_right_rounded, color: Hue.muted),
                 ],
               ),
             ),
@@ -276,7 +276,7 @@ class ForwardCard extends ConsumerWidget {
       onTap: () => showForwardBookings(context),
       child: Row(
         children: [
-          const Icon(Icons.forward_to_inbox_outlined, color: Hue.green),
+          Icon(Icons.forward_to_inbox_outlined, color: Hue.green),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -292,7 +292,7 @@ class ForwardCard extends ConsumerWidget {
           ),
           IconButton(
             tooltip: 'Copy the address',
-            icon: const Icon(Icons.copy_rounded, size: 20, color: Hue.link),
+            icon: Icon(Icons.copy_rounded, size: 20, color: Hue.link),
             onPressed: () => _copy(context, inbox.address, 'Address copied'),
           ),
         ],
@@ -353,7 +353,7 @@ class _Forward extends ConsumerWidget {
           ),
           IconButton(
             tooltip: label,
-            icon: const Icon(Icons.copy_rounded, size: 20, color: Hue.link),
+            icon: Icon(Icons.copy_rounded, size: 20, color: Hue.link),
             onPressed: () => _copy(context, text, done),
           ),
         ],

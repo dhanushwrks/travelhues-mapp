@@ -409,7 +409,7 @@ class _ConfirmLeaveState extends State<_ConfirmLeave> {
         FilledButton(
           style: FilledButton.styleFrom(
             minimumSize: const Size(110, 44),
-            backgroundColor: Hue.warn,
+            backgroundColor: Hue.earth,
           ),
           onPressed: _pending || !_ready ? null : _confirm,
           child: Text(_pending ? widget.pendingLabel : widget.confirmLabel),

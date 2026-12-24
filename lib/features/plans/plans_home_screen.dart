@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
 import '../studio/studio_providers.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
 final myPlansProvider = myStoriesProvider;
 
@@ -38,11 +39,13 @@ class PlansHomeScreen extends ConsumerWidget {
         orElse: () => null,
       ),
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFE8F2F4), ThColors.background, Color(0xFFCFE0E4)],
+            colors: Hue.dark
+                  ? [Hue.ground, Hue.ground]
+                  : [const Color(0xFFE8F2F4), ThColors.background, const Color(0xFFCFE0E4)],
           ),
         ),
         child: SafeArea(
@@ -145,7 +148,7 @@ class _PlanCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: ThColors.foreground.withValues(alpha: 0.08),
+                color: const Color(0xFF12232A).withValues(alpha: 0.08),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -259,7 +262,7 @@ class _EmptyPlans extends StatelessWidget {
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Create a place, drop finds, then weave them into a day-by-day itinerary.',
             textAlign: TextAlign.center,
             style: TextStyle(color: ThColors.muted, height: 1.45),
@@ -289,11 +292,11 @@ class _GuestGate extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFE8F2F4), ThColors.background],
+          colors: Hue.dark ? [Hue.white, Hue.white] : [const Color(0xFFE8F2F4), ThColors.background],
         ),
       ),
       child: SafeArea(
@@ -302,10 +305,10 @@ class _GuestGate extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.luggage_outlined,
                 size: 48,
-                color: ThColors.primary,
+                color: ThColors.accent,
               ),
               const SizedBox(height: 16),
               Text(
@@ -314,7 +317,7 @@ class _GuestGate extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Sign in to build itineraries with finds, day notes, and bookings.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: ThColors.muted, height: 1.45),

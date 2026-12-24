@@ -9,7 +9,7 @@ import 'planner_models.dart';
 import 'planner_repository.dart';
 
 /// "by 03:40", "by 22:15 the evening before", or nothing without a time.
-String _by(AirportRide ride) => ride.beThereBy.isEmpty
+String airportBy(AirportRide ride) => ride.beThereBy.isEmpty
     ? ''
     : ' by ${ride.beThereBy}${ride.dayBefore ? ' the evening before' : ''}';
 
@@ -32,14 +32,14 @@ class AirportRideRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.local_taxi_outlined, size: 19, color: Hue.link),
+          Icon(Icons.local_taxi_outlined, size: 19, color: Hue.link),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Be at ${ride.name} airport${_by(ride)}',
+                  'Be at ${ride.name} airport${airportBy(ride)}',
                   style: Hue.body(13.5, weight: FontWeight.w700, height: 1.3),
                 ),
                 Text(
@@ -51,7 +51,7 @@ class AirportRideRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, size: 20, color: Hue.muted),
+          Icon(Icons.chevron_right_rounded, size: 20, color: Hue.muted),
         ],
       ),
     ),
@@ -76,7 +76,7 @@ Future<bool> showAirportRide(
       if (justSaved) 'Your flight is saved.',
       ride.beThereBy.isEmpty
           ? 'Be there $hours your flight.'
-          : 'Be there${_by(ride)}, $hours your flight.',
+          : 'Be there${airportBy(ride)}, $hours your flight.',
       if (!ride.sure) 'We guessed the airport from your trip: check your ticket.',
     ].join(' '),
     builder: (_, _) => _AirportRide(planId: planId, flight: flight),
@@ -160,7 +160,7 @@ class _AirportRideState extends ConsumerState<_AirportRide> {
                   color: Hue.mint,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.directions_rounded,
                   size: 22,
                   color: Hue.green,
@@ -182,7 +182,7 @@ class _AirportRideState extends ConsumerState<_AirportRide> {
                   ],
                 ),
               ),
-              const Icon(Icons.open_in_new_rounded, size: 20, color: Hue.ink2),
+              Icon(Icons.open_in_new_rounded, size: 20, color: Hue.ink2),
             ],
           ),
         ),

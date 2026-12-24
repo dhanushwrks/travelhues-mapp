@@ -298,7 +298,7 @@ class _SaveHeartState extends ConsumerState<SaveHeart> {
         padding: EdgeInsets.zero,
         icon: widget.onPhoto
             ? DecoratedBox(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: Hue.white,
                   shape: BoxShape.circle,
                 ),

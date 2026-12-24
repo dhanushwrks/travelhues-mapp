@@ -9,6 +9,7 @@ import '../../shared/where.dart';
 import '../places/place_page_models.dart';
 import '../planner/planner_models.dart' show PlacePhoto;
 import '../planner/planner_repository.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
 String _s(Object? v) => v is String ? v : '';
 double _d(Object? v) => v is num ? v.toDouble() : 0;
@@ -41,7 +42,19 @@ class IndiaState {
   final int places;
   final PlacePhoto? photo;
 
-  Color get tint => switch (region) {
+  Color get tint => Hue.dark ? _night : _day;
+
+  Color get _night => switch (region) {
+    'North' => const Color(0xFF3B2B22),
+    'West' => const Color(0xFF3A331E),
+    'Central' => const Color(0xFF322B3D),
+    'South' => const Color(0xFF1D3B34),
+    'East' => const Color(0xFF432A2D),
+    'Northeast' => const Color(0xFF2C3823),
+    _ => const Color(0xFF20343F),
+  };
+
+  Color get _day => switch (region) {
     'North' => const Color(0xFFFCEDE3),
     'West' => const Color(0xFFFFF0CC),
     'Central' => const Color(0xFFEFE7F6),

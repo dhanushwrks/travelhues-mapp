@@ -35,6 +35,7 @@ import 'saved_for_trip.dart';
 import 'plan_steps.dart';
 import 'before_you_go.dart';
 import 'found_bookings.dart';
+import 'journey_pass.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -391,7 +392,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   Widget _menu(PlanView plan) => PopupMenuButton<String>(
     tooltip: 'More',
-    icon: const Icon(Icons.more_horiz_rounded, color: Hue.ink),
+    icon: Icon(Icons.more_horiz_rounded, color: Hue.ink),
     onSelected: (v) {
       switch (v) {
         case 'journal':
@@ -421,21 +422,26 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final shared =
         ref.read(planProvider(widget.id)).asData?.value.summary.share.shared ??
         false;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete this trip?'),
-        content: Text(
-          '${shared ? 'It disappears for everyone on it. ' : ''}Its days, codes and tickets are removed and cannot be brought back. Bookings you made with partners are not cancelled.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep'),
+    final ok = await showHueSheet<bool>(
+      context,
+      title: 'Delete this trip?',
+      builder: (c, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${shared ? 'It disappears for everyone on it. ' : ''}Its days, codes and tickets are removed and cannot be brought back. Bookings you made with partners are not cancelled.',
+            style: Hue.body(14, color: Hue.ink2, height: 1.5),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Delete'),
+          const SizedBox(height: 18),
+          HueHoldButton(
+            'Hold to delete',
+            onHeld: () => Navigator.of(c).pop(true),
+          ),
+          const SizedBox(height: 10),
+          HueButton(
+            'Keep this trip',
+            secondary: true,
+            onPressed: () => Navigator.of(c).pop(false),
           ),
         ],
       ),
@@ -751,7 +757,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          const Icon(Icons.place_outlined, size: 20, color: Hue.link),
+          Icon(Icons.place_outlined, size: 20, color: Hue.link),
           const SizedBox(width: 6),
           Expanded(
             child: Text.rich(
@@ -815,7 +821,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             if (plan.canEdit)
               IconButton(
                 tooltip: 'Add to day ${d.n}',
-                icon: const Icon(Icons.add_rounded, color: Hue.link),
+                icon: Icon(Icons.add_rounded, color: Hue.link),
                 onPressed: () {
                   setState(() => day = d.n);
                   _addMenu(plan);
@@ -922,7 +928,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       ),
     );
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Hue.hair)),
       ),
       child: Row(
@@ -1383,6 +1389,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final bed = plan.todo.where((t) => t.kind == 'Stay').firstOrNull;
     // The count includes flights and nights with nothing added yet.
     final total = b.total;
+    // A journey with both ends known reads best as a ticket.
+    final passes = done.where((i) => journeyEnds(i) != null).toList();
+    final others = [
+      for (final i in done)
+        if (!passes.contains(i)) i,
+    ];
     Widget group(String label, List<PlanItem> list) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1417,7 +1429,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           onTap: () => showAddBooking(context, ref, plan, day: _onDay),
           child: Row(
             children: [
-              const Icon(Icons.add_circle_rounded, color: Hue.green, size: 30),
+              Icon(Icons.add_circle_rounded, color: Hue.green, size: 30),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1471,7 +1483,24 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             HueProgress(b.done / total),
           ],
         ),
-      if (done.isNotEmpty) group('BOOKED', done),
+      if (passes.isNotEmpty)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('YOUR TICKETS', style: Hue.label()),
+            const SizedBox(height: 8),
+            for (final (i, item) in passes.indexed) ...[
+              if (i > 0) const SizedBox(height: 12),
+              JourneyPass(
+                item: item,
+                when: plan.answers.dayLabel(item.day),
+                actions: _BookedActions(planId: widget.id, item: item),
+                onTap: () => _details(item.id),
+              ),
+            ],
+          ],
+        ),
+      if (others.isNotEmpty) group('BOOKED', others),
       if (open.isNotEmpty) group('TO BOOK', open),
       if (plan.todo.isNotEmpty)
         Column(
@@ -1690,7 +1719,7 @@ class _TopBar extends StatelessWidget {
           IconButton(
             tooltip: 'View itinerary',
             onPressed: onView,
-            icon: const Icon(Icons.menu_book_rounded, color: Hue.ink),
+            icon: Icon(Icons.menu_book_rounded, color: Hue.ink),
           ),
           Tooltip(
             message: 'People on this trip',
@@ -1703,7 +1732,7 @@ class _TopBar extends StatelessWidget {
                 alignment: Alignment.center,
                 child: s.share.shared
                     ? HueAvatars(people: s.share.faces, size: 32)
-                    : const Icon(
+                    : Icon(
                         Icons.person_add_alt_1_outlined,
                         size: 22,
                         color: Hue.link,
@@ -1734,7 +1763,7 @@ class _StayGap extends StatelessWidget {
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Hue.hair)),
       ),
       child: Row(
@@ -1811,11 +1840,11 @@ class _BookedActions extends ConsumerWidget {
       if (item.files.isNotEmpty)
         IconButton(
           tooltip: 'Open the ticket for ${item.title}',
-          icon: const Icon(Icons.qr_code_2_rounded, color: Hue.link),
+          icon: Icon(Icons.qr_code_2_rounded, color: Hue.link),
           onPressed: () => _ticket(context, ref),
         )
       else if (item.confirmation.isEmpty)
-        const Icon(
+        Icon(
           Icons.check_circle_rounded,
           color: Hue.green,
           size: 22,
@@ -1863,7 +1892,7 @@ class _TodoRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           border: divider
-              ? const Border(top: BorderSide(color: Hue.hair))
+              ? Border(top: BorderSide(color: Hue.hair))
               : null,
         ),
         child: Row(

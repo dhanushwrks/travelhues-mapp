@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -240,6 +241,42 @@ void main() {
         final image = await decodeImageFromList(await cardPng(box));
         expect((image.width, image.height), (1080, 1350));
       });
+    });
+
+    testWidgets('reaches the share menu as named files', (t) async {
+      final temp = Directory.systemTemp.createTempSync('recap');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final messenger = t.binding.defaultBinaryMessenger;
+      const paths = MethodChannel('plugins.flutter.io/path_provider');
+      const share = MethodChannel('dev.fluttercommunity.plus/share');
+      Map? shared;
+      messenger.setMockMethodCallHandler(paths, (_) async => temp.path);
+      messenger.setMockMethodCallHandler(share, (call) async {
+        shared = call.arguments as Map;
+        return '';
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(paths, null);
+        messenger.setMockMethodCallHandler(share, null);
+      });
+
+      final repo = _Repo(Journal(photos: [_photo('a', 1), _photo('b', 1)]));
+      await _open(t, repo, at: '/trips/plan/p1/recap');
+      await t.tap(find.text('Share 3 pictures'));
+      for (var i = 0; i < 100 && shared == null; i++) {
+        await t.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump();
+      }
+      final files = [for (final p in shared!['paths'] as List) File('$p')];
+      expect(
+        [for (final f in files) f.uri.pathSegments.last],
+        ['trip-1.png', 'trip-2.png', 'trip-3.png'],
+      );
+      expect(files.every((f) => f.lengthSync() > 1000), isTrue);
+      expect(find.text('The pictures could not be made'), findsNothing);
+      await t.pumpAndSettle();
     });
   });
 

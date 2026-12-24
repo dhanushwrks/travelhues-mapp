@@ -64,7 +64,7 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Hue.ink,
+    color: Hue.panel,
     borderRadius: BorderRadius.circular(24),
     clipBehavior: Clip.antiAlias,
     child: InkWell(

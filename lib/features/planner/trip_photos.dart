@@ -194,18 +194,18 @@ class PhotoTile extends ConsumerWidget {
               fit: BoxFit.cover,
               excludeFromSemantics: true,
               gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const Icon(
+              errorBuilder: (_, _, _) => Icon(
                 Icons.image_not_supported_outlined,
                 color: Hue.muted,
               ),
             ),
             if (!photo.shared)
-              const Positioned(
+              Positioned(
                 right: 6,
                 bottom: 6,
                 child: CircleAvatar(
                   radius: 12,
-                  backgroundColor: Hue.ink,
+                  backgroundColor: Hue.panel,
                   child: Icon(
                     Icons.lock_outline_rounded,
                     size: 14,
@@ -691,12 +691,12 @@ class _WaitingTile extends ConsumerWidget {
                   excludeFromSemantics: true,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
-              const Positioned(
+              Positioned(
                 right: 6,
                 bottom: 6,
                 child: CircleAvatar(
                   radius: 12,
-                  backgroundColor: Hue.ink,
+                  backgroundColor: Hue.panel,
                   child: Icon(
                     Icons.cloud_upload_outlined,
                     size: 14,
@@ -751,7 +751,7 @@ class _Wall extends StatelessWidget {
                             IgnorePointer(
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: Hue.ink.withValues(alpha: 0.6),
+                                  color: const Color(0x9912232A),
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Center(
@@ -804,7 +804,7 @@ class _AddTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (busy)
-              const SizedBox.square(
+              SizedBox.square(
                 dimension: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,

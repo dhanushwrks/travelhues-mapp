@@ -87,7 +87,7 @@ class RoleChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (role) {
-      TripRole.owner => (ThColors.foreground, Colors.white),
+      TripRole.owner => (ThColors.panel, Colors.white),
       TripRole.editor => (ThColors.primary.withValues(alpha: 0.12), ThColors.primary),
       TripRole.viewer => (ThColors.border, ThColors.muted),
     };

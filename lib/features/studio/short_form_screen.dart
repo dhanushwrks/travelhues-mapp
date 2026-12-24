@@ -158,7 +158,7 @@ class _ShortFormScreenState extends ConsumerState<ShortFormScreen> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
-                const FadeSlideIn(
+                FadeSlideIn(
                   child: Text(
                     'A short video for Hues. You can point it at a story, a plan or a find.',
                     style: TextStyle(color: ThColors.muted, height: 1.5),

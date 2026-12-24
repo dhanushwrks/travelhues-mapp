@@ -130,12 +130,12 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(item.type.toUpperCase(), style: const TextStyle(color: ThColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+                          Text(item.type.toUpperCase(), style: TextStyle(color: ThColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
                           const SizedBox(height: 4),
                           Text(item.ogTitle.isEmpty ? item.url : item.ogTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          if (item.note.isNotEmpty) Text(item.note, style: const TextStyle(color: ThColors.muted)),
+                          if (item.note.isNotEmpty) Text(item.note, style: TextStyle(color: ThColors.muted)),
                           if (item.dayRef != null)
-                            Text('On day ${item.dayRef! + 1}', style: const TextStyle(color: ThColors.muted, fontSize: 12)),
+                            Text('On day ${item.dayRef! + 1}', style: TextStyle(color: ThColors.muted, fontSize: 12)),
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,

@@ -468,7 +468,7 @@ class _DayCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Remove day',
                   onPressed: onRemove,
-                  icon: const Icon(Icons.delete_outline_rounded, color: ThColors.muted),
+                  icon: Icon(Icons.delete_outline_rounded, color: ThColors.muted),
                 ),
             ],
           ),
@@ -573,7 +573,7 @@ class _BlockTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final handle = ReorderableDragStartListener(
       index: index,
-      child: const Padding(
+      child: Padding(
         padding: EdgeInsets.all(6),
         child: Icon(Icons.drag_indicator_rounded, color: ThColors.muted),
       ),
@@ -607,7 +607,7 @@ class _BlockTile extends StatelessWidget {
             IconButton(
               tooltip: 'Remove note',
               onPressed: onRemove,
-              icon: const Icon(Icons.close_rounded, size: 20, color: ThColors.muted),
+              icon: Icon(Icons.close_rounded, size: 20, color: ThColors.muted),
             ),
           ],
         ),
@@ -657,7 +657,7 @@ class _BlockTile extends StatelessWidget {
               IconButton(
                 tooltip: 'Remove stop',
                 onPressed: onRemove,
-                icon: const Icon(Icons.close_rounded, size: 20, color: ThColors.muted),
+                icon: Icon(Icons.close_rounded, size: 20, color: ThColors.muted),
               ),
             ],
           ),
@@ -668,7 +668,7 @@ class _BlockTile extends StatelessWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('Getting here', style: TextStyle(color: ThColors.muted, fontSize: 12)),
+                Text('Getting here', style: TextStyle(color: ThColors.muted, fontSize: 12)),
                 for (final entry in _modes.entries)
                   ChoiceChip(
                     label: Text(entry.value, style: const TextStyle(fontSize: 12)),
@@ -748,7 +748,7 @@ class _BlockTile extends StatelessWidget {
                         block.commute?['minutesSource'] == 'maps'
                             ? 'Time from Maps'
                             : 'Maps estimate · you edited the time',
-                        style: const TextStyle(color: ThColors.muted, fontSize: 11),
+                        style: TextStyle(color: ThColors.muted, fontSize: 11),
                       ),
                     ),
                 ],
@@ -792,8 +792,8 @@ class _SpotPicker extends StatelessWidget {
                     ),
                   ),
                   title: Text(spot.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(spot.type, style: const TextStyle(color: ThColors.muted)),
-                  trailing: const Icon(Icons.add_circle_outline_rounded, color: ThColors.primary),
+                  subtitle: Text(spot.type, style: TextStyle(color: ThColors.muted)),
+                  trailing: Icon(Icons.add_circle_outline_rounded, color: ThColors.accent),
                 );
               },
             ),

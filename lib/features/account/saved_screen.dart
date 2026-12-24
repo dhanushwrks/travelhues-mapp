@@ -109,7 +109,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
               child: Column(
                 children: [
                   for (final (i, k) in list.indexed) ...[
-                    if (i > 0) const Divider(height: 1, color: Hue.hair),
+                    if (i > 0) Divider(height: 1, color: Hue.hair),
                     _row(k),
                   ],
                 ],
@@ -140,7 +140,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
         SaveHeart(Wish.kept(k)),
         IconButton(
           tooltip: 'Add ${k.place.name} to a trip',
-          icon: const Icon(Icons.add_circle_outline_rounded, color: Hue.link),
+          icon: Icon(Icons.add_circle_outline_rounded, color: Hue.link),
           onPressed: add,
         ),
       ],
@@ -199,6 +199,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
                 if (finds.isEmpty && (places.value?.isEmpty ?? false))
                   const _Empty(
                     title: 'No places yet',
+                    art: 'lagoon',
                     sub: 'Tap the heart on any stay, food, activity or sight. It waits here, and in the Add button of your trips.',
                     look: true,
                   ),
@@ -213,6 +214,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
                 if (list.isEmpty)
                   const _Empty(
                     title: 'No reels yet',
+                    art: 'lanterns',
                     sub: 'In Instagram or YouTube, tap Share on a travel video and pick Travelhues. It lands here with the places in it.',
                   ),
                 for (final r in list) _ReelRow(key: ValueKey(r.id), reel: r),
@@ -226,6 +228,7 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
               if (plans.isEmpty)
                 const _Empty(
                   title: 'No saved itineraries yet',
+                  art: 'tea',
                   sub: 'Save an itinerary from a story and it lands here.',
                   look: true,
                 ),
@@ -253,46 +256,45 @@ class _PasteReel extends StatelessWidget {
     decoration: InputDecoration(
       hintText: 'Paste a reel link',
       hintStyle: Hue.body(14, color: Hue.muted),
-      prefixIcon: const Icon(Icons.link_rounded, color: Hue.muted),
+      prefixIcon: Icon(Icons.link_rounded, color: Hue.muted),
       suffixIcon: IconButton(
         tooltip: 'Save this reel',
-        icon: const Icon(Icons.add_circle_rounded, color: Hue.link),
+        icon: Icon(Icons.add_circle_rounded, color: Hue.link),
         onPressed: onAdd,
       ),
       filled: true,
       fillColor: Hue.white,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Hue.line),
+        borderSide: BorderSide(color: Hue.line),
       ),
     ),
   );
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.title, required this.sub, this.look = false});
+  const _Empty({
+    required this.title,
+    required this.sub,
+    required this.art,
+    this.look = false,
+  });
   final String title;
   final String sub;
+  final String art;
   final bool look;
 
   @override
-  Widget build(BuildContext context) => HueCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(title, style: Hue.display(20)),
-        const SizedBox(height: 4),
-        Text(sub, style: Hue.body(14, color: Hue.muted, height: 1.4)),
-        if (look) ...[
-          const SizedBox(height: 14),
-          HueButton('Look around', onPressed: () => context.go('/discover')),
-        ],
-      ],
-    ),
+  Widget build(BuildContext context) => HueEmpty(
+    title: title,
+    sub: sub,
+    art: art,
+    action: 'Look around',
+    onAction: look ? () => context.go('/discover') : null,
   );
 }
 
@@ -344,7 +346,7 @@ class _ReelRow extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+        Icon(Icons.chevron_right_rounded, color: Hue.muted),
       ],
     ),
   );
@@ -397,7 +399,7 @@ class _Mark extends StatelessWidget {
             ],
           ),
         ),
-        const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+        Icon(Icons.chevron_right_rounded, color: Hue.muted),
       ],
     ),
   );

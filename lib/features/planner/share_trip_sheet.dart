@@ -182,7 +182,7 @@ class _ShareTripState extends ConsumerState<_ShareTrip> {
                   ),
                   PopupMenuButton<String>(
                     tooltip: 'Link options',
-                    icon: const Icon(Icons.more_vert_rounded, color: Hue.ink2),
+                    icon: Icon(Icons.more_vert_rounded, color: Hue.ink2),
                     onSelected: (v) async {
                       if (v == 'fresh') {
                         if (await _sure(
@@ -255,7 +255,7 @@ class _ShareTripState extends ConsumerState<_ShareTrip> {
                           PopupMenuButton<String>(
                             tooltip: 'Options for ${p.name}',
                             enabled: !_busy,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.more_vert_rounded,
                               color: Hue.ink2,
                             ),

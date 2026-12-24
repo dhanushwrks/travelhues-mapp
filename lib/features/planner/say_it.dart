@@ -293,7 +293,7 @@ class SayIt extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(language, style: Hue.display(19, color: Hue.rust)),
-                        const Icon(
+                        Icon(
                           Icons.expand_more_rounded,
                           size: 20,
                           color: Hue.rust,
@@ -420,9 +420,9 @@ class _FlipCardState extends ConsumerState<_FlipCard> {
                         padding: const EdgeInsets.fromLTRB(12, 12, 12, 46),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: back ? Hue.ink : Hue.white,
+                          color: back ? Hue.panel : Hue.white,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: back ? Hue.ink : Hue.line),
+                          border: Border.all(color: back ? Hue.panel : Hue.line),
                           boxShadow: Hue.cardShadow,
                         ),
                         child: back
@@ -483,7 +483,7 @@ class _FlipCardState extends ConsumerState<_FlipCard> {
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
                         decoration: BoxDecoration(
-                          color: _speaking ? Hue.link : Hue.brandSoft,
+                          color: _speaking ? Hue.brick : Hue.brandSoft,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(

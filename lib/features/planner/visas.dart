@@ -80,7 +80,7 @@ class VisaRow extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Remove the $name visa',
-              icon: const Icon(Icons.close_rounded, size: 20, color: Hue.muted),
+              icon: Icon(Icons.close_rounded, size: 20, color: Hue.muted),
               onPressed: onRemove,
             ),
           ],
@@ -291,7 +291,7 @@ class _TripVisaListState extends ConsumerState<TripVisaList> {
             child: Column(
               children: [
                 for (final (i, line) in lines.indexed) ...[
-                  if (i > 0) const Divider(height: 1, color: Hue.hair),
+                  if (i > 0) Divider(height: 1, color: Hue.hair),
                   _row(line, own.where((t) => t.id == line.id).firstOrNull),
                 ],
               ],
@@ -322,7 +322,7 @@ class _TripVisaListState extends ConsumerState<TripVisaList> {
       trailing: own == null
           ? null
           : _busy
-          ? const SizedBox.square(
+          ? SizedBox.square(
               dimension: 20,
               child: CircularProgressIndicator(strokeWidth: 2, color: Hue.ink2),
             )

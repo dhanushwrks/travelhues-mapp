@@ -714,7 +714,7 @@ class _WishBox extends StatelessWidget {
           if (filled)
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 18,
                   color: Hue.green,
@@ -805,7 +805,7 @@ class _Section extends StatelessWidget {
                   AnimatedRotation(
                     turns: open ? 0.5 : 0,
                     duration: const Duration(milliseconds: 200),
-                    child: const Icon(
+                    child: Icon(
                       Icons.expand_more_rounded,
                       color: Hue.muted,
                     ),

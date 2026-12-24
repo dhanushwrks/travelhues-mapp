@@ -18,7 +18,7 @@ class NightOnTheWay extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: Hue.ink,
+      color: Hue.panel,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
@@ -65,7 +65,7 @@ class MorningArrivals extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.wb_twilight_rounded,
                   size: 20,
                   color: Hue.link,
@@ -151,7 +151,7 @@ class _NudgeCardState extends ConsumerState<NudgeCard> {
                   onPressed: () => ref
                       .read(skippedStepsProvider(widget.planId).notifier)
                       .skip(n.id),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close_rounded,
                     size: 18,
                     color: Hue.muted,

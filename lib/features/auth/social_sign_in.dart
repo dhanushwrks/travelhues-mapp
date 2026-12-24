@@ -72,12 +72,12 @@ class SocialButtons extends ConsumerWidget {
         const SizedBox(height: 18),
         Row(
           children: [
-            const Expanded(child: Divider(color: Hue.line)),
+            Expanded(child: Divider(color: Hue.line)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text('or with your email', style: Hue.body(13, color: Hue.muted)),
             ),
-            const Expanded(child: Divider(color: Hue.line)),
+            Expanded(child: Divider(color: Hue.line)),
           ],
         ),
         const SizedBox(height: 18),
@@ -101,7 +101,7 @@ class _SocialButton extends StatelessWidget {
         minimumSize: const Size(double.infinity, 52),
         backgroundColor: Hue.white,
         foregroundColor: Hue.ink,
-        side: const BorderSide(color: Hue.line, width: 1.5),
+        side: BorderSide(color: Hue.line, width: 1.5),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       ),
@@ -112,7 +112,7 @@ class _SocialButton extends StatelessWidget {
           SizedBox.square(
             dimension: 24,
             child: Center(
-              child: busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Hue.ink)) : mark,
+              child: busy ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Hue.ink)) : mark,
             ),
           ),
           const SizedBox(width: 10),

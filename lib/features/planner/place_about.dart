@@ -127,7 +127,7 @@ class _LinkChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       backgroundColor: Hue.white,
       foregroundColor: Hue.ink,
-      side: const BorderSide(color: Hue.line),
+      side: BorderSide(color: Hue.line),
       textStyle: Hue.body(14, weight: FontWeight.w600),
     ),
     icon: Icon(icon, size: 18, color: Hue.link),
@@ -224,7 +224,7 @@ class _Rating extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            const Icon(Icons.star_rounded, size: 20, color: Hue.orange),
+            Icon(Icons.star_rounded, size: 20, color: Hue.orange),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

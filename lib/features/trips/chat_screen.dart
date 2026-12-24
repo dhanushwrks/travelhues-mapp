@@ -184,7 +184,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               if (item.kind == 'system') {
                                 return Padding(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
-                                  child: Text(item.body, textAlign: TextAlign.center, style: const TextStyle(color: ThColors.muted, fontSize: 12.5)),
+                                  child: Text(item.body, textAlign: TextAlign.center, style: TextStyle(color: ThColors.muted, fontSize: 12.5)),
                                 );
                               }
                               final mine = mineId.isNotEmpty && item.senderId == mineId;
@@ -202,7 +202,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       if (!mine && item.displayName.isNotEmpty)
-                                        Text(item.displayName, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ThColors.muted)),
+                                        Text(item.displayName, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ThColors.muted)),
                                       if (item.kind == 'link')
                                         GestureDetector(
                                           onTap: () => launchUrl(Uri.parse(item.body), mode: LaunchMode.externalApplication),

@@ -14,6 +14,7 @@ import '../../shared/widgets/route_map.dart';
 import '../../shared/widgets/spot_sheet.dart';
 import '../../shared/widgets/motion.dart';
 import '../../shared/widgets/purchase.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
 final itineraryPlannerProvider = FutureProvider.autoDispose
     .family<
@@ -344,7 +345,7 @@ class _MapTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: ThColors.foreground,
+      color: ThColors.panel,
       child: SafeArea(
         bottom: false,
         child: SizedBox(
@@ -387,7 +388,7 @@ class _HeroHeader extends StatelessWidget {
       expandedHeight: 260,
       pinned: true,
       stretch: true,
-      backgroundColor: ThColors.foreground,
+      backgroundColor: ThColors.panel,
       foregroundColor: Colors.white,
       flexibleSpace: FlexibleSpaceBar(
         stretchModes: const [StretchMode.zoomBackground, StretchMode.fadeTitle],
@@ -642,7 +643,7 @@ class _DayChip extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? ThColors.foreground : ThColors.card,
+          color: selected ? ThColors.panel : ThColors.card,
           borderRadius: BorderRadius.circular(18),
           boxShadow: selected ? ThShadows.soft : const [],
         ),
@@ -722,7 +723,7 @@ class _OverviewPane extends StatelessWidget {
                   gradient: LinearGradient(
                     colors: [
                       ThColors.card,
-                      Color.lerp(ThColors.card, const Color(0xFFD7EBEE), 0.55)!,
+                      Hue.dark ? Hue.sand : Color.lerp(ThColors.card, const Color(0xFFD7EBEE), 0.55)!,
                     ],
                   ),
                   border: Border.all(
@@ -736,7 +737,7 @@ class _OverviewPane extends StatelessWidget {
                       height: 48,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: ThColors.foreground,
+                        color: ThColors.panel,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
@@ -766,7 +767,7 @@ class _OverviewPane extends StatelessWidget {
                               day.brief,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: ThColors.muted,
                                 fontSize: 13,
                               ),
@@ -775,8 +776,8 @@ class _OverviewPane extends StatelessWidget {
                           const SizedBox(height: 6),
                           Text(
                             '${day.stopCount} ${day.stopCount == 1 ? 'stop' : 'stops'} · ${day.blocks.length} ${day.blocks.length == 1 ? 'item' : 'items'}',
-                            style: const TextStyle(
-                              color: ThColors.primary,
+                            style: TextStyle(
+                              color: ThColors.accent,
                               fontWeight: FontWeight.w600,
                               fontSize: 12,
                             ),
@@ -784,7 +785,7 @@ class _OverviewPane extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.arrow_forward_ios_rounded,
                       size: 16,
                       color: ThColors.muted,
@@ -842,7 +843,7 @@ class _DayTimeline extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             day.brief,
-            style: const TextStyle(color: ThColors.muted, height: 1.45),
+            style: TextStyle(color: ThColors.muted, height: 1.45),
           ),
         ],
         if (reservations.isNotEmpty) ...[
@@ -868,7 +869,7 @@ class _DayTimeline extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: ThColors.border),
             ),
-            child: const Text(
+            child: Text(
               'No stops on this day yet.',
               style: TextStyle(color: ThColors.muted),
             ),
@@ -954,7 +955,7 @@ class _CommuteBridge extends StatelessWidget {
                     commute.label,
                     if (minutes != null) '${minutes}m',
                   ].join(' · '),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: ThColors.muted,
@@ -1052,7 +1053,7 @@ class _SpotNode extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: ThColors.foreground.withValues(alpha: 0.04),
+                          color: const Color(0xFF12232A).withValues(alpha: 0.04),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
                         ),
@@ -1068,7 +1069,7 @@ class _SpotNode extends StatelessWidget {
                             child: image.isEmpty
                                 ? Container(
                                     color: ThColors.border,
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.place_outlined,
                                       color: ThColors.muted,
                                     ),
@@ -1088,8 +1089,8 @@ class _SpotNode extends StatelessWidget {
                             children: [
                               Text(
                                 type.toUpperCase(),
-                                style: const TextStyle(
-                                  color: ThColors.primary,
+                                style: TextStyle(
+                                  color: ThColors.accent,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.7,
@@ -1116,7 +1117,7 @@ class _SpotNode extends StatelessWidget {
                                       padding: const EdgeInsets.only(top: 2),
                                       child: Text(
                                         _duration(spot!.avgMinutes),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: ThColors.muted,
@@ -1130,7 +1131,7 @@ class _SpotNode extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.place_outlined,
                                       size: 14,
                                       color: ThColors.muted,
@@ -1141,7 +1142,7 @@ class _SpotNode extends StatelessWidget {
                                         spot!.address,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: ThColors.muted,
                                           fontSize: 12,
                                         ),
@@ -1158,16 +1159,16 @@ class _SpotNode extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFCFEBE3),
+                                    color: Hue.dark ? Hue.mint : const Color(0xFFCFEBE3),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
                                     formatInr(spot!.avgCostThb),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 0.4,
-                                      color: Color(0xFF1F5A4B),
+                                      color: Hue.green,
                                     ),
                                   ),
                                 ),
@@ -1221,7 +1222,7 @@ class _NoteNode extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: ThColors.border, width: 2),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.notes_rounded,
                       size: 14,
                       color: ThColors.muted,
@@ -1244,7 +1245,7 @@ class _NoteNode extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF7FAF9),
+                  color: Hue.dark ? Hue.white : const Color(0xFFF7FAF9),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: ThColors.border.withValues(alpha: 0.7),
@@ -1291,7 +1292,7 @@ class _ReservationCard extends StatelessWidget {
                 'flight' => Icons.flight_rounded,
                 _ => Icons.confirmation_number_rounded,
               },
-              color: ThColors.primary,
+              color: ThColors.accent,
               size: 20,
             ),
           ),
@@ -1302,7 +1303,7 @@ class _ReservationCard extends StatelessWidget {
               children: [
                 Text(
                   reservation.typeLabel,
-                  style: const TextStyle(color: ThColors.muted, fontSize: 12),
+                  style: TextStyle(color: ThColors.muted, fontSize: 12),
                 ),
                 Text(
                   reservation.title,
@@ -1338,8 +1339,8 @@ class _ReservationPill extends StatelessWidget {
       ),
       child: Text(
         '${reservation.typeLabel}: ${reservation.title}',
-        style: const TextStyle(
-          color: ThColors.primary,
+        style: TextStyle(
+          color: ThColors.accent,
           fontWeight: FontWeight.w700,
           fontSize: 12,
         ),
@@ -1379,7 +1380,7 @@ class _GlassSummaryBar extends StatelessWidget {
         border: Border.all(color: ThColors.border),
         boxShadow: [
           BoxShadow(
-            color: ThColors.foreground.withValues(alpha: 0.1),
+            color: const Color(0xFF12232A).withValues(alpha: 0.1),
             blurRadius: 28,
             offset: const Offset(0, 12),
           ),
@@ -1408,7 +1409,7 @@ class _GlassSummaryBar extends StatelessWidget {
           ),
           Text(
             label,
-            style: const TextStyle(color: ThColors.muted, fontSize: 11),
+            style: TextStyle(color: ThColors.muted, fontSize: 11),
           ),
         ],
       ),

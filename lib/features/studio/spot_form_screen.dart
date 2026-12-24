@@ -224,7 +224,7 @@ class _SpotFormScreenState extends ConsumerState<SpotFormScreen> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
                 if (!_editing)
-                  const FadeSlideIn(
+                  FadeSlideIn(
                     child: Text(
                       'A find is one stop in this story: a room, a meal, a walk, a shop. Plans line finds up by day.',
                       style: TextStyle(color: ThColors.muted, height: 1.5),
@@ -309,7 +309,7 @@ class _SpotFormScreenState extends ConsumerState<SpotFormScreen> {
                         controller: _minutes,
                         label: 'Duration',
                         hint: '45',
-                        suffix: const Padding(
+                        suffix: Padding(
                           padding: EdgeInsets.only(right: 14),
                           child: Align(
                             widthFactor: 1,

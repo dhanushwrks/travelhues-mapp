@@ -240,11 +240,11 @@ class _BuildTripScreenState extends ConsumerState<BuildTripScreen> {
               fillColor: Hue.white,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Hue.line),
+                borderSide: BorderSide(color: Hue.line),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Hue.line),
+                borderSide: BorderSide(color: Hue.line),
               ),
             ),
           ),
@@ -330,7 +330,7 @@ class _BuildTripScreenState extends ConsumerState<BuildTripScreen> {
                           fillColor: Hue.ground,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: Hue.line),
+                            borderSide: BorderSide(color: Hue.line),
                           ),
                         ),
                       ),
@@ -378,7 +378,7 @@ class _BuildTripScreenState extends ConsumerState<BuildTripScreen> {
                     decoration: BoxDecoration(
                       border: i == 0
                           ? null
-                          : const Border(top: BorderSide(color: Hue.hair)),
+                          : Border(top: BorderSide(color: Hue.hair)),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
@@ -405,7 +405,7 @@ class _BuildTripScreenState extends ConsumerState<BuildTripScreen> {
                           tooltip: 'Remove ${days[day].items[i].s('name')}',
                           onPressed: () =>
                               setState(() => days[day].items.removeAt(i)),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
                             size: 18,
                             color: Hue.muted,
@@ -581,7 +581,7 @@ class _BuildTripScreenState extends ConsumerState<BuildTripScreen> {
                   fillColor: Hue.white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Hue.line),
+                    borderSide: BorderSide(color: Hue.line),
                   ),
                 ),
               ),
@@ -619,7 +619,7 @@ class _BuildTripScreenState extends ConsumerState<BuildTripScreen> {
                           row.s('sub'),
                           style: Hue.body(12, color: Hue.muted),
                         ),
-                        trailing: const Icon(
+                        trailing: Icon(
                           Icons.add_circle_outline_rounded,
                           color: Hue.link,
                         ),

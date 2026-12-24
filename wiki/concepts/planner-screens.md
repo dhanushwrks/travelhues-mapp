@@ -281,6 +281,7 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 - "Keep it out of sharing" (the lock) leaves a photo out of the shared page and the recap. Only the owner makes the link; the sheet says what others see, and warns while the trip is still on.
 - Links to pictures change every few hours; `photoImageProvider` keeps them on the phone under the photo's id. Tests put a `MemoryImage` there.
 - No Google photos in a journal or a recap: their terms do not allow it.
+- The recap's file names go in `fileNameOverrides`. A name given to `XFile.fromData` is dropped on phones (only the web keeps it), and then nothing can be saved or shared.
 - People who only look do not see the journal.
 
 ## Without a connection
@@ -305,3 +306,28 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 - Times are those of the country (`_zones`), also when set at home. Countries with several time zones go by the phone, and are right once the app is opened there.
 - Android may show them up to an hour late (seen on Android 14), so they are set that much early. Exact alarms need a permission people have to find in their settings; Google Play keeps the automatic one for alarm and calendar apps.
 
+## Light and dark
+
+`shared/hue/hue_looks.dart` (the choice, and drawing again), `Hue` in `hue_kit.dart` (the colours), `core/theme.dart` (Flutter's own parts and the older screens). Set under Settings, Appearance, and on Me when signed out: Auto (as the phone is set), Light or Dark. The choice stays on the phone, also after signing out.
+
+- `Hue.*` and `ThColors.*` change with the look, so they cannot be `const`. `HueLooks` draws every open page again; nothing is lost.
+- Words (`ink`, `muted`, `green`, `link` and so on) turn light in the dark. Never use them as a ground for white words: take `panel`, `leaf`, `brick`, `amber`, `earth`, `terracotta` or `slate`.
+- `Hue.white` is a card or a field, and is dark in the dark. White words are `Colors.white`.
+- Shades over photos stay dark in both. The partner's price card keeps its own white page.
+- A painter that uses these colours has to compare the look in `shouldRepaint`.
+- `test/looks_test.dart` checks that words and grounds keep a contrast of 4.5.
+
+## Shared parts
+
+`shared/hue/hue_parts.dart`, exported by `hue_kit.dart`. Use these before drawing a new one.
+
+| Part | For |
+|---|---|
+| `HueTicket`, `JourneyPass` (`journey_pass.dart`) | A booked flight, train or ferry in Bookings, when both ends are known (from the booking, or a title like "BLR to HAN"). No travel time: the two clocks can be in different time zones |
+| `HueStats` | Two or three numbers side by side. Only what the plan knows |
+| `HueEmpty` | An empty page: our drawing, what belongs here, one button |
+| `HueHoldButton` | What cannot be undone. A screen reader's double tap does it at once, so always ask in a sheet first |
+| `HueRoll` | A number that changes, as in `HueCounter` |
+| `HueLoading` | Below 150 high it draws a row, above it a card with a picture |
+
+Everything stands still when the phone asks for less motion, except how long to hold.

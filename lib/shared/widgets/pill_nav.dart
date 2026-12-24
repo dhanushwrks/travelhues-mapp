@@ -57,7 +57,7 @@ class PillNav extends StatelessWidget {
       ),
     );
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Hue.white,
         border: Border(top: BorderSide(color: Hue.hair)),
       ),
@@ -195,7 +195,7 @@ class _Tab extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Hue.ink,
+                          color: Hue.panel,
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(color: Hue.white, width: 1.5),
                         ),

@@ -228,7 +228,7 @@ class CreatorShelves extends ConsumerWidget {
                       '${p.s('partner')} · Affiliate link',
                       style: Hue.body(12, color: Hue.muted),
                     ),
-                    trailing: const Icon(
+                    trailing: Icon(
                       Icons.open_in_new_rounded,
                       size: 18,
                       color: Hue.muted,
@@ -270,7 +270,7 @@ class CreatorShelves extends ConsumerWidget {
                         style: Hue.body(14, weight: FontWeight.w700),
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                    Icon(Icons.chevron_right_rounded, color: Hue.muted),
                   ],
                 ),
               ),

@@ -36,7 +36,7 @@ class DestinationsScreen extends ConsumerWidget {
         error: (e, _) => Center(child: Text(apiErrorMessage(e))),
         data: (stories) {
           if (stories.isEmpty) {
-            return const Center(
+            return Center(
               child: Text(
                 'No destinations with itineraries yet.',
                 style: TextStyle(color: ThColors.muted),
@@ -84,7 +84,7 @@ class DestinationsScreen extends ConsumerWidget {
                       story.destination.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: ThColors.muted, fontSize: 12),
+                      style: TextStyle(color: ThColors.muted, fontSize: 12),
                     ),
                   ],
                 ),

@@ -334,7 +334,7 @@ class _CountryPickerState extends ConsumerState<CountryPicker> {
             ).copyWith(
               suffixIcon: IconButton(
                 tooltip: 'Use this place',
-                icon: const Icon(Icons.arrow_forward_rounded, color: Hue.link),
+                icon: Icon(Icons.arrow_forward_rounded, color: Hue.link),
                 onPressed: _type,
               ),
             ),
@@ -392,7 +392,7 @@ class _OwnPlaceState extends State<OwnPlace> {
                 ? null
                 : IconButton(
                     tooltip: 'Add this place',
-                    icon: const Icon(Icons.add_rounded, color: Hue.link),
+                    icon: Icon(Icons.add_rounded, color: Hue.link),
                     onPressed: one,
                   ),
           ),
@@ -509,7 +509,7 @@ class _CountryChip extends StatelessWidget {
         IconButton(
           tooltip: 'Remove $name',
           onPressed: onRemove,
-          icon: const Icon(Icons.close_rounded, size: 16, color: Hue.green),
+          icon: Icon(Icons.close_rounded, size: 16, color: Hue.green),
         ),
       ],
     ),

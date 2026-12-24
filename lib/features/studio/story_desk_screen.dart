@@ -16,6 +16,7 @@ import 'studio_kit.dart';
 import 'studio_providers.dart';
 import 'story_highlight.dart';
 import 'studio_repository.dart';
+import '../../shared/hue/hue_kit.dart' show Hue;
 
 enum _Tab { finds, plans, blogs }
 
@@ -242,7 +243,7 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: ThColors.foreground,
+                        color: ThColors.panel,
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: const Text('Archived',
@@ -258,7 +259,7 @@ class _StoryDeskScreenState extends ConsumerState<StoryDeskScreen> {
                   const SizedBox(height: 4),
                   Text(
                     '${story.destination.name} · ${story.destination.country}',
-                    style: const TextStyle(color: ThColors.muted),
+                    style: TextStyle(color: ThColors.muted),
                   ),
                   const SizedBox(height: 10),
                   Text(story.summary, style: const TextStyle(height: 1.5)),
@@ -362,7 +363,7 @@ class _Count extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-        Text(label, style: const TextStyle(color: ThColors.muted, fontSize: 13)),
+        Text(label, style: TextStyle(color: ThColors.muted, fontSize: 13)),
       ],
     );
   }
@@ -514,14 +515,14 @@ class _AddCard extends StatelessWidget {
                 color: ThColors.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.add_rounded, color: ThColors.primary),
+              child: Icon(Icons.add_rounded, color: ThColors.accent),
             ),
             const SizedBox(height: 10),
             Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(hint,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: ThColors.muted, fontSize: 12, height: 1.35)),
+                style: TextStyle(color: ThColors.muted, fontSize: 12, height: 1.35)),
           ],
         ),
       ),
@@ -573,7 +574,7 @@ class _PieceCard extends StatelessWidget {
                     image.isEmpty
                         ? Container(
                             color: ThColors.border,
-                            child: const Icon(Icons.image_outlined, color: ThColors.muted),
+                            child: Icon(Icons.image_outlined, color: ThColors.muted),
                           )
                         : CachedNetworkImage(
                             imageUrl: mediaUrl(image),
@@ -630,7 +631,7 @@ class _PieceCard extends StatelessWidget {
                     Text(detail,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: ThColors.muted, fontSize: 12.5, height: 1.35)),
+                        style: TextStyle(color: ThColors.muted, fontSize: 12.5, height: 1.35)),
                   ],
                 ),
               ),
@@ -654,7 +655,7 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: dark ? ThColors.foreground : Colors.white,
+        color: dark ? ThColors.panel : Hue.white,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(

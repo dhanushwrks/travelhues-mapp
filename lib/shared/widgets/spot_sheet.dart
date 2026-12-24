@@ -46,7 +46,7 @@ class SpotSheet extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.88,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: ThColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -60,7 +60,7 @@ class SpotSheet extends StatelessWidget {
                 ? Container(
                     color: ThColors.border,
                     alignment: Alignment.center,
-                    child: const Icon(Icons.place_outlined, size: 40, color: ThColors.muted),
+                    child: Icon(Icons.place_outlined, size: 40, color: ThColors.muted),
                   )
                 : CachedNetworkImage(
                     imageUrl: mediaUrl(image),
@@ -77,8 +77,8 @@ class SpotSheet extends StatelessWidget {
                 children: [
                   Text(
                     spot.type.toUpperCase(),
-                    style: const TextStyle(
-                      color: ThColors.primary,
+                    style: TextStyle(
+                      color: ThColors.accent,
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
                       letterSpacing: 0.8,
@@ -98,7 +98,7 @@ class SpotSheet extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       spot.address,
-                      style: const TextStyle(color: ThColors.muted, height: 1.4),
+                      style: TextStyle(color: ThColors.muted, height: 1.4),
                     ),
                   ],
                   if (spot.avgMinutes > 0 || spot.avgCostThb > 0) ...[
@@ -115,7 +115,7 @@ class SpotSheet extends StatelessWidget {
                     const SizedBox(height: 14),
                     Text(
                       copy.summary,
-                      style: const TextStyle(height: 1.5, color: ThColors.foreground),
+                      style: TextStyle(height: 1.5, color: ThColors.foreground),
                     ),
                   ],
                   if (copy.tips.isNotEmpty) ...[

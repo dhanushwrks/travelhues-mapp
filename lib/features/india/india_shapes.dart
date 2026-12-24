@@ -157,14 +157,15 @@ class StateShape extends ConsumerWidget {
     this.id, {
     super.key,
     this.size,
-    this.color = Hue.green,
+    this._color,
     this.child,
   });
   final String id;
 
   /// Null: as large as there is room.
   final double? size;
-  final Color color;
+  final Color? _color;
+  Color get color => _color ?? Hue.green;
   final Widget? child;
 
   @override

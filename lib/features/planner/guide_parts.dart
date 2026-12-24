@@ -49,7 +49,7 @@ class GuideLines extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, line) in lines.indexed) ...[
-          if (i > 0) const Divider(height: 25, color: Hue.hair),
+          if (i > 0) Divider(height: 25, color: Hue.hair),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -79,7 +79,7 @@ class GuideLines extends StatelessWidget {
                     ),
                     if (line.veg) ...[
                       const SizedBox(height: 6),
-                      const HueBadge('Vegetarian', bg: Hue.mint, fg: Hue.green),
+                      HueBadge('Vegetarian', bg: Hue.mint, fg: Hue.green),
                     ],
                     if (line.when.isNotEmpty) ...[
                       const SizedBox(height: 3),

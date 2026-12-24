@@ -137,11 +137,11 @@ class _BookWithState extends ConsumerState<BookWith> {
               SizedBox.square(
                 dimension: 20,
                 child: _opening == link.partner
-                    ? const CircularProgressIndicator(
+                    ? CircularProgressIndicator(
                         strokeWidth: 2,
                         color: Hue.ink2,
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.open_in_new_rounded,
                         size: 20,
                         color: Hue.ink2,
@@ -215,7 +215,7 @@ class PartnerMark extends StatelessWidget {
         'Savaari' => const Color(0xFF8A4B00),
         'Booking.com Taxi' => const Color(0xFF003B95),
         'BookMyForex' => const Color(0xFF7A3E00),
-        _ => Hue.green,
+        _ => Hue.leaf,
       },
       borderRadius: BorderRadius.circular(size * 0.3),
     ),

@@ -125,7 +125,7 @@ class _AskPlaceState extends ConsumerState<_AskPlace> {
             IconButton(
               tooltip: 'Close',
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.close_rounded, color: Hue.ink),
+              icon: Icon(Icons.close_rounded, color: Hue.ink),
             ),
           ],
         ),
@@ -172,7 +172,7 @@ class _AskPlaceState extends ConsumerState<_AskPlace> {
                             style: Hue.body(14, weight: FontWeight.w600),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.arrow_outward_rounded,
                           size: 18,
                           color: Hue.muted,

@@ -63,7 +63,7 @@ class BetweenItems extends StatelessWidget {
                           shape: BoxShape.circle,
                           border: Border.all(color: Hue.line),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.add_rounded,
                           size: 15,
                           color: Hue.link,
@@ -104,7 +104,7 @@ class BetweenItems extends StatelessWidget {
                           style: Hue.body(12.5, color: Hue.muted),
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.chevron_right_rounded,
                         size: 18,
                         color: Hue.faint,
@@ -154,13 +154,13 @@ class WayCard extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Directions for ${way.title}',
-            icon: const Icon(Icons.directions_outlined, color: Hue.ink2),
+            icon: Icon(Icons.directions_outlined, color: Hue.ink2),
             onPressed: () => openExternal(context, way.url),
           ),
           if (onAdd != null)
             IconButton(
               tooltip: 'Add ${way.title}',
-              icon: const Icon(
+              icon: Icon(
                 Icons.add_circle_outline_rounded,
                 color: Hue.link,
               ),
