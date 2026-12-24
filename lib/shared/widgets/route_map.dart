@@ -265,6 +265,15 @@ class _RouteMapState extends ConsumerState<RouteMap>
   /// Google has had time to draw: before that its map is an empty sheet.
   bool _drawnOnce = false;
 
+  /// How close the camera is, kept only when [mapStyleAt] changes with it.
+  double? _zoom;
+
+  void _moved(CameraPosition at) {
+    final was = _zoom;
+    if (was != null && (was >= townZoom) == (at.zoom >= townZoom)) return;
+    setState(() => _zoom = at.zoom);
+  }
+
   /// The look the map was last told, see [paintMaps].
   bool? _dark;
 
@@ -402,19 +411,26 @@ class _RouteMapState extends ConsumerState<RouteMap>
         await Future<void>.delayed(const Duration(milliseconds: 1150));
         if (over()) return;
       }
-      await _move(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: p.latLng,
-            // Low enough for Google's 3D houses, where it has them.
-            zoom: p.area ? 12.5 : 17,
-            tilt: 55,
-            bearing: i.isEven ? 20 : 340,
-          ),
+      CameraUpdate above(double bearing) => CameraUpdate.newCameraPosition(
+        CameraPosition(
+          target: p.latLng,
+          // Low enough for Google's 3D houses, where it has them.
+          zoom: p.area ? 12.5 : 17,
+          tilt: 55,
+          bearing: bearing,
         ),
-        const Duration(milliseconds: 1800),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 3300));
+      final from = i.isEven ? 20.0 : 340.0;
+      await _move(above(from), const Duration(milliseconds: 1800));
+      await Future<void>.delayed(const Duration(milliseconds: 1750));
+      if (over()) return;
+      // Slowly round the place. Google also stops drawing when the camera
+      // does, which can leave the houses flat.
+      await _move(
+        above(i.isEven ? 45 : 315),
+        const Duration(milliseconds: 2400),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 2300));
       if (over()) return;
     }
     _endTour();
@@ -662,7 +678,8 @@ class _RouteMapState extends ConsumerState<RouteMap>
         _loadPins();
         _looks();
         final map = GoogleMap(
-          style: mapStyle,
+          style: mapStyleAt(_zoom ?? (_flying ? far : fit.zoom)),
+          onCameraMove: _moved,
           initialCameraPosition: _flying
               ? CameraPosition(target: fit.target, zoom: far)
               : fit,
