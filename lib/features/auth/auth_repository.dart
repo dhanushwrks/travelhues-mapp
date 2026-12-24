@@ -77,7 +77,7 @@ class AuthRepository {
         SocialAccount.google => OAuthProvider.google,
         SocialAccount.facebook => OAuthProvider.facebook,
       },
-      redirectTo: 'https://travelhues-app.vercel.app',
+      redirectTo: AppEnv.webBaseUrl,
       authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
