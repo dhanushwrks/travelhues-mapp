@@ -277,6 +277,8 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 - "Next up" is the first thing not ticked. Something with a time still counts as going on for 90 minutes; what a later time has passed is left behind.
 - A tick shows at once and goes back when it does not save. It needs a connection: working offline comes later.
 - People who only look see today without buttons, and not the lines.
+- **Niya on the way**: under Ask Niya are four things people say in the middle of a day (`onTheWayQuestions`); a tap asks right away. On a day of a started trip the app sends the clock (`now`) with each question, never the place of the phone, which `lib/shared/where.dart` promises to keep. What to do with it is up to the API.
+- **Help** (`help_screen.dart`, `/trips/plan/:id/help`, the ring on Today and "I need help" in Niya's sheet): emergency numbers of the country they are in today, where they sleep with its address, Indian missions with the nearest first, what to do about a lost passport, their insurance. All of it comes with the plan (`help`), so it is in the copy on the phone and works without a connection. Nothing on it is from the AI. A tap opens the dialler and never calls by itself. No checked numbers: it says so.
 
 ## The journal
 
