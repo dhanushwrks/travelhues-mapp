@@ -269,6 +269,10 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
         style: Hue.body(14, color: Hue.muted, height: 1.45),
       ),
     ],
+    if (_tripStats(plan) case final stats when stats.isNotEmpty) ...[
+      const SizedBox(height: 14),
+      HueStats(stats),
+    ],
     if (plan.canEdit) ...[
       const SizedBox(height: 14),
       TripSettings(planId: widget.planId, plan: plan),
@@ -303,8 +307,34 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
     ];
   }
 
-  TripWeather _weather(PlanView plan) =>
-      watchWeather(ref, widget.planId, plan);
+  static List<(String, String)> _tripStats(PlanView plan) => [
+    if (plan.summary.daysToGo > 0 && !plan.summary.flexible)
+      (
+        '${plan.summary.daysToGo}',
+        plan.summary.daysToGo == 1 ? 'day to go' : 'days to go',
+      ),
+    if (plan.summary.nights > 0)
+      ('${plan.summary.nights}', plan.summary.nights == 1 ? 'night' : 'nights'),
+    if (plan.summary.bookings.total > 0)
+      (
+        '${plan.summary.bookings.done} of ${plan.summary.bookings.total}',
+        'booked',
+      ),
+  ];
+
+  /// The day in numbers. Only what the plan knows.
+  static List<(String, String)> _dayStats(PlanDay d) {
+    final stops = d.items.where((i) => i.isPlace).length;
+    final first = d.items.where((i) => i.time.isNotEmpty).firstOrNull;
+    final booked = d.items.where((i) => i.done).length;
+    return [
+      if (stops > 0) ('$stops', stops == 1 ? 'stop' : 'stops'),
+      if (first != null) (first.time, 'first up'),
+      if (booked > 0) ('$booked', 'booked'),
+    ];
+  }
+
+  TripWeather _weather(PlanView plan) => watchWeather(ref, widget.planId, plan);
 
   List<Widget> _day(PlanView plan, PlanDay d) {
     final weather = _weather(plan);
@@ -338,7 +368,11 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
             ? null
             : DayWeatherLine(plan: plan, weather: weather, day: d.n),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
+      if (_dayStats(d) case final stats when stats.length > 1) ...[
+        HueStats(stats),
+        const SizedBox(height: 18),
+      ],
       if (d.arrivals.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),

@@ -314,3 +314,18 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 - Shades over photos stay dark in both. The partner's price card keeps its own white page.
 - A painter that uses these colours has to compare the look in `shouldRepaint`.
 - `test/looks_test.dart` checks that words and grounds keep a contrast of 4.5.
+
+## Shared parts
+
+`shared/hue/hue_parts.dart`, exported by `hue_kit.dart`. Use these before drawing a new one.
+
+| Part | For |
+|---|---|
+| `HueTicket`, `JourneyPass` (`journey_pass.dart`) | A booked flight, train or ferry in Bookings, when both ends are known (from the booking, or a title like "BLR to HAN"). No travel time: the two clocks can be in different time zones |
+| `HueStats` | Two or three numbers side by side. Only what the plan knows |
+| `HueEmpty` | An empty page: our drawing, what belongs here, one button |
+| `HueHoldButton` | What cannot be undone. A screen reader's double tap does it at once, so always ask in a sheet first |
+| `HueRoll` | A number that changes, as in `HueCounter` |
+| `HueLoading` | Below 150 high it draws a row, above it a card with a picture |
+
+Everything stands still when the phone asks for less motion, except how long to hold.

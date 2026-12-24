@@ -272,18 +272,10 @@ class TripsTabScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(myPlansProvider),
           ),
           data: (list) => list.isEmpty
-              ? HueCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('No trips yet', style: Hue.display(20)),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Plan one in a minute, or join a trip someone shared with you.',
-                        style: Hue.body(13, color: Hue.muted),
-                      ),
-                    ],
-                  ),
+              ? const HueEmpty(
+                  title: 'No trips yet',
+                  sub: 'Plan one in a minute, or join a trip someone shared with you.',
+                  art: 'krabi',
                 )
               : Column(
                   children: [
