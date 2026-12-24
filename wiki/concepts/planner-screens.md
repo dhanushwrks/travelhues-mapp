@@ -279,6 +279,7 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 - "Keep it out of sharing" (the lock) leaves a photo out of the shared page and the recap. Only the owner makes the link; the sheet says what others see, and warns while the trip is still on.
 - Links to pictures change every few hours; `photoImageProvider` keeps them on the phone under the photo's id. Tests put a `MemoryImage` there.
 - No Google photos in a journal or a recap: their terms do not allow it.
+- The recap's file names go in `fileNameOverrides`. A name given to `XFile.fromData` is dropped on phones (only the web keeps it), and then nothing can be saved or shared.
 - People who only look do not see the journal.
 
 ## Without a connection

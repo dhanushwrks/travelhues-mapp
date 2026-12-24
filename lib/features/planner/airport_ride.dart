@@ -9,7 +9,7 @@ import 'planner_models.dart';
 import 'planner_repository.dart';
 
 /// "by 03:40", "by 22:15 the evening before", or nothing without a time.
-String _by(AirportRide ride) => ride.beThereBy.isEmpty
+String airportBy(AirportRide ride) => ride.beThereBy.isEmpty
     ? ''
     : ' by ${ride.beThereBy}${ride.dayBefore ? ' the evening before' : ''}';
 
@@ -39,7 +39,7 @@ class AirportRideRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Be at ${ride.name} airport${_by(ride)}',
+                  'Be at ${ride.name} airport${airportBy(ride)}',
                   style: Hue.body(13.5, weight: FontWeight.w700, height: 1.3),
                 ),
                 Text(
@@ -76,7 +76,7 @@ Future<bool> showAirportRide(
       if (justSaved) 'Your flight is saved.',
       ride.beThereBy.isEmpty
           ? 'Be there $hours your flight.'
-          : 'Be there${_by(ride)}, $hours your flight.',
+          : 'Be there${airportBy(ride)}, $hours your flight.',
       if (!ride.sure) 'We guessed the airport from your trip: check your ticket.',
     ].join(' '),
     builder: (_, _) => _AirportRide(planId: planId, flight: flight),
