@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -15,6 +17,8 @@ import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart'
 import 'package:travelhues_mapp/features/trips/share_intent.dart';
 import 'package:travelhues_mapp/shared/models/person.dart';
 import 'package:travelhues_mapp/shared/people_repository.dart';
+import 'package:travelhues_mapp/shared/towns.dart';
+import 'package:travelhues_mapp/shared/where.dart';
 
 void main() {
   group('shouldShowIntro', () {
@@ -95,8 +99,19 @@ void main() {
   });
 
   test('a sign-in goes back where it came from, or on to the setup', () {
-    expect(landingAfterLogin(SessionRole.traveler, '/plans'), '/plans');
-    expect(landingAfterLogin(SessionRole.traveler, null), '/welcome?new=1');
+    String? traveler(String? back) =>
+        landingAfterLogin(SessionRole.traveler, back);
+    expect(traveler(null), '/welcome?new=1');
+    expect(traveler('/'), '/welcome?new=1');
+    // From any page: the questions first, then back to that page.
+    final there = Uri.parse(traveler('/t/a1?day=2')!);
+    expect(there.path, '/welcome');
+    expect(there.queryParameters, {'new': '1', 'next': '/t/a1?day=2'});
+    // A friend's trip or a booking they are keeping comes first.
+    for (final now in ['/trips/join/AB12', '/trip-invite/x', '/trips/add']) {
+      expect(traveler(now), now);
+    }
+    expect(landingAfterLogin(SessionRole.tcc, '/orders'), '/orders');
     expect(landingAfterLogin(SessionRole.tcc, null), '/storefront');
   });
 
@@ -229,6 +244,10 @@ void main() {
     Future<_FakePeople> pumpSetup(
       WidgetTester tester, {
       String country = '',
+      Person? me,
+      bool onlyNew = true,
+      String? next,
+      Locator? phone,
       Size size = const Size(390, 844),
       double textScale = 1,
     }) async {
@@ -244,17 +263,22 @@ void main() {
             path: '/trips/new',
             builder: (_, _) => const Text('new trip'),
           ),
+          GoRoute(path: '/t/a1', builder: (_, _) => const Text('the trip')),
           GoRoute(
             path: '/welcome',
-            builder: (_, _) => const TravelerWelcomeScreen(onlyNew: true),
+            builder: (_, _) =>
+                TravelerWelcomeScreen(onlyNew: onlyNew, next: next),
           ),
         ],
       );
+      FlutterSecureStorage.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             sessionProvider.overrideWith(_Asha.new),
-            meProvider.overrideWith((_) async => _person(country)),
+            meProvider.overrideWith((_) async => me ?? _person(country)),
+            townsProvider.overrideWith((_) async => _towns),
+            locatorProvider.overrideWithValue(phone ?? _Phone(null)),
             peopleRepositoryProvider.overrideWithValue(people),
             allCountriesProvider.overrideWith(
               (_) async => const [
@@ -277,70 +301,147 @@ void main() {
       return people;
     }
 
-    testWidgets('four questions, then the first trip', (tester) async {
-      final people = await pumpSetup(tester);
-      expect(find.text('Hi Asha, what do you travel for?'), findsOneWidget);
-      await tester.tap(find.text('Food'));
-      await tester.tap(find.text('Beaches'));
-      await tester.tap(find.text('Beaches'));
-      await tester.tap(find.text('Continue'));
+    Future<void> tap(WidgetTester tester, Finder at) async {
+      await tester.ensureVisible(at);
+      await tester.tap(at);
       await tester.pumpAndSettle();
-      expect(find.text('Where have you been?'), findsOneWidget);
-      await tester.tap(find.text('Thailand'));
-      await tester.tap(find.text('Nepal'));
-      await tester.pumpAndSettle();
-      expect(find.text('2 countries so far'), findsOneWidget);
-      await tester.tap(find.text('Nepal'));
-      await tester.ensureVisible(find.text('Find another country'));
-      await tester.tap(find.text('Find another country'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Peru'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Done (2)'));
-      await tester.pumpAndSettle();
+    }
+
+    testWidgets('four questions, then what to do first', (tester) async {
+      final phone = _Phone(const Where(12.31, 76.65));
+      final people = await pumpSetup(tester, phone: phone);
+      expect(
+        find.text('Hi Asha, which passport do you hold?'),
+        findsOneWidget,
+      );
+      // Any passport, not only the ones on the page.
+      await tap(tester, find.text('Another passport'));
+      await tap(tester, find.textContaining('Peru'));
       expect(find.text('Peru'), findsOneWidget);
-      expect(find.text('2 countries so far'), findsOneWidget);
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Singapore'));
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
+      await tap(tester, find.text('Continue'));
+
+      expect(find.text('Where do you live?'), findsOneWidget);
+      expect(phone.asked, 0);
+      await tap(tester, find.text('Use my location'));
+      expect(phone.asked, 1);
+      expect(find.text('Mysuru'), findsOneWidget);
+      expect(find.text('MYQ'), findsOneWidget);
+      await tap(tester, find.text('BLR'));
+      await tap(tester, find.text('Continue'));
+
+      await tap(tester, find.text('Food'));
+      await tap(tester, find.text('Beaches'));
+      await tap(tester, find.text('Beaches'));
+      await tap(tester, find.text('Continue'));
       // The phone's Back is one step back, not out.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Which passport do you hold?'), findsOneWidget);
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Bengaluru'));
-      await tester.tap(find.text('Finish'));
-      await tester.pumpAndSettle();
+      expect(find.text('What do you travel for?'), findsOneWidget);
+      await tap(tester, find.text('Continue'));
+
+      expect(find.text('Where have you been?'), findsOneWidget);
+      await tap(tester, find.text('Thailand'));
+      await tap(tester, find.text('Finish'));
       expect(people.saved, {
-        'hobbies': ['Food'],
-        'countriesTraveled': ['TH', 'PE'],
+        'country': 'PE',
+        'homeCity': 'Mysuru',
         'homeAirport': 'BLR',
-        'country': 'SG',
+        'hobbies': ['Food'],
+        'countriesTraveled': ['TH'],
       });
       expect(find.text('You are all set, Asha'), findsOneWidget);
-      await tester.tap(find.text('Plan my first trip'));
-      await tester.pumpAndSettle();
+      expect(find.textContaining('Join a friend'), findsOneWidget);
+      await tap(tester, find.text('Plan a trip with Niya'));
       expect(find.text('new trip'), findsOneWidget);
     });
 
-    testWidgets('someone we know goes straight to Home', (tester) async {
+    testWidgets('without location the city is typed', (tester) async {
+      final people = await pumpSetup(tester, phone: _Phone(null));
+      await tap(tester, find.text('Continue'));
+      await tap(tester, find.text('Use my location'));
+      expect(find.textContaining('Everything works without it'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'udu');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Udupi'));
+      expect(find.text('IXE'), findsOneWidget);
+      await tap(tester, find.text('Continue'));
+      await tap(tester, find.text('Skip for now'));
+      await tap(tester, find.text('Skip for now'));
+      expect(people.saved, {
+        'country': 'IN',
+        'homeCity': 'Udupi',
+        'homeAirport': 'IXE',
+      });
+    });
+
+    testWidgets('skipping everything saves nothing, not a guess', (
+      tester,
+    ) async {
+      final people = await pumpSetup(tester);
+      for (var i = 0; i < 4; i++) {
+        await tap(tester, find.text('Skip for now'));
+      }
+      expect(find.text('You are all set, Asha'), findsOneWidget);
+      expect(people.saved, isNull);
+    });
+
+    testWidgets('goes back to the page they signed up from', (tester) async {
+      await pumpSetup(tester, next: '/t/a1');
+      for (var i = 0; i < 4; i++) {
+        await tap(tester, find.text('Skip for now'));
+      }
+      expect(find.text('the trip'), findsOneWidget);
+    });
+
+    testWidgets('someone we know goes straight on', (tester) async {
       await pumpSetup(tester, country: 'IN');
       expect(find.text('home'), findsOneWidget);
+      await pumpSetup(tester, country: 'IN', next: '/t/a1');
+      expect(find.text('the trip'), findsOneWidget);
+    });
+
+    testWidgets('from the card on Home only what is missing is asked', (
+      tester,
+    ) async {
+      await pumpSetup(tester, country: 'IN', onlyNew: false);
+      expect(find.text('Hi Asha, where do you live?'), findsOneWidget);
     });
 
     testWidgets('fits a small phone with very large text', (tester) async {
       await pumpSetup(tester, size: const Size(320, 568), textScale: 2);
-      for (var i = 0; i < 4; i++) {
-        await tester.tap(find.text('Skip for now'));
-        await tester.pumpAndSettle();
+      await tap(tester, find.text('Skip for now'));
+      await tester.enterText(find.byType(TextField), 'mysore');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Mysuru'));
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, find.text('Skip for now'));
       }
-      expect(find.text('Plan my first trip'), findsOneWidget);
+      expect(find.text('Plan a trip with Niya'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+final _towns = Towns.parse(
+  File('assets/towns/towns.json').readAsStringSync(),
+);
+
+/// Says yes and knows where it is, or says no.
+class _Phone extends Locator {
+  _Phone(this.where);
+  final Where? where;
+  var asked = 0;
+
+  @override
+  Future<bool> allowed() async => false;
+  @override
+  Future<WhereAnswer> ask() async {
+    asked++;
+    return where == null ? WhereAnswer.no : WhereAnswer.yes;
+  }
+
+  @override
+  Future<Where?> at() async => where;
 }
 
 class _Asha extends SessionController {

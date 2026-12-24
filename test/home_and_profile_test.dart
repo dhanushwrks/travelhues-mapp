@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -28,6 +31,7 @@ import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
 import 'package:travelhues_mapp/shared/models/people.dart';
 import 'package:travelhues_mapp/shared/models/person.dart';
 import 'package:travelhues_mapp/shared/people_repository.dart';
+import 'package:travelhues_mapp/shared/towns.dart';
 
 Map<String, dynamic> _trip(String title, String mood, {String by = ''}) => {
   'id': title,
@@ -188,6 +192,10 @@ class _People extends PeopleRepository {
   Future<List<ContentMark>> loadMarks() async => const [];
 }
 
+final _towns = Towns.parse(
+  File('assets/towns/towns.json').readAsStringSync(),
+);
+
 const _asha = Person(
   username: 'asha',
   displayName: 'Asha Rao',
@@ -247,6 +255,7 @@ Future<List<String>> _open(
         ),
         homeCreatorsProvider.overrideWith((ref) async => []),
         meProvider.overrideWith((ref) async => me),
+        townsProvider.overrideWith((ref) async => _towns),
         allCountriesProvider.overrideWith(
           (ref) async => const [
             CountryItem(code: 'AF', name: 'Afghanistan'),
@@ -355,6 +364,35 @@ void main() {
     expect(find.text('khop-khun'), findsOneWidget);
   });
 
+  testWidgets('home: what they skipped, until it is put away', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    const me = Person(
+      username: 'asha',
+      displayName: 'Asha Rao',
+      headline: '',
+      bio: '',
+      avatarUrl: '',
+      coverUrl: '',
+      role: 'traveler',
+      hobbies: ['Food'],
+    );
+    final went = await _open(tester, const PlannerHomeScreen(), me: me);
+    await _scrollTo(tester, find.text('Finish setting up'));
+    expect(find.text('Still to add: your passport and home city.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Not now'));
+    await _settle(tester);
+    expect(find.text('Finish setting up'), findsNothing);
+    expect(went, isEmpty);
+    // It stays away, and nobody who told us everything sees it.
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, const PlannerHomeScreen(), me: me);
+    expect(find.text('Finish setting up'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    FlutterSecureStorage.setMockInitialValues({});
+    await _open(tester, const PlannerHomeScreen());
+    expect(find.text('Finish setting up'), findsNothing);
+  });
+
   testWidgets('home without a trip starts from a few words', (tester) async {
     final went = await _open(
       tester,
@@ -411,13 +449,21 @@ void main() {
       ];
     await _open(tester, const MeScreen(), people: people, planner: planner);
     expect(find.text('Add your passport expiry date'), findsNothing);
-    await _scrollTo(tester, find.text('Home airport'));
-    expect(find.text('Bengaluru'), findsOneWidget);
-    await tester.tap(find.text('Home airport'));
+    await _scrollTo(tester, find.text('Home city'));
+    // An account from before the city: it is read from the airport.
+    expect(find.text('Bengaluru, BLR'), findsOneWidget);
+    await tester.tap(find.text('Home city'));
     await _settle(tester);
-    await tester.tap(find.text('DEL'));
+    await tester.tap(find.text('Change'));
     await _settle(tester);
-    expect(people.sent.single, {'homeAirport': 'DEL'});
+    expect(find.text('Save'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'gurgaon');
+    await _settle(tester);
+    await tester.tap(find.text('Gurugram'));
+    await _settle(tester);
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    expect(people.sent.single, {'homeCity': 'Gurugram', 'homeAirport': 'DEL'});
 
     await _scrollTo(tester, find.text('Passport'));
     expect(find.text('India'), findsOneWidget);

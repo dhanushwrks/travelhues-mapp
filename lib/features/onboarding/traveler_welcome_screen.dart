@@ -6,21 +6,37 @@ import 'package:go_router/go_router.dart';
 import '../../core/api_client.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../../shared/home_picker.dart';
+import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
 import '../account/account_kit.dart';
 import '../account/account_screen.dart';
 import '../explore/explore_screen.dart';
+import '../planner/share_trip_sheet.dart' show showJoinTrip;
 import 'onboarding_kit.dart';
 import 'waitlist_screen.dart' show allCountriesProvider;
 
-/// First-run flow for a new traveler: interests, where they have been, passport
-/// (visa rules depend on it), then a home airport so flight searches start from
-/// their city. Every step can be skipped; the passport then defaults to Indian.
-class TravelerWelcomeScreen extends ConsumerStatefulWidget {
-  const TravelerWelcomeScreen({super.key, this.onlyNew = false});
+enum _Ask { passport, home, interests, visited }
 
-  /// After a sign-in: someone we already know goes straight to Home.
+/// What a traveler has not told us yet, in the order it helps them most.
+/// Countries visited are only asked along with the rest.
+List<String> stillToTell(Person me) => [
+  if (me.country.isEmpty) 'passport',
+  if (me.homeAirport.isEmpty) 'home city',
+  if (me.hobbies.isEmpty) 'interests',
+];
+
+/// The first questions for a new traveler: passport (visa rules depend on it),
+/// home city and its airport, interests, where they have been. Only what is
+/// missing is asked, and every step can be skipped.
+class TravelerWelcomeScreen extends ConsumerStatefulWidget {
+  const TravelerWelcomeScreen({super.key, this.onlyNew = false, this.next});
+
+  /// After a sign-in: someone we already know goes straight on.
   final bool onlyNew;
+
+  /// The page they were on when they signed up.
+  final String? next;
 
   @override
   ConsumerState<TravelerWelcomeScreen> createState() =>
@@ -34,11 +50,14 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   var _error = '';
   final _hobbies = <String>{};
   final _been = <String>{};
-  var _airport = '';
+  Home _home = noHome;
   var _passport = 'IN';
 
-  /// Set once we know this person is new.
-  late var _new = !widget.onlyNew;
+  /// Steps they went past with "Skip for now": nothing of them is saved.
+  final _skipped = <_Ask>{};
+
+  /// Set once we know what is missing.
+  List<_Ask>? _asks;
 
   static const _interests = <(String, IconData)>[
     ('Food', Icons.ramen_dining_outlined),
@@ -81,36 +100,52 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
     ('US', 'USA', '🇺🇸'),
   ];
 
-  static const _steps = 4;
+  void _leave() => context.go(widget.next ?? '/');
 
   void _back() {
-    if (_step == 0) {
-      context.go('/');
-      return;
-    }
+    if (_step == 0) return _leave();
     setState(() {
       _step -= 1;
       _error = '';
     });
   }
 
-  void _next() => _step < _steps - 1 ? setState(() => _step += 1) : _finish();
+  void _next({bool skip = false}) {
+    final asks = _asks!;
+    skip ? _skipped.add(asks[_step]) : _skipped.remove(asks[_step]);
+    if (_step < asks.length - 1) {
+      setState(() => _step += 1);
+    } else {
+      _finish();
+    }
+  }
 
   Future<void> _finish() async {
+    bool told(_Ask ask) => _asks!.contains(ask) && !_skipped.contains(ask);
+    final news = {
+      if (told(_Ask.passport)) 'country': _passport,
+      if (told(_Ask.home) && _home.airport.isNotEmpty) ...{
+        'homeCity': _home.city,
+        'homeAirport': _home.airport,
+      },
+      if (told(_Ask.interests) && _hobbies.isNotEmpty)
+        'hobbies': _hobbies.toList(),
+      if (told(_Ask.visited) && _been.isNotEmpty)
+        'countriesTraveled': _been.toList(),
+    };
     setState(() {
       _pending = true;
       _error = '';
     });
     try {
-      await ref.read(peopleRepositoryProvider).updateMe({
-        if (_hobbies.isNotEmpty) 'hobbies': _hobbies.toList(),
-        if (_been.isNotEmpty) 'countriesTraveled': _been.toList(),
-        if (_airport.isNotEmpty) 'homeAirport': _airport,
-        'country': _passport,
-      });
-      ref.invalidate(meProvider);
-      ref.invalidate(exploreProvider);
-      if (mounted) setState(() => _done = true);
+      if (news.isNotEmpty) {
+        await ref.read(peopleRepositoryProvider).updateMe(news);
+        ref.invalidate(meProvider);
+        ref.invalidate(exploreProvider);
+      }
+      if (!mounted) return;
+      // Back to what they were doing; the others choose what to do first.
+      widget.next == null ? setState(() => _done = true) : _leave();
     } catch (e) {
       if (mounted) {
         setState(() => _error = apiErrorMessage(e, 'Could not save that'));
@@ -120,22 +155,32 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
     }
   }
 
-  /// Decides once whether the steps are needed.
+  /// Decides once which steps are needed.
   void _check() {
     final me = ref.watch(meProvider);
     if (me.isLoading) return;
     final person = me.asData?.value;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _new) return;
-      person != null && person.country.isEmpty
-          ? setState(() => _new = true)
-          : context.go('/');
+      if (!mounted || _asks != null) return;
+      final missing = person == null ? const <String>[] : stillToTell(person);
+      if (missing.isEmpty || (widget.onlyNew && person!.country.isNotEmpty)) {
+        return _leave();
+      }
+      setState(
+        () => _asks = [
+          if (missing.contains('passport')) _Ask.passport,
+          if (missing.contains('home city')) _Ask.home,
+          if (missing.contains('interests')) _Ask.interests,
+          if (person!.countriesTraveled.isEmpty) _Ask.visited,
+        ],
+      );
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_new) {
+    final asks = _asks;
+    if (asks == null) {
       _check();
       return ColoredBox(
         color: Hue.ground,
@@ -145,45 +190,47 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
     final first = ref.watch(sessionProvider).value?.firstName ?? 'there';
     if (_done) return _Ready(name: first);
 
-    final (art, title, lead, body) = switch (_step) {
-      0 => (
-        'bali',
-        first == 'there'
-            ? 'What do you travel for?'
-            : 'Hi $first, what do you travel for?',
-        'Pick a few. Your ideas and trips start from them.',
-        _interestGrid(),
-      ),
-      1 => (
-        'tea',
-        'Where have you been?',
-        'Tap the countries. Only you see them.',
-        _beenGrid(),
-      ),
-      2 => (
+    final ask = asks[_step];
+    final (art, title, lead, body) = switch (ask) {
+      _Ask.passport => (
         'halong',
         'Which passport do you hold?',
         'Then we show the right visa steps, and by when to do them.',
         _passportList(),
       ),
-      _ => (
+      _Ask.home => (
         'sakura',
-        'Where do you fly from?',
-        'We fill it in when you look for flights.',
-        _airportGrid(),
+        'Where do you live?',
+        'Your trips and flights start from there.',
+        HomePicker(value: _home, onChanged: (v) => setState(() => _home = v)),
+      ),
+      _Ask.interests => (
+        'bali',
+        'What do you travel for?',
+        'Pick a few. Your ideas and trips start from them.',
+        _interestGrid(),
+      ),
+      _Ask.visited => (
+        'tea',
+        'Where have you been?',
+        'Tap the countries. Only you see them.',
+        _beenGrid(),
       ),
     };
+    final hello = _step == 0 && first != 'there';
     return _SetupPage(
       step: _step,
-      steps: _steps,
+      steps: asks.length,
       art: art,
-      title: title,
+      title: hello
+          ? 'Hi $first, ${title[0].toLowerCase()}${title.substring(1)}'
+          : title,
       lead: lead,
       error: _error,
       busy: _pending,
-      action: _step == _steps - 1 ? 'Finish' : 'Continue',
-      onAction: _next,
-      onSkip: _next,
+      action: _step == asks.length - 1 ? 'Finish' : 'Continue',
+      onAction: ask == _Ask.home && _home.airport.isEmpty ? null : _next,
+      onSkip: () => _next(skip: true),
       onBack: _back,
       child: body,
     );
@@ -278,83 +325,87 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   }
 
   Future<void> _findCountry() async {
+    final picked = await _countries({..._been}, multi: true);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _been
+        ..clear()
+        ..addAll(picked.map((code) => code.toUpperCase()));
+    });
+  }
+
+  Future<List<String>?> _countries(
+    Set<String> selected, {
+    required bool multi,
+  }) async {
     try {
       final all = await ref.read(allCountriesProvider.future);
-      if (!mounted) return;
-      final picked = await showCountrySheet(
+      if (!mounted) return null;
+      return await showCountrySheet(
         context,
         countries: all,
-        selected: {..._been},
-        multi: true,
+        selected: selected,
+        multi: multi,
       );
-      if (picked == null || !mounted) return;
-      setState(() {
-        _been
-          ..clear()
-          ..addAll(picked.map((code) => code.toUpperCase()));
-      });
     } catch (e) {
       ref.invalidate(allCountriesProvider);
       if (mounted) hueToast(context, hueError(e));
+      return null;
     }
   }
 
-  Widget _passportList() => Column(
-    children: [
-      for (final (code, name, flag) in _passports)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _Choice(
-            label: name,
-            selected: _passport == code,
-            onTap: () => setState(() => _passport = code),
-            child: Row(
-              children: [
-                Text(flag, style: const TextStyle(fontSize: 26)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    name,
-                    style: Hue.body(15, weight: FontWeight.w600),
+  Widget _passportList() {
+    final other = _passports.any((p) => p.$1 == _passport)
+        ? null
+        : ref
+              .watch(allCountriesProvider)
+              .asData
+              ?.value
+              .where((c) => c.code.toUpperCase() == _passport)
+              .firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (code, name, flag) in [
+          if (other != null) (_passport, other.name, other.flag),
+          ..._passports,
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _Choice(
+              label: name,
+              selected: _passport == code,
+              onTap: () => setState(() => _passport = code),
+              child: Row(
+                children: [
+                  Text(flag, style: const TextStyle(fontSize: 26)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: Hue.body(15, weight: FontWeight.w600),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+        const SizedBox(height: 6),
+        HueButton(
+          'Another passport',
+          icon: Icons.search_rounded,
+          secondary: true,
+          onPressed: _findPassport,
         ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            'Another one? You can change it in Me.',
-            style: Hue.body(13, color: Hue.muted),
-          ),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
-  Widget _airportGrid() => _Grid(
-    columns: 2,
-    children: [
-      for (final (code, city) in homeAirports)
-        _Choice(
-          label: city,
-          selected: _airport == code,
-          onTap: () => setState(() => _airport = _airport == code ? '' : code),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(code, style: Hue.display(22)),
-              const SizedBox(height: 2),
-              Text(city, style: Hue.body(14, color: Hue.ink2)),
-            ],
-          ),
-        ),
-    ],
-  );
+  Future<void> _findPassport() async {
+    final picked = await _countries({_passport}, multi: false);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    setState(() => _passport = picked.first.toUpperCase());
+  }
 }
 
 /// One question under a picture, with the way on always in reach.
@@ -381,7 +432,7 @@ class _SetupPage extends StatelessWidget {
   final String error;
   final bool busy;
   final String action;
-  final VoidCallback onAction;
+  final VoidCallback? onAction;
   final VoidCallback onSkip;
   final VoidCallback onBack;
   final Widget child;
@@ -604,7 +655,7 @@ class _Choice extends StatelessWidget {
   );
 }
 
-/// The end of the setup and the start of the first trip.
+/// The end of the setup: what would they like to do first?
 class _Ready extends StatelessWidget {
   const _Ready({required this.name});
   final String name;
@@ -619,7 +670,7 @@ class _Ready extends StatelessWidget {
         body: Column(
           children: [
             SizedBox(
-              height: tall * 0.42,
+              height: tall * 0.3,
               width: double.infinity,
               child: const ClipRRect(
                 borderRadius: BorderRadius.vertical(
@@ -630,9 +681,9 @@ class _Ready extends StatelessWidget {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(28, 28, 28, 12),
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Semantics(
                       header: true,
@@ -643,50 +694,65 @@ class _Ready extends StatelessWidget {
                         style: Hue.display(30, height: 1.15),
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'What would you like to do first?',
+                      style: Hue.body(15, color: Hue.ink2),
+                    ),
                     const SizedBox(height: 18),
-                    for (final (icon, line) in const [
-                      (
-                        Icons.auto_awesome_rounded,
-                        'Say where you want to go and get a plan',
-                      ),
-                      (
-                        Icons.confirmation_number_outlined,
-                        'Add the bookings you already have',
-                      ),
-                      (
-                        Icons.group_outlined,
-                        'Invite the people coming with you',
-                      ),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: Row(
-                          children: [
-                            Icon(icon, size: 22, color: Hue.link),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(
-                                line,
-                                style: Hue.body(15, height: 1.4),
-                              ),
-                            ),
-                          ],
+                    HueGroup(
+                      children: [
+                        HueRow(
+                          icon: Icons.group_add_outlined,
+                          title: 'Join a friend\u2019s trip',
+                          sub: 'With the code or link they sent',
+                          onTap: () => showJoinTrip(context),
                         ),
-                      ),
+                        HueRow(
+                          icon: Icons.confirmation_number_outlined,
+                          title: 'I have booked something already',
+                          sub: 'Start the trip, then add your bookings to it',
+                          onTap: () => context.go('/trips/new'),
+                        ),
+                        HueRow(
+                          icon: Icons.explore_outlined,
+                          title: 'Look at ready-made trips',
+                          sub: 'From us and from creators who went',
+                          onTap: () => context.go('/discover'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                24,
+                20,
                 6,
-                24,
-                16 + MediaQuery.paddingOf(context).bottom,
+                20,
+                8 + MediaQuery.paddingOf(context).bottom,
               ),
-              child: HueButton(
-                'Plan my first trip',
-                onPressed: () => context.go('/trips/new'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HueButton(
+                    'Plan a trip with Niya',
+                    icon: Icons.auto_awesome_rounded,
+                    onPressed: () => context.go('/trips/new'),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/'),
+                    child: Text(
+                      'Go to Home',
+                      style: Hue.body(
+                        14,
+                        weight: FontWeight.w600,
+                        color: Hue.muted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

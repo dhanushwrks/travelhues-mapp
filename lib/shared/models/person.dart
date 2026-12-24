@@ -24,6 +24,7 @@ class Person {
     required this.coverUrl,
     required this.role,
     this.homeAirport = '',
+    this.homeCity = '',
     this.email = '',
     this.country = '',
     this.hobbies = const [],
@@ -48,6 +49,9 @@ class Person {
   final String coverUrl;
   final String role;
   final String homeAirport;
+
+  /// The town they live in; only on your own profile.
+  final String homeCity;
   final String email;
   final String country;
   final List<String> hobbies;
@@ -84,6 +88,7 @@ class Person {
       coverUrl: json['coverUrl'] as String? ?? '',
       role: json['role'] as String? ?? 'traveler',
       homeAirport: json['homeAirport'] as String? ?? '',
+      homeCity: json['homeCity'] as String? ?? '',
       email: json['email'] as String? ?? '',
       country: json['country'] as String? ?? '',
       hobbies: strings(json['hobbies']),

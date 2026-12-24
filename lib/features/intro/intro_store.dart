@@ -38,11 +38,18 @@ class IntroSeenController extends AsyncNotifier<bool> {
   }
 }
 
-/// Where a sign-in leads: back to the page that asked for it, or on. A traveler
-/// goes past the first questions, which let known ones through to Home.
-String landingAfterLogin(SessionRole role, String? back) =>
-    back ??
-    (role == SessionRole.traveler ? '/welcome?new=1' : homeForRole(role));
+/// Where a sign-in leads: back to the page that asked for it, or Home. A traveler
+/// goes past the first questions, which let known ones through at once.
+///
+/// Someone who came for a friend's trip or to keep a booking gets that first.
+/// The card on Home asks them later.
+String landingAfterLogin(SessionRole role, String? back) {
+  if (role != SessionRole.traveler) return back ?? homeForRole(role);
+  if (back == null || back == '/') return '/welcome?new=1';
+  const first = ['/trips/join', '/trip-invite', '/trips/add', '/welcome'];
+  if (first.any(back.startsWith)) return back;
+  return '/welcome?new=1&next=${Uri.encodeComponent(back)}';
+}
 
 /// Where to send someone who has just signed in, or null to send them
 /// straight to [destination].

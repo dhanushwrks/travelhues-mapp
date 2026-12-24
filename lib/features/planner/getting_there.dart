@@ -285,6 +285,7 @@ class _ModeChip extends StatelessWidget {
 Future<String> homeTown(WidgetRef ref) async {
   try {
     final me = await ref.read(meProvider.future);
+    if (me != null && me.homeCity.isNotEmpty) return me.homeCity;
     final home = homeAirports
         .where((a) => a.$1 == me?.homeAirport)
         .firstOrNull;

@@ -101,9 +101,9 @@ Widget? _nextStep(BuildContext context, WidgetRef ref, Person person) {
   } else if (person.homeAirport.isEmpty) {
     step = (
       icon: Icons.flight_takeoff_rounded,
-      title: 'Where do you fly from?',
-      sub: 'New trips then start from your airport.',
-      go: () => showHomeLocationSheet(context, current: ''),
+      title: 'Where do you live?',
+      sub: 'New trips and flights then start from there.',
+      go: () => showHomeLocationSheet(context),
     );
   } else {
     step = null;
