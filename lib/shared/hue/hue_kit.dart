@@ -34,6 +34,7 @@ class Hue {
   /// For white words on a colour use [Colors.white].
   static Color get white => _of(0xFFFFFFFF, 0xFF19272D);
   static Color get line => _of(0xFFC9D8DB, 0xFF33474F);
+
   /// The chosen part of a switch: it stands out from its track in both looks.
   static Color get lifted => _of(0xFFFFFFFF, 0xFF435A63);
   static Color get hair => _of(0xFFE5EEEF, 0xFF26373E);
@@ -59,6 +60,7 @@ class Hue {
 
   // Fills that carry white words, in both looks.
   static Color get panel => _of(0xFF12232A, 0xFF2A4049);
+
   /// A ticked box: the tick in it is white.
   static Color get done => _of(0xFF1F5A4B, 0xFF2C8168);
   static const leaf = Color(0xFF1F5A4B);
@@ -74,18 +76,15 @@ class Hue {
   /// Small words on [panel] and on pictures.
   static const peach = Color(0xFFF4B183);
 
-  static TextStyle display(
-    double size, {
-    Color? color,
-    double height = 1.12,
-  }) => GoogleFonts.sora(
-    // Sora runs wider than most, so titles are set a little smaller.
-    fontSize: size * 0.94,
-    fontWeight: FontWeight.w500,
-    letterSpacing: -0.02 * size,
-    height: height,
-    color: color ?? ink,
-  );
+  static TextStyle display(double size, {Color? color, double height = 1.12}) =>
+      GoogleFonts.sora(
+        // Sora runs wider than most, so titles are set a little smaller.
+        fontSize: size * 0.94,
+        fontWeight: FontWeight.w500,
+        letterSpacing: -0.02 * size,
+        height: height,
+        color: color ?? ink,
+      );
 
   static TextStyle body(
     double size, {
@@ -440,9 +439,7 @@ class HueCard extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
       side: border == null
-          ? (color == Hue.white
-                ? BorderSide(color: Hue.line)
-                : BorderSide.none)
+          ? (color == Hue.white ? BorderSide(color: Hue.line) : BorderSide.none)
           : BorderSide(color: border!, width: 2),
     );
     return HuePress(
@@ -734,12 +731,7 @@ class HueSegment extends StatelessWidget {
 }
 
 class HueBadge extends StatelessWidget {
-  const HueBadge(
-    this.text, {
-    super.key,
-    this._bg,
-    this._fg,
-  });
+  const HueBadge(this.text, {super.key, this._bg, this._fg});
   final String text;
   final Color? _bg;
   Color get bg => _bg ?? Hue.white;
@@ -1087,6 +1079,7 @@ class _HuePageState extends State<HuePage> {
     final below = segment >= 0 && i > segment;
     return HueArrive(
       key: key,
+      order: i,
       arriving: () => (
         play: _loaded || (_turned && below) || _fresh.contains(key),
         always: _turned && below,
@@ -1259,21 +1252,24 @@ class HueRoundButton extends StatelessWidget {
           Positioned(
             top: -3,
             right: -3,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 18),
-              height: 18,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Hue.amber,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                '$badge',
-                style: Hue.body(
-                  10,
-                  weight: FontWeight.w700,
-                  color: Colors.white,
+            child: HuePop(
+              value: badge!,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18),
+                height: 18,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Hue.orange,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$badge',
+                  style: Hue.body(
+                    10,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -1305,6 +1301,10 @@ Future<T?> showHueSheet<T>(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Hue.ground,
+    sheetAnimationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 320),
+      reverseDuration: Duration(milliseconds: 220),
+    ),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),

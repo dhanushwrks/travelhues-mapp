@@ -3,8 +3,14 @@ package com.travelhues.travelhues_mapp
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
+import com.google.android.gms.maps.MapView
+import com.google.android.gms.maps.model.MapColorScheme
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,6 +24,30 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(if (isShare(intent)) readable(intent) else intent)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "travelhues/maps")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "looks") {
+                    paintMaps(window.decorView, call.arguments == true)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    /** Google draws tiles that are still loading in white unless the map itself is dark. The maps plugin cannot say so. */
+    private fun paintMaps(view: View, dark: Boolean) {
+        if (view is MapView) {
+            view.getMapAsync {
+                it.mapColorScheme = if (dark) MapColorScheme.DARK else MapColorScheme.LIGHT
+            }
+        } else if (view is ViewGroup) {
+            for (i in 0 until view.childCount) paintMaps(view.getChildAt(i), dark)
+        }
     }
 
     private fun isShare(intent: Intent) = intent.action == Intent.ACTION_SEND

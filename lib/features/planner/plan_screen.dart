@@ -636,8 +636,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         day: 0,
         onSelect: _details,
         onDay: _goTo,
-        onExpand: () =>
-            openPlanMap(context, widget.id, day: 0, onSelect: _details),
+        onExpand: (from) => openPlanMap(
+          context,
+          widget.id,
+          day: 0,
+          onSelect: _details,
+          from: from,
+        ),
       ),
       toBook: PlacesToBook(
         destination: plan.answers.destination,
@@ -692,8 +697,13 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               onSelect: _details,
               onDay: _goTo,
               onHide: () => setState(() => _mapOpen = false),
-              onExpand: () =>
-                  openPlanMap(context, widget.id, day: day, onSelect: _details),
+              onExpand: (from) => openPlanMap(
+                context,
+                widget.id,
+                day: day,
+                onSelect: _details,
+                from: from,
+              ),
             )
           : Center(
               child: TextButton.icon(
