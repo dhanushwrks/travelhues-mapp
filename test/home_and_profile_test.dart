@@ -166,8 +166,12 @@ class _NoAuth extends Fake implements AuthRepository {}
 
 class _Auth extends Fake implements AuthRepository {
   final opened = <SocialAccount>[];
+  bool? asCreator;
   @override
-  Future<void> signInWith(SocialAccount account) async => opened.add(account);
+  Future<void> signInWith(SocialAccount account, {bool creator = false}) async {
+    opened.add(account);
+    asCreator = creator;
+  }
 }
 
 class _People extends PeopleRepository {
@@ -572,6 +576,38 @@ void main() {
     await tester.tap(find.text('Continue with Google'));
     await _settle(tester);
     expect(auth.opened.last, SocialAccount.google);
+  });
+
+  testWidgets('creators sign in with one tap too, and need no invite link', (
+    tester,
+  ) async {
+    final auth = _Auth();
+    await _open(
+      tester,
+      const AuthFormScreen(mode: 'login', intent: 'tcc'),
+      auth: auth,
+    );
+    expect(find.text('Continue with Facebook'), findsOneWidget);
+    expect(find.text('Ask to join'), findsOneWidget);
+    expect(find.textContaining('invite link'), findsNothing);
+    await tester.tap(find.text('Continue with Google'));
+    await _settle(tester);
+    expect(auth.opened, [SocialAccount.google]);
+    expect(auth.asCreator, isTrue);
+  });
+
+  testWidgets('not a creator account: says which email, and what to do', (
+    tester,
+  ) async {
+    await _open(tester, const NotCreatorScreen(email: 'asha@example.test'));
+    expect(find.text('No creator account uses asha@example.test.'), findsOneWidget);
+    expect(find.text('Ask to join as a creator'), findsOneWidget);
+    expect(find.text('I am travelling'), findsOneWidget);
+    final went = await _open(tester, const NotCreatorScreen());
+    expect(find.textContaining('gave us no email'), findsOneWidget);
+    await tester.tap(find.text('Try another account'));
+    await _settle(tester);
+    expect(went.last, '/login/tcc');
   });
 
   testWidgets('how it works leads to a new trip', (tester) async {
