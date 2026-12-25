@@ -103,15 +103,19 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(town, style: Hue.display(20)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             HueCard(
               padding: EdgeInsets.zero,
-              child: Column(
+              child: HueRows(
                 children: [
-                  for (final (i, k) in list.indexed) ...[
-                    if (i > 0) Divider(height: 1, color: Hue.hair),
-                    _row(k),
-                  ],
+                  for (final (i, k) in list.indexed)
+                    Column(
+                      key: ValueKey(k.id),
+                      children: [
+                        if (i > 0) Divider(height: 1, color: Hue.hair),
+                        _row(k),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -324,6 +328,7 @@ class _ReelRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Hue.body(15, weight: FontWeight.w700),
               ),
+              const SizedBox(height: 4),
               Text(
                 [
                   reel.author.isEmpty
@@ -389,13 +394,15 @@ class _Mark extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Hue.body(15, weight: FontWeight.w700),
               ),
-              if (mark.storyTitle.isNotEmpty && mark.title.isNotEmpty)
+              if (mark.storyTitle.isNotEmpty && mark.title.isNotEmpty) ...[
+                const SizedBox(height: 3),
                 Text(
                   mark.storyTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Hue.body(13, color: Hue.muted),
                 ),
+              ],
             ],
           ),
         ),

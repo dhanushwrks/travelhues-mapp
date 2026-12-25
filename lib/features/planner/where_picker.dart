@@ -188,12 +188,18 @@ class _WherePickerState extends ConsumerState<WherePicker> {
           CountryAreas(country: c, titled: many, picked: a.areas, onTap: _tap),
         const SizedBox(height: 10),
         OwnPlace(countries: a.countries, onAdd: _addOwn),
-        if (a.areas.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text('YOUR ROUTE', style: Hue.label()),
-          const SizedBox(height: 8),
-          _route(a),
-        ],
+        HueFold(
+          open: a.areas.isNotEmpty,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 18),
+              Text('YOUR ROUTE', style: Hue.label()),
+              const SizedBox(height: 10),
+              _route(a),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         HueButton(
           a.areas.isEmpty ? 'Not sure yet, suggest places' : 'Done',
@@ -304,6 +310,8 @@ class _CountryPickerState extends ConsumerState<CountryPicker> {
               return SizedBox(
                 height: 120,
                 child: ListView.separated(
+                  // Runs to the edge of the card, not of its padding.
+                  clipBehavior: Clip.none,
                   scrollDirection: Axis.horizontal,
                   itemCount: rest.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 10),
@@ -318,7 +326,7 @@ class _CountryPickerState extends ConsumerState<CountryPicker> {
               );
             },
           ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       TextField(
         controller: _name,
         maxLength: 80,

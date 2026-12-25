@@ -257,6 +257,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 Future<void> _tap(WidgetTester tester, Finder what) async {
   await tester.ensureVisible(what);
+  await tester.pump();
   await tester.tap(what);
   await _settle(tester);
 }

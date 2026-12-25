@@ -288,13 +288,13 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
                 'Want something different?',
                 style: Hue.body(15, weight: FontWeight.w700),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               HueChipWrap(
                 options: changesFor(d),
                 isSelected: (c) => _change.text == c,
                 onTap: (c) => setState(() => _change.text = c),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: _change,
                 onChanged: (_) => setState(() {}),
@@ -310,7 +310,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               HueButton(
                 'Change my plan',
                 icon: Icons.auto_awesome_rounded,
@@ -359,7 +359,7 @@ class _DayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HueCard(
-    padding: const EdgeInsets.fromLTRB(14, 14, 6, 8),
+    padding: const EdgeInsets.fromLTRB(16, 16, 6, 10),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -373,7 +373,7 @@ class _DayCard extends StatelessWidget {
           ].join(' · '),
           style: Hue.body(15, weight: FontWeight.w700),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
         if (there case final leg?)
           JourneyRow(
             leg: leg,
@@ -389,46 +389,59 @@ class _DayCard extends StatelessWidget {
               style: Hue.body(13, color: Hue.muted),
             ),
           ),
-        for (final i in day.items)
-          Row(
-            children: [
-              SizedBox(
-                width: 46,
-                child: Text(
-                  i.time,
-                  style: Hue.body(
-                    12,
-                    weight: FontWeight.w600,
-                    color: Hue.muted,
-                  ),
+        HueRows(
+          children: [
+            for (final (n, i) in day.items.indexed)
+              Row(
+                key: ValueKey(
+                  '${i.title} ${day.items.take(n).where((x) => x.title == i.title).length}',
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        i.title,
-                        style: Hue.body(14, weight: FontWeight.w600),
+                children: [
+                  SizedBox(
+                    width: 46,
+                    child: Text(
+                      i.time,
+                      style: Hue.body(
+                        12,
+                        weight: FontWeight.w600,
+                        color: Hue.muted,
                       ),
-                      if (i.sub.isNotEmpty)
-                        Text(
-                          i.sub,
-                          style: Hue.body(12, color: Hue.muted, height: 1.35),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            i.title,
+                            style: Hue.body(14, weight: FontWeight.w600),
+                          ),
+                          if (i.sub.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              i.sub,
+                              style: Hue.body(
+                                12,
+                                color: Hue.muted,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Remove ${i.title}',
+                    icon: Icon(Icons.close_rounded, size: 16, color: Hue.faint),
+                    onPressed: () => onRemove(i),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Remove ${i.title}',
-                icon: Icon(Icons.close_rounded, size: 16, color: Hue.faint),
-                onPressed: () => onRemove(i),
-              ),
-            ],
-          ),
+          ],
+        ),
         if (day.overnight.isNotEmpty && !day.home)
           Padding(
             padding: const EdgeInsets.only(top: 6, right: 8, bottom: 6),
