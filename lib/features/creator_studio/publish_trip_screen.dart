@@ -4,9 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
-import 'promo_group_screen.dart' show promoLink;
 import 'service_forms.dart' show hueInput;
 import 'studio_api.dart';
+import 'studio_videos.dart' show TripVideos;
+import 'trip_notes.dart';
 
 const _prices = ['Free', '₹299', '₹499', '₹699'];
 const _whos = ['Couples', 'Families', 'Friends', 'Solo'];
@@ -25,8 +26,8 @@ class PublishTripScreen extends ConsumerStatefulWidget {
 class _PublishTripScreenState extends ConsumerState<PublishTripScreen> {
   final _title = TextEditingController();
 
-  /// Their own link for each place they sleep.
-  final _links = <String, TextEditingController>{};
+  /// One of their own pictures. Empty: as it is.
+  String cover = '';
   String who = '';
   String mood = '';
   int price = 0;
@@ -39,9 +40,6 @@ class _PublishTripScreenState extends ConsumerState<PublishTripScreen> {
   @override
   void dispose() {
     _title.dispose();
-    for (final c in _links.values) {
-      c.dispose();
-    }
     super.dispose();
   }
 
@@ -53,24 +51,12 @@ class _PublishTripScreenState extends ConsumerState<PublishTripScreen> {
     mood = t.s('mood');
     price = t.d('price').round();
     freeDays = t.i('freeDays').clamp(1, 3);
-    for (final s in t.l('stops')) {
-      if (s.i('nights') < 1) continue;
-      _links.putIfAbsent(
-        s.s('place'),
-        () => TextEditingController(text: s.s('affiliateUrl')),
-      );
-    }
   }
 
   Future<void> _save(String status) async {
     FocusScope.of(context).unfocus();
     if (_title.text.trim().isEmpty) {
       return hueToast(context, 'Give the trip a name');
-    }
-    for (final e in _links.entries) {
-      if (e.value.text.trim().isNotEmpty && promoLink(e.value.text).isEmpty) {
-        return hueToast(context, 'Check the link for ${e.key}');
-      }
     }
     setState(() => _busy = status);
     try {
@@ -81,10 +67,7 @@ class _PublishTripScreenState extends ConsumerState<PublishTripScreen> {
         'price': price,
         'freeDays': freeDays,
         'status': status,
-        'stays': [
-          for (final e in _links.entries)
-            {'place': e.key, 'url': promoLink(e.value.text)},
-        ],
+        if (cover.isNotEmpty) 'cover': cover,
       });
       refreshStudioTrips(ref);
       if (!mounted) return;
@@ -121,6 +104,7 @@ class _PublishTripScreenState extends ConsumerState<PublishTripScreen> {
     }
     _fill(t);
     final live = t.s('status') == 'live';
+    final pictures = t.strs('pictures');
     final empty = t.l('days').where((d) => d.l('items').isEmpty).length;
     // Never promise money that cannot come in yet.
     final paid =
@@ -155,8 +139,56 @@ class _PublishTripScreenState extends ConsumerState<PublishTripScreen> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(22),
-          child: SizedBox(height: 140, child: StockArt(t.s('cover'))),
+          child: SizedBox(
+            height: 160,
+            child: StockArt(cover.isEmpty ? t.s('cover') : cover),
+          ),
         ),
+        if (pictures.isNotEmpty) ...[
+          Text('COVER', style: Hue.label()),
+          SizedBox(
+            height: 64,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final (i, url) in pictures.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Semantics(
+                      button: true,
+                      selected: url == (cover.isEmpty ? t.s('cover') : cover),
+                      label: 'Cover ${i + 1}',
+                      child: InkWell(
+                        onTap: () => setState(() => cover = url),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: 88,
+                          clipBehavior: Clip.antiAlias,
+                          foregroundDecoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              width:
+                                  url == (cover.isEmpty ? t.s('cover') : cover)
+                                  ? 3
+                                  : 1,
+                              color:
+                                  url == (cover.isEmpty ? t.s('cover') : cover)
+                                  ? Hue.brand
+                                  : Hue.line,
+                            ),
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: StockArt(url),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         TextField(
           key: const ValueKey('trip-name'),
           controller: _title,
@@ -227,17 +259,14 @@ class _PublishTripScreenState extends ConsumerState<PublishTripScreen> {
           isSelected: (v) => v == mood,
           onTap: (v) => setState(() => mood = v == mood ? '' : v),
         ),
-        if (_links.isNotEmpty) ...[
-          Text('YOUR OWN STAY LINKS, IF YOU HAVE ANY', style: Hue.label()),
-          for (final e in _links.entries)
-            TextField(
-              controller: e.value,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              style: Hue.body(14),
-              decoration: hueInput('https://', label: 'Stay in ${e.key}'),
-            ),
-        ],
+        TripVideos(tripId: widget.id),
+        StudioNotes(trip: t),
+        Text(
+          t.m('tally').i('bookLinks') == 0
+              ? 'Your own booking links and photos go on each stay and activity, in the days of the trip.'
+              : 'Travellers see your own booking link on ${t.m('tally').i('bookLinks')} ${t.m('tally').i('bookLinks') == 1 ? 'place' : 'places'} of this trip.',
+          style: Hue.body(13, color: Hue.muted, height: 1.45),
+        ),
       ],
     );
   }

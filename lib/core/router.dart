@@ -26,6 +26,7 @@ import '../features/onboarding/traveler_welcome_screen.dart';
 import '../features/onboarding/waitlist_screen.dart';
 import '../features/creator_studio/promo_group_screen.dart';
 import '../features/creator_studio/publish_trip_screen.dart';
+import '../features/creator_studio/trip_notes.dart' show NoteFormScreen;
 import '../features/creator_studio/studio_home.dart';
 import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
@@ -48,6 +49,7 @@ import '../features/planner/recap_screen.dart';
 import '../features/planner/plan_screen.dart';
 import '../features/planner/today_screen.dart';
 import '../features/planner/template_screen.dart';
+import '../features/planner/creator_extras.dart' show TripNoteScreen;
 import '../features/planner/found_booking_screen.dart';
 import '../features/planner/found_bookings.dart';
 import '../features/planner/home_screen.dart';
@@ -593,6 +595,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, state) => Seen(topic: 'template:${state.pathParameters['id']}', child: TemplateScreen(id: state.pathParameters['id']!)),
       ),
+      GoRoute(
+        path: '/t/:id/notes/:note',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => TripNoteScreen(tripId: state.pathParameters['id']!, noteId: state.pathParameters['note']!),
+      ),
       // Creator studio screens outside the tabs.
       GoRoute(
         path: '/creator/setup',
@@ -639,6 +646,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/creator/trips/:id/publish',
         parentNavigatorKey: _rootKey,
         builder: (_, state) => PublishTripScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/creator/trips/:id/note',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => NoteFormScreen(tripId: state.pathParameters['id']!, noteId: state.uri.queryParameters['id'] ?? ''),
       ),
       GoRoute(
         path: '/creator/group',

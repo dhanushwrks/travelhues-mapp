@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import 'creator_extras.dart' show SmallPhotos;
 import 'day_parts.dart';
 import 'planner_models.dart';
 
@@ -305,6 +306,7 @@ class PlanItemRow extends StatelessWidget {
                         style: Hue.body(12, color: Hue.ink2, height: 1.4),
                       ),
                     ),
+                  if (item.photos.isNotEmpty) SmallPhotos(item.photos),
                   if (item.addedBy.isNotEmpty && item.addedBy != 'You')
                     Text(
                       'Added by ${item.addedBy}',

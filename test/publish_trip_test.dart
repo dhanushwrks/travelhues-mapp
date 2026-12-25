@@ -16,6 +16,8 @@ class _Studio extends StudioApi {
   final opened = <String>[];
 
   @override
+  Future<List<Json>> videos() async => const [];
+  @override
   Future<Json> setup() async => {'paymentsOpen': false};
 
   @override
@@ -105,28 +107,17 @@ Future<void> _pump(WidgetTester tester, _Studio studio, String at) async {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('name, price and stay link, then it is on the page', (
+  testWidgets('name and price, then it is on the page', (
     tester,
   ) async {
     final studio = _Studio('draft');
     await _pump(tester, studio, '/creator/trips/t1/publish');
     expect(find.textContaining('One day has nothing on it'), findsOneWidget);
-    // Only places they sleep in have a stay.
-    expect(find.text('Stay in Krabi'), findsOneWidget);
-    expect(find.text('Stay in Bangkok'), findsNothing);
-
     await tester.tap(find.text('₹499'));
     await _settle(tester);
     expect(find.textContaining('You get ₹399'), findsOneWidget);
     expect(find.textContaining('Payments are not open yet'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Slow Krabi');
-    await tester.enterText(find.byType(TextField).last, 'not a link');
-    await tester.tap(find.text('Publish').last);
-    await _settle(tester);
-    expect(studio.sent, isNull);
-    expect(find.text('Check the link for Krabi'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).last, 'stay.test/x');
     await tester.tap(find.text('Publish').last);
     await _settle(tester);
     expect(studio.sent, {
@@ -136,9 +127,6 @@ void main() {
       'price': 499,
       'freeDays': 2,
       'status': 'live',
-      'stays': [
-        {'place': 'Krabi', 'url': 'https://stay.test/x'},
-      ],
     });
     expect(find.byType(StudioTripScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));

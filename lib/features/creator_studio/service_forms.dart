@@ -41,6 +41,10 @@ String withinLabel(int hours) => hours <= 0
     ? 'within $hours hours'
     : 'within ${(hours / 24).round()} days';
 
+/// How long a creator has to say yes to a request: "within 24 hours".
+String acceptLabel(Json service) =>
+    withinLabel(service.i('acceptHours') > 0 ? service.i('acceptHours') : 24);
+
 InputDecoration hueInput(String hint, {String? prefix, String? label}) =>
     InputDecoration(
       hintText: hint,
@@ -240,7 +244,7 @@ class ServicesForm extends StatelessWidget {
                   ? 'CALL LENGTH'
                   : r.kind == 'dm'
                   ? 'YOU REPLY WITHIN'
-                  : 'YOU DELIVER WITHIN',
+                  : 'ONCE YOU ACCEPT, YOU DELIVER WITHIN',
               style: Hue.label(),
             ),
             const SizedBox(height: 8),

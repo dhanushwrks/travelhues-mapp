@@ -432,7 +432,10 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
             canAdd: false,
           ),
           onDetails: () => _details(item.id),
-          onBook: item.bookable && !item.done && item.bookAt.isNotEmpty
+          onBook:
+              item.bookable &&
+                  !item.done &&
+                  (item.bookAt.isNotEmpty || item.creatorLink != null)
               ? () => _details(item.id, booking: true)
               : null,
         ),

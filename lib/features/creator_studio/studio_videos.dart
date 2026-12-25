@@ -83,7 +83,109 @@ class VideoPrep {
   }
 }
 
-/// Videos that play on the traveller Home, each opening one of the creator's
+/// Adds a video, or changes one. [fixed]: for this trip and no other.
+Future<void> showVideoForm(
+  BuildContext context, {
+  Json? video,
+  String tripId = '',
+  bool fixed = false,
+}) => showHueSheet<void>(
+  context,
+  title: video == null ? 'Add a video' : 'Change this video',
+  sub: video != null
+      ? ''
+      : fixed
+      ? 'A tap on it opens this trip.'
+      : 'A tap on it opens the trip you pick.',
+  builder: (_, _) => _VideoForm(video: video, tripId: tripId, fixed: fixed),
+);
+
+Future<void> removeVideo(
+  BuildContext context,
+  WidgetRef ref,
+  Json video,
+) async {
+  final sure = await showHueSheet<bool>(
+    context,
+    title: 'Remove this video?',
+    sub: 'It stops playing on Home and Discover. The trip stays.',
+    builder: (context, _) => HueButton(
+      'Remove it',
+      onPressed: () => Navigator.of(context).pop(true),
+    ),
+  );
+  if (sure != true || !context.mounted) return;
+  try {
+    await ref.read(studioApiProvider).removeVideo(video.s('id'));
+    ref.invalidate(studioVideosProvider);
+    if (context.mounted) hueToast(context, 'Removed');
+  } catch (e) {
+    if (context.mounted) hueToast(context, hueError(e));
+  }
+}
+
+/// The videos of one trip, on its own page and where it is published.
+class TripVideos extends ConsumerWidget {
+  const TripVideos({super.key, required this.tripId});
+  final String tripId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = [
+      for (final v
+          in ref.watch(studioVideosProvider).asData?.value ?? const <Json>[])
+        if (v.s('templateId') == tripId) v,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('TRIP VIDEO', style: Hue.label()),
+        const SizedBox(height: 8),
+        for (final v in list)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _VideoRow(
+              v,
+              onEdit: () => showVideoForm(
+                context,
+                video: v,
+                tripId: tripId,
+                fixed: true,
+              ),
+              onRemove: () => removeVideo(context, ref, v),
+            ),
+          ),
+        HueCard(
+          onTap: () => showVideoForm(context, tripId: tripId, fixed: true),
+          child: Row(
+            children: [
+              Icon(Icons.smart_display_outlined, color: Hue.link),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      list.isEmpty ? 'Add your reel' : 'Add another video',
+                      style: Hue.body(14, weight: FontWeight.w700),
+                    ),
+                    Text(
+                      'It plays on Home and Discover, and a tap opens this trip.',
+                      style: Hue.body(12, color: Hue.muted, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.add_rounded, color: Hue.link),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Videos that play on Home and Discover, each opening one of the creator's
 /// trips.
 class StudioVideosScreen extends ConsumerStatefulWidget {
   const StudioVideosScreen({super.key, this.tripId = '', this.add = false});
@@ -109,32 +211,10 @@ class _StudioVideosScreenState extends ConsumerState<StudioVideosScreen> {
     }
   }
 
-  Future<void> _form([Json? video]) => showHueSheet<void>(
-    context,
-    title: video == null ? 'Add a video' : 'Change this video',
-    sub: video == null ? 'A tap on it opens the trip you pick.' : '',
-    builder: (_, _) => _VideoForm(video: video, tripId: widget.tripId),
-  );
+  Future<void> _form([Json? video]) =>
+      showVideoForm(context, video: video, tripId: widget.tripId);
 
-  Future<void> _remove(Json video) async {
-    final sure = await showHueSheet<bool>(
-      context,
-      title: 'Remove this video?',
-      sub: 'It stops playing on Home. The trip stays.',
-      builder: (context, _) => HueButton(
-        'Remove it',
-        onPressed: () => Navigator.of(context).pop(true),
-      ),
-    );
-    if (sure != true || !mounted) return;
-    try {
-      await ref.read(studioApiProvider).removeVideo(video.s('id'));
-      ref.invalidate(studioVideosProvider);
-      if (mounted) hueToast(context, 'Removed');
-    } catch (e) {
-      if (mounted) hueToast(context, hueError(e));
-    }
-  }
+  Future<void> _remove(Json video) => removeVideo(context, ref, video);
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +222,7 @@ class _StudioVideosScreenState extends ConsumerState<StudioVideosScreen> {
     return HuePage(
       back: true,
       title: 'Trip videos',
-      sub: 'They play on the traveller Home. A tap opens your trip.',
+      sub: 'They play on Home and Discover. A tap opens your trip.',
       onRefresh: () async {
         ref.invalidate(studioVideosProvider);
         await ref
@@ -266,7 +346,8 @@ class _VideoRow extends StatelessWidget {
 String _times(int n, String what) => '$n $what${n == 1 ? '' : 's'}';
 
 class _VideoForm extends ConsumerStatefulWidget {
-  const _VideoForm({this.video, this.tripId = ''});
+  const _VideoForm({this.video, this.tripId = '', this.fixed = false});
+  final bool fixed;
   final Json? video;
   final String tripId;
 
@@ -279,6 +360,11 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
     text: widget.video?.s('caption') ?? '',
   );
   final _link = TextEditingController();
+
+  /// Where an uploaded video is on Instagram.
+  late final _instagram = TextEditingController(
+    text: widget.video?.s('instagramUrl') ?? '',
+  );
   late String _trip = widget.video?.s('templateId') ?? widget.tripId;
   XFile? _file;
 
@@ -292,6 +378,7 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
   void dispose() {
     _caption.dispose();
     _link.dispose();
+    _instagram.dispose();
     super.dispose();
   }
 
@@ -321,6 +408,7 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
     final api = ref.read(studioApiProvider);
     final prep = ref.read(videoPrepProvider);
     final caption = _caption.text.trim();
+    final instagram = _instagram.text.trim();
     _say('Saving');
     try {
       final old = widget.video;
@@ -328,6 +416,7 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
         await api.patchVideo(old.s('id'), {
           'tripId': _trip,
           'caption': caption,
+          if (old.s('source') == 'upload') 'instagram': instagram,
         });
       } else {
         var url = _link.text.trim();
@@ -360,6 +449,7 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
           'url': url,
           'caption': caption,
           if (poster.isNotEmpty) 'poster': poster,
+          if (picked != null && instagram.isNotEmpty) 'instagram': instagram,
         });
       }
       ref.invalidate(studioVideosProvider);
@@ -447,13 +537,28 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
                 Text(
                   'Instagram does not let reels play in other apps. Yours will '
                   'show as a picture that opens Instagram. Upload the video '
-                  'instead and it plays on Home.',
+                  'instead and it plays in the app; you can add the Instagram link too.',
                   style: Hue.body(13, color: Hue.rust),
                 ),
               ],
             ],
             const SizedBox(height: 18),
           ],
+          if (_file != null || widget.video?.s('source') == 'upload') ...[
+            TextField(
+              key: const ValueKey('video-instagram'),
+              controller: _instagram,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              style: Hue.body(14),
+              decoration: hueInput(
+                'instagram.com/reel/…',
+                label: 'The same reel on Instagram (optional)',
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
+          if (!widget.fixed) ...[
           Text('WHICH TRIP DOES IT OPEN?', style: Hue.label()),
           const SizedBox(height: 8),
           if (trips.isLoading)
@@ -481,6 +586,7 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
                   ),
               ],
             ),
+          ],
           if (chosen != null && chosen.s('status') != 'live') ...[
             const SizedBox(height: 8),
             Text(

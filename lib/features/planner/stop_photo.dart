@@ -16,7 +16,7 @@ PlaceAsk? photoAsk(
   final id = item.place?.placeId ?? '';
   final shows = switch (item.kind) {
     'Sight' || 'Activity' || 'Food' => true,
-    'Stay' => id.isNotEmpty || item.done,
+    'Stay' => id.isNotEmpty || item.done || item.photos.isNotEmpty,
     _ => false,
   };
   if (!shows || item.title.trim().isEmpty) return null;
@@ -26,6 +26,8 @@ PlaceAsk? photoAsk(
     place: town,
     destination: destination,
     kind: item.kind,
+    own: item.photos.firstOrNull ?? '',
+    by: item.by,
   );
 }
 
@@ -43,7 +45,8 @@ class StopPhoto extends ConsumerWidget {
     final photo = async.asData?.value;
     // A place we know nearly always has one: keep its room, so the list below
     // does not jump.
-    final waiting = async.isLoading && ask.placeId.isNotEmpty;
+    final waiting =
+        async.isLoading && (ask.placeId.isNotEmpty || ask.own.isNotEmpty);
     return AnimatedSize(
       duration: HueMotion.of(context, HueMotion.soft),
       curve: HueMotion.curve,
@@ -73,7 +76,7 @@ class StopPhoto extends ConsumerWidget {
                               type: MaterialType.transparency,
                               child: InkWell(onTap: onTap),
                             ),
-                          Positioned(
+                          if (photo.credit.isNotEmpty) Positioned(
                             left: 0,
                             right: 0,
                             bottom: 0,
@@ -161,17 +164,26 @@ class PhotoCredits extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final by = <String, PlacePhoto>{};
+
+    /// "Photo by Nila", for the creator's own.
+    final own = <String>{};
     for (final asks in days) {
       final photo = DayPhoto.of(ref, asks);
-      if (photo != null) by.putIfAbsent(photo.by, () => photo);
+      if (photo == null) continue;
+      photo.from.isEmpty
+          ? own.add(photo.by)
+          : by.putIfAbsent(photo.by, () => photo);
     }
-    if (by.isEmpty) return const SizedBox.shrink();
+    own.remove('');
+    if (by.isEmpty && own.isEmpty) return const SizedBox.shrink();
     final style = Hue.body(12, color: Hue.muted, height: 1.5);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Wrap(
         children: [
-          Text('Photos on Google Maps by ', style: style),
+          for (final o in own)
+            Text('$o${by.isEmpty ? '' : '. '}', style: style),
+          if (by.isNotEmpty) Text('Photos on Google Maps by ', style: style),
           for (final (i, p) in by.values.indexed)
             InkWell(
               onTap: p.byUrl.isEmpty

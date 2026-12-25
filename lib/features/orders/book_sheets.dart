@@ -31,6 +31,7 @@ Future<void> showBookSheet(
     sub: 'with $name',
     builder: (_, _) => _BookForm(
       username: username,
+      name: name.split(' ').first,
       service: service,
       paymentsOpen: paymentsOpen,
     ),
@@ -41,10 +42,12 @@ Future<void> showBookSheet(
 class _BookForm extends ConsumerStatefulWidget {
   const _BookForm({
     required this.username,
+    required this.name,
     required this.service,
     required this.paymentsOpen,
   });
   final String username;
+  final String name;
   final Json service;
   final bool paymentsOpen;
 
@@ -180,12 +183,14 @@ class _BookFormState extends ConsumerState<_BookForm> {
           }),
         ),
         const SizedBox(height: 12),
-        Text(
-          kind == 'call'
-              ? 'You get the meeting link here before the call. If the creator cancels, you get all your money back.'
-              : 'You get an answer ${withinLabel(s.i('slaHours'))}, or all your money back.',
-          style: Hue.body(12, color: Hue.muted),
-        ),
+        Text(switch (kind) {
+          'dm' =>
+            'It goes straight to ${widget.name}. You get an answer ${withinLabel(s.i('slaHours'))}, or all your money back.',
+          'call' =>
+            '${widget.name} has to accept first, ${acceptLabel(s)}. We hold this time for you. If they do not accept, you get all your money back.',
+          _ =>
+            '${widget.name} has to accept first, ${acceptLabel(s)}. Then you get it ${withinLabel(s.i('slaHours'))}. If not, you get all your money back.',
+        }, style: Hue.body(12, color: Hue.muted)),
         const SizedBox(height: 14),
         if (widget.paymentsOpen) ...[
           HueButton(

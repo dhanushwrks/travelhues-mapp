@@ -96,6 +96,18 @@ class StudioApi {
   Future<Json> patchTrip(String id, Json body) async =>
       _m(await _dio.patch<dynamic>('/me/studio/trips/$id', data: body));
 
+  /// A picture for a place or a note, as a `data:` URL. Answers with where it
+  /// is now; one that ends up nowhere is deleted after a day.
+  Future<String> sendPhoto(String dataUrl) async => _m(
+    await _dio.post<dynamic>('/me/studio/photo', data: {'dataUrl': dataUrl}),
+  ).s('url');
+
+  Future<Json> saveNote(String tripId, Json body) async =>
+      _m(await _dio.put<dynamic>('/me/studio/trips/$tripId/notes', data: body));
+  Future<Json> removeNote(String tripId, String noteId) async => _m(
+    await _dio.delete<dynamic>('/me/studio/trips/$tripId/notes/$noteId'),
+  );
+
   Future<List<Json>> groups() async =>
       _l(await _dio.get<dynamic>('/me/studio/groups'));
   Future<Json> group(String id) async =>

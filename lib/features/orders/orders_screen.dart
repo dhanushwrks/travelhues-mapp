@@ -87,7 +87,9 @@ class OrderTile extends StatelessWidget {
     final name = other.s('displayName').isEmpty
         ? (mine ? 'Traveller' : 'Creator')
         : other.s('displayName');
-    final due = mine && order.s('kind') != 'call' && isOpenOrder(order)
+    final waiting = isWaitingOrder(order);
+    final due =
+        mine && isOpenOrder(order) && (waiting || order.s('kind') != 'call')
         ? momentLabel(order.s('dueAt'))
         : '';
     return HueCard(
@@ -113,7 +115,11 @@ class OrderTile extends StatelessWidget {
                 ),
                 if (due.isNotEmpty)
                   Text(
-                    'Answer by $due',
+                    '${waiting
+                        ? 'Accept'
+                        : order.s('kind') == 'dm'
+                        ? 'Answer'
+                        : 'Deliver'} by $due',
                     style: Hue.body(
                       12,
                       weight: FontWeight.w600,

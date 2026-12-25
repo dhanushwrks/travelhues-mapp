@@ -4,6 +4,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../reels/wishlist.dart';
 import 'attachments.dart' show openExternal;
 import 'between_items.dart' show wayIcon;
+import 'creator_extras.dart';
 import 'planner_models.dart';
 import 'stop_photo.dart';
 
@@ -11,6 +12,7 @@ import 'stop_photo.dart';
 
 /// A day in a few words: its first two things to do, or where it is.
 String dayTitle(PlanDay d) {
+  if (d.title.isNotEmpty) return d.title;
   if (d.home) return 'Overnight to ${d.overnight}';
   final names = [
     for (final i in d.items)
@@ -237,7 +239,11 @@ class TripStop extends StatelessWidget {
     this.onHop,
     this.onDetails,
     this.onBook,
+    this.link,
   });
+
+  /// The creator's own booking link.
+  final CreatorLink? link;
   final String kind;
   final String title;
   final String time;
@@ -436,6 +442,10 @@ class TripStop extends StatelessWidget {
                             ),
                         ],
                       ),
+                    ],
+                    if (this.link case final mine?) ...[
+                      const SizedBox(height: 12),
+                      CreatorLinkButton(mine),
                     ],
                   ],
                 ),

@@ -95,18 +95,86 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       onRefresh: () async => _refresh(),
       footer: canWrite ? _composer(o, creator) : null,
       children: [
+        if (isOpenOrder(o)) _next(o, creator),
         _summary(o, creator),
         if (o.s('kind') == 'call') _call(o, creator),
+        // The yes or no comes before the talk.
+        if (isWaitingOrder(o)) ..._actions(o, creator),
         if (canWrite) _messages(o),
-        ..._actions(o, creator),
+        if (!isWaitingOrder(o)) ..._actions(o, creator),
       ],
+    );
+  }
+
+  /// What happens now, and by when.
+  Widget _next(Json o, bool creator) {
+    final by = momentLabel(o.s('dueAt'));
+    final name = o
+        .m(creator ? 'buyer' : 'creator')
+        .s('displayName')
+        .split(' ')
+        .first;
+    final them = name.isEmpty
+        ? (creator ? 'the traveller' : 'The creator')
+        : name;
+    final call = o.s('kind') == 'call';
+    final dm = o.s('kind') == 'dm';
+    final (icon, title, text) = isWaitingOrder(o)
+        ? creator
+              ? (
+                  Icons.front_hand_outlined,
+                  'Can you take this?',
+                  'Accept by $by, or $them gets all the money back.',
+                )
+              : (
+                  Icons.hourglass_top_rounded,
+                  'Waiting for $them to accept',
+                  'They have until $by. If they do not accept, you get all your money back.',
+                )
+        : creator
+        ? (
+            Icons.check_circle_outline_rounded,
+            call ? 'You accepted this call' : 'It is your turn',
+            call
+                ? 'Add your meeting link before it starts.'
+                : '${dm ? 'Answer' : 'Deliver'} by $by, or $them gets all the money back.',
+          )
+        : (
+            Icons.check_circle_outline_rounded,
+            dm ? '$them has your message' : '$them accepted',
+            call
+                ? 'Your call is booked.'
+                : 'You get ${dm
+                      ? 'an answer'
+                      : o.s('kind') == 'custom_plan'
+                      ? 'your trip'
+                      : 'your review'} by $by, or all your money back.',
+          );
+    return HueCard(
+      color: isWaitingOrder(o) ? Hue.blush : Hue.mint,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 22, color: Hue.ink),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Hue.body(16, weight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(text, style: Hue.body(13, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _summary(Json o, bool creator) {
     final d = o.m('details');
     final brief = d.m('brief');
-    final open = isOpenOrder(o);
     final refunded = o.s('status') == 'refunded';
     final lines = [
       if (brief.s('destination').isNotEmpty) ('Where', brief.s('destination')),
@@ -117,8 +185,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         ('You get', formatInr(o.d('youGetInr')))
       else
         ('Price', formatInr(o.d('amountInr'))),
-      if (open && o.s('kind') != 'call')
-        (creator ? 'Answer by' : 'Answer due by', momentLabel(o.s('dueAt'))),
     ];
     final asked = [
       d.s('question'),
@@ -157,6 +223,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
             const SizedBox(height: 8),
             Text(switch (o.s('refundReason')) {
               'missed_deadline' => 'Refunded in full: the deadline passed.',
+              'not_accepted' =>
+                'Refunded in full: it was not accepted in time.',
               _ when creator => 'You declined, so it was refunded in full.',
               _ => 'The creator could not take this. Refunded in full.',
             }, style: Hue.body(13, color: Hue.rust)),
@@ -169,7 +237,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   Widget _call(Json o, bool creator) {
     final call = o.m('call');
     final link = call.s('meetingUrl');
-    final booked = call.s('status') == 'booked';
+    final waiting = isWaitingOrder(o);
+    final booked = call.s('status') == 'booked' && !waiting;
     return HueCard(
       color: Hue.mint,
       child: Column(
@@ -181,14 +250,16 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            !booked
+            waiting
+                ? 'This time is held until ${creator ? 'you answer' : 'they answer'}.'
+                : !booked
                 ? 'This call is not on any more.'
                 : link.isNotEmpty
                 ? link
                 : creator
                 ? 'Add a Google Meet or Zoom link so they can join.'
                 : 'The creator adds the meeting link before the call.',
-            style: Hue.body(13, color: Hue.link),
+            style: Hue.body(13, color: link.isEmpty ? Hue.ink : Hue.link),
           ),
           if (booked && link.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -285,6 +356,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     final kind = o.s('kind');
     final status = o.s('status');
     final open = isOpenOrder(o);
+    final waiting = isWaitingOrder(o);
     final plan = kind == 'custom_plan' || kind == 'plan_review';
     final given = o.m('details').m('deliverable').s('tripId');
     final ended =
@@ -298,19 +370,18 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           onPressed: () => context.push('/t/$given'),
         ),
       if (creator && open) ...[
-        if (plan && status == 'paid')
+        if (waiting)
           HueButton(
             'Accept',
             busy: _busy,
             onPressed: () => _do(() => _repo.accept(widget.id), 'Accepted'),
           ),
-        if (plan)
+        if (plan && !waiting)
           HueButton(
             kind == 'custom_plan' ? 'Send the trip' : 'Send your review',
-            secondary: status == 'paid',
             onPressed: () => _deliver(kind),
           ),
-        if (kind == 'call' && ended)
+        if (kind == 'call' && ended && !waiting)
           HueButton(
             'The call happened',
             busy: _busy,
@@ -318,7 +389,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           ),
         if (kind != 'call' || !ended)
           HueButton(
-            kind == 'call' ? 'Cancel and refund' : 'Decline and refund',
+            kind == 'call' && !waiting
+                ? 'Cancel and refund'
+                : 'Decline and refund',
             secondary: true,
             onPressed: _decline,
           ),

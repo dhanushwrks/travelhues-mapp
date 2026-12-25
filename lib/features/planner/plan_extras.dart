@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../creator_studio/place_extras.dart';
 import '../reels/wishlist.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'airport_ride.dart';
 import 'apps_to_download.dart';
 import 'attachments.dart';
 import 'book_with.dart';
+import 'creator_extras.dart';
 import 'getting_there.dart';
 import 'nearby_rail.dart';
 import 'place_about.dart';
@@ -475,7 +477,12 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         children: [
           Text(when, style: Hue.body(14, weight: FontWeight.w600)),
           const SizedBox(height: 12),
+          if (item.photos.isNotEmpty) CreatorPhotos(item.photos, by: item.by),
           if (isPlace) ...details,
+          if (item.creatorLink case final link?) ...[
+            const SizedBox(height: 20),
+            CreatorLinkButton(link),
+          ],
           if (isPlace && item.bookAt.isNotEmpty) ...[
             const SizedBox(height: 20),
             _bookWith(item),
@@ -535,6 +542,18 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (plan.building)
+                  PlaceExtras(
+                    key: ValueKey('extras ${item.id}'),
+                    item: item,
+                    onSave: (body) => _plan.patchItem(item.id, body),
+                  )
+                else if (item.photos.isNotEmpty)
+                  CreatorPhotos(item.photos, by: item.by),
+                if (item.creatorLink case final link?) ...[
+                  CreatorLinkButton(link),
+                  const SizedBox(height: 16),
+                ],
                 ...details,
                 if (item.bookAt.isNotEmpty && !plan.building) ...[
                   const SizedBox(height: 20),
@@ -664,6 +683,10 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           ride: ride,
           onTap: () => showAirportRide(context, ref, widget.planId, item),
         ),
+      ],
+      if (item.creatorLink case final link?) ...[
+        const SizedBox(height: 18),
+        CreatorLinkButton(link),
       ],
       if (item.bookAt.isNotEmpty && !plan.building) ...[
         const SizedBox(height: 18),

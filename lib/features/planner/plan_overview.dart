@@ -430,6 +430,13 @@ class _DayLine extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (day.title.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      day.title,
+                      style: Hue.body(14, weight: FontWeight.w600, height: 1.35),
+                    ),
+                  ],
                   const SizedBox(height: 2),
                   Text(
                     planned.isEmpty

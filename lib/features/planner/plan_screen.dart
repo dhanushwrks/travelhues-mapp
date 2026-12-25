@@ -23,6 +23,7 @@ import 'ask_sheet.dart';
 import 'between_items.dart';
 import 'attachments.dart' show hueField;
 import 'book_with.dart';
+import 'creator_extras.dart';
 import 'day_drag.dart';
 import 'day_parts.dart';
 import 'day_strip.dart';
@@ -624,6 +625,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       onPublish: () => _publish(plan),
       weather: _weather(plan),
     ),
+    if (plan.from case final from? when from.notes.isNotEmpty) ...[
+      const SizedBox(height: 24),
+      TripNotes(tripId: from.tripId, by: from.by, notes: from.notes),
+    ],
   ];
 
   /// The trip to read, day by day. Its "Edit" comes back with the day.
@@ -783,6 +788,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     : DayWeatherLine(plan: plan, weather: weather, day: d.n),
               ),
             ),
+            if (plan.canEdit && (plan.building || d.title.isNotEmpty))
+              IconButton(
+                tooltip: 'Name day ${d.n}',
+                icon: Icon(Icons.edit_outlined, size: 20, color: Hue.link),
+                onPressed: () => nameDay(context, ref, widget.id, d),
+              ),
             if (plan.canEdit)
               IconButton(
                 tooltip: 'Add to day ${d.n}',
@@ -1368,6 +1379,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (item.creatorLink case final link?) ...[
+              CreatorLinkButton(link),
+              const SizedBox(height: 16),
+            ],
             if (item.bookAt.isNotEmpty)
               BookWith(
                 links: item.bookAt,

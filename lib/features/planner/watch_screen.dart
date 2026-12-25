@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/short_ad.dart';
+import '../creators/creator_marks.dart' show SocialMark;
 import 'book_with.dart';
 import 'plan_extras.dart' show openExternal;
 import 'planner_models.dart';
@@ -507,6 +508,32 @@ class _Info extends StatelessWidget {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: Hue.body(15, color: Colors.white, height: 1.4),
+          ),
+        ],
+        if (reel.instagram.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => openExternal(context, reel.instagram),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              icon: const SocialMark(
+                'instagram',
+                size: 20,
+                color: Colors.white,
+              ),
+              label: Text(
+                'See it on Instagram',
+                style: Hue.body(
+                  14,
+                  weight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 14),

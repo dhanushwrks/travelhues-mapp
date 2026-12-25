@@ -7,6 +7,8 @@ import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
 import 'studio_api.dart';
+import 'studio_videos.dart' show TripVideos;
+import 'trip_notes.dart';
 
 void _copy(BuildContext context, String link) {
   Clipboard.setData(ClipboardData(text: 'https://$link'));
@@ -311,11 +313,13 @@ class StudioTripScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('PARTNER LINKS', style: Hue.label()),
+                  Text('BOOKING LINKS', style: Hue.label()),
                   const SizedBox(height: 6),
                   Text(
-                    '${tally.i('staysLinked')} stays linked${tally.i('ownLinks') > 0 ? ', ${tally.i('ownLinks')} your own' : ''}',
-                    style: Hue.body(14),
+                    tally.i('bookLinks') == 0
+                        ? 'None of your own yet. Add them on a stay or an activity, under Change the days.'
+                        : '${_n(tally.i('bookLinks'), 'link')} of your own, ${_n(t.i('linkClicks'), 'tap')} from travellers',
+                    style: Hue.body(14, height: 1.4),
                   ),
                   Text(
                     '${tally.i('bookable')} bookable activities · ${tally.i('toBuy')} things to buy',
@@ -351,31 +355,8 @@ class StudioTripScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            HueCard(
-              onTap: () => context.push('/creator/videos?trip=$id&add=1'),
-              child: Row(
-                children: [
-                  Icon(Icons.smart_display_outlined, color: Hue.link),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Show it in a video',
-                          style: Hue.body(14, weight: FontWeight.w700),
-                        ),
-                        Text(
-                          'Plays on the traveller Home and opens this trip.',
-                          style: Hue.body(12, color: Hue.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: Hue.muted),
-                ],
-              ),
-            ),
+            TripVideos(tripId: id),
+            StudioNotes(trip: t),
             Text('DAYS', style: Hue.label()),
             for (final (i, d) in t.l('days').indexed)
               HueCard(

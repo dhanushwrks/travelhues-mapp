@@ -328,6 +328,10 @@ void main() {
     await _settle(tester);
     expect(find.text('Video chosen'), findsOneWidget);
     expect(find.byKey(const ValueKey('video-link')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('video-instagram')),
+      'instagram.com/reel/abc',
+    );
     await tester.tap(find.text('Pai loop'));
     await _settle(tester);
     expect(find.textContaining('This trip is a draft'), findsOneWidget);
@@ -347,6 +351,7 @@ void main() {
         'url': '/media/aaaaaaaaaaaaaaaa.mp4',
         'caption': 'Low tide',
         'poster': '/media/bbbbbbbbbbbbbbbb.jpg',
+        'instagram': 'instagram.com/reel/abc',
       },
     ]);
     expect(find.text('Your video is added'), findsOneWidget);

@@ -114,7 +114,10 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     final made = _signature;
     try {
       final repo = ref.read(plannerRepositoryProvider);
-      final answers = ref.read(newTripProvider);
+      final asked = ref.read(newTripProvider);
+      final answers = widget.forCreator && asked.month.isEmpty
+          ? asked.copyWith(month: 'any month')
+          : asked;
       final clock = Stopwatch()..start();
       var draft = await repo.draft(answers, current: current, change: change);
       // Niya is sometimes busy for a moment: ask once more before

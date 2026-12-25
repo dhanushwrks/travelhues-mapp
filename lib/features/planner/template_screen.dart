@@ -7,6 +7,7 @@ import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../reels/wishlist.dart';
 import '../../shared/hue/hue_pickers.dart';
+import 'creator_extras.dart';
 import 'day_parts.dart';
 import 'day_strip.dart';
 import 'new_trip_screen.dart';
@@ -253,6 +254,14 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
             if (c != null)
               TripReviews(key: const ValueKey('reviews'), id: t.card.id),
             _TemplateDays(key: _days, detail: t, day: day, onDay: _go),
+            if (t.stays.any((s) => s.photos.isNotEmpty || s.link != null))
+              _Stays(t.stays, by: c?.displayName ?? ''),
+            if (t.notes.isNotEmpty)
+              TripNotes(
+                tripId: t.card.id,
+                by: c?.displayName ?? '',
+                notes: t.notes,
+              ),
             if (!open)
               HueCard(
                 color: Hue.panel,
@@ -427,7 +436,8 @@ class _TemplateDays extends StatelessWidget {
     PhotoCredits([for (final d in days) _asks(d)]),
   ];
 
-  PlaceAsk? _ask(Map<String, dynamic> item) {
+  /// [own]: with the creator's picture, which is not part of what it is.
+  PlaceAsk? _ask(Map<String, dynamic> item, {bool own = true}) {
     final kind = '${item['kind'] ?? ''}';
     final name = '${item['name'] ?? ''}';
     if (name.isEmpty ||
@@ -441,6 +451,10 @@ class _TemplateDays extends StatelessWidget {
       place: towns.length > 80 ? detail.card.places.first : towns,
       destination: detail.card.country,
       kind: kind,
+      own: own && item['photos'] is List
+          ? '${(item['photos'] as List).firstOrNull ?? ''}'
+          : '',
+      by: own ? detail.card.creator?.displayName ?? '' : '',
     );
   }
 
@@ -462,7 +476,8 @@ class _TemplateDays extends StatelessWidget {
         time: '${item['time'] ?? ''}',
         text: '${item['sub'] ?? ''}',
         photo: _ask(item),
-        wish: switch (_ask(item)) {
+        link: CreatorLink.maybe(item['link']),
+        wish: switch (_ask(item, own: false)) {
           final ask? => Wish.ask(ask),
           null => null,
         },
@@ -477,6 +492,47 @@ class _TemplateDays extends StatelessWidget {
         onPressed: () => onDay(0),
       ),
   ];
+}
+
+/// Where the creator slept, with their pictures and links.
+class _Stays extends StatelessWidget {
+  const _Stays(this.stays, {required this.by});
+  final List<TemplateStay> stays;
+  final String by;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      HueSectionHeader(by.isEmpty ? 'Where to stay' : 'Where $by stayed'),
+      const SizedBox(height: 10),
+      for (final s in stays)
+        if (s.photos.isNotEmpty || s.link != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: HueCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (s.photos.isNotEmpty) CreatorPhotos(s.photos, by: by),
+                  Text(
+                    s.name,
+                    style: Hue.body(16, weight: FontWeight.w700, height: 1.3),
+                  ),
+                  Text(
+                    '${s.nights} ${s.nights == 1 ? 'night' : 'nights'} in ${s.place}',
+                    style: Hue.body(13, color: Hue.muted),
+                  ),
+                  if (s.link case final link?) ...[
+                    const SizedBox(height: 12),
+                    CreatorLinkButton(link),
+                  ],
+                ],
+              ),
+            ),
+          ),
+    ],
+  );
 }
 
 const _whos = ['Solo', 'Couple', 'Friends', 'Family'];

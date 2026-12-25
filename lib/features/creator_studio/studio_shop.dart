@@ -51,7 +51,7 @@ class StudioCreateScreen extends StatelessWidget {
       (
         mark: 'VIDEO',
         title: 'Show a trip in a video',
-        sub: 'Plays on the traveller Home. A tap opens your trip.',
+        sub: 'Plays on Home and Discover. A tap opens your trip.',
         go: '/creator/videos',
         bg: Hue.panel,
         fg: Hue.peach,
