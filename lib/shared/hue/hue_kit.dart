@@ -1049,6 +1049,9 @@ class _HuePageState extends State<HuePage> {
   bool _turned = false;
   Set<Key> _fresh = const {};
 
+  /// Stays while it sinks away.
+  Widget? _footer;
+
   static int _waiting(HuePage page) => page.children
       .where((w) => (w is KeyedSubtree ? w.child : w) is HueLoading)
       .length;
@@ -1088,6 +1091,41 @@ class _HuePageState extends State<HuePage> {
     );
   }
 
+  /// The buttons at the bottom rise in when there is something to do, and sink
+  /// away again after.
+  Widget _foot(BuildContext context) {
+    final open = widget.footer != null;
+    _footer = widget.footer ?? _footer;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Hue.ground,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x3312232A),
+            blurRadius: 18,
+            offset: Offset(0, -10),
+            spreadRadius: -14,
+          ),
+        ],
+      ),
+      child: HueFold(
+        open: open,
+        child: IgnorePointer(
+          ignoring: !open,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              12 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: _footer,
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> get _title => [
     HueSwap(
       id: widget.title,
@@ -1097,8 +1135,8 @@ class _HuePageState extends State<HuePage> {
       ),
     ),
     if (widget.sub != null && widget.sub!.isNotEmpty) ...[
-      const SizedBox(height: 2),
-      Text(widget.sub!, style: Hue.body(13, color: Hue.muted)),
+      const SizedBox(height: 4),
+      Text(widget.sub!, style: Hue.body(13, color: Hue.muted, height: 1.4)),
     ],
   ];
 
@@ -1133,7 +1171,7 @@ class _HuePageState extends State<HuePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1168,34 +1206,14 @@ class _HuePageState extends State<HuePage> {
                     ),
                   ),
                   if (!widget.titleScrolls) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 14),
                     ..._title,
                   ],
                 ],
               ),
             ),
             Expanded(child: list),
-            if (widget.footer != null)
-              Container(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  12,
-                  20,
-                  12 + MediaQuery.paddingOf(context).bottom,
-                ),
-                decoration: BoxDecoration(
-                  color: Hue.ground,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x3312232A),
-                      blurRadius: 18,
-                      offset: Offset(0, -10),
-                      spreadRadius: -14,
-                    ),
-                  ],
-                ),
-                child: widget.footer,
-              ),
+            _foot(context),
           ],
         ),
       ),

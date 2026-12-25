@@ -396,7 +396,7 @@ class KeptRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
       child: Row(
         children: [
           KindMark(reelItemKind(kept.category), size: 40),
@@ -411,6 +411,7 @@ class KeptRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Hue.body(15, weight: FontWeight.w700, height: 1.3),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   sub.isNotEmpty
                       ? sub

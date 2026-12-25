@@ -163,6 +163,80 @@ void main() {
     expect(find.text('Next'), findsNothing);
   });
 
+  testWidgets('a row that is taken out folds away, and a new one folds open', (
+    tester,
+  ) async {
+    Widget page(List<String> names, {bool still = false}) => _app(
+      still: still,
+      Scaffold(
+        body: HueRows(
+          children: [
+            for (final n in names)
+              SizedBox(key: ValueKey(n), height: 50, child: Text(n)),
+          ],
+        ),
+      ),
+    );
+    double top(String name) => tester.getTopLeft(find.text(name)).dy;
+
+    await tester.pumpWidget(page(['a', 'b', 'c']));
+    expect(top('c'), 100);
+    await tester.pumpWidget(page(['a', 'c']));
+    await _tick(tester);
+    expect(top('c'), inExclusiveRange(50, 100));
+    await tester.pumpAndSettle();
+    expect(find.text('b'), findsNothing);
+    expect(top('c'), 50);
+
+    await tester.pumpWidget(page(['a', 'd', 'c']));
+    await _tick(tester);
+    expect(top('c'), inExclusiveRange(50, 100));
+    await tester.pumpAndSettle();
+    expect([top('d'), top('c')], [50, 100]);
+
+    // Put back before it is gone.
+    await tester.pumpWidget(page(['a', 'c']));
+    await _tick(tester);
+    await tester.pumpWidget(page(['a', 'd', 'c']));
+    await tester.pumpAndSettle();
+    expect([top('d'), top('c')], [50, 100]);
+
+    await tester.pumpWidget(page(['a', 'd', 'c'], still: true));
+    await tester.pumpWidget(page(['a', 'c'], still: true));
+    await tester.pump();
+    expect(top('c'), 50);
+    await tester.pump();
+    expect(find.text('d'), findsNothing);
+  });
+
+  testWidgets('the buttons at the bottom rise in and sink away', (
+    tester,
+  ) async {
+    var taps = 0;
+    Widget page(bool ready) => _app(
+      HuePage(
+        title: 'Reel',
+        footer: ready ? HueButton('Save', onPressed: () => taps++) : null,
+        children: const [Text('Places')],
+      ),
+    );
+    await tester.pumpWidget(page(false));
+    expect(find.text('Save'), findsNothing);
+    await tester.pumpWidget(page(true));
+    await _tick(tester);
+    expect(_seen(tester, 'Save'), lessThan(1));
+    await tester.pumpAndSettle();
+    expect(_seen(tester, 'Save'), 1);
+    await tester.tap(find.text('Save'));
+    expect(taps, 1);
+    await tester.pumpWidget(page(false));
+    await _tick(tester);
+    await tester.tap(find.text('Save'), warnIfMissed: false);
+    expect(taps, 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsNothing);
+  });
+
   testWidgets('with less motion everything is there at once', (tester) async {
     Widget page(bool loaded) => _app(
       still: true,

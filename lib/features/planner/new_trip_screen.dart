@@ -400,7 +400,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
               busy: reading,
               onPressed: creating ? null : _withAi,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             HueButton(
               'Start with empty days',
               secondary: true,
@@ -433,7 +433,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                 onTap: () => _show('where'),
                 child: WherePicker(onDone: () => _next('where')),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _Section(
                 key: _keys['when'],
                 icon: Icons.calendar_month_outlined,
@@ -449,7 +449,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                 onTap: () => _show('when'),
                 child: _when(a),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _Section(
                 key: _keys['travel'],
                 icon: Icons.commute_rounded,
@@ -466,7 +466,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                   onDone: () => _next('travel'),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _Section(
                 key: _keys['who'],
                 icon: Icons.group_outlined,
@@ -477,7 +477,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                 onTap: () => _show('who'),
                 child: _who(a),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _Section(
                 key: _keys['style'],
                 icon: Icons.tune_rounded,
@@ -680,7 +680,6 @@ class _WishBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => HueCard(
     color: Hue.mint,
-    padding: const EdgeInsets.all(14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -688,7 +687,7 @@ class _WishBox extends StatelessWidget {
           'Say it in your own words',
           style: Hue.body(15, weight: FontWeight.w700, color: Hue.green),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         TextField(
           controller: controller,
           onChanged: (_) => onChanged(),
@@ -709,33 +708,39 @@ class _WishBox extends StatelessWidget {
                 ),
               ),
         ),
-        if (controller.text.trim().isNotEmpty) ...[
-          const SizedBox(height: 8),
-          if (filled)
-            Row(
-              children: [
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: 18,
-                  color: Hue.green,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Filled in below. Change anything that is off.',
-                    style: Hue.body(13, color: Hue.link),
-                  ),
-                ),
-              ],
-            )
-          else
-            HueButton(
-              'Fill in my answers',
-              secondary: true,
-              busy: busy,
-              onPressed: onFill,
+        // Opens under the words once there are some.
+        HueFold(
+          open: controller.text.trim().isNotEmpty,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: HueSwap(
+              id: filled,
+              child: filled
+                  ? Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 18,
+                          color: Hue.green,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Filled in below. Change anything that is off.',
+                            style: Hue.body(13, color: Hue.link),
+                          ),
+                        ),
+                      ],
+                    )
+                  : HueButton(
+                      'Fill in my answers',
+                      secondary: true,
+                      busy: busy,
+                      onPressed: onFill,
+                    ),
             ),
-        ],
+          ),
+        ),
       ],
     ),
   );
@@ -804,18 +809,16 @@ class _Section extends StatelessWidget {
                   const SizedBox(width: 4),
                   AnimatedRotation(
                     turns: open ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      Icons.expand_more_rounded,
-                      color: Hue.muted,
-                    ),
+                    duration: HueMotion.of(context, HueMotion.soft),
+                    curve: HueMotion.curve,
+                    child: Icon(Icons.expand_more_rounded, color: Hue.muted),
                   ),
                 ],
               ),
             ),
           ),
         ),
-        _Fold(
+        HueFold(
           open: open,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -824,57 +827,6 @@ class _Section extends StatelessWidget {
         ),
       ],
     ),
-  );
-}
-
-/// Opens and closes [child]. Not an AnimatedSize: that one stops halfway when
-/// closing a long section scrolls it off the page, and stays cut off.
-class _Fold extends StatefulWidget {
-  const _Fold({required this.open, required this.child});
-  final bool open;
-  final Widget child;
-
-  @override
-  State<_Fold> createState() => _FoldState();
-}
-
-class _FoldState extends State<_Fold> with SingleTickerProviderStateMixin {
-  late final _at = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 220),
-    value: widget.open ? 1 : 0,
-  );
-  late final _size = CurvedAnimation(parent: _at, curve: Curves.easeOut);
-
-  @override
-  void didUpdateWidget(_Fold old) {
-    super.didUpdateWidget(old);
-    if (old.open == widget.open) return;
-    if (HueMotion.still(context)) {
-      _at.value = widget.open ? 1 : 0;
-    } else {
-      widget.open ? _at.forward() : _at.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _size.dispose();
-    _at.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _at,
-    // Gone once it is closed, so nothing hidden loads or takes the focus.
-    builder: (_, _) => _at.isDismissed && !widget.open
-        ? const SizedBox(width: double.infinity)
-        : SizeTransition(
-            sizeFactor: _size,
-            alignment: Alignment.topCenter,
-            child: widget.child,
-          ),
   );
 }
 

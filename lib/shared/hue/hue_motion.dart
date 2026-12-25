@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
@@ -408,5 +410,184 @@ class HuePop extends StatelessWidget {
       child: child,
     ),
     child: KeyedSubtree(key: ValueKey(value), child: child),
+  );
+}
+
+/// Opens and closes [child]. Not an AnimatedSize: that one stops halfway when
+/// closing a long part scrolls it off the page, and stays cut off.
+class HueFold extends StatefulWidget {
+  const HueFold({
+    super.key,
+    required this.open,
+    required this.child,
+    this.arrive = false,
+    this.onClosed,
+  });
+  final bool open;
+  final Widget child;
+
+  /// Opens when it is first built, for a part that is new on the page.
+  final bool arrive;
+
+  /// Called once it is fully closed.
+  final VoidCallback? onClosed;
+
+  @override
+  State<HueFold> createState() => _HueFoldState();
+}
+
+class _HueFoldState extends State<HueFold> with SingleTickerProviderStateMixin {
+  late final _at = AnimationController(
+    vsync: this,
+    duration: HueMotion.soft,
+    reverseDuration: const Duration(milliseconds: 200),
+    value: widget.open && !widget.arrive ? 1 : 0,
+  );
+  late final _size = CurvedAnimation(
+    parent: _at,
+    curve: HueMotion.curve,
+    reverseCurve: Curves.easeIn,
+  );
+  late final _fade = CurvedAnimation(
+    parent: _at,
+    curve: const Interval(0.25, 1, curve: Curves.easeOut),
+  );
+  bool _first = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _at.addStatusListener((status) {
+      if (!status.isDismissed) return;
+      // It may end while the page is being built.
+      scheduleMicrotask(() {
+        if (mounted && !widget.open) widget.onClosed?.call();
+      });
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_first && widget.open && widget.arrive) _go();
+    _first = false;
+  }
+
+  @override
+  void didUpdateWidget(HueFold old) {
+    super.didUpdateWidget(old);
+    if (old.open != widget.open) _go();
+  }
+
+  void _go() {
+    if (HueMotion.still(context)) {
+      _at.value = widget.open ? 1 : 0;
+    } else {
+      widget.open ? _at.forward() : _at.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _size.dispose();
+    _fade.dispose();
+    _at.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _at,
+    // Gone once it is closed, so nothing hidden loads or takes the focus.
+    builder: (_, _) => _at.value == 0 && !widget.open
+        ? const SizedBox(width: double.infinity)
+        : SizeTransition(
+            sizeFactor: _size,
+            alignment: Alignment.topCenter,
+            child: FadeTransition(opacity: _fade, child: widget.child),
+          ),
+  );
+}
+
+/// Rows under each other. One that is taken out folds away where it was, and a
+/// new one folds open. Every row needs a key of its own.
+class HueRows extends StatefulWidget {
+  const HueRows({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  State<HueRows> createState() => _HueRowsState();
+}
+
+class _HueRowsState extends State<HueRows> {
+  late List<Widget> _shown = widget.children;
+
+  /// Rows folding away. They cannot be tapped any more.
+  final _leaving = <Key>{};
+  final _new = <Key>{};
+
+  static bool _keyed(List<Widget> rows) =>
+      rows.every((w) => w.key != null) &&
+      {for (final w in rows) w.key}.length == rows.length;
+
+  @override
+  void didUpdateWidget(HueRows old) {
+    super.didUpdateWidget(old);
+    final now = widget.children;
+    if (!_keyed(now) || !_keyed(_shown)) {
+      _leaving.clear();
+      _new.clear();
+      _shown = now;
+      return;
+    }
+    final keys = {for (final w in now) w.key!};
+    final before = {for (final w in _shown) w.key!};
+    // Another list altogether is simply there.
+    if (before.isNotEmpty && keys.intersection(before).isEmpty) {
+      _leaving.clear();
+      _new.clear();
+      _shown = now;
+      return;
+    }
+    _new.addAll(keys.difference(before));
+    _leaving
+      ..removeAll(keys)
+      ..addAll(before.difference(keys));
+    // Each leaving row stays behind the row it was under.
+    final next = [...now];
+    for (final (i, w) in _shown.indexed) {
+      if (!_leaving.contains(w.key)) continue;
+      final above = i == 0 ? null : _shown[i - 1].key;
+      next.insert(next.indexWhere((x) => x.key == above) + 1, w);
+    }
+    _shown = next;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final w in _shown)
+        if (w.key case final key?)
+          HueFold(
+            key: ValueKey(key),
+            open: !_leaving.contains(key),
+            arrive: _new.contains(key),
+            onClosed: () {
+              if (!mounted) return;
+              setState(() {
+                _leaving.remove(key);
+                _new.remove(key);
+                _shown = [
+                  for (final x in _shown)
+                    if (x.key != key) x,
+                ];
+              });
+            },
+            child: IgnorePointer(ignoring: _leaving.contains(key), child: w),
+          )
+        else
+          w,
+    ],
   );
 }

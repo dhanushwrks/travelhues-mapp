@@ -232,17 +232,23 @@ class _ReelScreenState extends ConsumerState<ReelScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Saved. Now finding the places', style: Hue.display(19)),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     'It takes about a minute. You can leave: it will be under Saved.',
                     style: Hue.body(13, color: Hue.muted, height: 1.4),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   HueProgress(reel.percent / 100),
-                  const SizedBox(height: 8),
-                  Text(
-                    reel.stage,
-                    style: Hue.body(12, weight: FontWeight.w700),
+                  const SizedBox(height: 10),
+                  HueSwap(
+                    id: reel.stage,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        reel.stage,
+                        style: Hue.body(12, weight: FontWeight.w700),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -254,13 +260,13 @@ class _ReelScreenState extends ConsumerState<ReelScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('The reel is saved', style: Hue.display(19)),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     'We could not find its places. ${reel.error}.',
                     style: Hue.body(13, color: Hue.muted, height: 1.4),
                   ),
                   if (reel.canRetry) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     HueButton(
                       'Try again',
                       secondary: true,
@@ -333,14 +339,16 @@ class _ReelHead extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Hue.body(14, weight: FontWeight.w700),
               ),
-              if (reel.caption.isNotEmpty)
+              if (reel.caption.isNotEmpty) ...[
+                const SizedBox(height: 4),
                 Text(
                   reel.caption.replaceAll(RegExp(r'\s+'), ' '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Hue.body(12, color: Hue.muted, height: 1.4),
                 ),
-              const SizedBox(height: 4),
+              ],
+              const SizedBox(height: 8),
               Text(
                 'Watch it on ${reel.where}',
                 style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
@@ -406,7 +414,7 @@ class _DayPlaces extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(title, style: Hue.body(16, weight: FontWeight.w800)),
-      const SizedBox(height: 8),
+      const SizedBox(height: 10),
       HueCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(
@@ -441,7 +449,7 @@ class _DayPlaces extends StatelessWidget {
                     ? onPick(p.key, all.first.placeId)
                     : _choose(context, p, all),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 11),
+            padding: const EdgeInsets.symmetric(vertical: 13),
             child: Row(
               children: [
                 KindMark(reelItemKind(p.category), size: 38),
@@ -454,6 +462,7 @@ class _DayPlaces extends StatelessWidget {
                         picked?.name ?? p.name,
                         style: Hue.body(14, weight: FontWeight.w700),
                       ),
+                      const SizedBox(height: 3),
                       Text(
                         all.isEmpty
                             ? 'Not on Google Maps'

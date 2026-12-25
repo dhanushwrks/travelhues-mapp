@@ -212,6 +212,8 @@ Short and soft, all from `lib/shared/hue/hue_motion.dart`:
 - `HuePage` fades in what was loading, and any child with a `ValueKey` that comes later. Give late sections a key. Nothing replays when scrolling back.
 - A `HuePage` with a `HueSegment` passes `tab`; the parts under the segment fade when it changes. Leave `tab` out when the segment is a form field.
 - `HueSwap` fades in a new child, `HueTick` is the round tick, `HuePress` is the small shrink while held.
+- `HueFold`: a part that opens and closes, such as an answer on Plan a trip. `HueRows`: a row that is taken out folds away where it was, and a new one folds open (every row needs a key). The buttons at the bottom of a `HuePage` rise in when there is something to do.
+- Room: 14 between the round buttons and the title of a page, 18 between its parts, 12 between answers, 2 to 4 between a name and the line under it. A sideways row inside a card runs to the edge of the card (`Clip.none`).
 - With less motion set on the phone everything is there at once.
 
 - `HueArrive.order`: with a page that opens, its first parts settle one after the other. `HueDrift`: a cover moves a little slower than its page. `HuePop`: a number that changes. `HueGrowRoute`: a page grows out of the card it came from.
