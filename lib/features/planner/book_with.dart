@@ -96,100 +96,231 @@ class _BookWithState extends ConsumerState<BookWith> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final link in widget.links)
-        if (link.card.isNotEmpty)
-          PriceCard(
-            link: link,
-            surface: widget.surface,
-            tripId: widget.tripId,
-            itemId: widget.itemId,
-          ),
-      Text(widget.title.toUpperCase(), style: Hue.label()),
-      const SizedBox(height: 8),
-      for (final link in widget.links) ...[
-        HueCard(
-          padding: const EdgeInsets.all(12),
-          onTap: () => _open(link),
-          child: Row(
+  Widget _mark(BookingLink link, Widget idle) => SizedBox.square(
+    dimension: 20,
+    child: _opening == link.partner
+        ? CircularProgressIndicator(strokeWidth: 2, color: Hue.ink2)
+        : idle,
+  );
+
+  /// The one we work with, large: what they have, and one clear button.
+  Widget _featured(BookingLink link) => HueCard(
+    key: ValueKey('featured ${link.partner}'),
+    padding: EdgeInsets.zero,
+    onTap: () => _open(link),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PartnerMark(link.partner),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                children: [
+                  PartnerMark(link.partner, size: 46),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          link.partner,
+                          style: Hue.body(17, weight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          link.note,
+                          style: Hue.body(13, color: Hue.muted, height: 1.35),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Hue.brand,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      link.partner,
-                      style: Hue.body(16, weight: FontWeight.w700),
+                    Flexible(
+                      child: Text(
+                        seeOn(link),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Hue.body(
+                          15,
+                          weight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                    Text(
-                      link.note,
-                      style: Hue.body(13, color: Hue.muted, height: 1.35),
-                    ),
+                    const SizedBox(width: 8),
+                    _opening == link.partner
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.open_in_new_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox.square(
-                dimension: 20,
-                child: _opening == link.partner
-                    ? CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Hue.ink2,
-                      )
-                    : Icon(
-                        Icons.open_in_new_rounded,
-                        size: 20,
-                        color: Hue.ink2,
-                      ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
       ],
-      Text(
-        [
-          'You see live prices and pay on their site.',
-          if (widget.links.any((l) => l.affiliate)) partnerDisclosure,
-        ].join(' '),
-        style: Hue.body(12, color: Hue.muted, height: 1.4),
-      ),
-      if (widget.links.any((l) => l.affiliate))
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            style: TextButton.styleFrom(padding: EdgeInsets.zero),
-            onPressed: () => openLegal('affiliate-disclosure'),
-            child: Text(
-              'How partner links work',
-              style: Hue.body(12, weight: FontWeight.w600, color: Hue.link),
-            ),
-          ),
-        ),
-      if (_opened.isNotEmpty && widget.after.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        HueCard(
-          color: Hue.mint,
-          padding: const EdgeInsets.all(12),
-          child: Text(
-            'Booked on $_opened? ${widget.after}',
-            style: Hue.body(
-              14,
-              weight: FontWeight.w600,
-              color: Hue.green,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
-    ],
+    ),
   );
+
+  Widget _row(BookingLink link, {required bool divider}) => InkWell(
+    onTap: () => _open(link),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      decoration: BoxDecoration(
+        border: divider ? Border(top: BorderSide(color: Hue.hair)) : null,
+      ),
+      child: Row(
+        children: [
+          PartnerMark(link.partner, size: 36),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  link.partner,
+                  style: Hue.body(15, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  link.note,
+                  style: Hue.body(13, color: Hue.muted, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          _mark(
+            link,
+            Icon(Icons.open_in_new_rounded, size: 20, color: Hue.ink2),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final first = widget.links.where((l) => l.affiliate).firstOrNull;
+    final rest = widget.links.where((l) => l != first).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final link in widget.links)
+          if (link.card.isNotEmpty)
+            PriceCard(
+              link: link,
+              surface: widget.surface,
+              tripId: widget.tripId,
+              itemId: widget.itemId,
+            ),
+        Text(widget.title.toUpperCase(), style: Hue.label()),
+        const SizedBox(height: 10),
+        if (first != null) ...[_featured(first), const SizedBox(height: 14)],
+        if (rest.isNotEmpty) ...[
+          if (first != null) ...[
+            Text('Or look on', style: Hue.body(13, color: Hue.muted)),
+            const SizedBox(height: 8),
+          ],
+          HueCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              children: [
+                for (final (i, l) in rest.indexed) _row(l, divider: i > 0),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        Text(
+          [
+            'You see live prices and pay on their site.',
+            if (widget.links.any((l) => l.affiliate)) partnerDisclosure,
+          ].join(' '),
+          style: Hue.body(12, color: Hue.muted, height: 1.4),
+        ),
+        if (widget.links.any((l) => l.affiliate))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => openLegal('affiliate-disclosure'),
+              child: Text(
+                'How partner links work',
+                style: Hue.body(12, weight: FontWeight.w600, color: Hue.link),
+              ),
+            ),
+          ),
+        if (_opened.isNotEmpty && widget.after.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          HueCard(
+            color: Hue.mint,
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              'Booked on $_opened? ${widget.after}',
+              style: Hue.body(
+                14,
+                weight: FontWeight.w600,
+                color: Hue.green,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
+
+/// The one to put first: Travelhues earns there. Otherwise the first we have.
+BookingLink? featuredLink(List<BookingLink> links) =>
+    links.where((l) => l.affiliate).firstOrNull ?? links.firstOrNull;
+
+/// What they find behind the button.
+String seeOn(BookingLink link) => switch ('${link.go['vertical']}') {
+  'activity' => 'See dates and prices',
+  'stay' || 'hotel' => 'See rooms and prices',
+  'flight' => 'See flights and prices',
+  _ => 'Open ${link.partner}',
+};
+
+Color partnerColor(String partner) => switch (partner) {
+  'Klook' => const Color(0xFFC94A00),
+  'GetYourGuide' => const Color(0xFF1A2B49),
+  'Viator' => const Color(0xFF1F6B4A),
+  'Booking.com' => const Color(0xFF003B95),
+  'Trip.com' => const Color(0xFF2B4FD0),
+  'Skyscanner' => const Color(0xFF0B5FBF),
+  'Aviasales' => const Color(0xFF1F5FD6),
+  'Airalo' => const Color(0xFF9A4B00),
+  'Savaari' => const Color(0xFF8A4B00),
+  'Booking.com Taxi' => const Color(0xFF003B95),
+  'BookMyForex' => const Color(0xFF7A3E00),
+  _ => Hue.leaf,
+};
 
 /// The first letter in the partner's colour. Not their logo.
 class PartnerMark extends StatelessWidget {
@@ -203,20 +334,7 @@ class PartnerMark extends StatelessWidget {
     height: size,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: switch (partner) {
-        'Klook' => const Color(0xFFC94A00),
-        'GetYourGuide' => const Color(0xFF1A2B49),
-        'Viator' => const Color(0xFF1F6B4A),
-        'Booking.com' => const Color(0xFF003B95),
-        'Trip.com' => const Color(0xFF2B4FD0),
-        'Skyscanner' => const Color(0xFF0B5FBF),
-        'Aviasales' => const Color(0xFF1F5FD6),
-        'Airalo' => const Color(0xFF9A4B00),
-        'Savaari' => const Color(0xFF8A4B00),
-        'Booking.com Taxi' => const Color(0xFF003B95),
-        'BookMyForex' => const Color(0xFF7A3E00),
-        _ => Hue.leaf,
-      },
+      color: partnerColor(partner),
       borderRadius: BorderRadius.circular(size * 0.3),
     ),
     child: Text(
@@ -259,12 +377,15 @@ Future<void> showThingSheet(
       ...more,
     ],
   ),
-  footer: (sheetContext) => HueButton(
-    action,
-    icon: Icons.add_rounded,
-    onPressed: () {
-      Navigator.of(sheetContext).pop();
-      onAction();
-    },
-  ),
+  // Someone who only looks at a trip cannot add to it.
+  footer: action.isEmpty
+      ? null
+      : (sheetContext) => HueButton(
+          action,
+          icon: Icons.add_rounded,
+          onPressed: () {
+            Navigator.of(sheetContext).pop();
+            onAction();
+          },
+        ),
 );

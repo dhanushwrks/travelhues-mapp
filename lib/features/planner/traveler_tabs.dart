@@ -14,7 +14,6 @@ import 'found_bookings.dart';
 import 'planner_models.dart';
 import 'refer_sheet.dart';
 import 'planner_repository.dart';
-import 'planner_widgets.dart';
 import 'share_trip_sheet.dart';
 
 /// Creators for Home and Help.
@@ -27,7 +26,7 @@ final homeCreatorsProvider = FutureProvider.autoDispose<List<CreatorListItem>>((
   return page.items;
 });
 
-/// Plans need a signed-in traveler; guests see the sign-in prompt instead.
+/// False for a moment while someone signs out.
 bool _signedIn(WidgetRef ref) => ref.watch(sessionProvider).value != null;
 
 void openTemplate(BuildContext context, TripCard trip) =>
@@ -37,200 +36,6 @@ void openTemplate(BuildContext context, TripCard trip) =>
 Future<void> showVisaSheet(BuildContext context, String destination) =>
     showEntrySheet(context, destination);
 
-// ───────────────────────────── Discover ─────────────────────────────
-
-class DiscoverScreen extends ConsumerStatefulWidget {
-  const DiscoverScreen({super.key, this.source = 'All', this.country = ''});
-  final String source;
-  final String country;
-
-  @override
-  ConsumerState<DiscoverScreen> createState() => _DiscoverScreenState();
-}
-
-class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
-  late String source =
-      const ['All', 'TravelHues', 'Creators'].contains(widget.source)
-      ? widget.source
-      : 'All';
-  String mood = 'All';
-  String q = '';
-  final _search = TextEditingController();
-  Timer? _typing;
-
-  @override
-  void didUpdateWidget(covariant DiscoverScreen old) {
-    super.didUpdateWidget(old);
-    if (old.source != widget.source &&
-        const ['All', 'TravelHues', 'Creators'].contains(widget.source)) {
-      setState(() => source = widget.source);
-    }
-  }
-
-  @override
-  void dispose() {
-    _typing?.cancel();
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final trips = ref.watch(
-      catalogProvider((
-        country: widget.country,
-        source: source,
-        mood: mood == 'All' ? '' : mood,
-        q: q,
-      )),
-    );
-    return HuePage(
-      title: 'Discover',
-      sub: 'Ready-made trips by creators and by TravelHues',
-      onRefresh: () async => ref.invalidate(catalogProvider),
-      tab: source,
-      children: [
-        TextField(
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          onChanged: (v) {
-            _typing?.cancel();
-            _typing = Timer(
-              const Duration(milliseconds: 400),
-              () => setState(() => q = v.trim()),
-            );
-          },
-          onSubmitted: (v) {
-            _typing?.cancel();
-            setState(() => q = v.trim());
-          },
-          style: Hue.body(14),
-          decoration: InputDecoration(
-            hintText: 'Search a place, a country or a creator',
-            hintStyle: Hue.body(14, color: Hue.faint),
-            prefixIcon: Icon(Icons.search_rounded, color: Hue.muted),
-            suffixIcon: q.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: () => setState(() {
-                      _typing?.cancel();
-                      _search.clear();
-                      q = '';
-                    }),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-            filled: true,
-            fillColor: Hue.white,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(999),
-              borderSide: BorderSide(color: Hue.line),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(999),
-              borderSide: BorderSide(color: Hue.line),
-            ),
-          ),
-        ),
-        HueSegment(
-          options: const ['All', 'TravelHues', 'Creators'],
-          value: source,
-          onChanged: (v) => setState(() => source = v),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final m in const [
-                'All',
-                'Beaches',
-                'Food',
-                'Culture',
-                'Mountains',
-              ]) ...[
-                HueChip(
-                  m,
-                  selected: mood == m,
-                  onTap: () => setState(() => mood = m),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
-        trips.when(
-          loading: () => const Column(
-            children: [
-              HueLoading(height: 230),
-              SizedBox(height: 14),
-              HueLoading(height: 230),
-            ],
-          ),
-          error: (e, _) => HueError(
-            error: e,
-            onRetry: () => ref.invalidate(catalogProvider),
-          ),
-          data: (list) => list.isEmpty
-              ? HueCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'No trips match that',
-                        style: Hue.body(15, weight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Try another mood, or plan your own.',
-                        style: Hue.body(13, color: Hue.muted),
-                      ),
-                      const SizedBox(height: 12),
-                      HueButton(
-                        'Plan my own trip',
-                        secondary: true,
-                        expand: false,
-                        onPressed: () => context.push('/trips/new'),
-                      ),
-                    ],
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (final t in list) ...[
-                      TripListCard(
-                        trip: t,
-                        onTap: () => openTemplate(context, t),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                  ],
-                ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: HueButton(
-                'Short videos',
-                secondary: true,
-                onPressed: () => context.push('/hues'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: HueButton(
-                'Places to go',
-                secondary: true,
-                onPressed: () => context.push('/explore'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 // ───────────────────────────── Trips ─────────────────────────────
 
 class TripsTabScreen extends ConsumerWidget {
@@ -238,12 +43,6 @@ class TripsTabScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!_signedIn(ref)) {
-      return HuePage(
-        title: 'Your trips',
-        children: [_SignInCard(next: '/trips')],
-      );
-    }
     final plans = ref.watch(myPlansProvider);
     return HuePage(
       title: 'Your trips',
@@ -350,38 +149,6 @@ class _TripRow extends StatelessWidget {
               Text(plan.bookings.text, style: Hue.body(11, color: Hue.muted)),
             ],
           ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _SignInCard extends StatelessWidget {
-  const _SignInCard({required this.next});
-  final String next;
-
-  @override
-  Widget build(BuildContext context) => HueCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Sign in to keep your trips', style: Hue.display(20)),
-        const SizedBox(height: 4),
-        Text(
-          'Your plans, bookings and tickets are saved to your account.',
-          style: Hue.body(13, color: Hue.muted),
-        ),
-        const SizedBox(height: 14),
-        HueButton(
-          'Sign in',
-          onPressed: () =>
-              context.push('/login/user?next=${Uri.encodeComponent(next)}'),
-        ),
-        const SizedBox(height: 8),
-        HueButton(
-          'Start planning first',
-          secondary: true,
-          onPressed: () => context.push('/trips/new'),
         ),
       ],
     ),

@@ -19,7 +19,6 @@ import '../planner/planner_models.dart' show TravelerProfile;
 import '../planner/planner_repository.dart';
 import 'account_kit.dart';
 import 'looks_card.dart';
-import 'me_screen.dart';
 
 final meProvider = FutureProvider<Person?>((ref) async {
   final session = ref.watch(sessionProvider).value;
@@ -39,8 +38,8 @@ class AccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider).value;
-    // Nothing here for guests: Me has the sign-in and the small print.
-    if (session == null) return const MeScreen();
+    // Signing out: the sign-in page is on its way.
+    if (session == null) return const SizedBox.shrink();
     final me = ref.watch(meProvider);
     return HuePage(
       back: true,

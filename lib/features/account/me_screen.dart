@@ -7,7 +7,6 @@ import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import '../creator_studio/studio_api.dart';
-import '../onboarding/onboarding_kit.dart';
 import '../orders/order_labels.dart';
 import '../orders/orders_repository.dart';
 import '../planner/planner_models.dart';
@@ -15,8 +14,8 @@ import '../planner/planner_repository.dart';
 import '../planner/planner_widgets.dart';
 import '../planner/refer_sheet.dart';
 import '../planner/travelers.dart';
+import '../planner/pro.dart';
 import 'account_kit.dart';
-import 'looks_card.dart';
 import 'account_screen.dart';
 
 /// Me (`/me`): who you are, what you kept, how you travel. The account itself
@@ -27,7 +26,8 @@ class MeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider).value;
-    if (session == null) return const _Guest();
+    // Signing out: the sign-in page is on its way.
+    if (session == null) return const SizedBox.shrink();
     final me = ref.watch(meProvider);
     final person = me.value;
     final step = person == null ? null : _nextStep(context, ref, person);
@@ -123,6 +123,7 @@ class _YourThings extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final pro = ref.watch(proProvider).asData?.value;
     final bought = ref.watch(boughtTripsProvider).asData?.value.length ?? 0;
     final open = (ref.watch(myOrdersProvider).asData?.value ?? const <Json>[])
         .where((o) => o.s('kind') != 'content' && isOpenOrder(o))
@@ -149,6 +150,17 @@ class _YourThings extends ConsumerWidget {
           title: 'Saved',
           sub: 'Stays, food, places and reels for later',
           onTap: () => context.push('/account/saved'),
+        ),
+        HueRow(
+          icon: Icons.workspace_premium_outlined,
+          title: 'Travelhues Pro',
+          sub: 'Better plans, more questions, no ads',
+          value: pro?.active == true
+              ? 'On'
+              : pro?.waiting == true
+              ? 'On the list'
+              : '',
+          onTap: () => openPro(context),
         ),
       ],
     );
@@ -188,66 +200,6 @@ class _BecomeCreator extends StatelessWidget {
         const Icon(Icons.arrow_forward_rounded, color: Hue.peach),
       ],
     ),
-  );
-}
-
-class _Guest extends StatelessWidget {
-  const _Guest();
-
-  @override
-  Widget build(BuildContext context) => HuePage(
-    title: 'Me',
-    children: [
-      HueCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Keep everything in one place', style: Hue.display(20)),
-            const SizedBox(height: 4),
-            Text(
-              'Sign in and your plans, bookings and tickets follow you to any phone.',
-              style: Hue.body(14, color: Hue.muted, height: 1.4),
-            ),
-            const SizedBox(height: 14),
-            HueButton(
-              'Sign in',
-              onPressed: () => context.push(signInFor('/me')),
-            ),
-            const SizedBox(height: 8),
-            HueButton(
-              'Create an account',
-              secondary: true,
-              onPressed: () => context.push('/signup'),
-            ),
-          ],
-        ),
-      ),
-      const LooksCard(),
-      HueGroup(
-        children: [
-          HueRow(
-            icon: Icons.explore_outlined,
-            title: 'How Travelhues works',
-            onTap: () => context.push('/how'),
-          ),
-          HueRow(
-            icon: Icons.support_agent_outlined,
-            title: 'Help',
-            onTap: () => context.push('/help'),
-          ),
-          HueRow(
-            icon: Icons.description_outlined,
-            title: 'Terms',
-            onTap: () => openLegal('terms'),
-          ),
-          HueRow(
-            icon: Icons.privacy_tip_outlined,
-            title: 'Privacy',
-            onTap: () => openLegal('privacy'),
-          ),
-        ],
-      ),
-    ],
   );
 }
 

@@ -63,8 +63,12 @@ class PlaceSearchPanel extends ConsumerStatefulWidget {
     required this.place,
     required this.destination,
     this.date,
+    this.focus = false,
     required this.onPick,
   });
+
+  /// They tapped a search field to get here, so the keyboard opens.
+  final bool focus;
   final String planId;
   final int day;
   final String place;
@@ -190,6 +194,7 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
+          autofocus: widget.focus,
           onChanged: _changed,
           textInputAction: TextInputAction.search,
           onSubmitted: (v) => _search(v.trim()),
@@ -625,6 +630,34 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         value: item.time,
         onChanged: (v) => _run(() => _plan.patchItem(item.id, {'time': v})),
       ),
+      if (item.kind == 'Stay') ...[
+        const SizedBox(height: 10),
+        TimeField(
+          label: 'Check-out time',
+          value: item.checkOut,
+          onChanged: (v) => _run(
+            () => _plan.patchItem(item.id, {
+              'details': {'checkOut': v},
+            }),
+          ),
+        ),
+      ],
+      if (item.back) ...[
+        const SizedBox(height: 10),
+        Text(
+          'It follows your stay: change the hotel and this changes too.',
+          style: Hue.body(13, color: Hue.muted, height: 1.4),
+        ),
+        if (item.mapUrl.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          HueButton(
+            'Open the way in Google Maps',
+            icon: Icons.map_outlined,
+            secondary: true,
+            onPressed: () => openExternal(context, item.mapUrl),
+          ),
+        ],
+      ],
       if (item.ride case final ride?) ...[
         const SizedBox(height: 14),
         AirportRideRow(
@@ -645,7 +678,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           onPressed: () => openExternal(context, place.openUrl),
         ),
       ],
-      if (item.kind != 'Note') ...[
+      if (item.kind != 'Note' && !item.back) ...[
         const SizedBox(height: 14),
         HueCard(
           color: item.done ? Hue.mint : Hue.white,

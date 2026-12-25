@@ -7,7 +7,6 @@ import 'package:travelhues_mapp/features/planner/plan_overview.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
 import 'package:travelhues_mapp/features/planner/travel_booking.dart';
-import 'package:travelhues_mapp/features/planner/traveler_tabs.dart';
 
 PlanView _plan({
   List<Map<String, dynamic>> todo = const [],
@@ -53,15 +52,13 @@ Draft _draft(String title) => Draft(
 
 class _Repo extends PlannerRepository {
   _Repo() : super(Dio());
-  final asked = <String>[];
   @override
   Future<PackingList> packing(String planId) => throw UnimplementedError();
   String kind = '';
   @override
-  Future<List<TripCard>> catalog(CatalogQuery q) async {
-    asked.add(q.q);
-    return const [];
-  }
+  Future<List<TripCard>> catalog(CatalogQuery q) async => const [];
+  @override
+  Future<List<Expert>> experts(String country) async => const [];
 
   @override
   Future<PlaceSearchResult> searchAround(
@@ -143,19 +140,6 @@ void main() {
       expect(find.text(line), findsOneWidget);
     });
   }
-
-  testWidgets('Discover searches while they type, once they pause', (
-    tester,
-  ) async {
-    final repo = _Repo();
-    await _show(tester, const DiscoverScreen(), repo);
-    await tester.enterText(find.byType(TextField), 'Kra');
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.enterText(find.byType(TextField), 'Krabi');
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump();
-    expect(repo.asked, ['', 'Krabi']);
-  });
 
   testWidgets('the stay form asks for stays only', (tester) async {
     final repo = _Repo();

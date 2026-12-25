@@ -336,7 +336,8 @@ void main() {
       planner: planner,
     );
     await _tap(tester, find.bySemanticsLabel(RegExp('^Add')).last);
-    await _tap(tester, find.text('From your saved'));
+    await _tap(tester, find.text('Saved'));
+    expect(find.text('From your saved'), findsOneWidget);
     expect(find.text('Saved in Seoul'), findsOneWidget);
     expect(find.text('More for this trip'), findsOneWidget);
     expect(find.text('Railay Beach'), findsNothing);

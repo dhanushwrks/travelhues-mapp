@@ -206,6 +206,22 @@ void main() {
       expect(await box.readJson('/plans/p1'), null);
       expect(await box.readJson('outbox'), []);
     });
+
+    test('never drops a trip that was saved for offline', () async {
+      final box = SealedBox(dir, key);
+      for (final id in ['p1', 'p2']) {
+        await box.writeJson('/plans/$id', {});
+        await box.writeJson('/plans/$id/packing', {});
+      }
+      await box.writeJson(savedTripsFile, {
+        'p1': {'at': '2027-01-01T00:00:00.000Z'},
+      });
+      await box.prune(DateTime.now().add(const Duration(days: 90)));
+      expect(await box.readJson('/plans/p1'), {});
+      expect(await box.readJson('/plans/p1/packing'), {});
+      expect(await box.readJson('/plans/p2'), null);
+      expect(await box.readJson('/plans/p2/packing'), null);
+    });
   });
 
   test('a trip opens from the copy without a connection', () async {

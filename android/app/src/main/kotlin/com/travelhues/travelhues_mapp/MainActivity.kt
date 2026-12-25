@@ -1,8 +1,12 @@
 package com.travelhues.travelhues_mapp
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
@@ -11,6 +15,9 @@ import com.google.android.gms.maps.model.MapColorScheme
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +44,48 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "travelhues/pdf")
+            .setMethodCallHandler { call, result ->
+                val pdf = call.arguments as? ByteArray
+                if (call.method == "pages" && pdf != null) {
+                    thread {
+                        val drawn = runCatching { drawPages(pdf) }
+                        runOnUiThread {
+                            drawn.fold({ result.success(it) }, { result.error("pdf", "Could not be drawn", null) })
+                        }
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    /** The first pages of a saved ticket as pictures. The open file is only there while it is drawn. */
+    private fun drawPages(pdf: ByteArray): Map<String, Any> {
+        val file = File.createTempFile("ticket", ".pdf", cacheDir)
+        try {
+            file.writeBytes(pdf)
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { open ->
+                PdfRenderer(open).use { doc ->
+                    val pages = (0 until minOf(doc.pageCount, 15)).map { n ->
+                        doc.openPage(n).use { page ->
+                            val width = 1240
+                            val height = (width.toLong() * page.height / page.width).coerceIn(1, 3600).toInt()
+                            val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            picture.eraseColor(Color.WHITE)
+                            page.render(picture, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            val out = ByteArrayOutputStream()
+                            picture.compress(Bitmap.CompressFormat.PNG, 100, out)
+                            picture.recycle()
+                            out.toByteArray()
+                        }
+                    }
+                    return mapOf("pages" to pages, "total" to doc.pageCount)
+                }
+            }
+        } finally {
+            file.delete()
+        }
     }
 
     /** Google draws tiles that are still loading in white unless the map itself is dark. The maps plugin cannot say so. */

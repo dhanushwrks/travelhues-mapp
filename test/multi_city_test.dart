@@ -366,6 +366,7 @@ void main() {
     await _tap(tester, find.text('Done'));
     await _tap(tester, find.text('Flexible'));
     await _tap(tester, find.text(monthsFrom(DateTime.now())[2]));
+    await _tap(tester, find.textContaining('days in '));
     await _tap(tester, find.text('Start with empty days'));
     expect(planner.created, isNotNull);
     expect(planner.created!['countries'], ['Korea', 'Hong Kong', 'Macao']);

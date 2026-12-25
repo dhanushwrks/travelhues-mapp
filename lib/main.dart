@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/env.dart';
 import 'core/private_box.dart';
+import 'core/session_controller.dart';
+import 'features/intro/intro_store.dart';
 import 'features/planner/trip_reminders.dart';
 import 'shared/hue/hue_looks.dart';
 
@@ -30,14 +32,25 @@ Future<void> main() async {
   final box = phone ? await SealedBox.open(const FlutterSecureStorage()) : null;
   final looks = await const PhoneLooksStore().read();
 
+  final app = ProviderContainer(
+    overrides: [
+      savedLooksProvider.overrideWithValue(looks),
+      if (box != null) privateBoxProvider.overrideWithValue(box),
+      if (phone) reminderPhoneProvider.overrideWithValue(LocalReminders()),
+    ],
+  );
+  // The first page depends on whether someone is signed in. Known before it is
+  // drawn, Home never shows for a moment to someone who has to sign in.
+  try {
+    await Future.wait([
+      app.read(sessionProvider.future),
+      app.read(introSeenProvider.future),
+    ]).timeout(const Duration(seconds: 3));
+  } catch (_) {
+    // The router waits for them instead.
+  }
+
   runApp(
-    ProviderScope(
-      overrides: [
-        savedLooksProvider.overrideWithValue(looks),
-        if (box != null) privateBoxProvider.overrideWithValue(box),
-        if (phone) reminderPhoneProvider.overrideWithValue(LocalReminders()),
-      ],
-      child: const TravelhuesApp(),
-    ),
+    UncontrolledProviderScope(container: app, child: const TravelhuesApp()),
   );
 }

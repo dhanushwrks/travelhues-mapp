@@ -214,6 +214,52 @@ Map<String, dynamic> _thaiPlanJson() {
   return m;
 }
 
+/// Two hotels: day 2 leaves the first and sleeps in the second.
+Map<String, dynamic> _stayPlanJson() {
+  final m = <String, dynamic>{..._planJson()};
+  Map<String, dynamic> way(String title, String sub) => {
+    'mode': 'Walk',
+    'kind': 'Commute',
+    'title': title,
+    'sub': sub,
+    'url': 'https://www.google.com/maps/dir/',
+  };
+  Map<String, dynamic> item(String id, String kind, String title, String time) =>
+      {'id': id, 'day': 2, 'kind': kind, 'title': title, 'time': time, 'booking': 'none', 'source': 'plan'};
+  final days = [...(m['days'] as List)];
+  m['days'] = days;
+  days[1] = <String, dynamic>{
+    ...(days[1] as Map),
+    'stay': 'Lake House',
+    'items': [
+      item('b1', 'Sight', 'Temple of Literature', ''),
+      item('b2', 'Stay', 'Lake House', '14:00'),
+      item('b3', 'Food', 'Bun cha lunch', ''),
+    ],
+    'start': {
+      'title': 'Riverside',
+      'itemId': 'i2',
+      'booked': true,
+      'placeId': 'b1',
+      'options': [way('Walk to Temple of Literature', '900 m, about 12 min')],
+    },
+    'end': {
+      'title': 'Lake House',
+      'itemId': 'b2',
+      'booked': false,
+      'placeId': 'b3',
+      'options': [way('Walk to Lake House', '600 m, about 8 min')],
+    },
+    'checkOut': {
+      'itemId': 'i2',
+      'title': 'Riverside',
+      'time': '11:00',
+      'booked': true,
+    },
+  };
+  return m;
+}
+
 class _FixedPlanner extends _FakePlanner {
   _FixedPlanner(this.json);
   final Map<String, dynamic> json;
@@ -1189,7 +1235,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    await tester.tap(find.byTooltip('View itinerary'));
+    await tester.tap(find.text('View itinerary'));
     await _settle(tester);
     await tester.tap(find.text('Day 2').last);
     await _settle(tester);
@@ -1255,6 +1301,13 @@ void main() {
     expect(find.text('Klook'), findsOneWidget);
     expect(find.text('GetYourGuide'), findsOneWidget);
     expect(find.textContaining('may earn a commission'), findsOneWidget);
+    // The one we work with comes first, with one clear button.
+    expect(
+      tester.getTopLeft(find.text('GetYourGuide')).dy,
+      lessThan(tester.getTopLeft(find.text('Klook')).dy),
+    );
+    await tester.ensureVisible(find.text('Klook'));
+    await _settle(tester);
     await tester.tap(find.text('Klook'));
     await _settle(tester);
     expect(opened.single, 'https://partner.test/klook');
@@ -1596,7 +1649,10 @@ void main() {
     });
 
     // On another day the place between those two means nothing.
-    await tester.tap(find.text('Add a note'));
+    await tester.ensureVisible(find.text('More'));
+    await tester.tap(find.text('More'));
+    await _settle(tester);
+    await tester.tap(find.text('Note'));
     await _settle(tester);
     await tester.tap(find.bySemanticsLabel(RegExp('^Day 2,')).last);
     await _settle(tester);
@@ -1606,6 +1662,73 @@ void main() {
     await _settle(tester);
     expect(repo.added.last, containsPair('day', 2));
     expect(repo.added.last.containsKey('at'), isFalse);
+  });
+
+  testWidgets('a day leaves from the stay, checks out of it and returns to it', (
+    tester,
+  ) async {
+    _phone(tester);
+    final repo = _FixedPlanner(_stayPlanJson());
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 2), planner: repo),
+    );
+    await _settle(tester);
+    // Tonight is another hotel, so the morning starts with checking out.
+    expect(find.text('Check out of Riverside'), findsOneWidget);
+    expect(find.text('By 11:00'), findsOneWidget);
+    expect(find.text('Start from Riverside'), findsNothing);
+    expect(find.text('Walk, 900 m, about 12 min'), findsOneWidget);
+    expect(find.textContaining('Check-in 14:00'), findsWidgets);
+
+    final back = find.text('Return to Lake House');
+    await tester.ensureVisible(back);
+    await _settle(tester);
+    await tester.tap(back);
+    await _settle(tester);
+    expect(repo.added.single, {
+      'day': 2,
+      'kind': 'Commute',
+      'title': 'Back to Lake House',
+      'source': 'search',
+      'details': {'back': true},
+    });
+  });
+
+  testWidgets('everything that goes on a day in one sheet, the stay too', (
+    tester,
+  ) async {
+    _phone(tester);
+    final repo = _FixedPlanner(_stayPlanJson());
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 2), planner: repo),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Add').last);
+    await _settle(tester);
+    expect(find.text('Search a place in Hanoi'), findsOneWidget);
+    for (final t in ['Things to do', 'Food', 'Saved', 'Ideas', 'Get around']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    expect(find.text('Check in at Lake House'), findsOneWidget);
+    expect(find.text('Return to Lake House'), findsWidgets);
+
+    // A new check-out time is saved with the stay.
+    await tester.tap(find.text('Check out of Riverside').last);
+    await _settle(tester);
+    expect(find.text('Check-out time'), findsOneWidget);
+    await tester.tap(find.text('Remove the time'));
+    await _settle(tester);
+    expect(repo.patched, {
+      'details': {'checkOut': ''},
+    });
+
+    // Into one part and back to all of them.
+    await tester.tap(find.text('Note'));
+    await _settle(tester);
+    expect(find.text('Your note'), findsOneWidget);
+    await tester.tap(find.byTooltip('More to add'));
+    await _settle(tester);
+    expect(find.text('Things to do'), findsOneWidget);
   });
 
   testWidgets('the itinerary to read: every day, then one day at a time', (

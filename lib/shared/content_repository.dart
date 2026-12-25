@@ -141,6 +141,13 @@ class ContentRepository {
     }
   }
 
+  /// Only ads somebody booked: none when there are none, or no answer.
+  Future<List<ShortAd>> publishedAds() async =>
+      ((await _dio.get<List<dynamic>>('/ads/hues')).data ?? const [])
+          .map(ShortAd.tryParse)
+          .whereType<ShortAd>()
+          .toList();
+
   Future<List<CountryItem>> loadEnabledCountries() async {
     final settings = await _dio.get<Map<String, dynamic>>('/settings');
     final countries = await _dio.get<List<dynamic>>('/countries');
