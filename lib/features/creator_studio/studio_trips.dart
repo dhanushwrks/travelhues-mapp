@@ -112,7 +112,7 @@ class _StudioTripsScreenState extends ConsumerState<StudioTripsScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '${t.i('days')} days · ${t.d('price') > 0 ? formatInr(t.d('price')) : 'Free'} · ${t.i('unlocks')} unlocks',
+                                      '${_n(t.l('days').length, 'day')} · ${t.d('price') > 0 ? formatInr(t.d('price')) : 'Free'} · ${t.i('unlocks')} unlocks',
                                       style: Hue.body(12, color: Hue.muted),
                                     ),
                                   ],
@@ -243,7 +243,7 @@ class StudioTripScreen extends ConsumerWidget {
           back: true,
           title: t.s('title'),
           sub:
-              '${_status(t.s('status'))} · ${t.i('days')} days · ${t.strs('places').join(', ')}',
+              '${_status(t.s('status'))} · ${_n(t.l('days').length, 'day')} · ${t.strs('places').join(', ')}',
           footer: live
               ? HueButton(
                   'Run as group trip',
@@ -251,14 +251,30 @@ class StudioTripScreen extends ConsumerWidget {
                 )
               : HueButton(
                   'Publish',
-                  onPressed: () =>
-                      _patch(context, ref, {'status': 'live'}, 'Published'),
+                  onPressed: () => context.push('/creator/trips/$id/publish'),
                 ),
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(22),
               child: SizedBox(height: 150, child: StockArt(t.s('cover'))),
             ),
+            _EditDays(id: id),
+            if (t.b('unpublished'))
+              HueCard(
+                color: Hue.blush,
+                onTap: () => context.push('/creator/trips/$id/publish'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'The days in your planner are not the ones travellers see. Publish them when they are ready.',
+                        style: Hue.body(13, color: Hue.rust, height: 1.4),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: Hue.rust),
+                  ],
+                ),
+              ),
             Row(
               children: [
                 for (final x in [
@@ -372,7 +388,12 @@ class StudioTripScreen extends ConsumerWidget {
                       style: Hue.body(14, weight: FontWeight.w700),
                     ),
                     Text(
-                      '${d.l('items').length} items · ${d.s('stay')}',
+                      [
+                        d.l('items').isEmpty
+                            ? 'Nothing planned yet'
+                            : _n(d.l('items').length, 'item'),
+                        d.s('stay'),
+                      ].where((e) => e.isNotEmpty).join(' · '),
                       style: Hue.body(12, color: Hue.muted),
                     ),
                   ],
@@ -397,6 +418,45 @@ class StudioTripScreen extends ConsumerWidget {
       },
     );
   }
+}
+
+String _n(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
+
+/// Opens the planner on the days of this trip.
+class _EditDays extends ConsumerStatefulWidget {
+  const _EditDays({required this.id});
+  final String id;
+
+  @override
+  ConsumerState<_EditDays> createState() => _EditDaysState();
+}
+
+class _EditDaysState extends ConsumerState<_EditDays> {
+  bool _busy = false;
+
+  Future<void> _open() async {
+    setState(() => _busy = true);
+    try {
+      final plan = await ref.read(studioApiProvider).tripPlan(widget.id);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await context.push('/trips/plan/$plan');
+      if (mounted) refreshStudioTrips(ref);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      hueToast(context, hueError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => HueButton(
+    'Change the days',
+    icon: Icons.edit_outlined,
+    secondary: true,
+    busy: _busy,
+    onPressed: _open,
+  );
 }
 
 // ───────────────────────────── Group form ─────────────────────────────

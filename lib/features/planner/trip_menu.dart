@@ -18,6 +18,7 @@ Future<void> showTripMenu(
   required VoidCallback onRoute,
   required VoidCallback onDates,
   required VoidCallback onDelete,
+  VoidCallback? onPublish,
 }) => showHueSheet<void>(
   context,
   title: plan.summary.title,
@@ -31,6 +32,44 @@ Future<void> showTripMenu(
     }
 
     void open(String page) => then(() => context.push('$base/$page'));
+    if (plan.building) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HueGroup(
+            children: [
+              HueRow(
+                icon: Icons.menu_book_rounded,
+                title: 'See it as a traveller reads it',
+                onTap: () => then(onView),
+              ),
+              HueRow(
+                icon: Icons.route_outlined,
+                title: 'Places and nights',
+                onTap: () => then(onRoute),
+              ),
+              if (onPublish != null)
+                HueRow(
+                  icon: Icons.storefront_outlined,
+                  title: 'Name, price and publishing',
+                  onTap: () => then(onPublish),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          HueGroup(
+            children: [
+              HueRow(
+                icon: Icons.delete_outline_rounded,
+                title: 'Delete these days',
+                warn: true,
+                onTap: () => then(onDelete),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
     final people = s.share.faces.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

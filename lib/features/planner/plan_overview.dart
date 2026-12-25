@@ -20,6 +20,7 @@ class TripOverview extends StatelessWidget {
     this.nextStep,
     this.nudge,
     this.toBook,
+    this.onPublish,
     required this.onView,
     this.weather = const TripWeather(),
   });
@@ -38,6 +39,9 @@ class TripOverview extends StatelessWidget {
 
   /// A question about a night on the way.
   final Widget? nudge;
+
+  /// A creator is building it: the last step.
+  final VoidCallback? onPublish;
 
   /// Things to do at each stop.
   final Widget? toBook;
@@ -63,6 +67,7 @@ class TripOverview extends StatelessWidget {
           onPressed: onView,
         ),
         const SizedBox(height: 20),
+        if (plan.building) _publish() else ...[
         ?nextStep,
         ?nudge,
         IntrinsicHeight(
@@ -101,6 +106,7 @@ class TripOverview extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         PackingCard(planId: s.id),
+        ],
         const SizedBox(height: 32),
         _head('Your route', action: onRoute == null ? null : 'Change'),
         const SizedBox(height: 12),
@@ -140,12 +146,47 @@ class TripOverview extends StatelessWidget {
           ),
         if (toBook != null) ...[
           const SizedBox(height: 32),
-          _head('Worth booking'),
+          _head(plan.building ? 'Popular there' : 'Worth booking'),
           const SizedBox(height: 12),
           toBook!,
         ],
-        ExpertRail(countries: expertsKey(s), where: s.where),
+        if (!plan.building) ExpertRail(countries: expertsKey(s), where: s.where),
       ],
+    );
+  }
+
+  /// How far they are, and what comes after the days.
+  Widget _publish() {
+    final open = plan.days.where((d) => d.items.isEmpty).length;
+    final done = plan.days.length - open;
+    return HueCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            done == 0
+                ? 'Start with Day 1'
+                : open == 0
+                ? 'Every day is filled'
+                : '$done of ${plan.days.length} days filled',
+            style: Hue.body(16, weight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            done == 0
+                ? 'Add the places, food and tips you know. Niya can help.'
+                : 'Travellers see your days when you publish. Then they can use them as their own trip.',
+            style: Hue.body(13, color: Hue.muted, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          HueProgress(done / plan.days.length),
+          const SizedBox(height: 14),
+          HueButton(
+            done == 0 ? 'Open Day 1' : 'Name, price and publish',
+            onPressed: done == 0 ? () => onDay(1) : onPublish,
+          ),
+        ],
+      ),
     );
   }
 
@@ -280,9 +321,11 @@ class _Hero extends StatelessWidget {
                   Text(
                     [
                       TripOverview._count(plan.days.length, 'day'),
-                      TripOverview._count(s.travellers, 'traveller'),
+                      if (!plan.building)
+                        TripOverview._count(s.travellers, 'traveller'),
                       // Without dates the range repeats the number of days.
-                      plan.answers.specific
+                      if (!plan.building || plan.answers.month.isNotEmpty)
+                        plan.answers.specific
                           ? s.dateRange
                           : plan.answers.month.isEmpty
                           ? 'Dates open'

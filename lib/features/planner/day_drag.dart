@@ -234,7 +234,7 @@ class _DragRowState extends State<DragRow> with AutomaticKeepAliveClientMixin {
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final title = widget.item.title;
+    final title = shownTitle(widget.item.title);
     return KeyedSubtree(
       key: widget.drag.rowKey(widget.item.id),
       child: _draggable(
@@ -307,7 +307,7 @@ class _Lifted extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                item.title,
+                shownTitle(item.title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Hue.body(14, weight: FontWeight.w700),

@@ -15,6 +15,8 @@ const addPages = {
   'Ideas': 'Ideas for the day',
   'Get around': 'Ways to get around',
   'Note': 'Your note',
+  'Reel': 'Your reel',
+  'Buy': 'Things you use',
 };
 
 const _tiles = [
@@ -24,6 +26,18 @@ const _tiles = [
   ('Ideas', Icons.auto_awesome_rounded, 'Ideas'),
   ('Get around', Icons.directions_transit_outlined, 'Get around'),
   ('Note', Icons.edit_note_rounded, 'Note'),
+];
+
+/// For a creator building a trip: what only they can add.
+const _creatorTiles = [
+  ('Activities', Icons.local_activity_outlined, 'Things to do'),
+  ('Food', Icons.restaurant_rounded, 'Food'),
+  ('Note', Icons.lightbulb_outline_rounded, 'A tip'),
+  ('Reel', Icons.play_circle_outline_rounded, 'Your reel'),
+  ('Buy', Icons.shopping_bag_outlined, 'Things you use'),
+  ('Ideas', Icons.auto_awesome_rounded, 'Ideas'),
+  ('Saved', Icons.favorite_border_rounded, 'Saved'),
+  ('Get around', Icons.directions_transit_outlined, 'Get around'),
 ];
 
 /// The first page of the add sheet: search, what can go on the day, and the
@@ -103,7 +117,8 @@ class AddHome extends ConsumerWidget {
               spacing: 10,
               runSpacing: 10,
               children: [
-                for (final (page, icon, name) in _tiles)
+                for (final (page, icon, name)
+                    in plan.building ? _creatorTiles : _tiles)
                   SizedBox(
                     width: width,
                     child: _Tile(
@@ -118,7 +133,10 @@ class AddHome extends ConsumerWidget {
         ),
         if (stay.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Text('YOUR STAY', style: Hue.label()),
+          Text(
+            plan.building ? 'THE STAY' : 'YOUR STAY',
+            style: Hue.label(),
+          ),
           const SizedBox(height: 8),
           HueCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
@@ -132,7 +150,7 @@ class AddHome extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: 12),
+        if (!plan.building) ...[const SizedBox(height: 12),
         HueCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
           onTap: onBooking,
@@ -143,7 +161,7 @@ class AddHome extends ConsumerWidget {
             action: 'Add',
             onTap: onBooking,
           ),
-        ),
+        ),],
       ],
     );
   }

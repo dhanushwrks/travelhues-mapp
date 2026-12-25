@@ -97,11 +97,15 @@ The bell on Home (signed in) and in the studio opens `/notifications`: what othe
 | `/creator/services`, `/creator/hours` | Prices, reply times and the "Take bookings" switch; weekly hours and time off |
 | `/creator/inbox` | DMs / calls / custom plan orders (commerce `/me/creator/orders`); a row opens `/orders/:id` |
 | `/creator/trips`, `/creator/trips/:id` | Itineraries and group trips; trip detail with price, links, publish |
-| `/creator/build` | Basics → stays (partner A / B / own link) → days (catalog, reels, tips) → price and publish |
+| `/creator/build`, `/creator/build/ai` | The travellers' questions and Niya's draft (`NewTripScreen` and `AiPlanScreen` with `forCreator`): where, how long, who it is for, style. No dates, no way from home. Then the planner, `/trips/plan/:id` |
+| `/creator/trips/:id/publish` | `publish_trip_screen.dart`: name, price, free days, who it is for, mood, own stay links |
+| `/creator/promo` | `promo_group_screen.dart`: one group of products, each with name, description, link and photos. `?group=` opens a group, `?item=` puts a single product in one |
 | `/creator/group`, `/creator/groups/:id` | Group trip form; manage seats, money and people |
 | `/creator/videos` | `studio_videos.dart`: own trip videos with plays and trip opens, whether each is on Home and why not. Add one by uploading (shrunk on the phone to about 540 by 960 and its first minute, `VideoPrep`) or with a public YouTube or Instagram link. `?trip=` picks the trip, `?add=1` opens the form |
 | `/creator/shop` | Storefront section order, featured trip, reel links; promo items (add, edit, hide), sample brand offers. Boost shows only when payments are open |
 | `/creator/earn` | Earnings by source |
+
+`PlanView.building` is true for a plan a creator builds to publish. The planner then leaves out everything about taking a trip (bookings, checklist, packing, dates, sharing, nudges, "Book now") and has Publish in the bottom bar, "Your reel" and "Things you use" under Add. A new part of the planner has to decide what it does here.
 
 ## Bookings (`lib/features/orders/`)
 
@@ -179,7 +183,7 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 
 ## Tests
 
-`test/notifications_test.dart` covers the bell and the inbox. `test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/wishlist_test.dart` covers saving for later. `test/writing_page_test.dart` covers the page shown while Niya writes. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, build wizard and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/month_guide_test.dart` covers the best places of the month and their guide. `test/place_pages_test.dart` covers the pages of places and countries. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/watch_test.dart` covers the viewer with its ads, creators' trips while planning, and Pro. `test/trip_save_test.dart` covers saving a trip and its tickets. `test/discover_test.dart` covers Discover. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+`test/notifications_test.dart` covers the bell and the inbox. `test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/wishlist_test.dart` covers saving for later. `test/writing_page_test.dart` covers the page shown while Niya writes. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, a creator's build and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/promo_groups_test.dart` covers groups of promo items, `test/publish_trip_test.dart` the publish page. `test/month_guide_test.dart` covers the best places of the month and their guide. `test/place_pages_test.dart` covers the pages of places and countries. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/watch_test.dart` covers the viewer with its ads, creators' trips while planning, and Pro. `test/trip_save_test.dart` covers saving a trip and its tickets. `test/discover_test.dart` covers Discover. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
 
 ## Home follows the next trip
 
@@ -192,6 +196,8 @@ With a trip ahead, `home_screen.dart` turns to its country: videos of trips ther
 `creator_picks.dart`: in a new trip, once the dates or the month are picked, creators' trips to that country come up as video cards. A tap opens the viewer, back shows the cards again, "Plan my own" goes on. By itself once for each country while the app is open; `CreatorPicksRow` opens it again. Nothing comes up where no creator has a trip, or when the answer takes over 2 seconds.
 
 `WatchBlock` is the same videos at the top of Discover: a tall one that plays silently and two stills.
+
+Search on Discover (`discover_screen.dart`, `_Found`): names we already have come at once under "Places". `smartSearchProvider` (`smart_search.dart`) asks `GET /planner/guide/search` once they stop typing, from three letters on, and adds "Places that fit" ("Also fits" when a name matched too) and trips; nothing is shown twice. When it fails, the names are still there.
 
 ## Travelhues Pro
 

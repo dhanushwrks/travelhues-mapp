@@ -1164,10 +1164,11 @@ class PlannerRepository {
     List<RouteStop>? route,
     List<Map<String, dynamic>>? items,
     Map<String, dynamic> journey = const {},
+    bool forCreator = false,
   }) async {
     final plan = _map(
       await _dio.post<dynamic>(
-        '/plans',
+        forCreator ? '/me/studio/trips/build' : '/plans',
         data: {
           'answers': answers.toJson(),
           'mode': mode,

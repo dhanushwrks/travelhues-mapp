@@ -57,7 +57,10 @@ List<String> changesFor(Draft d) {
 /// Plan with AI: writes a day-by-day plan from the answers right away, takes
 /// changes, and saves it.
 class AiPlanScreen extends ConsumerStatefulWidget {
-  const AiPlanScreen({super.key});
+  const AiPlanScreen({super.key, this.forCreator = false});
+
+  /// A creator makes a trip to publish.
+  final bool forCreator;
 
   @override
   ConsumerState<AiPlanScreen> createState() => _AiPlanScreenState();
@@ -154,10 +157,13 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       mode: 'ai',
       route: d.stops,
       drafted: d.toItems(),
-      journey: d.journey,
+      journey: widget.forCreator ? const {} : d.journey,
+      forCreator: widget.forCreator,
     );
     if (id != null) ref.read(aiDraftProvider.notifier).set(null);
     if (!mounted) return;
+    // The questions open the planner in their own place.
+    if (id != null && widget.forCreator) return context.pop(id);
     if (id != null && d.fromAi) {
       await offerPro(
         context,
@@ -226,7 +232,12 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     title: a.destination.isEmpty ? 'Plan a trip' : 'Trip to ${a.where}',
     children: [
       if (a.destination.isEmpty)
-        HueButton('Start a new trip', onPressed: () => context.go('/trips/new'))
+        HueButton(
+          'Start a new trip',
+          onPressed: () => widget.forCreator && context.canPop()
+              ? context.pop()
+              : context.go('/trips/new'),
+        )
       else
         HueError(error: error ?? '', onRetry: () => _write()),
     ],
@@ -279,7 +290,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         )
         .join(' · '),
     footer: HueButton(
-      'Save this trip',
+      widget.forCreator ? 'Use this plan' : 'Save this trip',
       busy: busy == 'save',
       onPressed: busy.isEmpty ? () => _save(d) : null,
     ),
@@ -341,8 +352,8 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         _DayCard(
           day: day,
           onRemove: (i) => _dropItem(d, day.n, i),
-          there: day.n == 1 ? d.there : null,
-          home: day.last ? d.home : null,
+          there: day.n == 1 && !widget.forCreator ? d.there : null,
+          home: day.last && !widget.forCreator ? d.home : null,
           onTravel: (mode, {required there}) => _travel(d, mode, there: there),
         ),
       Text(

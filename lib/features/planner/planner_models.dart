@@ -1418,8 +1418,12 @@ class PlanSummary {
     this.countries = const [],
     this.startedAt = '',
     this.endedAt = '',
+    this.buildsTrip = '',
     this.raw = const {},
   });
+
+  /// The creator's trip these days are for. Empty: a trip to take.
+  final String buildsTrip;
 
   /// What the server sent.
   final Map<String, dynamic> raw;
@@ -1540,6 +1544,7 @@ class PlanSummary {
     countries: _strings(m['countries']),
     startedAt: _s((m['progress'] as Map?)?['startedAt']),
     endedAt: _s((m['progress'] as Map?)?['endedAt']),
+    buildsTrip: _s(m['buildsTripId']),
   );
 }
 
@@ -1846,6 +1851,18 @@ class NearbyPlaces {
             if (_s(row['name']).isNotEmpty) NearbyPlace.fromJson(row),
         ].where((p) => !sold || p.bookAt.isNotEmpty).toList(),
       );
+}
+
+/// A line that is only a link, such as a creator's reel, in words.
+String shownTitle(String title) {
+  final link = title.startsWith('http') ? Uri.tryParse(title) : null;
+  if (link == null || link.host.isEmpty) return title;
+  final host = link.host.replaceFirst('www.', '');
+  return host.endsWith('instagram.com')
+      ? 'Reel on Instagram'
+      : host.endsWith('youtube.com') || host == 'youtu.be'
+      ? 'Video on YouTube'
+      : 'Link to $host';
 }
 
 class PlanItem {
@@ -2917,6 +2934,9 @@ class PlanView {
   final EntryInfo? entry;
 
   bool get canEdit => summary.share.role != 'viewer';
+
+  /// A creator is making it for others: nothing to book, pack or date.
+  bool get building => summary.buildsTrip.isNotEmpty;
 
   /// The same plan with other items on some days, shown while it saves.
   PlanView withItems(Map<int, List<PlanItem>> items) => PlanView(

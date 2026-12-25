@@ -43,12 +43,6 @@ final studioOffersProvider = FutureProvider.autoDispose<List<Json>>(
 final studioLayoutProvider = FutureProvider.autoDispose<Json>(
   (ref) => ref.watch(studioApiProvider).layout(),
 );
-final studioPresetsProvider = FutureProvider.autoDispose<List<Json>>(
-  (ref) => ref.watch(studioApiProvider).presets(),
-);
-final studioCatalogProvider = FutureProvider.autoDispose.family<Json, String>(
-  (ref, place) => ref.watch(studioApiProvider).catalog(place),
-);
 final studioSetupProvider = FutureProvider.autoDispose<Json>(
   (ref) => ref.watch(studioApiProvider).setup(),
 );
@@ -66,6 +60,14 @@ final studioInboxProvider = FutureProvider.autoDispose
       (ref, kind) => ref.watch(studioApiProvider).orders(kind),
     );
 
+/// After a trip was made, published or deleted: every page that lists them.
+void refreshStudioTrips(WidgetRef ref) {
+  ref.invalidate(studioTripsProvider);
+  ref.invalidate(studioTripProvider);
+  ref.invalidate(studioSummaryProvider);
+  ref.invalidate(studioSetupProvider);
+}
+
 class StudioApi {
   StudioApi(this._dio);
   final Dio _dio;
@@ -79,26 +81,18 @@ class StudioApi {
   Future<Json> summary() async => _m(await _dio.get<dynamic>('/me/studio'));
   Future<Json> earnings() async =>
       _m(await _dio.get<dynamic>('/me/studio/earnings'));
-  Future<List<Json>> presets() async =>
-      _l(await _dio.get<dynamic>('/me/studio/builder/presets'));
-  Future<Json> preset(String name) async => _m(
-    await _dio.get<dynamic>(
-      '/me/studio/builder/presets/${Uri.encodeComponent(name)}',
-    ),
-  );
-  Future<Json> catalog(String place) async => _m(
-    await _dio.get<dynamic>(
-      '/me/studio/builder/catalog',
-      queryParameters: {'place': place},
-    ),
-  );
-
   Future<List<Json>> trips() async =>
       _l(await _dio.get<dynamic>('/me/studio/trips'));
   Future<Json> trip(String id) async =>
       _m(await _dio.get<dynamic>('/me/studio/trips/$id'));
-  Future<Json> createTrip(Json body) async =>
-      _m(await _dio.post<dynamic>('/me/studio/trips', data: body));
+
+  /// The plan where the days of a trip are changed.
+  Future<String> tripPlan(String id) async =>
+      _m(await _dio.post<dynamic>('/me/studio/trips/$id/plan')).s('planId');
+
+  /// Puts the days as they are in the planner on the creator's page.
+  Future<Json> publishTrip(String id, Json body) async =>
+      _m(await _dio.post<dynamic>('/me/studio/trips/$id/publish', data: body));
   Future<Json> patchTrip(String id, Json body) async =>
       _m(await _dio.patch<dynamic>('/me/studio/trips/$id', data: body));
 
@@ -113,8 +107,18 @@ class StudioApi {
 
   Future<List<Json>> products() async =>
       _l(await _dio.get<dynamic>('/me/studio/products'));
-  Future<List<Json>> addProduct(Json body) async =>
-      _l(await _dio.post<dynamic>('/me/studio/products', data: body));
+
+  /// The group as it should be: products left out of it go.
+  Future<void> saveProductGroup(Json body) async =>
+      _dio.put<dynamic>('/me/studio/products/group', data: body);
+
+  /// A picture as a `data:` URL. Answers with where it is now.
+  Future<String> sendProductPhoto(String dataUrl) async => _m(
+    await _dio.post<dynamic>(
+      '/me/studio/products/photo',
+      data: {'dataUrl': dataUrl},
+    ),
+  ).s('url');
   Future<void> patchProduct(String id, Json body) async =>
       _dio.patch<dynamic>('/me/studio/products/$id', data: body);
   Future<void> removeProduct(String id) async =>

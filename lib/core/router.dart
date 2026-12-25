@@ -24,7 +24,8 @@ import '../features/intro/intro_store.dart';
 import '../features/onboarding/invite_screen.dart';
 import '../features/onboarding/traveler_welcome_screen.dart';
 import '../features/onboarding/waitlist_screen.dart';
-import '../features/creator_studio/build_trip_screen.dart';
+import '../features/creator_studio/promo_group_screen.dart';
+import '../features/creator_studio/publish_trip_screen.dart';
 import '../features/creator_studio/studio_home.dart';
 import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
@@ -617,7 +618,28 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, state) => Seen(topic: 'order:${state.pathParameters['id']}', child: OrderScreen(id: state.pathParameters['id']!)),
       ),
-      GoRoute(path: '/creator/build', parentNavigatorKey: _rootKey, builder: (_, _) => const BuildTripScreen()),
+      GoRoute(
+        path: '/creator/promo',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => PromoGroupScreen(
+          group: state.uri.queryParameters['group'] ?? '',
+          item: state.uri.queryParameters['item'] ?? '',
+        ),
+      ),
+      // The travellers' planner, for a trip to publish.
+      GoRoute(
+        path: '/creator/build',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const NewTripScreen(forCreator: true),
+        routes: [
+          GoRoute(path: 'ai', parentNavigatorKey: _rootKey, builder: (_, _) => const AiPlanScreen(forCreator: true)),
+        ],
+      ),
+      GoRoute(
+        path: '/creator/trips/:id/publish',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => PublishTripScreen(id: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/creator/group',
         parentNavigatorKey: _rootKey,

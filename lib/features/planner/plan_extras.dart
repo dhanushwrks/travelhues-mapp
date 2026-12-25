@@ -339,7 +339,7 @@ Future<bool> confirmRemoveBooking(BuildContext context, PlanItem item) async =>
     await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Remove ${item.title}?'),
+        title: Text('Remove ${shownTitle(item.title)}?'),
         content: const Text(
           'Its booking code and files are deleted from your plan. The booking itself is not cancelled.',
         ),
@@ -490,7 +490,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
         children: _booking(plan, item),
       );
     }
-    final second = item.bookable || item.kind == 'Activity'
+    final second = !plan.building && (item.bookable || item.kind == 'Activity')
         ? 'My booking'
         : 'Day and notes';
     return Column(
@@ -536,7 +536,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                 ),
                 const SizedBox(height: 12),
                 ...details,
-                if (item.bookAt.isNotEmpty) ...[
+                if (item.bookAt.isNotEmpty && !plan.building) ...[
                   const SizedBox(height: 20),
                   _bookWith(item),
                 ],
@@ -665,7 +665,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           onTap: () => showAirportRide(context, ref, widget.planId, item),
         ),
       ],
-      if (item.bookAt.isNotEmpty) ...[
+      if (item.bookAt.isNotEmpty && !plan.building) ...[
         const SizedBox(height: 18),
         _bookWith(item),
       ],
@@ -678,7 +678,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           onPressed: () => openExternal(context, place.openUrl),
         ),
       ],
-      if (item.kind != 'Note' && !item.back) ...[
+      if (item.kind != 'Note' && !item.back && !plan.building) ...[
         const SizedBox(height: 14),
         HueCard(
           color: item.done ? Hue.mint : Hue.white,
@@ -767,7 +767,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
           color: Hue.warn,
         ),
         label: Text(
-          'Remove from my plan',
+          plan.building ? 'Remove from the trip' : 'Remove from my plan',
           style: Hue.body(13, weight: FontWeight.w600, color: Hue.warn),
         ),
       ),
