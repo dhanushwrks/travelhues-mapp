@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../core/private_box.dart';
+import '../discover/smart_search.dart';
 import '../india/india_models.dart';
 import '../places/place_page_models.dart';
 import 'month_guide_models.dart';
@@ -666,6 +667,11 @@ class PlannerRepository {
   /// Every country and place with a page of its own.
   Future<GuideList> guideList() async =>
       GuideList.fromJson(_map(await _dio.get('/planner/guide/places')));
+
+  /// Pages and trips by what they are about, not by their name.
+  Future<SmartFinds> smartSearch(String q) async => SmartFinds.fromJson(
+    _map(await _dio.get('/planner/guide/search', queryParameters: {'q': q})),
+  );
 
   /// The countries with a page: their name, and the id of the page.
   Future<Map<String, String>> guideCountries() async => {

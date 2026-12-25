@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/features/discover/discover_screen.dart';
+import 'package:travelhues_mapp/features/discover/smart_search.dart';
 import 'package:travelhues_mapp/features/india/india_models.dart';
 import 'package:travelhues_mapp/features/india/india_parts.dart';
 import 'package:travelhues_mapp/features/places/place_page_models.dart';
@@ -18,6 +19,25 @@ class _Planner extends PlannerRepository {
   _Planner({this.fails = false}) : super(Dio());
   final bool fails;
   final asked = <CatalogQuery>[];
+  final smart = <String>[];
+
+  @override
+  Future<SmartFinds> smartSearch(String q) async {
+    smart.add(q);
+    if (q == 'broken search') throw DioException(requestOptions: RequestOptions());
+    return SmartFinds.fromJson({
+      'results': [
+        if (q == 'quiet beaches' || q == 'goa') ...[
+          {'kind': 'sight', 'item': {'stateId': 'goa', 'state': 'Goa', 'name': 'Palolem Beach', 'text': 'A curved bay with calm water.'}},
+          {'kind': 'state', 'item': {'id': 'goa', 'name': 'Goa', 'culture': 'Beaches, churches and carnival'}},
+          {'kind': 'place', 'item': {'id': 'koh-lanta', 'place': 'Koh Lanta', 'country': 'Thailand', 'beach': true}},
+          {'kind': 'country', 'item': {'id': 'thailand', 'name': 'Thailand', 'cover': 'bangkok', 'tagline': 'Temples, hills and islands'}},
+          {'kind': 'trip', 'item': {'id': 't9', 'title': 'Slow days by the sea', 'country': 'Thailand', 'cover': 'krabi', 'days': 5}},
+          {'kind': 'something new', 'item': {'id': 'x'}},
+        ],
+      ],
+    });
+  }
 
   T _or<T>(T value) => fails
       ? throw DioException(requestOptions: RequestOptions())
@@ -213,6 +233,48 @@ void main() {
     await tester.tap(find.text('Beaches, churches and carnival'));
     await _settle(tester);
     expect(it.went, ['/state/goa']);
+  });
+
+  testWidgets('words that are no name find places and trips that fit', (
+    tester,
+  ) async {
+    final it = await _open(tester);
+    await tester.enterText(find.byType(TextField), 'quiet');
+    await tester.pump(const Duration(milliseconds: 360));
+    await tester.enterText(find.byType(TextField), 'quiet beaches');
+    // Frames as close together as on a phone.
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await _settle(tester);
+    // Not for what they had typed so far.
+    expect(it.planner.smart, ['quiet beaches']);
+    expect(find.text('Places that fit'), findsOneWidget);
+    expect(find.text('Palolem Beach'), findsOneWidget);
+    expect(find.text('Slow days by the sea'), findsOneWidget);
+    expect(find.textContaining('Nothing for'), findsNothing);
+    await tester.tap(find.text('Goa').last);
+    await _settle(tester);
+    expect(it.went, ['/state/goa']);
+  });
+
+  testWidgets('a name comes first and is not shown twice', (tester) async {
+    await _open(tester);
+    await tester.enterText(find.byType(TextField), 'goa');
+    await _settle(tester);
+    expect(find.text('Also fits'), findsOneWidget);
+    expect(find.text('Beaches, churches and carnival'), findsOneWidget);
+    expect(find.text('Palolem Beach'), findsOneWidget);
+  });
+
+  testWidgets('names are still found when the search by meaning is down', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tester.enterText(find.byType(TextField), 'broken search');
+    await _settle(tester);
+    expect(find.textContaining('Nothing for'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
   });
 
   testWidgets('nothing found offers a trip there', (tester) async {

@@ -21,6 +21,7 @@ import '../planner/planner_repository.dart';
 import '../planner/planner_widgets.dart';
 import '../planner/traveler_tabs.dart' show openTemplate;
 import '../planner/trip_reels.dart' show tripReelsProvider;
+import 'smart_search.dart';
 import 'watch_block.dart';
 
 /// Every country and place with a page.
@@ -156,7 +157,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
             onSubmitted: _find,
             style: Hue.body(15),
             decoration: InputDecoration(
-              hintText: 'A state, a beach, a trip or a creator',
+              hintText: 'Try \u201Cquiet beaches\u201D or a name',
               hintStyle: Hue.body(15, color: Hue.muted),
               prefixIcon: Icon(Icons.search_rounded, color: Hue.link),
               suffixIcon: _q.isEmpty
@@ -563,26 +564,6 @@ class _TownsState extends State<_Towns> {
   }
 }
 
-class TownCard extends StatelessWidget {
-  const TownCard(this.town, {super.key});
-  final GuideTown town;
-
-  @override
-  Widget build(BuildContext context) => PhotoCard(
-    ask: PlaceAsk(name: town.name, place: town.name, destination: town.country),
-    icon: town.beach ? Icons.beach_access_rounded : Icons.location_city_rounded,
-    name: town.name,
-    over: town.country,
-    text: town.tagline.isNotEmpty
-        ? town.tagline
-        : town.best.isEmpty
-        ? ''
-        : 'Best from ${town.best}',
-    dot: town.beach ? Hue.leaf : Hue.brand,
-    onTap: () => context.push('/place/${town.id}'),
-  );
-}
-
 class _Nothing extends StatelessWidget {
   const _Nothing({
     required this.title,
@@ -621,7 +602,7 @@ List<T> _named<T>(Iterable<T> all, String q, String Function(T) name) {
   return [...hits.where(first), ...hits.where((x) => !first(x))];
 }
 
-/// What one word finds: pages of places, trips and creators.
+/// What their words find: names first, then places and trips that fit.
 class _Found extends ConsumerWidget {
   const _Found({super.key, required this.q});
   final String q;
@@ -635,6 +616,7 @@ class _Found extends ConsumerWidget {
       catalogProvider((country: '', source: 'All', mood: '', q: q)),
     );
     final creators = ref.watch(discoverCreatorsProvider(q));
+    final smart = ref.watch(smartSearchProvider(q));
     final list = guides.asData?.value ?? const GuideList();
     final places = [
       for (final s in _named(
@@ -674,7 +656,19 @@ class _Found extends ConsumerWidget {
           onTap: () => openIndiaPlace(context, p),
         ),
     ].take(8).toList();
-    final trip = trips.asData?.value ?? const [];
+    final finds = smart.asData?.value ?? const SmartFinds();
+    // Not a second time: those are already listed by name.
+    final named = {for (final row in places) row.title};
+    final fits = [
+      for (final p in finds.places)
+        if (!named.contains(p.name)) p,
+    ];
+    final byName = trips.asData?.value ?? const <TripCard>[];
+    final trip = [
+      ...byName,
+      for (final t in finds.trips)
+        if (byName.every((x) => x.id != t.id)) t,
+    ];
     final people = creators.asData?.value ?? const [];
     final busy = [
       states,
@@ -682,8 +676,10 @@ class _Found extends ConsumerWidget {
       sights,
       trips,
       creators,
+      smart,
     ].any((a) => a.isLoading);
-    final nothing = places.isEmpty && trip.isEmpty && people.isEmpty;
+    final nothing =
+        places.isEmpty && fits.isEmpty && trip.isEmpty && people.isEmpty;
     if (nothing && !busy) {
       final failed = trips.error ?? creators.error;
       if (failed != null) {
@@ -708,6 +704,15 @@ class _Found extends ConsumerWidget {
       children: [
         if (places.isNotEmpty) ...[
           HueGroup(title: 'Places', children: places),
+          const SizedBox(height: 24),
+        ],
+        if (fits.isNotEmpty) ...[
+          HueSectionHeader(places.isEmpty ? 'Places that fit' : 'Also fits'),
+          const SizedBox(height: 12),
+          HueRail(
+            height: photoCardHeight(context),
+            children: [for (final p in fits) SmartPlaceCard(p)],
+          ),
           const SizedBox(height: 24),
         ],
         if (trip.isNotEmpty) ...[
