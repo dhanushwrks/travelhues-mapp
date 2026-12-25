@@ -376,6 +376,13 @@ class GuideCountry {
   final String name;
   final String cover;
   final String tagline;
+
+  factory GuideCountry.fromJson(Map m) => GuideCountry(
+    id: '${m['id'] ?? ''}',
+    name: '${m['name'] ?? ''}',
+    cover: '${m['cover'] ?? ''}',
+    tagline: '${m['tagline'] ?? ''}',
+  );
 }
 
 /// A town, island or beach with a page, for Discover.
@@ -403,6 +410,16 @@ class GuideTown {
   /// Written in full. The others have the map, the weather and the basics.
   final bool full;
 
+  factory GuideTown.fromJson(Map m) => GuideTown(
+    id: '${m['id'] ?? ''}',
+    name: '${m['place'] ?? ''}',
+    country: '${m['country'] ?? ''}',
+    tagline: '${m['tagline'] ?? ''}',
+    best: '${m['best'] ?? ''}',
+    beach: m['beach'] == true,
+    full: m['full'] == true,
+  );
+
   String get land =>
       const {'Kerala', 'Andaman'}.contains(country) ? 'India' : country;
 }
@@ -415,24 +432,11 @@ class GuideList {
   factory GuideList.fromJson(Map<String, dynamic> m) => GuideList(
     countries: [
       for (final c in (m['countries'] as List? ?? const []).whereType<Map>())
-        GuideCountry(
-          id: '${c['id'] ?? ''}',
-          name: '${c['name'] ?? ''}',
-          cover: '${c['cover'] ?? ''}',
-          tagline: '${c['tagline'] ?? ''}',
-        ),
+        GuideCountry.fromJson(c),
     ],
     towns: [
       for (final p in (m['places'] as List? ?? const []).whereType<Map>())
-        GuideTown(
-          id: '${p['id'] ?? ''}',
-          name: '${p['place'] ?? ''}',
-          country: '${p['country'] ?? ''}',
-          tagline: '${p['tagline'] ?? ''}',
-          best: '${p['best'] ?? ''}',
-          beach: p['beach'] == true,
-          full: p['full'] == true,
-        ),
+        GuideTown.fromJson(p),
     ],
   );
 }

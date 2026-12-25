@@ -103,6 +103,7 @@ class _Planner extends PlannerRepository {
     List<RouteStop>? route,
     List<Map<String, dynamic>>? items,
     Map<String, dynamic> journey = const {},
+    bool forCreator = false,
   }) async {
     created = {
       'answers': answers.toJson(),
@@ -110,6 +111,7 @@ class _Planner extends PlannerRepository {
       'route': route,
       'items': items,
       'journey': journey,
+      'forCreator': forCreator,
     };
     return PlanView.fromJson({'id': 'p9', 'title': answers.destination});
   }
@@ -171,6 +173,10 @@ Future<void> _pump(
         ),
       ),
       GoRoute(path: '/trips/new/ai', builder: (_, _) => const AiPlanScreen()),
+      GoRoute(
+        path: '/creator/build/ai',
+        builder: (_, _) => const AiPlanScreen(forCreator: true),
+      ),
       GoRoute(
         path: '/login/user',
         builder: (context, s) => Consumer(
@@ -296,6 +302,57 @@ void main() {
           .destination,
       isEmpty,
     );
+  });
+
+  testWidgets('a creator answers the same questions, for a trip to publish', (
+    tester,
+  ) async {
+    final planner = _Planner();
+    await _pump(
+      tester,
+      const NewTripScreen(destination: 'Thailand', forCreator: true),
+      planner,
+    );
+    expect(find.text('Build a trip'), findsOneWidget);
+    await _tap(tester, find.text('Krabi'));
+    await _tap(tester, find.text('Done'));
+    // A length, not dates, and no way there from their own home.
+    expect(find.text('How many days?'), findsOneWidget);
+    expect(find.text('Flexible'), findsNothing);
+    await _tap(tester, find.text('10 days'));
+    await _tap(tester, find.text('Done'));
+    expect(find.text('Getting there'), findsNothing);
+    await _tap(tester, find.text('Who it is for'));
+    await _tap(tester, find.text('Family'));
+    expect(find.text('Adults'), findsNothing);
+    await _tap(tester, find.text('Start with empty days'));
+    expect(planner.created!['forCreator'], true);
+    expect(planner.created!['journey'], isEmpty);
+    expect(
+      planner.created!['answers'],
+      allOf(containsPair('days', 10), containsPair('dateMode', 'flexible')),
+    );
+    expect(find.text('PLAN p9'), findsOneWidget);
+  });
+
+  testWidgets('Niya writes the first version of a creator trip', (
+    tester,
+  ) async {
+    final planner = _Planner();
+    await _pump(
+      tester,
+      const NewTripScreen(forCreator: true),
+      planner,
+      answers: _flexible,
+    );
+    await _tap(tester, find.textContaining('Niya').last);
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+    await _tap(tester, find.text('Use this plan'));
+    expect(planner.created!['forCreator'], true);
+    expect(planner.created!['mode'], 'ai');
+    expect(planner.created!['items'], isNotEmpty);
+    expect(find.text('PLAN p9'), findsOneWidget);
   });
 
   testWidgets('a season card brings place, dates and comfort', (tester) async {

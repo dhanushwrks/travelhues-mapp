@@ -198,7 +198,7 @@ class _SetupCard extends ConsumerWidget {
     'page': 'Photo and bio',
     'services': 'Services and prices',
     'hours': 'Call hours',
-    'promo': 'A promo item',
+    'promo': 'A group of products',
     'trip': 'Your first trip',
     'live': 'Go live',
   };

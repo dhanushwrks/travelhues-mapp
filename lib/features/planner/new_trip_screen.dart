@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/session_controller.dart';
+import '../creator_studio/studio_api.dart' show refreshStudioTrips;
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import '../../shared/hue/hue_pickers.dart';
@@ -55,6 +56,7 @@ Future<String?> createPlan(
   List<Map<String, dynamic>> drafted = const [],
   Map<String, dynamic> journey = const {},
   List<TripBooking> bookings = const [],
+  bool forCreator = false,
 }) async {
   if (ref.read(sessionProvider).value == null) {
     signInFirst(context);
@@ -71,6 +73,7 @@ Future<String?> createPlan(
           ? null
           : [for (final b in bookings) b.body, ...drafted],
       journey: journey,
+      forCreator: forCreator,
     );
     final id = plan.summary.id;
     ref.read(newTripProvider.notifier).clear();
@@ -87,6 +90,7 @@ Future<String?> createPlan(
       }
     }
     ref.invalidate(myPlansProvider);
+    if (forCreator) refreshStudioTrips(ref);
     if (failed > 0 && context.mounted) {
       hueToast(
         context,
@@ -112,7 +116,11 @@ class NewTripScreen extends ConsumerStatefulWidget {
     this.from,
     this.until,
     this.found = '',
+    this.forCreator = false,
   });
+
+  /// A creator makes a trip to publish: no dates and no way from home.
+  final bool forCreator;
   final String destination;
 
   /// Other countries of the same trip.
@@ -149,6 +157,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
 
   /// Asked once by itself. After that it opens when tapped.
   bool askedTravel = false;
+  bool askedDays = false;
 
   @override
   void initState() {
@@ -156,7 +165,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     Future.microtask(() {
       if (mounted) ref.read(foundWaitingProvider.notifier).wait(widget.found);
     });
-    Future.microtask(_startFromHome);
+    if (!widget.forCreator) Future.microtask(_startFromHome);
     final a = ref.read(newTripProvider);
     _wish.text = a.brief;
     open = widget.destination.isNotEmpty ? 'where' : _missing(a);
@@ -192,7 +201,18 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     super.dispose();
   }
 
-  void _update(Answers a) => ref.read(newTripProvider.notifier).set(a);
+  void _update(Answers a) => ref
+      .read(newTripProvider.notifier)
+      .set(
+        !widget.forCreator
+            ? a
+            // Dates and the way there may come from their sentence.
+            : a.copyWith(
+                dateMode: 'flexible',
+                days: a.tripDays.clamp(2, Answers.maxDays),
+                getting: const Getting(),
+              ),
+      );
 
   /// The town from their profile, unless they said another.
   Future<void> _startFromHome() async {
@@ -221,13 +241,23 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
   }
 
   /// The first answer still needed.
-  static String _missing(Answers a) => a.destination.isEmpty
+  String _missing(Answers a) => widget.forCreator
+      ? a.destination.isEmpty
+            ? 'where'
+            : _daysProblem(a).isNotEmpty
+            ? 'when'
+            : ''
+      : a.destination.isEmpty
       ? 'where'
       : !a.datesReady || a.datesProblem.isNotEmpty
       ? 'when'
       : a.countsPeople && a.travellers < 2
       ? 'who'
       : '';
+
+  /// A creator does not have to pick a month.
+  static String _daysProblem(Answers a) =>
+      a.copyWith(dateMode: 'flexible', month: 'any').datesProblem;
 
   void _show(String section) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -254,6 +284,11 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     final missing = _missing(ref.read(newTripProvider));
     if (missing == section) return;
     open = section;
+    if (widget.forCreator) {
+      final days = missing.isEmpty && section == 'where' && !askedDays;
+      askedDays = true;
+      return _show(days ? 'when' : (missing.isEmpty ? section : missing));
+    }
     // The trip starts with the arrival: ask for it right after the dates.
     if (missing.isEmpty && section != 'travel' && !askedTravel) {
       askedTravel = true;
@@ -291,13 +326,18 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       setState(() {
         filled = !wish.empty;
         open = _missing(a);
-        if (open.isEmpty && !askedTravel) {
+        if (open.isEmpty && !askedTravel && !widget.forCreator) {
           askedTravel = true;
           open = 'travel';
         }
       });
       if (wish.empty) {
-        hueToast(context, 'Got it. Now pick where and when below.');
+        hueToast(
+          context,
+          widget.forCreator
+              ? 'Got it. Now pick where and how long below.'
+              : 'Got it. Now pick where and when below.',
+        );
       }
     } catch (e) {
       if (mounted) hueToast(context, hueError(e));
@@ -313,7 +353,9 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     if (missing.isEmpty) return true;
     open == missing ? _bring(missing) : _show(missing);
     hueToast(context, switch (missing) {
+      'where' when widget.forCreator => 'Pick where the trip goes',
       'where' => 'Pick where you are going',
+      'when' when widget.forCreator => _daysProblem(a),
       'when' =>
         a.datesProblem.isNotEmpty ? a.datesProblem : 'Pick when you are going',
       _ => 'Add at least two people',
@@ -339,7 +381,10 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     await _readFirst();
     if (!mounted) return;
     _keepBrief();
-    if (_ready()) context.push('/trips/new/ai');
+    if (!_ready()) return;
+    if (!widget.forCreator) return context.push('/trips/new/ai').ignore();
+    final id = await context.push<String>('/creator/build/ai');
+    if (id != null && mounted) context.pushReplacement('/trips/plan/$id');
   }
 
   Future<void> _empty() async {
@@ -353,10 +398,15 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       ref,
       mode: 'self',
       route: ref.read(newTripProvider).route,
+      forCreator: widget.forCreator,
     );
     if (!mounted) return;
     setState(() => creating = false);
-    if (id != null) context.go('/trips/plan/$id');
+    if (id == null) return;
+    // The page they came from is still there behind it.
+    widget.forCreator
+        ? context.pushReplacement('/trips/plan/$id')
+        : context.go('/trips/plan/$id');
   }
 
   /// They know when: now a creator's whole trip there is worth a look.
@@ -408,8 +458,10 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           answers.clear();
           context.go('/');
         },
-        title: 'Plan a trip',
-        sub: 'A few quick answers. You can change everything later.',
+        title: widget.forCreator ? 'Build a trip' : 'Plan a trip',
+        sub: widget.forCreator
+            ? 'A few quick answers, then the days. Nobody sees it until you publish.'
+            : 'A few quick answers. You can change everything later.',
         footer: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -430,6 +482,9 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
         ),
         children: [
           _WishBox(
+            hint: widget.forCreator
+                ? 'Six days in Krabi for couples. Island hopping, cheap seafood, one lazy day.'
+                : 'A week in Krabi and Phuket in March with my wife. Beaches, good food, nothing rushed.',
             controller: _wish,
             busy: reading,
             filled: filled,
@@ -456,20 +511,27 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
               _Section(
                 key: _keys['when'],
                 icon: Icons.calendar_month_outlined,
-                title: 'When',
-                value: !a.datesReady
+                title: widget.forCreator ? 'How long' : 'When',
+                value: widget.forCreator
+                    ? [
+                        '${a.days} days',
+                        a.month.split(' ').first,
+                      ].where((e) => e.isNotEmpty).join(', ')
+                    : !a.datesReady
                     ? ''
                     : a.specific
                     ? '${a.when}, ${a.tripDays} days'
                     : a.when,
                 hint: 'Dates, or just a month',
-                warn: a.datesProblem.isNotEmpty,
+                warn: widget.forCreator
+                    ? _daysProblem(a).isNotEmpty
+                    : a.datesProblem.isNotEmpty,
                 open: open == 'when',
                 onTap: () => _show('when'),
-                child: _when(a),
+                child: widget.forCreator ? _howLong(a) : _when(a),
               ),
               const SizedBox(height: 12),
-              _Section(
+              if (!widget.forCreator) ...[_Section(
                 key: _keys['travel'],
                 icon: Icons.commute_rounded,
                 title: 'Getting there',
@@ -485,12 +547,12 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
                   onDone: () => _next('travel'),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 12),],
               _Section(
                 key: _keys['who'],
                 icon: Icons.group_outlined,
-                title: 'Who',
-                value: a.countsPeople ? '${a.who}, ${a.people}' : a.who,
+                title: widget.forCreator ? 'Who it is for' : 'Who',
+                value: a.countsPeople && !widget.forCreator ? '${a.who}, ${a.people}' : a.who,
                 hint: '',
                 open: open == 'who',
                 onTap: () => _show('who'),
@@ -513,12 +575,12 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
               ),
             ],
           ),
-          if (a.destination.isNotEmpty)
+          if (a.destination.isNotEmpty && !widget.forCreator)
             CreatorPicksRow(
               key: ValueKey('picks ${a.destination}'),
               country: a.destination,
             ),
-          if (a.destination.isNotEmpty)
+          if (a.destination.isNotEmpty && !widget.forCreator)
             TextButton.icon(
               onPressed: () => context.push('/trips/new/browse'),
               icon: const Icon(Icons.auto_stories_outlined, size: 18),
@@ -532,6 +594,65 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       ),
     );
   }
+
+  List<Widget> _days(Answers a) => [
+    Row(
+      children: [
+        Expanded(
+          child: Text(
+            'How many days?',
+            style: Hue.body(15, weight: FontWeight.w700),
+          ),
+        ),
+        HueCounter(
+          text: '${a.days} days',
+          lessLabel: 'Fewer days',
+          moreLabel: 'More days',
+          onLess: a.days > 2
+              ? () => _update(a.copyWith(days: a.days - 1))
+              : null,
+          onMore: a.days < Answers.maxDays
+              ? () => _update(a.copyWith(days: a.days + 1))
+              : null,
+        ),
+      ],
+    ),
+    const SizedBox(height: 10),
+    HueChipWrap(
+      options: _lengths.keys.toList(),
+      isSelected: (o) => _lengths[o] == a.days,
+      onTap: (o) => _update(a.copyWith(days: _lengths[o])),
+    ),
+  ];
+
+  /// A creator's trip has a length, and maybe a season Niya should plan for.
+  Widget _howLong(Answers a) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ..._days(a),
+      const SizedBox(height: 20),
+      Text('Best month to go', style: Hue.body(15, weight: FontWeight.w700)),
+      Text(
+        'Skip it if any month is fine.',
+        style: Hue.body(13, color: Hue.muted),
+      ),
+      const SizedBox(height: 10),
+      HueChipWrap(
+        options: monthsFrom(DateTime.now()),
+        isSelected: (m) => a.month == m,
+        onTap: (m) => _update(a.copyWith(month: a.month == m ? '' : m)),
+      ),
+      const SizedBox(height: 18),
+      HueButton('Done', onPressed: () => _next('when')),
+      if (_daysProblem(a).isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Text(
+          _daysProblem(a),
+          style: Hue.body(13, color: Hue.warn, height: 1.4),
+        ),
+      ],
+    ],
+  );
 
   Widget _when(Answers a) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -571,33 +692,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
       ],
       if (a.dateMode == 'flexible') ...[
         const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'How many days?',
-                style: Hue.body(15, weight: FontWeight.w700),
-              ),
-            ),
-            HueCounter(
-              text: '${a.days} days',
-              lessLabel: 'Fewer days',
-              moreLabel: 'More days',
-              onLess: a.days > 2
-                  ? () => _update(a.copyWith(days: a.days - 1))
-                  : null,
-              onMore: a.days < Answers.maxDays
-                  ? () => _update(a.copyWith(days: a.days + 1))
-                  : null,
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        HueChipWrap(
-          options: _lengths.keys.toList(),
-          isSelected: (o) => _lengths[o] == a.days,
-          onTap: (o) => _update(a.copyWith(days: _lengths[o])),
-        ),
+        ..._days(a),
         const SizedBox(height: 20),
         Text('Which month?', style: Hue.body(15, weight: FontWeight.w700)),
         const SizedBox(height: 10),
@@ -631,10 +726,10 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
         onTap: (m) {
           final next = a.copyWith(who: m);
           _update(next);
-          if (!next.countsPeople) _next('who');
+          if (!next.countsPeople || widget.forCreator) _next('who');
         },
       ),
-      if (a.countsPeople) ...[
+      if (a.countsPeople && !widget.forCreator) ...[
         const SizedBox(height: 8),
         _PeopleRow(
           title: 'Adults',
@@ -707,7 +802,9 @@ class _WishBox extends StatelessWidget {
     required this.filled,
     required this.onChanged,
     required this.onFill,
+    required this.hint,
   });
+  final String hint;
   final TextEditingController controller;
   final bool busy;
   final bool filled;
@@ -734,9 +831,7 @@ class _WishBox extends StatelessWidget {
           textCapitalization: TextCapitalization.sentences,
           style: Hue.body(14, height: 1.45),
           decoration:
-              tripInput(
-                'A week in Krabi and Phuket in March with my wife. Beaches, good food, nothing rushed.',
-              ).copyWith(
+              tripInput(hint).copyWith(
                 hintMaxLines: 3,
                 suffixIcon: VoiceButton(
                   controller: controller,

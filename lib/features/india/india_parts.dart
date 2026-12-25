@@ -181,20 +181,30 @@ class NearMeRail extends ConsumerWidget {
       ),
       children: [
         for (final (:place, :km) in near.take(12))
-          PhotoCard(
-            ask: spotAsk(_page(place), place.spot, 'Sight'),
-            photo: place.spot.photo,
-            icon: Icons.landscape_rounded,
-            name: place.spot.name,
-            over: '${kmWords(km)}, ${place.state}',
-            text: place.spot.text,
-            dot: spotColor(place.spot, 'Sight'),
-            wish: spotWish(_page(place), place.spot, 'Sight'),
-            onTap: () => openIndiaPlace(context, place),
-          ),
+          IndiaPlaceCard(place, over: '${kmWords(km)}, ${place.state}'),
       ],
     );
   }
+}
+
+/// A place in India on a card. [over] says where it is.
+class IndiaPlaceCard extends StatelessWidget {
+  const IndiaPlaceCard(this.place, {super.key, required this.over});
+  final IndiaPlace place;
+  final String over;
+
+  @override
+  Widget build(BuildContext context) => PhotoCard(
+    ask: spotAsk(_page(place), place.spot, 'Sight'),
+    photo: place.spot.photo,
+    icon: Icons.landscape_rounded,
+    name: place.spot.name,
+    over: over,
+    text: place.spot.text,
+    dot: spotColor(place.spot, 'Sight'),
+    wish: spotWish(_page(place), place.spot, 'Sight'),
+    onTap: () => openIndiaPlace(context, place),
+  );
 }
 
 GuidePage _page(IndiaPlace p) => GuidePage(

@@ -276,7 +276,7 @@ class PlanItemRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item.title,
+                    shownTitle(item.title),
                     maxLines: note ? 4 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: Hue.body(

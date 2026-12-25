@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/hue/hue_kit.dart';
 import '../reels/wishlist.dart';
+import 'attachments.dart' show openExternal;
 import 'between_items.dart' show wayIcon;
 import 'planner_models.dart';
 import 'stop_photo.dart';
@@ -40,6 +41,8 @@ String kindName(String kind) => switch (kind) {
   'Food' => 'To eat',
   'Activity' => 'To do',
   'Commute' => 'Getting around',
+  'Reel' => 'To watch',
+  'Buy' => 'Worth packing',
   _ => kind,
 };
 
@@ -327,6 +330,8 @@ class TripStop extends StatelessWidget {
 
   Widget _card(BuildContext context) {
     final note = kind == 'Note';
+    final shown = shownTitle(title);
+    final link = shown != title;
     return AnimatedContainer(
       duration: HueMotion.of(context),
       clipBehavior: Clip.antiAlias,
@@ -354,7 +359,7 @@ class TripStop extends StatelessWidget {
           children: [
             if (photo case final ask?) StopPhoto(ask, onTap: onDetails),
             InkWell(
-              onTap: onPick,
+              onTap: link ? () => openExternal(context, title) : onPick,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Column(
@@ -373,8 +378,8 @@ class TripStop extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            title,
-                            style: note
+                            shown,
+                            style: note && !link
                                 ? Hue.body(15, height: 1.45)
                                 : Hue.body(
                                     16,
@@ -383,6 +388,12 @@ class TripStop extends StatelessWidget {
                                   ),
                           ),
                         ),
+                        if (link)
+                          Icon(
+                            Icons.open_in_new_rounded,
+                            size: 20,
+                            color: Hue.link,
+                          ),
                         if (wish case final wish?) SaveHeart(wish),
                       ],
                     ),

@@ -10,6 +10,8 @@ import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../core/private_box.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../creator_studio/creator_day.dart';
+import '../creator_studio/studio_api.dart' show refreshStudioTrips;
 import '../../shared/hue/hue_pickers.dart';
 import '../notifications/notifications.dart';
 import '../trips/shared_booking.dart';
@@ -108,6 +110,21 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   int _jump = 0;
   bool _opened = false;
   Timer? _refresh;
+
+  /// Where Back goes when no page is behind this one.
+  String get _behind {
+    final trip = ref
+        .read(planProvider(widget.id))
+        .asData
+        ?.value
+        .summary
+        .buildsTrip;
+    return trip == null || trip.isEmpty ? '/trips' : '/creator/trips/$trip';
+  }
+
+  /// A creator's days are done: name, price, live.
+  void _publish(PlanView plan) =>
+      context.push('/creator/trips/${plan.summary.buildsTrip}/publish');
   Timer? _look;
   bool _awake = true;
 
@@ -262,7 +279,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     // goes to the trips, as the arrow does, instead of closing the app.
     canPop: GoRouter.maybeOf(context)?.canPop() ?? true,
     onPopInvokedWithResult: (left, _) {
-      if (!left) context.go('/trips');
+      if (!left) context.go(_behind);
     },
     child: ColoredBox(
       color: Hue.ground,
@@ -275,7 +292,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   Widget _page() {
     final async = ref.watch(planProvider(widget.id));
-    void back() => context.canPop() ? context.pop() : context.go('/trips');
+    void back() => context.canPop() ? context.pop() : context.go(_behind);
     // Keep showing the trip while it reloads.
     final plan = async.asData?.value;
     if (plan == null) {
@@ -312,7 +329,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             _TopBar(
               plan: plan,
               onBack: back,
-              onShare: () => showShareTrip(context, widget.id),
+              onShare: plan.building
+                  ? null
+                  : () => showShareTrip(context, widget.id),
               onMenu: () => _menu(plan),
             ),
             const SizedBox(height: 10),
@@ -379,6 +398,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               },
               onAsk: () => showAskTrip(context, plan, day: _onDay),
               onAdd: () => _addSheet(plan.days[_onDay - 1]),
+              onPublish: () => _publish(plan),
             ),
           ],
         ),
@@ -401,20 +421,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     onRoute: () => _editRoute(plan),
     onDates: () => _setDates(plan),
     onDelete: _delete,
+    onPublish: () => _publish(plan),
   );
 
   Future<void> _delete() async {
-    final shared =
-        ref.read(planProvider(widget.id)).asData?.value.summary.share.shared ??
-        false;
+    final summary = ref.read(planProvider(widget.id)).asData?.value.summary;
+    final shared = summary?.share.shared ?? false;
+    final building = summary?.buildsTrip.isNotEmpty ?? false;
     final ok = await showHueSheet<bool>(
       context,
-      title: 'Delete this trip?',
+      title: building ? 'Delete these days?' : 'Delete this trip?',
       builder: (c, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${shared ? 'It disappears for everyone on it. ' : ''}Its days, codes and tickets are removed and cannot be brought back. Bookings you made with partners are not cancelled.',
+            building
+                ? 'A draft is gone for good. If the trip is published, it stays on your page as it is.'
+                : '${shared ? 'It disappears for everyone on it. ' : ''}Its days, codes and tickets are removed and cannot be brought back. Bookings you made with partners are not cancelled.',
             style: Hue.body(14, color: Hue.ink2, height: 1.5),
           ),
           const SizedBox(height: 18),
@@ -451,7 +474,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       return;
     }
     ref.invalidate(myPlansProvider);
-    if (mounted) context.go('/trips');
+    if (building) refreshStudioTrips(ref);
+    if (mounted) context.go(building ? '/creator/trips' : '/trips');
   }
 
   Future<void> _editRoute(PlanView plan) =>
@@ -597,6 +621,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             : (place, p) => addStay(context, ref, widget.id, p, place: place),
       ),
       onView: _view,
+      onPublish: () => _publish(plan),
       weather: _weather(plan),
     ),
   ];
@@ -857,7 +882,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           ),
         ),
         for (final n in plan.nudges)
-          if (n.day == d.n) NudgeCard(planId: widget.id, nudge: n),
+          if (n.day == d.n && !plan.building) NudgeCard(planId: widget.id, nudge: n),
       ],
     );
   }
@@ -968,7 +993,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     item: item,
     pin: pins[item.id] ?? 0,
     divider: divider,
-    onBook: plan.canEdit ? () => _bookSheet(item) : null,
+    onBook: plan.canEdit && !plan.building ? () => _bookSheet(item) : null,
     onTap: () => _details(item.id),
   );
 
@@ -1024,7 +1049,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       // A booking takes its code and tickets along, so it is never one swipe.
       final ok = await confirmRemoveBooking(context, item);
       if (ok) {
-        await _run(() => _plan.removeItem(item.id), 'Removed ${item.title}');
+        await _run(() => _plan.removeItem(item.id), 'Removed ${shownTitle(item.title)}');
       }
       return;
     }
@@ -1033,7 +1058,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         TripChange('', 'remove', {'type': 'remove', 'itemId': item.id}),
       ]);
       if (mounted) {
-        toastUndo(context, ref, widget.id, 'Removed ${item.title}', undo);
+        toastUndo(context, ref, widget.id, 'Removed ${shownTitle(item.title)}', undo);
       }
     } catch (e) {
       if (mounted) hueToast(context, hueError(e));
@@ -1284,6 +1309,26 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               ),
             if (tab == 'Activities') offerList('Activities'),
             if (tab == 'Food') offerList('Food'),
+            if (tab == 'Reel')
+              CreatorReelForm(
+                onAdd: (link) async {
+                  Navigator.of(sheetContext).pop();
+                  await _run(
+                    () => _plan.addItem(here(reelItemBody(d.n, link))),
+                    'Reel added to day ${d.n}',
+                  );
+                },
+              ),
+            if (tab == 'Buy')
+              CreatorThings(
+                onAdd: (name) async {
+                  Navigator.of(sheetContext).pop();
+                  await _run(
+                    () => _plan.addItem(here(thingItemBody(d.n, name))),
+                    'Added to day ${d.n}',
+                  );
+                },
+              ),
             if (tab == 'Note')
               _NoteForm(
                 day: d.n,
@@ -1678,7 +1723,9 @@ class _TopBar extends StatelessWidget {
   });
   final PlanView plan;
   final VoidCallback onBack;
-  final VoidCallback onShare;
+
+  /// Null: nobody else is on it.
+  final VoidCallback? onShare;
   final VoidCallback onMenu;
 
   @override
@@ -1714,7 +1761,7 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Tooltip(
+          if (onShare != null) Tooltip(
             message: 'People on this trip',
             child: InkWell(
               onTap: onShare,

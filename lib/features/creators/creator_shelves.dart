@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../creator_studio/service_forms.dart';
@@ -11,6 +9,7 @@ import '../creator_studio/studio_api.dart';
 import '../orders/book_sheets.dart';
 import '../orders/order_labels.dart';
 import '../orders/orders_repository.dart';
+import 'promo_shelf.dart';
 
 /// Services, trips, group trips and promo items on a creator's page, in the
 /// order the creator chose. Empty sections are left out.
@@ -52,7 +51,9 @@ class CreatorShelves extends ConsumerWidget {
                 .toList(),
           ),
           'group' => _groups(page.l('groups')),
-          'gear' => _gear(context, page.l('gear')),
+          'gear' when page.l('gear').isNotEmpty => [
+            PromoShelf(name: name, items: page.l('gear')),
+          ],
           'reels' => _reels(context, page.m('reelLinks'), trips),
           _ => const <Widget>[],
         },
@@ -205,46 +206,6 @@ class CreatorShelves extends ConsumerWidget {
                 ],
               ),
             ),
-        ];
-
-  List<Widget> _gear(BuildContext context, List<Json> gear) => gear.isEmpty
-      ? const []
-      : [
-          HueSectionHeader('Things ${name.split(' ').first} uses'),
-          HueCard(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Column(
-              children: [
-                for (final p in gear)
-                  ListTile(
-                    leading: const KindMark('Buy', size: 36),
-                    title: Text(
-                      p.s('title'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Hue.body(14, weight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      '${p.s('partner')} · Affiliate link',
-                      style: Hue.body(12, color: Hue.muted),
-                    ),
-                    trailing: Icon(
-                      Icons.open_in_new_rounded,
-                      size: 18,
-                      color: Hue.muted,
-                    ),
-                    onTap: () => launchUrl(
-                      Uri.parse(mediaUrl(p.s('openPath'))),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Text(
-            '$name may earn when you buy from these links.',
-            style: Hue.body(12, color: Hue.muted),
-          ),
         ];
 
   List<Widget> _reels(BuildContext context, Json links, List<Json> trips) {

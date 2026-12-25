@@ -20,7 +20,7 @@ Aligned with **travelhues-app** / **travelhues-api**.
 | **Trip chat** | One room per trip for members. Text is written through the API. Members can read rows in realtime when their Supabase session is present; the screen also polls. This install registers an install token; message delivery waits until a Firebase token is registered. |
 | **Trip expenses** | Shared costs with payer and split by equal, quantity, percent or amount; balances and settle-up. A booking with a cost can start an expense. |
 | **Listing** | Affiliate stay or activity from `GET /listings/nearby`, shown as "Similar stays nearby" / "Things to do nearby" cards at the bottom of the spot sheet (`lib/features/listings`). Taps open `GET /r/listings/:id/book` externally. Marked "Partner" with a commission note. |
-| **Promo item** | Something a creator uses, linked with their own affiliate link; always shown with "Affiliate link". API: studio `products`. |
+| **Promo item** | Something a creator uses, linked with their own affiliate link; always shown with "Affiliate link". Can be in a named **group**. API: studio `products`. |
 | **Priority DM** | A paid question the creator answers before a deadline, or the traveler is refunded in full. |
 | **Go live** | The creator's switch for taking bookings (`status: live`). |
 | **TCC** | Travel creator console role. |

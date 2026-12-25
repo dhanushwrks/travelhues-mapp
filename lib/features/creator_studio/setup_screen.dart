@@ -11,8 +11,9 @@ import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
 import '../account/account_screen.dart';
 import '../creators/creator_profile_screen.dart';
+import '../creators/promo_shelf.dart';
 import '../onboarding/onboarding_kit.dart';
-import 'promo_sheet.dart';
+import 'promo_group_card.dart';
 import 'service_forms.dart';
 import 'studio_api.dart';
 
@@ -260,7 +261,7 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
       ),
       'promo' => (
         'Share things you use',
-        'Paste your own affiliate link. The shop pays you when someone buys.',
+        'Put products in a group, with your own affiliate links. The shop pays you when someone buys.',
         _promo(),
         'Continue',
       ),
@@ -373,46 +374,24 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
   ];
 
   List<Widget> _promo() {
-    final products = ref.watch(studioProductsProvider);
-    final list = products.asData?.value ?? const <Json>[];
+    final list =
+        ref.watch(studioProductsProvider).asData?.value ?? const <Json>[];
     return [
-      for (final p in list)
-        HueCard(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              const KindMark('Buy', size: 36),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      p.s('title'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Hue.body(14, weight: FontWeight.w700),
-                    ),
-                    Text(
-                      '${p.s('category')} · ${p.s('partner')}',
-                      style: Hue.body(12, color: Hue.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      for (final (name, items) in promoGroups(list))
+        if (name.isNotEmpty)
+          PromoGroupCard(name: name, items: items)
+        else
+          for (final p in items) PromoGroupCard(name: '', items: [p]),
       HueButton(
-        list.isEmpty ? 'Add a link' : 'Add another',
+        list.isEmpty ? 'Make your first group' : 'Add another group',
         secondary: true,
-        icon: Icons.add_link_rounded,
-        onPressed: () => showPromoSheet(context, ref),
+        icon: Icons.add_rounded,
+        onPressed: () => context.push('/creator/promo'),
       ),
       HueCard(
         color: Hue.mint,
         child: Text(
-          'Good first picks: your eSIM, a day bag, sunscreen. Travellers see an "Affiliate link" note next to each one.',
+          'Good first groups: "My beach bag" with sunscreen and a dry bag, or "What I film with". Travellers see an "Affiliate link" note next to each product.',
           style: Hue.body(13, color: Hue.green),
         ),
       ),
@@ -458,7 +437,7 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
         onPressed: () => _openTrip('/creator/build'),
       ),
       Text(
-        'Pick a place, choose the stays and add your spots. It takes about ten minutes, and you can save it as a draft.',
+        'Answer a few questions, then fill the days in the same planner travellers use. Niya can write a first version. It stays a draft until you publish.',
         style: Hue.body(13, color: Hue.muted),
       ),
     ];
@@ -472,7 +451,10 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
   List<Widget> _live() {
     final username = ref.read(sessionProvider).value?.username ?? '';
     final on = _services!.rows.where((r) => r.enabled).toList();
-    final promo = ref.watch(studioProductsProvider).asData?.value.length ?? 0;
+    final products =
+        ref.watch(studioProductsProvider).asData?.value ?? const <Json>[];
+    final promo = products.length;
+    final groups = promoGroups(products).where((g) => g.$1.isNotEmpty).length;
     final trips =
         ref
             .watch(studioTripsProvider)
@@ -505,8 +487,13 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
         step: 'promo',
         ok: promo > 0,
         text: promo == 0
-            ? 'No promo items yet'
-            : '$promo promo ${promo == 1 ? 'item' : 'items'}',
+            ? 'No products yet'
+            : '$promo ${promo == 1 ? 'product' : 'products'}'
+                  '${groups == 0
+                      ? ''
+                      : groups == 1
+                      ? ' in 1 group'
+                      : ' in $groups groups'}',
       ),
       (
         step: 'trip',

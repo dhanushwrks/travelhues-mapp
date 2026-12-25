@@ -234,7 +234,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
                         onPressed: _edit,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    if (!plan.building) ...[const SizedBox(width: 10),
                     SizedBox(
                       height: 50,
                       child: HueButton(
@@ -244,7 +244,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
                         expand: false,
                         onPressed: () => showShareTrip(context, widget.planId),
                       ),
-                    ),
+                    ),],
                   ],
                 ),
               ),
@@ -275,7 +275,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
       const SizedBox(height: 14),
       HueStats(stats),
     ],
-    if (plan.canEdit) ...[
+    if (plan.canEdit && !plan.building) ...[
       const SizedBox(height: 14),
       TripSettings(planId: widget.planId, plan: plan),
     ],

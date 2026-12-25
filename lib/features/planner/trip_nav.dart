@@ -16,7 +16,12 @@ class TripNav extends StatelessWidget {
     required this.onTab,
     required this.onAsk,
     required this.onAdd,
+    this.onPublish,
   });
+
+  /// For a trip a creator is building: the last step, in place of the
+  /// bookings and the checklist.
+  final VoidCallback? onPublish;
   final PlanView plan;
 
   /// `Plan`, `Bookings` or `Before you go`.
@@ -29,6 +34,23 @@ class TripNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (plan.building) {
+      return PillNav(
+        items: const [
+          PillNavItem(label: 'Days', icon: NavGlyph.plan),
+          PillNavItem(label: 'Publish', icon: NavGlyph.shop),
+          PillNavItem(label: 'Ask Niya', icon: NavGlyph.sparkle),
+        ],
+        index: 0,
+        onSelected: (i) => switch (i) {
+          0 => onTab('Plan'),
+          1 => onPublish?.call(),
+          _ => onAsk(),
+        },
+        action: const PillNavItem(label: 'Add', icon: NavGlyph.plus),
+        onAction: onAdd,
+      );
+    }
     final b = plan.summary.bookings;
     final bar = PillNav(
       items: [

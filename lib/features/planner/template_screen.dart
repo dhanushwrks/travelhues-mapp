@@ -459,6 +459,7 @@ class _TemplateDays extends StatelessWidget {
       TripStop(
         kind: '${item['kind'] ?? 'Place'}',
         title: '${item['name'] ?? ''}',
+        time: '${item['time'] ?? ''}',
         text: '${item['sub'] ?? ''}',
         photo: _ask(item),
         wish: switch (_ask(item)) {

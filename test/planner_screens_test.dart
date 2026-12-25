@@ -9,7 +9,6 @@ import 'package:travelhues_mapp/core/session.dart';
 import 'package:travelhues_mapp/core/session_controller.dart';
 import 'package:travelhues_mapp/features/trips/share_intent.dart';
 import 'package:travelhues_mapp/features/trips/shared_booking.dart';
-import 'package:travelhues_mapp/features/creator_studio/build_trip_screen.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_shop.dart';
@@ -496,9 +495,20 @@ class _FakePlanner extends PlannerRepository {
     return (plan: await plan(id), undo: 'u2');
   }
 
+  /// A creator's trip to publish.
+  bool building = false;
+
   @override
-  Future<PlanView> plan(String id) async =>
-      PlanView.fromJson(_planJson(flightBooking: flight));
+  Future<PlanView> plan(String id) async => PlanView.fromJson({
+    ..._planJson(flightBooking: flight),
+    if (building) ...{
+      'buildsTripId': 't1',
+      'dateRange': '7 days',
+      'dateMode': 'flexible',
+      'month': 'Mar 2027',
+      'daysToGo': null,
+    },
+  });
 
   @override
   Future<PlanView> patchItem(
@@ -783,7 +793,8 @@ class _FakePlanner extends PlannerRepository {
         'sub': 'Stay: Hotel',
         'locked': false,
         'items': [
-          {'name': 'Egg coffee', 'sub': 'Cafe Giang', 'kind': 'Food'},
+          {'name': 'Egg coffee', 'sub': 'Cafe Giang', 'kind': 'Food', 'time': '09:30'},
+          {'name': 'https://www.instagram.com/reel/a', 'sub': '', 'kind': 'Reel'},
         ],
       },
       {'n': 2, 'title': 'Bay', 'sub': '', 'locked': false, 'items': []},
@@ -835,44 +846,6 @@ class _FakeStudio extends StudioApi {
     'total': 2,
     'paymentsOpen': false,
   };
-
-  @override
-  Future<List<Json>> presets() async => [
-    {
-      'name': 'Vietnam',
-      'cover': 'halong',
-      'sub': 'Hanoi, Hoi An',
-      'stops': [
-        {
-          'place': 'Hanoi',
-          'nights': 2,
-          'options': [
-            {
-              'pick': 'a',
-              'name': 'Old quarter boutique hotel',
-              'partner': 'Stay partner A',
-              'nightly': 4200,
-              'share': 5,
-            },
-            {
-              'pick': 'b',
-              'name': 'Hanoi homestay',
-              'partner': 'Stay partner B',
-              'nightly': 1900,
-              'share': 6,
-            },
-            {
-              'pick': 'own',
-              'name': 'My own affiliate link',
-              'partner': '',
-              'nightly': 0,
-              'share': null,
-            },
-          ],
-        },
-      ],
-    },
-  ];
 
   @override
   Future<List<Json>> trips() async => [];
@@ -2439,21 +2412,49 @@ void main() {
     expect(find.text('Slow Vietnam is a draft'), findsOneWidget);
   });
 
-  testWidgets('build wizard walks from basics to stays', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets('a creator builds in the same planner, without the trip parts', (
+    tester,
+  ) async {
+    _phone(tester);
+    final planner = _FakePlanner()..building = true;
     await tester.pumpWidget(
-      _app(const BuildTripScreen(), studio: _FakeStudio()),
+      _app(
+        const PlanScreen(id: 'p1'),
+        planner: planner,
+        studio: _FakeStudio(),
+      ),
     );
     await _settle(tester);
-    await tester.tap(find.text('Vietnam'));
+    // The last step stands where a traveller sees what to book.
+    expect(find.text('Publish'), findsOneWidget);
+    expect(find.text('Ask Niya'), findsOneWidget);
+    expect(find.text('Name, price and publish'), findsOneWidget);
+    expect(find.text('Bookings'), findsNothing);
+    expect(find.text('Checklist'), findsNothing);
+    expect(find.byTooltip('People on this trip'), findsNothing);
+    expect(find.textContaining('to go'), findsNothing);
+
+    // What only a creator adds.
+    await tester.tap(find.text('Add').last);
     await _settle(tester);
-    expect(find.text('My 2 days in Vietnam'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    expect(find.text('I have a booking'), findsNothing);
+    await tester.tap(find.text('Your reel'));
     await _settle(tester);
-    expect(find.text('Where they stay'), findsOneWidget);
-    expect(find.text('Old quarter boutique hotel'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'instagram.com/reel/a');
+    await _settle(tester);
+    await tester.tap(find.text('Add the reel'));
+    await _settle(tester);
+    expect(planner.added.last, containsPair('source', 'reel'));
+    expect(planner.added.last['title'], 'https://instagram.com/reel/a');
+
+    await tester.tap(find.text('Add').last);
+    await _settle(tester);
+    await tester.tap(find.text('Things you use'));
+    await _settle(tester);
+    await tester.tap(find.text('Reef-safe sunscreen'));
+    await _settle(tester);
+    expect(planner.added.last, containsPair('source', 'partner'));
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('shop shows the storefront order and marketplace', (

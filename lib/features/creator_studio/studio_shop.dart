@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
-import 'promo_sheet.dart';
+import '../creators/promo_shelf.dart';
+import 'promo_group_card.dart';
 import 'studio_api.dart';
 
 const _sectionNames = {
@@ -225,7 +226,7 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                 ? HueButton('Save storefront', busy: saving, onPressed: _save)
                 : null)
           : HueButton(
-              'Add a promo item',
+              'Add a group',
               icon: Icons.add_rounded,
               onPressed: _addProduct,
             ),
@@ -509,92 +510,24 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
         data: (list) => list.isEmpty
             ? HueCard(
                 child: Text(
-                  'Paste an affiliate link to gear, sunscreen or an eSIM you use. The shop pays you when someone buys.',
+                  'Make a group such as “My beach bag” and add the products you use, with your affiliate links and photos. The shop pays you when someone buys.',
                   style: Hue.body(13, color: Hue.muted),
                 ),
               )
             : Column(
                 children: [
-                  for (final p in list) ...[
-                    HueCard(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              const KindMark('Buy', size: 40),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      p.s('title'),
-                                      style: Hue.body(
-                                        14,
-                                        weight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${p.s('category')} · ${p.s('partner')}${p.d('commissionPct') > 0 ? ' · ${p.d('commissionPct').toStringAsFixed(0)}%' : ''}',
-                                      style: Hue.body(12, color: Hue.muted),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Edit ${p.s('title')}',
-                                onPressed: () =>
-                                    showPromoSheet(context, ref, item: p),
-                                icon: Icon(
-                                  Icons.edit_outlined,
-                                  size: 20,
-                                  color: Hue.muted,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Remove ${p.s('title')}',
-                                onPressed: () => _product(p, null),
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 20,
-                                  color: Hue.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              HueChip(
-                                p.b('listed') ? 'Listed' : 'Hidden',
-                                selected: p.b('listed'),
-                                onTap: () =>
-                                    _product(p, {'listed': !p.b('listed')}),
-                              ),
-                              if (p.b('boosted'))
-                                HueBadge(
-                                  'Boosted to ${p.s('boostedUntil').split('T').first}',
-                                  bg: Hue.blush,
-                                  fg: Hue.rust,
-                                )
-                              else if (paymentsOpen)
-                                HueChip(
-                                  'Boost ₹999 for 7 days',
-                                  selected: false,
-                                  onTap: () => _boost(p),
-                                ),
-                            ],
-                          ),
-                        ],
+                  for (final (name, items) in promoGroups(list))
+                    for (final part
+                        in name.isEmpty ? [for (final p in items) [p]] : [items])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: PromoGroupCard(
+                          name: name,
+                          items: part,
+                          onHide: (p) => _product(p, {'listed': !p.b('listed')}),
+                          onBoost: paymentsOpen ? _boost : null,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
                 ],
               ),
       ),
@@ -675,12 +608,9 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
     }
   }
 
-  Future<void> _product(Json p, Json? patch) async {
+  Future<void> _product(Json p, Json patch) async {
     try {
-      final api = ref.read(studioApiProvider);
-      patch == null
-          ? await api.removeProduct(p.s('id'))
-          : await api.patchProduct(p.s('id'), patch);
+      await ref.read(studioApiProvider).patchProduct(p.s('id'), patch);
       ref.invalidate(studioProductsProvider);
     } catch (e) {
       if (mounted) hueToast(context, hueError(e));
@@ -710,5 +640,5 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
     if (ok == true) await _product(p, {'boost': true});
   }
 
-  Future<void> _addProduct() => showPromoSheet(context, ref);
+  Future<void> _addProduct() async => context.push('/creator/promo');
 }
