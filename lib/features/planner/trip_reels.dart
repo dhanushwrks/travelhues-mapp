@@ -663,15 +663,17 @@ class _ReelVideoState extends State<ReelVideo> {
     child: !_ready
         ? const SizedBox.expand()
         // A hair larger than the card: some phones draw a green line along
-        // the edge of a video.
-        : Transform.scale(
-            scale: 1.015,
-            child: FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: _video.value.size.width,
-                height: _video.value.size.height,
-                child: VideoPlayer(_video),
+        // the edge of a video. Cut off here, or it shows on the page before.
+        : ClipRect(
+            child: Transform.scale(
+              scale: 1.015,
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: _video.value.size.width,
+                  height: _video.value.size.height,
+                  child: VideoPlayer(_video),
+                ),
               ),
             ),
           ),
