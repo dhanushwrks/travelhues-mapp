@@ -501,6 +501,10 @@ void main() {
       country: 'IN',
       hobbies: ['Food'],
       countriesTraveled: ['NP'],
+      socials: [
+        SocialLink(platform: 'instagram', url: 'instagram.com/asha'),
+        SocialLink(platform: 'youtube', url: 'youtube.com/@asha'),
+      ],
     );
     const tcc = SessionRole.tcc;
     final went = await _open(
@@ -529,8 +533,17 @@ void main() {
       role: tcc,
     );
     expect(find.text('Slow trips by train'), findsOneWidget);
+    // The marks alone, with their names for a screen reader.
+    expect(find.bySemanticsLabel('Instagram'), findsOneWidget);
+    expect(find.bySemanticsLabel('YouTube'), findsOneWidget);
+    expect(find.text('Instagram'), findsNothing);
     await _scrollTo(tester, find.text('Been to 1 country'));
-    expect(find.text('Nepal'), findsOneWidget);
+    await tester.tap(find.text('Been to 1 country'));
+    await _settle(tester);
+    expect(find.textContaining('Nepal'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await _settle(tester);
+    await _scrollTo(tester, find.text('Slow Krabi'));
     await tester.tap(find.text('Slow Krabi'));
     await _settle(tester);
     expect(from.last, '/t/t9');

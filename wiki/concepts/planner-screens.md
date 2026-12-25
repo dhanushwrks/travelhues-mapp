@@ -48,6 +48,7 @@ Earlier tab screens stay reachable inside the new branches: `/hues` (Discover; `
 | `/trips/join/:code` | See the invite, then join. Also reached from `travelhues://open/trips/join/CODE` and "Join with a code" in Trips |
 | `/trips/add` | A booking shared into the app (text, PDF or picture; files on Android only): choose the trip, then the Add a booking sheet. `MainActivity.kt` checks that Android lets the app read the file before the share plugin sees it, because the plugin crashes on one it cannot open, and drops an old share when the app is reopened from Recents. The plugin also reports the app's own links (invites, the Google sign-in return with its tokens): `isOwnLink` keeps those out |
 | `/t/:id` | A creator's trip: day chips, an overview of the days, then a day's stops. No map: creators' trips have no coordinates. "Use this trip" asks when and who (`showMakeYours`) and copies it. Locked days and the mock UPI unlock sheet |
+| `/t/:id/notes/:note` | One note of a creator's trip (`TripNoteScreen`), open to everybody |
 | `/help` | Canned answers from saved trips, creators to ask, community placeholder |
 | (sheet) Activity | `book_with.dart`: an open item shows its partners first (`bookAt` from the API). `openPartner` is the only way out to a partner: it asks `POST /bookings/redirect` for the address and opens it in the in-app browser. Prices are only on their sites. The commission note and "How partner links work" show when a link earns |
 | `/me` | `lib/features/account/me_screen.dart`: photo and name (tap to edit), one next step (passport date, then home airport; gone once done), your things (calls and messages, `/account/bought`, saved), how you travel (all saved in place), help. Changing the passport also changes your own row in Travellers and drops its old expiry date |
@@ -56,7 +57,7 @@ Earlier tab screens stay reachable inside the new branches: `/hues` (Discover; `
 | `/account/settings` | Password, hide profile (creators), pause, delete. Delete lists what goes, needs DELETE typed, and shows the server's reason when a paid order is unfinished |
 | `/how` | How Travelhues works, in the app's own look. `/intro` is only the first-run tour |
 | `/creator-account` | Titled Profile, from the person button on a creator's Home: edit card, one note (hidden page, or what the page lacks), see and share the page, services, call hours, passport |
-| `/u/:username` | Public page: header card, `CreatorShelves`, countries, stories. Same page for the creator's own Shop tab |
+| `/u/:username` | Public page: header card (social marks without names, then the flags of the countries they have been to, both in `creator_marks.dart`; a tap on the flags names them), `CreatorShelves`, stories. Same page for the creator's own Shop tab |
 | `/login`, `/login/*`, `/signup`, `/join` | The sign-in pages sit in the middle of the screen under the logo (`_CenteredPage`). `/login` offers traveller or creator only: the team signs in on the admin website, or at `/login/admin`, which nothing links to. The rest: `HuePage`, or `OnboardingFrame` for the step by step ones. Travellers and creators get Google first, and Facebook as soon as it is on in Supabase (`social_sign_in.dart` asks `/auth/v1/settings`). Instagram has no sign-in for people any more: they use the Facebook account behind it. Without the ticked box, one sheet asks for the Terms. From the creator page only an account with the creator role gets in (`notTheCreator`, before our server is asked); anyone else sees `/login/not-creator`; invites open from the link in the email, not here |
 
 ## Several countries, going back, nights on the way
@@ -98,7 +99,8 @@ The bell on Home (signed in) and in the studio opens `/notifications`: what othe
 | `/creator/inbox` | DMs / calls / custom plan orders (commerce `/me/creator/orders`); a row opens `/orders/:id` |
 | `/creator/trips`, `/creator/trips/:id` | Itineraries and group trips; trip detail with price, links, publish |
 | `/creator/build`, `/creator/build/ai` | The travellers' questions and Niya's draft (`NewTripScreen` and `AiPlanScreen` with `forCreator`): where, how long, who it is for, style. No dates, no way from home. Then the planner, `/trips/plan/:id` |
-| `/creator/trips/:id/publish` | `publish_trip_screen.dart`: name, price, free days, who it is for, mood, own stay links |
+| `/creator/trips/:id/publish` | `publish_trip_screen.dart`: cover from the trip's own pictures, name, price, free days, who it is for, mood, the trip's videos and notes |
+| `/creator/trips/:id/note` | `trip_notes.dart`: write or change a note (`?id=`). Asks before it loses what was written |
 | `/creator/promo` | `promo_group_screen.dart`: one group of products, each with name, description, link and photos. `?group=` opens a group, `?item=` puts a single product in one |
 | `/creator/group`, `/creator/groups/:id` | Group trip form; manage seats, money and people |
 | `/creator/videos` | `studio_videos.dart`: own trip videos with plays and trip opens, whether each is on Home and why not. Add one by uploading (shrunk on the phone to about 540 by 960 and its first minute, `VideoPrep`) or with a public YouTube or Instagram link. `?trip=` picks the trip, `?add=1` opens the form |
@@ -108,6 +110,10 @@ The bell on Home (signed in) and in the studio opens `/notifications`: what othe
 `PlanView.building` is true for a plan a creator builds to publish. The planner then leaves out everything about taking a trip (bookings, checklist, packing, dates, sharing, nudges, "Book now") and has Publish in the bottom bar, "Your reel" and "Things you use" under Add. A new part of the planner has to decide what it does here.
 
 ## Bookings (`lib/features/orders/`)
+
+What creators add to a trip: on a place or a stay, `PlaceExtras` has their photos (`PhotoStrip`) and their own booking link; the pencil beside a day names it (`nameDay`). Travellers see it through `creator_extras.dart`: `CreatorPhotos`, `CreatorLinkButton` ("Book on Klook", "Affiliate link: Nila may earn when you book", never our own disclosure) and `TripNotes`, on the trip page and on a plan made from it. A creator's picture goes before Google's on every card (`PlaceAsk.own`), with "Photo by". `test/creator_extras_test.dart` covers it.
+
+A call, a custom plan or a plan review waits for the creator's yes; both sides see how long there is to answer. Priority DMs start at once.
 
 `/orders` lists a traveler's calls and DMs; `/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
 

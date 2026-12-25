@@ -11,6 +11,7 @@ import '../../shared/people_repository.dart';
 import '../../shared/stock_covers.dart';
 import '../onboarding/waitlist_screen.dart';
 import '../orders/orders_repository.dart';
+import 'creator_marks.dart';
 import 'creator_shelves.dart';
 
 final profileProvider = FutureProvider.autoDispose.family<Person?, String>((
@@ -111,31 +112,24 @@ class CreatorProfileScreen extends ConsumerWidget {
         person: person,
         from: person.country.isEmpty ? '' : countryName(person.country),
         links: links,
+        been: [
+          for (final code in person.countriesTraveled)
+            (
+              name: countryName(code),
+              flag:
+                  countries
+                      .where((c) => c.code.toUpperCase() == code.toUpperCase())
+                      .firstOrNull
+                      ?.flag ??
+                  '',
+            ),
+        ],
       ),
       if (person.isCreator)
         CreatorShelves(
           username: person.username,
           name: person.displayName,
           isOwn: isOwn,
-        ),
-      if (person.countriesTraveled.isNotEmpty)
-        HueCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                person.countriesTraveled.length == 1
-                    ? 'Been to 1 country'
-                    : 'Been to ${person.countriesTraveled.length} countries',
-                style: Hue.body(15, weight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                person.countriesTraveled.map(countryName).join(', '),
-                style: Hue.body(14, color: Hue.muted, height: 1.5),
-              ),
-            ],
-          ),
         ),
       if (person.stories.isNotEmpty) ...[
         const HueSectionHeader('Stories'),
@@ -156,11 +150,15 @@ class _Header extends StatelessWidget {
     required this.person,
     required this.from,
     required this.links,
+    required this.been,
   });
 
   final Person person;
   final String from;
   final List<SocialLink> links;
+
+  /// The countries they have travelled to.
+  final List<({String name, String flag})> been;
 
   @override
   Widget build(BuildContext context) {
@@ -244,20 +242,11 @@ class _Header extends StatelessWidget {
                 ],
                 if (links.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final link in links)
-                        HueButton(
-                          _linkName(link),
-                          secondary: true,
-                          expand: false,
-                          icon: _linkIcons[link.platform] ?? Icons.link_rounded,
-                          onPressed: () => _open(context, link),
-                        ),
-                    ],
-                  ),
+                  SocialRow(links: links, onOpen: (l) => _open(context, l)),
+                ],
+                if (been.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  TravelledFlags(countries: been),
                 ],
               ],
             ),
@@ -266,21 +255,6 @@ class _Header extends StatelessWidget {
       ),
     );
   }
-
-  static const _linkIcons = {
-    'instagram': Icons.camera_alt_outlined,
-    'youtube': Icons.play_circle_outline,
-    'facebook': Icons.facebook_outlined,
-    'linkedin': Icons.work_outline,
-    'website': Icons.language_rounded,
-  };
-
-  static String _linkName(SocialLink link) => switch (link.platform) {
-    '' => 'Link',
-    'youtube' => 'YouTube',
-    'linkedin' => 'LinkedIn',
-    final p => p[0].toUpperCase() + p.substring(1),
-  };
 
   Future<void> _open(BuildContext context, SocialLink link) async {
     final uri = Uri.tryParse(

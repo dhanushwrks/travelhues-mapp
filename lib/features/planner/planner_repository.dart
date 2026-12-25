@@ -317,6 +317,9 @@ class PlanController extends AsyncNotifier<PlanView> {
       _change(TripChangeLater.close(id, day, body, _now));
   Future<void> reopenDay(int day) => _change(TripChangeLater.reopen(id, day));
 
+  /// An empty [title] goes back to the usual one.
+  Future<void> nameDay(int day, String title) =>
+      _apply(() => _repo.nameDay(id, day, title));
   Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
       _apply(() => _repo.patchItem(id, itemId, body));
 
@@ -438,6 +441,14 @@ final placeGoogleProvider = FutureProvider.autoDispose
 /// One picture of a place for its card. Null: none, or no connection.
 final placePhotoProvider = FutureProvider.autoDispose
     .family<PlacePhoto?, PlaceAsk>((ref, ask) async {
+      if (ask.own.isNotEmpty) {
+        return PlacePhoto(
+          name: ask.own,
+          link: ask.own,
+          by: ask.by.isEmpty ? '' : 'Photo by ${ask.by}',
+          from: '',
+        );
+      }
       final keep = ref.keepAlive();
       final timer = Timer(const Duration(minutes: 30), keep.close);
       ref.onDispose(timer.cancel);
@@ -1170,7 +1181,11 @@ class PlannerRepository {
       await _dio.post<dynamic>(
         forCreator ? '/me/studio/trips/build' : '/plans',
         data: {
-          'answers': answers.toJson(),
+          'answers': {
+            ...answers.toJson(),
+            // No month picked means any month, not the next one.
+            if (forCreator) 'month': answers.month,
+          },
           'mode': mode,
           'templateId': ?templateId,
           if (route != null) 'route': [for (final s in route) s.toJson()],
@@ -1223,6 +1238,16 @@ class PlannerRepository {
       ),
     ),
   );
+
+  Future<PlanView> nameDay(String id, int day, String title) async =>
+      PlanView.fromJson(
+        _map(
+          await _dio.put<dynamic>(
+            '/plans/$id/days/$day/title',
+            data: {'title': title},
+          ),
+        ),
+      );
 
   Future<PlanView> patchItem(
     String id,

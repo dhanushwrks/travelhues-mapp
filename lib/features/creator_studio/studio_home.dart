@@ -555,8 +555,8 @@ class _StudioInboxScreenState extends ConsumerState<StudioInboxScreen> {
           data: (list) => list.isEmpty
               ? HueCard(
                   child: Text(switch (tab) {
-                    'Calls' => 'Booked calls show up here, with the time and a place for your meeting link.',
-                    'Requests' => 'When someone asks for an itinerary or a review, it shows up here.',
+                    'Calls' => 'When someone asks for a call, it shows up here. Accept it, then add your meeting link.',
+                    'Requests' => 'When someone asks for an itinerary or a review, it shows up here for you to accept.',
                     _ => 'Paid questions show up here. Reply before the deadline to get paid.',
                   }, style: Hue.body(13, color: Hue.muted)),
                 )

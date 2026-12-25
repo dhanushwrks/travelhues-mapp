@@ -173,6 +173,74 @@ class TemplateDayView {
   final List<Map<String, dynamic>> items;
 }
 
+/// A creator's own booking link. It opens through our server, which counts
+/// the tap; the address itself never comes to the app.
+class CreatorLink {
+  const CreatorLink({required this.store, required this.by, required this.open});
+  final String store;
+
+  /// The creator's name. Empty: they have left.
+  final String by;
+  final String open;
+
+  static CreatorLink? maybe(Object? v) => v is Map && _s(v['open']).isNotEmpty
+      ? CreatorLink(
+          store: _s(v['store']),
+          by: _s(v['by']),
+          open: _s(v['open']),
+        )
+      : null;
+}
+
+const noteKinds = [
+  'Things to know',
+  'Scam alert',
+  'Getting around',
+  'Money',
+  'Story',
+];
+
+/// Something to read with a trip, written by its creator.
+class TripNote {
+  const TripNote({
+    required this.id,
+    required this.kind,
+    required this.title,
+    this.text = '',
+    this.photos = const [],
+  });
+  final String id;
+  final String kind;
+  final String title;
+
+  /// Empty in a list of notes; the note itself has it.
+  final String text;
+  final List<String> photos;
+
+  static List<TripNote> list(Object? v) => [
+    for (final n in _maps(v))
+      TripNote(
+        id: _s(n['id']),
+        kind: _s(n['kind']),
+        title: _s(n['title']),
+        text: _s(n['text']),
+        photos: _strings(n['photos']),
+      ),
+  ];
+}
+
+/// The creator's trip a plan was made from, while they still show it.
+typedef TripFrom = ({String tripId, String by, List<TripNote> notes});
+
+/// Where the creator stayed. Without photos and a link until it is unlocked.
+typedef TemplateStay = ({
+  String place,
+  int nights,
+  String name,
+  List<String> photos,
+  CreatorLink? link,
+});
+
 class TemplateDetail {
   const TemplateDetail({
     required this.card,
@@ -180,7 +248,11 @@ class TemplateDetail {
     required this.unlocked,
     required this.days,
     required this.perks,
+    this.stays = const [],
+    this.notes = const [],
   });
+  final List<TemplateStay> stays;
+  final List<TripNote> notes;
   final TripCard card;
   final int freeDays;
   final bool unlocked;
@@ -197,6 +269,18 @@ class TemplateDetail {
     freeDays: _i(m['freeDays']),
     unlocked: _b(m['unlocked']),
     perks: _strings(m['perks']),
+    notes: TripNote.list(m['notes']),
+    stays: [
+      for (final s in _maps(m['stops']))
+        if (_s(s['stayName']).isNotEmpty)
+          (
+            place: _s(s['place']),
+            nights: _i(s['nights']),
+            name: _s(s['stayName']),
+            photos: _strings(s['photos']),
+            link: CreatorLink.maybe(s['link']),
+          ),
+    ],
     days: _maps(m['days'])
         .map(
           (d) => TemplateDayView(
@@ -352,7 +436,11 @@ class TripReel {
     required this.caption,
     required this.sample,
     required this.trip,
+    this.instagram = '',
   });
+
+  /// The same video on Instagram, when the creator added it.
+  final String instagram;
   final String id;
 
   /// `upload`, `youtube` or `instagram`.
@@ -372,6 +460,7 @@ class TripReel {
     poster: _s(m['poster']),
     caption: _s(m['caption']),
     sample: m['sample'] == true,
+    instagram: _s(m['instagram']),
     trip: TripCard.fromJson((m['trip'] as Map).cast<String, dynamic>()),
   );
 }
@@ -1499,7 +1588,10 @@ class PlanSummary {
     return daysToGo >= 0 || isLive(now) || (at != null && at <= nights + 1);
   }
 
-  String get countdown => ended
+  String get countdown => buildsTrip.isNotEmpty
+      // A trip a creator writes never starts or ends.
+      ? month
+      : ended
       ? 'Finished'
       : daysToGo <= 0 && !flexible && isCurrent()
       ? switch (dayAt(DateTime.now()) ?? 1) {
@@ -1901,7 +1993,21 @@ class PlanItem {
     this.arrive = '',
     this.checkOut = '',
     this.back = false,
+    this.photos = const [],
+    this.bookUrl = '',
+    this.by = '',
+    this.creatorLink,
   });
+
+  /// The creator's own pictures, on a trip they build or one made from it.
+  final List<String> photos;
+
+  /// Their own link, while they build. Travellers get [creatorLink].
+  final String bookUrl;
+
+  /// Whose [photos] they are. Empty while building.
+  final String by;
+  final CreatorLink? creatorLink;
 
   /// Stays: when they leave, HH:MM. [time] is the check-in.
   final String checkOut;
@@ -2008,6 +2114,10 @@ class PlanItem {
     arrive: _s((m['details'] as Map?)?['arrive']),
     checkOut: _s((m['details'] as Map?)?['checkOut']),
     back: _b((m['details'] as Map?)?['back']),
+    photos: _strings((m['details'] as Map?)?['photos']),
+    bookUrl: _s((m['details'] as Map?)?['bookUrl']),
+    by: _s((m['details'] as Map?)?['by']),
+    creatorLink: CreatorLink.maybe(m['creatorLink']),
     mode: _s((m['details'] as Map?)?['mode']),
     ways: TravelWay.list((m['details'] as Map?)?['ways']),
     mapUrl: _s(m['mapUrl']),
@@ -2285,7 +2395,11 @@ class PlanDay {
     this.start,
     this.end,
     this.checkOut,
+    this.title = '',
   });
+
+  /// The name somebody gave the day. Empty: called after what is on it.
+  final String title;
 
   /// The stay they wake up in, and the one they go back to. Null when there is
   /// none, or when the way back is on the plan already.
@@ -2355,6 +2469,7 @@ class PlanDay {
     start: start,
     end: end,
     checkOut: checkOut,
+    title: title,
   );
   final int n;
   final String date;
@@ -2404,6 +2519,7 @@ class PlanDay {
     start: DayEnd.maybe(m['start']),
     end: DayEnd.maybe(m['end']),
     checkOut: CheckOut.maybe(m['checkOut']),
+    title: _s(m['title']),
     arrivals: [
       for (final a in _maps(m['arrivals']))
         (
@@ -2887,7 +3003,11 @@ class PlanView {
     this.nudges = const [],
     this.help = const [],
     this.raw = const {},
+    this.from,
   });
+
+  /// Null: not made from a creator's trip.
+  final TripFrom? from;
 
   /// Who to call, for every country of the trip.
   final List<CountryHelp> help;
@@ -2949,6 +3069,7 @@ class PlanView {
     entry: entry,
     entries: entries,
     nudges: nudges,
+    from: from,
     days: [
       for (final d in days) items[d.n] == null ? d : d.withItems(items[d.n]!),
     ],
@@ -2960,6 +3081,13 @@ class PlanView {
 
   factory PlanView.fromJson(Map<String, dynamic> m) => PlanView(
     raw: m,
+    from: m['from'] is Map
+        ? (
+            tripId: _s((m['from'] as Map)['tripId']),
+            by: _s((m['from'] as Map)['by']),
+            notes: TripNote.list((m['from'] as Map)['notes']),
+          )
+        : null,
     summary: PlanSummary.fromJson(m),
     answers: Answers.fromPlan(m),
     homeAirport: _s(m['homeAirport']),
@@ -3528,7 +3656,14 @@ class PlaceAsk {
     this.placeId = '',
     this.place = '',
     this.kind = 'Sight',
+    this.own = '',
+    this.by = '',
   });
+
+  /// The creator's own picture of it, which goes before Google's, and their
+  /// name.
+  final String own;
+  final String by;
   final String placeId;
   final String name;
 
@@ -3555,10 +3690,13 @@ class PlaceAsk {
       other.name == name &&
       other.place == place &&
       other.destination == destination &&
-      other.kind == kind;
+      other.kind == kind &&
+      other.own == own &&
+      other.by == by;
 
   @override
-  int get hashCode => Object.hash(placeId, name, place, destination, kind);
+  int get hashCode =>
+      Object.hash(placeId, name, place, destination, kind, own, by);
 }
 
 /// Our own words on a place, saved with the trip.

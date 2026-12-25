@@ -23,16 +23,21 @@ String momentLabel(String iso) {
 bool isOpenOrder(Json o) =>
     const {'paid', 'in_progress'}.contains(o.s('status'));
 
+/// Paid for, and the creator has not said yes. A Priority DM needs no yes.
+bool isWaitingOrder(Json o) =>
+    o.s('status') == 'paid' && !const {'dm', 'content'}.contains(o.s('kind'));
+
 /// What the order is waiting for, in the words of the person looking at it.
 String statusLabel(Json o) {
   final creator = o.s('role') == 'creator';
   final call = o.s('kind') == 'call';
   return switch (o.s('status')) {
     'pending_payment' => 'Not paid',
-    'paid' || 'in_progress' when call => 'Booked',
-    'paid' when creator => 'New',
-    'paid' => 'Sent',
-    'in_progress' => 'In progress',
+    'paid' when isWaitingOrder(o) => creator ? 'To accept' : 'Waiting',
+    'paid' ||
+    'in_progress' when o.s('kind') == 'dm' => creator ? 'New' : 'Sent',
+    'in_progress' when call => 'Booked',
+    'in_progress' => creator ? 'In progress' : 'Accepted',
     'delivered' => call ? 'Done' : 'Answered',
     'completed' => 'Done',
     'refunded' => 'Refunded',

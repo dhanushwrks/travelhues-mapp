@@ -116,7 +116,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
           onPressed: () => context.push('/creator/hours'),
         ),
         Text(
-          'If you miss a deadline or decline, the traveller gets all their money back.',
+          'Priority DMs come straight to you. Calls, itineraries and reviews wait for you to accept, for 24 hours. If you decline or run out of time, the traveller gets all their money back.',
           style: Hue.body(12, color: Hue.muted),
         ),
       ],

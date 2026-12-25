@@ -98,7 +98,9 @@ class CreatorShelves extends ConsumerWidget {
                 subtitle: Text(
                   s.s('kind') == 'call'
                       ? '${s.i('durationMin')} min${next.isEmpty ? ' · no free times now' : ' · next ${momentLabel(next)}'}'
-                      : 'Answer ${withinLabel(s.i('slaHours'))}',
+                      : s.s('kind') == 'dm'
+                      ? 'Answer ${withinLabel(s.i('slaHours'))}'
+                      : 'Ready ${withinLabel(s.i('slaHours'))} once accepted',
                   style: Hue.body(12, color: Hue.muted),
                 ),
                 trailing: Text(
