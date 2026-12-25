@@ -265,7 +265,15 @@ void main() {
     expect(find.text('How many days?'), findsNothing);
     await _tap(tester, find.text('Flexible'));
     expect(find.text('7 days'), findsOneWidget);
+    await _tap(tester, find.text('10 days'));
     await _tap(tester, find.text(monthsFrom(DateTime.now())[2]));
+    // Both can still be changed before going on.
+    await _tap(tester, find.byTooltip('More days'));
+    await _tap(
+      tester,
+      find.text('Go for 11 days in ${monthsFrom(DateTime.now())[2]}'),
+    );
+    expect(find.text('How many days?'), findsNothing);
 
     await _tap(tester, find.text('Who'));
     expect(find.text('Adults'), findsNothing);

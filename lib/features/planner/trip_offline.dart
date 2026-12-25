@@ -11,6 +11,7 @@ import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'trip_photos.dart';
 import 'trip_reminders.dart';
+import 'trip_save.dart';
 
 /// A trip without a connection. Trips are read from a copy on the phone, and
 /// ticks, closed days and photos wait in line until they can be sent.
@@ -425,11 +426,15 @@ class _TripSyncState extends ConsumerState<TripSync>
     if (!mounted) return;
     await ref.read(photoQueueProvider.notifier).ready;
     if (mounted) await ref.read(offlineProvider.notifier).send();
+    if (mounted && !ref.read(offlineProvider)) {
+      await ref.read(savedTripsProvider.notifier).refresh();
+    }
   }
 
   Future<void> _empty() async {
     ref.read(tripOutboxProvider.notifier).empty();
     ref.read(photoQueueProvider.notifier).empty();
+    ref.read(savedTripsProvider.notifier).empty();
     final box = ref.read(privateBoxProvider);
     await ref.read(remindersProvider.notifier).empty();
     await box.clear();

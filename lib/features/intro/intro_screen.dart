@@ -120,7 +120,8 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                             signedIn: signedIn,
                             onNext: () => _go(index + 1),
                             onCreate: () => _finish(then: '/signup'),
-                            onSignIn: () => _finish(then: '/login/user'),
+                            // Asks whether they travel or create.
+                            onSignIn: _finish,
                             onDone: _finish,
                           ),
                         ],
@@ -132,8 +133,9 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                         child: _TopBar(
                           count: count,
                           at: at,
-                          showSkip: !last,
-                          onSkip: _finish,
+                          signedIn: signedIn,
+                          shown: !last,
+                          onTap: _finish,
                         ),
                       ),
                     ],
@@ -186,13 +188,15 @@ class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.count,
     required this.at,
-    required this.showSkip,
-    required this.onSkip,
+    required this.signedIn,
+    required this.shown,
+    required this.onTap,
   });
   final int count;
   final double at;
-  final bool showSkip;
-  final VoidCallback onSkip;
+  final bool signedIn;
+  final bool shown;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -236,13 +240,26 @@ class _TopBar extends StatelessWidget {
                   ),
                   child: const HueWordmark(height: 22),
                 ),
-                const Spacer(),
-                AnimatedOpacity(
-                  opacity: showSkip ? 1 : 0,
-                  duration: HueMotion.of(context),
-                  child: IgnorePointer(
-                    ignoring: !showSkip,
-                    child: HueChip('Skip', selected: false, onTap: onSkip),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: AnimatedOpacity(
+                      opacity: shown ? 1 : 0,
+                      duration: HueMotion.of(context),
+                      child: IgnorePointer(
+                        ignoring: !shown,
+                        // Large text on a small phone: smaller, not cut off.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: HueChip(
+                            signedIn ? 'Close' : 'Sign in',
+                            selected: false,
+                            onTap: onTap,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],

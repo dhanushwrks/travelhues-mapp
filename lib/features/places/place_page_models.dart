@@ -363,3 +363,76 @@ class GuidePage {
     );
   }
 }
+
+/// A country with a page, for Discover.
+class GuideCountry {
+  const GuideCountry({
+    required this.id,
+    required this.name,
+    this.cover = '',
+    this.tagline = '',
+  });
+  final String id;
+  final String name;
+  final String cover;
+  final String tagline;
+}
+
+/// A town, island or beach with a page, for Discover.
+class GuideTown {
+  const GuideTown({
+    required this.id,
+    required this.name,
+    required this.country,
+    this.tagline = '',
+    this.best = '',
+    this.beach = false,
+    this.full = false,
+  });
+  final String id;
+  final String name;
+
+  /// As we plan it: Kerala and Andaman are trips of their own.
+  final String country;
+  final String tagline;
+
+  /// "November to January".
+  final String best;
+  final bool beach;
+
+  /// Written in full. The others have the map, the weather and the basics.
+  final bool full;
+
+  String get land =>
+      const {'Kerala', 'Andaman'}.contains(country) ? 'India' : country;
+}
+
+class GuideList {
+  const GuideList({this.countries = const [], this.towns = const []});
+  final List<GuideCountry> countries;
+  final List<GuideTown> towns;
+
+  factory GuideList.fromJson(Map<String, dynamic> m) => GuideList(
+    countries: [
+      for (final c in (m['countries'] as List? ?? const []).whereType<Map>())
+        GuideCountry(
+          id: '${c['id'] ?? ''}',
+          name: '${c['name'] ?? ''}',
+          cover: '${c['cover'] ?? ''}',
+          tagline: '${c['tagline'] ?? ''}',
+        ),
+    ],
+    towns: [
+      for (final p in (m['places'] as List? ?? const []).whereType<Map>())
+        GuideTown(
+          id: '${p['id'] ?? ''}',
+          name: '${p['place'] ?? ''}',
+          country: '${p['country'] ?? ''}',
+          tagline: '${p['tagline'] ?? ''}',
+          best: '${p['best'] ?? ''}',
+          beach: p['beach'] == true,
+          full: p['full'] == true,
+        ),
+    ],
+  );
+}

@@ -13,25 +13,40 @@ import 'auth_repository.dart';
 import 'social_sign_in.dart';
 
 class LoginChooserScreen extends StatelessWidget {
-  const LoginChooserScreen({super.key});
+  const LoginChooserScreen({super.key, this.next});
+
+  /// The page they were on their way to.
+  final String? next;
+
+  String get _then => next == null ? '' : '?next=${Uri.encodeComponent(next!)}';
 
   @override
   Widget build(BuildContext context) => _CenteredPage(
-    title: 'Sign in',
-    sub: 'Travellers and creators have separate accounts',
-    onBack: () => context.canPop() ? context.pop() : context.go('/'),
+    title: 'Welcome to Travelhues',
+    sub: 'Sign in as a traveller or as a creator',
+    // The first page there is: nothing to go back to.
+    onBack: context.canPop() ? () => context.pop() : null,
     children: [
       _RoleCard(
         icon: Icons.luggage_outlined,
         title: 'I am travelling',
         body: 'Plan trips and keep every booking in one place',
-        onTap: () => context.push('/login/user'),
+        onTap: () => context.push('/login/user$_then'),
       ),
       _RoleCard(
         icon: Icons.storefront_outlined,
         title: 'I am a creator',
         body: 'Your trips, calls, shop and earnings',
-        onTap: () => context.push('/login/tcc'),
+        onTap: () => context.push('/login/tcc$_then'),
+      ),
+      Center(
+        child: TextButton(
+          onPressed: () => context.push('/signup$_then'),
+          child: Text(
+            'New here? Create an account',
+            style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
+          ),
+        ),
       ),
     ],
   );
@@ -89,7 +104,9 @@ class _CenteredPage extends StatelessWidget {
 
   final String title;
   final String sub;
-  final VoidCallback onBack;
+
+  /// Null: this is the first page.
+  final VoidCallback? onBack;
   final List<Widget> children;
 
   @override
@@ -103,11 +120,14 @@ class _CenteredPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: HueRoundButton(
-                icon: Icons.arrow_back_ios_new_rounded,
-                label: 'Back',
-                onTap: onBack,
-              ),
+              child: onBack == null
+                  // The same room, so nothing moves from page to page.
+                  ? const SizedBox(height: 44)
+                  : HueRoundButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      label: 'Back',
+                      onTap: onBack!,
+                    ),
             ),
           ),
           Expanded(

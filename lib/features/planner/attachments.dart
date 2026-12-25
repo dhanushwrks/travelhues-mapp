@@ -7,6 +7,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../trips/attachment_picker.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'trip_save.dart';
 
 Future<void> openExternal(BuildContext context, String url) async {
   final ok = await launchUrl(
@@ -96,6 +97,11 @@ class _AttachmentsState extends ConsumerState<Attachments> {
   }
 
   Future<void> _open(PlanFile file) async {
+    final saved = await ref
+        .read(savedTripsProvider.notifier)
+        .ticket(widget.planId, file.id);
+    if (!mounted) return;
+    if (saved != null) return TicketScreen.open(context, file, saved);
     try {
       final url = await ref
           .read(plannerRepositoryProvider)
@@ -226,7 +232,7 @@ class _AttachmentsState extends ConsumerState<Attachments> {
           ),
         const SizedBox(height: 8),
         Text(
-          'People who can change this trip can open these. Save a copy on your phone for when you are offline.',
+          'People who can change this trip can open these. "Save for offline" in the menu of the trip keeps them on your phone.',
           style: Hue.body(12, color: Hue.muted, height: 1.4),
         ),
       ],

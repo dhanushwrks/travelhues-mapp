@@ -190,19 +190,39 @@ class NearMeRail extends ConsumerWidget {
             text: place.spot.text,
             dot: spotColor(place.spot, 'Sight'),
             wish: spotWish(_page(place), place.spot, 'Sight'),
-            onTap: () => openSpot(context, _page(place), place.spot, 'Sight'),
+            onTap: () => openIndiaPlace(context, place),
           ),
       ],
     );
   }
-
-  static GuidePage _page(IndiaPlace p) => GuidePage(
-    id: p.stateId,
-    name: p.state,
-    country: 'India',
-    kind: GuideKind.state,
-  );
 }
+
+GuidePage _page(IndiaPlace p) => GuidePage(
+  id: p.stateId,
+  name: p.state,
+  country: 'India',
+  kind: GuideKind.state,
+);
+
+/// What it is like there, with the state it is in.
+void openIndiaPlace(BuildContext context, IndiaPlace p) =>
+    openSpot(context, _page(p), p.spot, 'Sight');
+
+/// Close to them first. Without a location: as the server sorts them, the
+/// states with a festival coming up in front.
+List<IndiaState> statesFirst(
+  List<IndiaState> states,
+  Where? where,
+  String? mine,
+) => where == null
+    ? states
+    : ([...states]..sort(
+        (a, b) => a.id == mine
+            ? -1
+            : b.id == mine
+            ? 1
+            : where.kmTo(a.lat, a.lng).compareTo(where.kmTo(b.lat, b.lng)),
+      ));
 
 /// Home: the states to explore, the one they are in first, and what is near.
 class ExploreIndia extends ConsumerWidget {
@@ -213,17 +233,7 @@ class ExploreIndia extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final where = ref.watch(whereProvider);
     final mine = ref.watch(myStateProvider)?.id;
-    // Close to them first. Without a location: as the server sorts them, the
-    // states with a festival coming up in front.
-    final shown = where == null
-        ? states
-        : ([...states]..sort(
-            (a, b) => a.id == mine
-                ? -1
-                : b.id == mine
-                ? 1
-                : where.kmTo(a.lat, a.lng).compareTo(where.kmTo(b.lat, b.lng)),
-          ));
+    final shown = statesFirst(states, where, mine);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

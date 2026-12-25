@@ -6,14 +6,12 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/api_client.dart';
-import '../../core/session_controller.dart';
 import '../../core/theme.dart';
 import '../../shared/content_repository.dart';
 import '../../shared/models/glimpse.dart';
 import '../../shared/models/short_ad.dart';
 import '../../shared/widgets/motion.dart';
 
-const guestShortsLimit = 3;
 
 final huesProvider = FutureProvider<List<Glimpse>>((ref) {
   return ref.watch(contentRepositoryProvider).loadGlimpses(limit: 40);
@@ -23,11 +21,6 @@ final huesProvider = FutureProvider<List<Glimpse>>((ref) {
 final huesAdsProvider = FutureProvider<List<ShortAd>>((ref) {
   return ref.watch(contentRepositoryProvider).loadHuesAds();
 });
-
-/// Marks the end of the guest preview.
-class _LoginGateItem {
-  const _LoginGateItem();
-}
 
 /// Glimpses with one ad inserted after every [huesAdInterval] videos.
 List<Object> buildHuesFeed(List<Glimpse> glimpses, List<ShortAd> ads) {
@@ -49,8 +42,6 @@ class HuesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionProvider).value;
-    final guest = session == null;
     final async = ref.watch(huesProvider);
     final ads = ref.watch(huesAdsProvider);
 
@@ -61,18 +52,14 @@ class HuesScreen extends ConsumerWidget {
         error: (e, _) => Center(
           child: Text(apiErrorMessage(e), style: const TextStyle(color: Colors.white)),
         ),
-        data: (all) {
+        data: (glimpses) {
           if (ads.isLoading) return const ThLoading();
-          final glimpses = guest ? all.take(guestShortsLimit).toList() : all;
           if (glimpses.isEmpty) {
             return const Center(
               child: Text('No hues yet', style: TextStyle(color: Colors.white70)),
             );
           }
           final feed = buildHuesFeed(glimpses, ads.value ?? const []);
-          if (guest && all.length > guestShortsLimit) {
-            feed.add(const _LoginGateItem());
-          }
           return PageView.builder(
             scrollDirection: Axis.vertical,
             itemCount: feed.length,
@@ -81,38 +68,11 @@ class HuesScreen extends ConsumerWidget {
               return switch (item) {
                 Glimpse g => _HuePage(key: ValueKey('hue-${g.id}'), glimpse: g),
                 ShortAd ad => _AdPage(key: ValueKey('ad-${ad.id}-$index'), ad: ad),
-                _ => _LoginGate(onLogin: () => context.push('/login')),
+                _ => const SizedBox.shrink(),
               };
             },
           );
         },
-      ),
-    );
-  }
-}
-
-class _LoginGate extends StatelessWidget {
-  const _LoginGate({required this.onLogin});
-
-  final VoidCallback onLogin;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Sign in to keep watching Hues',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onLogin, child: const Text('Sign in')),
-          ],
-        ),
       ),
     );
   }

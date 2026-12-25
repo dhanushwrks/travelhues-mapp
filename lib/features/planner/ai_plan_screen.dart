@@ -12,6 +12,7 @@ import 'new_trip_screen.dart';
 import 'on_the_way.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'pro.dart';
 import 'travel_booking.dart';
 import 'writing_page.dart';
 
@@ -157,6 +158,14 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     );
     if (id != null) ref.read(aiDraftProvider.notifier).set(null);
     if (!mounted) return;
+    if (id != null && d.fromAi) {
+      await offerPro(
+        context,
+        ref,
+        why: 'Your trip is saved. With Pro, the next one also learns from creators who went there.',
+      );
+      if (!mounted) return;
+    }
     setState(() => busy = '');
     if (id != null) context.go('/trips/plan/$id');
   }
@@ -251,6 +260,11 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
         )
       else
         HueButton('Ask Niya again', secondary: true, onPressed: () => _write()),
+      if (stop != null && stop.pro)
+        const ProLine(
+          text: 'Twice as many plans and questions a day with Pro',
+          why: 'Your plans for today are used up. Pro gives you twice as many.',
+        ),
     ];
   }
 

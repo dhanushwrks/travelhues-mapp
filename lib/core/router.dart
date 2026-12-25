@@ -17,7 +17,7 @@ import '../features/creators/creator_profile_screen.dart';
 import '../features/creators/creators_screen.dart';
 import '../features/deals/deals_screens.dart';
 import '../features/destinations/destinations_screen.dart';
-import '../features/explore/explore_screen.dart';
+import '../features/discover/discover_screen.dart';
 import '../features/hues/hues_screen.dart';
 import '../features/intro/intro_screen.dart';
 import '../features/intro/intro_store.dart';
@@ -29,6 +29,8 @@ import '../features/creator_studio/studio_home.dart';
 import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
 import '../features/creator_studio/studio_videos.dart';
+import '../features/planner/pro.dart';
+import '../features/planner/watch_screen.dart';
 import '../features/planner/ai_plan_screen.dart';
 import '../features/india/india_screen.dart';
 import '../features/places/place_page_models.dart' show GuideKind;
@@ -52,7 +54,6 @@ import '../features/planner/traveler_tabs.dart';
 import '../features/planner/travelers.dart';
 import '../features/plans/itinerary_planner_screen.dart';
 import '../features/plans/plans_home_screen.dart';
-import '../features/search/search_screen.dart';
 import '../features/stories/story_detail_screen.dart';
 import '../features/planner/start_sheet.dart';
 import '../shared/widgets/nav_icons.dart';
@@ -88,6 +89,37 @@ import 'session_controller.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();
 
+/// All there is without an account: the first tour, signing in or up, and
+/// asking to join as a creator. Everything else needs a traveller or creator.
+bool openToAll(String path) =>
+    path == '/intro' ||
+    path == '/login' ||
+    path.startsWith('/login/') ||
+    path == '/signup' ||
+    path == '/join' ||
+    path.startsWith('/join/');
+
+/// Where someone who is not signed in goes instead of [uri], which opens as
+/// soon as they are in. A creator's page asks for a creator; an invite or a
+/// shared booking is for a traveller; anything else asks which they are.
+String signInPage(Uri uri) {
+  final path = uri.path;
+  if (path == '/' || path.isEmpty) return '/login';
+  final next = '?next=${Uri.encodeComponent(uri.toString())}';
+  if (_isCreatorPath(path)) return '/login/tcc$next';
+  if (path.startsWith('/admin')) return '/login/admin$next';
+  const traveller = ['/trips', '/trip-invite', '/plans', '/found', '/account'];
+  return traveller.any((p) => path == p || path.startsWith('$p/'))
+      ? '/login/user$next'
+      : '/login$next';
+}
+
+bool _isCreatorPath(String path) =>
+    path.startsWith('/storefront') ||
+    path.startsWith('/studio') ||
+    path.startsWith('/creator/') ||
+    path == '/creator-account';
+
 final routerProvider = Provider<GoRouter>((ref) {
   final start = AppEnv.initialRoute.trim();
   // Keep one router. Reading the session here, instead of watching it,
@@ -112,15 +144,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       final session = sessionAsync.asData?.value;
       final path = state.uri.path;
       final loggingIn = path.startsWith('/login') || path == '/signup';
-      final creatorPath = path.startsWith('/storefront') || path.startsWith('/studio') || path.startsWith('/creator/');
-      final needsSession = creatorPath ||
-          path.startsWith('/admin') ||
-          path == '/welcome' ||
-          path == '/creator-account' ||
-          path.startsWith('/orders') ||
-          path == '/notifications' ||
-          path.startsWith('/found') ||
-          path.startsWith('/account/');
 
       if (sessionAsync.isLoading) return null;
       if (shouldShowIntro(
@@ -130,17 +153,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       )) {
         return '/intro';
       }
-      // Settings are nothing without an account; Me has the sign-in.
-      if (session == null && path == '/account') return '/me';
-      if (session == null && needsSession) {
-        final login = creatorPath
-            ? '/login/tcc'
-            : path.startsWith('/admin')
-                ? '/login/admin'
-                : '/login/user';
-        return '$login?next=${Uri.encodeComponent(state.uri.toString())}';
-      }
-      if (session != null && loggingIn) {
+      if (session == null) return openToAll(path) ? null : signInPage(state.uri);
+      if (loggingIn) {
         final destination = landingAfterLogin(session.role, safeReturnPath(state.uri.queryParameters['next']));
         return introRouteAfterLogin(
               seen: ref.read(introSeenProvider).asData?.value,
@@ -149,16 +163,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             ) ??
             destination;
       }
-      if (session != null && path.startsWith('/admin') && session.role != SessionRole.admin) {
+      if (path.startsWith('/admin') && session.role != SessionRole.admin) {
         return homeForRole(session.role);
       }
-      if (session != null && creatorPath && session.role == SessionRole.traveler) {
+      if (_isCreatorPath(path) && session.role == SessionRole.traveler) {
         return '/';
       }
-      if (session?.role == SessionRole.tcc && path == '/') {
+      if (session.role == SessionRole.tcc && path == '/') {
         return '/storefront';
       }
-      if (session?.role == SessionRole.admin && path == '/') {
+      if (session.role == SessionRole.admin && path == '/') {
         return '/admin';
       }
       return null;
@@ -173,7 +187,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/login',
-        builder: (_, _) => const LoginChooserScreen(),
+        builder: (_, state) => LoginChooserScreen(next: safeReturnPath(state.uri.queryParameters['next'])),
         routes: [
           GoRoute(
             path: 'user',
@@ -552,6 +566,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => JoinTripScreen(code: state.pathParameters['code']!),
       ),
       GoRoute(path: '/trips/add', parentNavigatorKey: _rootKey, builder: (_, _) => const AddSharedScreen()),
+      // Creators' videos, full screen.
+      GoRoute(
+        path: '/watch',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => WatchScreen(
+          country: state.uri.queryParameters['country'] ?? '',
+          start: state.uri.queryParameters['start'] ?? '',
+        ),
+      ),
+      GoRoute(path: '/pro', parentNavigatorKey: _rootKey, builder: (_, _) => const ProScreen()),
       // Bookings from emails people forwarded.
       GoRoute(path: '/found', parentNavigatorKey: _rootKey, builder: (_, _) => const FoundBookingsScreen()),
       GoRoute(
@@ -636,17 +660,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/discover',
                 builder: (_, state) => DiscoverScreen(
-                  source: state.uri.queryParameters['source'] ?? 'All',
+                  tab: state.uri.queryParameters['tab'] ?? '',
+                  query: state.uri.queryParameters['q'] ?? '',
+                  source: state.uri.queryParameters['source'] ?? '',
                   country: state.uri.queryParameters['country'] ?? '',
                 ),
               ),
-              // Earlier tabs, kept reachable inside Discover.
-              GoRoute(path: '/explore', builder: (_, _) => const ExploreScreen()),
+              // Two earlier pages; Discover does both now.
+              GoRoute(path: '/explore', redirect: (_, _) => '/discover'),
               GoRoute(
                 path: '/search',
-                builder: (context, state) => SearchScreen(
-                  initialQuery: state.uri.queryParameters['q'] ?? '',
-                ),
+                redirect: (_, state) => Uri(
+                  path: '/discover',
+                  queryParameters: {'q': ?state.uri.queryParameters['q']},
+                ).toString().replaceFirst(RegExp(r'\?$'), ''),
               ),
               GoRoute(path: '/hues', builder: (_, _) => const HuesScreen()),
             ],

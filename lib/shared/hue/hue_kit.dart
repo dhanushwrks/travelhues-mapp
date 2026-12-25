@@ -1020,7 +1020,11 @@ class HuePage extends StatefulWidget {
     this.onRefresh,
     this.titleScrolls = false,
     this.tab,
+    this.gap = 18,
   });
+
+  /// Between two parts. More where each part is a section of its own.
+  final double gap;
 
   /// What the [HueSegment] among [children] shows; the parts under it fade in
   /// when this changes.
@@ -1151,7 +1155,7 @@ class _HuePageState extends State<HuePage> {
       children: [
         if (widget.titleScrolls) ...[..._title, const SizedBox(height: 14)],
         for (var i = 0; i < widget.children.length; i++) ...[
-          if (i > 0) const SizedBox(height: 18),
+          if (i > 0) SizedBox(height: widget.gap),
           _part(i, segment),
         ],
       ],
@@ -1449,6 +1453,10 @@ String hueError(Object error) {
       return (data['message'] as List).join(', ');
     }
   } catch (_) {}
+  // Nothing came back at all.
+  if (RegExp(r'connection ?(error|timeout|took)').hasMatch(text)) {
+    return 'No connection. Try again when you are online.';
+  }
   return 'Something went wrong. Try again.';
 }
 

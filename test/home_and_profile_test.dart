@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/core/session.dart';
 import 'package:travelhues_mapp/core/session_controller.dart';
+import 'package:travelhues_mapp/features/account/account_kit.dart';
 import 'package:travelhues_mapp/features/account/account_screen.dart';
 import 'package:travelhues_mapp/features/account/account_settings_screen.dart';
 import 'package:travelhues_mapp/features/account/edit_profile_screen.dart';
@@ -345,18 +346,11 @@ void main() {
   ) async {
     final planner = _Planner();
     await _open(tester, const PlannerHomeScreen(), planner: planner);
-    await _scrollTo(tester, find.text('Slow Krabi'));
-    await tester.ensureVisible(find.text('Food'));
-    await _settle(tester);
-    await tester.tap(find.text('Food'));
-    await _settle(tester);
-    expect(find.text('Bangkok bites'), findsOneWidget);
-    expect(find.text('Slow Krabi'), findsNothing);
-
     await _scrollTo(tester, find.text('Floating market morning trip'));
     await tester.tap(find.text('Floating market morning trip'));
     await _settle(tester);
-    expect(find.text('Klook'), findsOneWidget);
+    // On the card, and on the sheet over it.
+    expect(find.text('Klook'), findsNWidgets(2));
     await tester.tap(find.text('Add to Thailand'));
     await _settle(tester);
     expect(planner.added.single, containsPair('kind', 'Activity'));
@@ -366,6 +360,14 @@ void main() {
     await tester.tap(find.text('Thank you'));
     await _settle(tester);
     expect(find.text('khop-khun'), findsOneWidget);
+
+    await _scrollTo(tester, find.text('Food'));
+    await tester.ensureVisible(find.text('Food'));
+    await _settle(tester);
+    await tester.tap(find.text('Food'));
+    await _settle(tester);
+    expect(find.text('Bangkok bites'), findsOneWidget);
+    expect(find.text('Slow Krabi'), findsNothing);
   });
 
   testWidgets('home: what they skipped, until it is put away', (tester) async {
@@ -667,9 +669,14 @@ void main() {
         country: 'IN',
       );
       await _open(tester, const EditProfileScreen(), people: people, me: me);
+      // Nothing changed yet, so there is nothing to save.
+      expect(find.text('Save changes'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Change your photo'));
+      await _settle(tester);
       await tester.tap(find.text('Remove photo'));
       await _settle(tester);
       expect(find.text('Remove photo'), findsNothing);
+      expect(find.text('Save changes'), findsOneWidget);
       final bio = find.widgetWithText(TextField, 'About you');
       await _scrollTo(tester, bio);
       await tester.enterText(bio, '');
@@ -691,6 +698,7 @@ void main() {
     final name = find.widgetWithText(TextField, 'Name');
     await _scrollTo(tester, name);
     await tester.enterText(name, '');
+    await _settle(tester);
     await tester.tap(find.text('Save changes'));
     await _settle(tester);
     expect(find.text('Add your name'), findsOneWidget);
@@ -703,6 +711,46 @@ void main() {
       'headline': 'Slow trips',
       'countriesTraveled': [],
     });
+  });
+
+  testWidgets('edit profile for a creator: links by name, one of each', (
+    tester,
+  ) async {
+    final people = _People();
+    const me = Person(
+      username: 'asha',
+      displayName: 'Asha Rao',
+      headline: 'Slow trains',
+      bio: 'I plan slow train trips across Japan and Thailand.',
+      avatarUrl: '',
+      coverUrl: '',
+      role: 'tcc',
+      country: 'IN',
+      socials: [SocialLink(platform: 'instagram', url: 'https://instagram.com/asha')],
+    );
+    await _open(tester, const EditProfileScreen(), people: people, me: me);
+    await _scrollTo(tester, find.text('Add a link'));
+    expect(find.widgetWithText(TextField, 'Instagram'), findsOneWidget);
+    await tester.tap(find.text('Add a link'));
+    await _settle(tester);
+    expect(find.widgetWithText(HueRow, 'Instagram'), findsNothing);
+    await tester.tap(find.widgetWithText(HueRow, 'Website'));
+    await _settle(tester);
+    final site = find.widgetWithText(TextField, 'Website');
+    await tester.enterText(site, 'asha');
+    await _settle(tester);
+    await tester.tap(find.text('Save changes'));
+    await _settle(tester);
+    expect(find.text('This link does not look right'), findsOneWidget);
+    expect(people.sent, isEmpty);
+    await tester.enterText(site, 'asha.example');
+    await _settle(tester);
+    await tester.tap(find.text('Save changes'));
+    await _settle(tester);
+    expect(people.sent.single['socials'], [
+      {'platform': 'instagram', 'url': 'https://instagram.com/asha'},
+      {'platform': 'website', 'url': 'https://asha.example'},
+    ]);
   });
 
   testWidgets('settings asks before leaving', (tester) async {
@@ -733,10 +781,23 @@ void main() {
     expect(find.textContaining('Something went wrong'), findsOneWidget);
   });
 
+  testWidgets('home: nothing to do in a country nobody is going to', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      const PlannerHomeScreen(),
+      planner: _Planner(hasTrip: false),
+    );
+    await _scrollTo(tester, find.text('What will it cost?'));
+    expect(find.textContaining('Things to do', skipOffstage: false), findsNothing);
+    expect(find.text('Thank you', skipOffstage: false), findsNothing);
+  });
+
   testWidgets('home: what a trip costs follows the comfort you pick', (
     tester,
   ) async {
-    final went = await _open(tester, const PlannerHomeScreen());
+    final went = await _open(tester, const PlannerHomeScreen(), planner: _Planner(hasTrip: false));
     await _scrollTo(tester, find.text('What will it cost?'));
     await _scrollTo(tester, find.textContaining('Our rough guide'));
     // Creators' trips sit side by side.

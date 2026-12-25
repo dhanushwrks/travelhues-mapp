@@ -442,9 +442,13 @@ class TonightCard extends StatelessWidget {
   const TonightCard({
     super.key,
     required this.stay,
+    this.way = '',
     this.action = '',
     this.onTap,
   });
+
+  /// How to get back there from the last place.
+  final String way;
 
   /// Empty: nothing yet.
   final String stay;
@@ -471,6 +475,8 @@ class TonightCard extends StatelessWidget {
                 stay.isEmpty ? 'No stay yet' : stay,
                 style: Hue.body(15, weight: FontWeight.w700),
               ),
+              if (way.isNotEmpty)
+                Text(way, style: Hue.body(13, color: Hue.muted)),
             ],
           ),
         ),

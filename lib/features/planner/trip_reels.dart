@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
@@ -13,19 +14,34 @@ import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart' show dayCount;
 import 'traveler_tabs.dart' show openTemplate;
+import 'watch_screen.dart' show watchPath;
 import 'youtube_stage.dart';
 
-final tripReelsProvider = FutureProvider<List<TripReel>>(
-  (ref) => ref.watch(plannerRepositoryProvider).reels(),
+/// Videos of trips to one country, or of all of them for ''.
+final tripReelsProvider = FutureProvider.family<List<TripReel>, String>(
+  (ref, country) => ref.watch(plannerRepositoryProvider).reels(country),
+  retry: (_, _) => null,
 );
 
 /// Creators' short videos, playing one after the other, side by side. Silent
-/// until someone turns the sound on. A tap opens the creator's trip.
+/// until someone turns the sound on. A tap opens it full screen, the line under
+/// it the creator's trip.
 ///
 /// Only the one in the middle plays, and only while it is on the screen.
 class TripReels extends ConsumerStatefulWidget {
-  const TripReels({super.key, required this.reels});
+  const TripReels({
+    super.key,
+    required this.reels,
+    this.title = 'Watch, then go',
+    this.sub = 'Short videos from creators. Each one is a trip you can take.',
+    this.country = '',
+  });
   final List<TripReel> reels;
+  final String title;
+  final String sub;
+
+  /// What to swipe on through, full screen.
+  final String country;
 
   @override
   ConsumerState<TripReels> createState() => _TripReelsState();
@@ -124,6 +140,9 @@ class _TripReelsState extends ConsumerState<TripReels>
     );
   }
 
+  void _watch(TripReel reel) =>
+      context.push(watchPath(country: widget.country, start: reel.id));
+
   void _open(TripReel reel) {
     _count(reel, 'open');
     openTemplate(context, reel.trip);
@@ -152,13 +171,13 @@ class _TripReelsState extends ConsumerState<TripReels>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const HueSectionHeader('Watch, then go'),
-        const SizedBox(height: 2),
-        Text(
-          'Short videos from creators. Tap one for the whole trip.',
-          style: Hue.body(13, color: Hue.muted),
+        HueSectionHeader(
+          widget.title,
+          action: 'Watch all',
+          onAction: () => context.push(watchPath(country: widget.country)),
         ),
-        const SizedBox(height: 12),
+        Text(widget.sub, style: Hue.body(13, color: Hue.muted, height: 1.4)),
+        const SizedBox(height: 14),
         LayoutBuilder(
           key: _box,
           builder: (context, limits) {
@@ -215,6 +234,7 @@ class _TripReelsState extends ConsumerState<TripReels>
                             if (on) _next();
                           },
                           onBroken: () => setState(() => _broken.add(reel.id)),
+                          onWatch: () => _watch(reel),
                           onOpen: () => _open(reel),
                         ),
                       ),
@@ -253,6 +273,7 @@ class _ReelCard extends StatelessWidget {
     required this.onPlayed,
     required this.onDone,
     required this.onBroken,
+    required this.onWatch,
     required this.onOpen,
   });
 
@@ -270,6 +291,11 @@ class _ReelCard extends StatelessWidget {
   final VoidCallback onPlayed;
   final VoidCallback onDone;
   final VoidCallback onBroken;
+
+  /// Full screen.
+  final VoidCallback onWatch;
+
+  /// The trip.
   final VoidCallback onOpen;
 
   @override
@@ -315,7 +341,7 @@ class _ReelCard extends StatelessWidget {
                       children: [
                         cover,
                         if (reel.source == 'upload' && load && !broken)
-                          _Upload(
+                          ReelVideo(
                             url: reel.url,
                             live: live,
                             play: play,
@@ -329,7 +355,7 @@ class _ReelCard extends StatelessWidget {
                         Positioned.fill(
                           child: Material(
                             type: MaterialType.transparency,
-                            child: InkWell(onTap: onOpen),
+                            child: InkWell(onTap: onWatch),
                           ),
                         ),
                         if (reel.sample)
@@ -344,7 +370,7 @@ class _ReelCard extends StatelessWidget {
                             top: 4,
                             child: Column(
                               children: [
-                                _Round(
+                                ReelButton(
                                   icon: sound
                                       ? Icons.volume_up_rounded
                                       : Icons.volume_off_rounded,
@@ -353,7 +379,7 @@ class _ReelCard extends StatelessWidget {
                                       : 'Turn sound on',
                                   onTap: onSound,
                                 ),
-                                _Round(
+                                ReelButton(
                                   icon: paused
                                       ? Icons.play_arrow_rounded
                                       : Icons.pause_rounded,
@@ -370,7 +396,7 @@ class _ReelCard extends StatelessWidget {
                             top: 10,
                             child: Align(
                               alignment: Alignment.topRight,
-                              child: _WatchThere(reel),
+                              child: WatchThere(reel),
                             ),
                           ),
                       ],
@@ -458,8 +484,14 @@ class _Caption extends StatelessWidget {
   );
 }
 
-class _Round extends StatelessWidget {
-  const _Round({required this.icon, required this.label, required this.onTap});
+/// A round button over a video.
+class ReelButton extends StatelessWidget {
+  const ReelButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -487,8 +519,8 @@ class _Round extends StatelessWidget {
 }
 
 /// Instagram does not let other apps play its videos by themselves.
-class _WatchThere extends StatelessWidget {
-  const _WatchThere(this.reel);
+class WatchThere extends StatelessWidget {
+  const WatchThere(this.reel, {super.key});
   final TripReel reel;
 
   @override
@@ -511,8 +543,9 @@ class _WatchThere extends StatelessWidget {
 }
 
 /// A video a creator uploaded, filling the card.
-class _Upload extends StatefulWidget {
-  const _Upload({
+class ReelVideo extends StatefulWidget {
+  const ReelVideo({
+    super.key,
     required this.url,
     required this.live,
     required this.play,
@@ -532,10 +565,10 @@ class _Upload extends StatefulWidget {
   final VoidCallback onBroken;
 
   @override
-  State<_Upload> createState() => _UploadState();
+  State<ReelVideo> createState() => _ReelVideoState();
 }
 
-class _UploadState extends State<_Upload> {
+class _ReelVideoState extends State<ReelVideo> {
   late final VideoPlayerController _video;
   bool _ready = false;
   bool _done = false;
@@ -589,7 +622,7 @@ class _UploadState extends State<_Upload> {
   bool _playing = false;
 
   @override
-  void didUpdateWidget(_Upload old) {
+  void didUpdateWidget(ReelVideo old) {
     super.didUpdateWidget(old);
     if (_ready && widget.sound != old.sound) {
       _video.setVolume(widget.sound ? 1 : 0);
@@ -615,6 +648,8 @@ class _UploadState extends State<_Upload> {
   @override
   void dispose() {
     widget.live.removeListener(_apply);
+    // Quiet at once: letting go of the player takes a moment.
+    if (_playing) _video.pause();
     _video
       ..removeListener(_tick)
       ..dispose();

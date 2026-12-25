@@ -7,6 +7,7 @@ import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'pro.dart';
 import 'travel_booking.dart' show tripInput;
 import 'trip_mode.dart' show clockProvider;
 
@@ -90,6 +91,9 @@ class _AskTripState extends ConsumerState<_AskTrip> {
   String _error = '';
   String _failed = '';
 
+  /// No questions left for today.
+  bool _usedUp = false;
+
   String get _id => widget.plan.summary.id;
   List<AskMessage> get _chat => ref.read(askChatProvider(_id));
 
@@ -157,7 +161,8 @@ class _AskTripState extends ConsumerState<_AskTrip> {
         _thinking = false;
         _error = hueError(e);
         // Used up for today: asking again does not help.
-        _failed = askedOut(e) ? '' : text;
+        _usedUp = askedOut(e);
+        _failed = _usedUp ? '' : text;
       });
     }
     _toEnd();
@@ -267,6 +272,14 @@ class _AskTripState extends ConsumerState<_AskTrip> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             children: [
               if (_error.isNotEmpty) _problem(),
+              if (_usedUp)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: ProLine(
+                    text: 'Twice as many questions a day with Pro',
+                    why: 'Your questions for today are used up. Pro gives you twice as many.',
+                  ),
+                ),
               if (_thinking) const NiyaBubble(me: false, child: NiyaThinking()),
               for (final m in chat.reversed) _message(m),
               if (chat.isEmpty && !_thinking) _welcome(plan),

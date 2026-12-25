@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../india/india_models.dart';
 import '../places/place_page_models.dart';
 import 'month_guide_models.dart';
 import 'planner_models.dart';
+import 'pro.dart' show ProView;
 import 'trip_mode.dart' show clockProvider;
 import 'trip_offline.dart';
 import 'trip_photos.dart' show Journal;
@@ -585,6 +587,14 @@ class PlannerRepository {
     }
   }
 
+  /// The trip as it is now, on the phone before this comes back. Never the
+  /// older copy: without a connection it fails.
+  Future<PlanView> saveCopy(String id) async {
+    final json = _map(await _dio.get<dynamic>('/plans/$id'));
+    await copies?.writeJson('/plans/$id', json);
+    return PlanView.fromJson(json);
+  }
+
   void keepCopy(String planId, Map<String, dynamic> json) =>
       _keep('/plans/$planId', json);
 
@@ -653,6 +663,10 @@ class PlannerRepository {
       IndiaPlace.fromJson(m.cast()),
   ];
 
+  /// Every country and place with a page of its own.
+  Future<GuideList> guideList() async =>
+      GuideList.fromJson(_map(await _dio.get('/planner/guide/places')));
+
   /// The countries with a page: their name, and the id of the page.
   Future<Map<String, String>> guideCountries() async => {
     for (final m
@@ -684,10 +698,20 @@ class PlannerRepository {
     )['answer'],
   );
 
-  Future<List<TripReel>> reels() async =>
-      _list(await _dio.get<dynamic>('/planner/videos'))
-          .map(TripReel.fromJson)
-          .toList();
+  /// Of trips to [country], or for Home without one.
+  Future<List<TripReel>> reels([String country = '']) async => _list(
+    await _dio.get<dynamic>(
+      '/planner/videos',
+      queryParameters: {if (country.isNotEmpty) 'country': country},
+    ),
+  ).map(TripReel.fromJson).toList();
+
+  Future<ProView> pro() async =>
+      ProView.fromJson(_map(await _dio.get<dynamic>('/me/pro')));
+
+  /// They want to hear when Pro opens.
+  Future<ProView> waitForPro() async =>
+      ProView.fromJson(_map(await _dio.post<dynamic>('/me/pro/wait')));
 
   /// `play` or `open`, for the creator's numbers.
   Future<void> reelSeen(String id, String what) async =>
@@ -1448,54 +1472,59 @@ class PlannerRepository {
         ),
       );
 
+  static String _packingPath(String planId) => '/plans/$planId/packing';
+
   Future<PackingList> packing(String planId) async => PackingList.fromJson(
-    _map(await _dio.get<dynamic>('/plans/$planId/packing')),
+    ((await _kept(_packingPath(planId))) as Map).cast<String, dynamic>(),
   );
+
+  /// The whole list comes back after every change: the copy follows it.
+  PackingList _packed(String planId, Response<dynamic> r) {
+    _keep(_packingPath(planId), r.data);
+    return PackingList.fromJson(_map(r));
+  }
 
   Future<PackingList> addPacking(
     String planId,
     List<PackingIdea> things, {
     bool packed = false,
-  }) async => PackingList.fromJson(
-    _map(
-      await _dio.post<dynamic>(
-        '/plans/$planId/packing',
-        data: {
-          'items': [
-            for (final t in things)
-              {'title': t.title, 'group': t.group, 'packed': packed},
-          ],
-        },
-      ),
+  }) async => _packed(
+    planId,
+    await _dio.post<dynamic>(
+      '/plans/$planId/packing',
+      data: {
+        'items': [
+          for (final t in things)
+            {'title': t.title, 'group': t.group, 'packed': packed},
+        ],
+      },
     ),
   );
 
-  Future<PackingList> copyPacking(String planId, String from) async =>
-      PackingList.fromJson(
-        _map(
-          await _dio.post<dynamic>(
-            '/plans/$planId/packing/copy',
-            data: {'from': from},
-          ),
-        ),
-      );
+  Future<PackingList> copyPacking(String planId, String from) async => _packed(
+    planId,
+    await _dio.post<dynamic>(
+      '/plans/$planId/packing/copy',
+      data: {'from': from},
+    ),
+  );
 
-  Future<PackingList> unpack(String planId) async => PackingList.fromJson(
-    _map(await _dio.post<dynamic>('/plans/$planId/packing/unpack')),
+  Future<PackingList> unpack(String planId) async => _packed(
+    planId,
+    await _dio.post<dynamic>('/plans/$planId/packing/unpack'),
   );
 
   Future<PackingList> editPacking(
     String planId,
     String id,
     Map<String, dynamic> body,
-  ) async => PackingList.fromJson(
-    _map(await _dio.patch<dynamic>('/plans/$planId/packing/$id', data: body)),
+  ) async => _packed(
+    planId,
+    await _dio.patch<dynamic>('/plans/$planId/packing/$id', data: body),
   );
 
   Future<PackingList> removePacking(String planId, String id) async =>
-      PackingList.fromJson(
-        _map(await _dio.delete<dynamic>('/plans/$planId/packing/$id')),
-      );
+      _packed(planId, await _dio.delete<dynamic>('/plans/$planId/packing/$id'));
 
   Future<List<TravelerProfile>> travelers() async => [
     for (final m
@@ -1525,6 +1554,26 @@ class PlannerRepository {
 
   Future<void> removeTraveler(String id) =>
       _dio.delete<dynamic>('/me/travelers/$id');
+
+  /// A ticket itself, to keep on the phone.
+  Future<Uint8List> fileBytes(String id, String fileId) async {
+    final r = await _dio.get<List<int>>(
+      mediaUrl(await fileLink(id, fileId)),
+      options: Options(
+        responseType: ResponseType.bytes,
+        receiveTimeout: const Duration(minutes: 1),
+      ),
+    );
+    return Uint8List.fromList(r.data ?? const []);
+  }
+
+  /// Creators who planned a trip to [country] and offer something.
+  Future<List<Expert>> experts(String country) async => _list(
+    await _dio.get<dynamic>(
+      '/planner/experts',
+      queryParameters: {'country': country},
+    ),
+  ).map(Expert.fromJson).toList();
 
   /// A short-lived link that opens without a token; relative to the API base.
   Future<String> fileLink(String id, String fileId) async =>

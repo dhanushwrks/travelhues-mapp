@@ -639,7 +639,30 @@ class _CountrySheetState extends State<_CountrySheet> {
     ...widget.countries.where(_chosen),
     ...widget.countries.where((c) => !_chosen(c)),
   ];
-  var _query = '';
+  final _search = TextEditingController();
+  final _list = ScrollController();
+  String get _query => _search.text;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _list.dispose();
+    super.dispose();
+  }
+
+  void _clear() {
+    setState(_search.clear);
+    if (_list.hasClients) _list.jumpTo(0);
+  }
+
+  void _toggle(String code) {
+    HapticFeedback.selectionClick();
+    final added = _selected.add(code);
+    if (!added) _selected.remove(code);
+    // Found and ticked: the box is free for the next one.
+    if (added && _query.isNotEmpty) return _clear();
+    setState(() {});
+  }
 
   bool _chosen(CountryItem c) => widget.selected.contains(c.code.toUpperCase());
 
@@ -658,14 +681,49 @@ class _CountrySheetState extends State<_CountrySheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: TextField(
+                controller: _search,
                 autofocus: false,
-                onChanged: (value) => setState(() => _query = value),
-                decoration: const InputDecoration(
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
                   hintText: 'Search countries',
-                  prefixIcon: Icon(Icons.search_rounded),
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: _clear,
+                          icon: const Icon(Icons.close_rounded),
+                        ),
                 ),
               ),
             ),
+            // What they have so far, the last one first.
+            if (widget.multi && _selected.isNotEmpty)
+              SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  children: [
+                    for (final code in _selected.toList().reversed)
+                      Padding(
+                        key: ValueKey('chosen $code'),
+                        padding: const EdgeInsets.only(right: 8),
+                        child: InputChip(
+                          label: Text(
+                            widget.countries
+                                    .where((c) => c.code.toUpperCase() == code)
+                                    .map(_countryLabel)
+                                    .firstOrNull ??
+                                code,
+                          ),
+                          deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                          onDeleted: () => _toggle(code),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             Expanded(
               child: matches.isEmpty
                   ? const ThEmptyState(
@@ -673,6 +731,7 @@ class _CountrySheetState extends State<_CountrySheet> {
                       title: 'No country matches',
                     )
                   : ListView.builder(
+                      controller: _list,
                       itemCount: matches.length,
                       itemBuilder: (context, index) {
                         final country = matches[index];
@@ -688,14 +747,9 @@ class _CountrySheetState extends State<_CountrySheet> {
                                 : const SizedBox(key: ValueKey('off'), width: 24),
                           ),
                           onTap: () {
+                            if (widget.multi) return _toggle(code);
                             HapticFeedback.selectionClick();
-                            if (!widget.multi) {
-                              Navigator.pop(context, [code]);
-                              return;
-                            }
-                            setState(() {
-                              on ? _selected.remove(code) : _selected.add(code);
-                            });
+                            Navigator.pop(context, [code]);
                           },
                         );
                       },

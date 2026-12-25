@@ -245,7 +245,7 @@ void main() {
     expect(player.playing, isEmpty);
   });
 
-  testWidgets('a tap opens the trip, and nothing plays behind it', (
+  testWidgets('the line under it opens the trip, and nothing plays behind', (
     tester,
   ) async {
     final planner = _Planner();

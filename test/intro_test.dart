@@ -179,7 +179,8 @@ void main() {
     ) async {
       await pumpIntro(tester);
       expect(find.text(introSlides[0].title), findsOneWidget);
-      expect(find.text('Skip'), findsOneWidget);
+      expect(find.text('Skip'), findsNothing);
+      expect(find.text('Sign in'), findsOneWidget);
 
       for (var i = 1; i < introSlides.length; i++) {
         await next(tester);
@@ -192,11 +193,11 @@ void main() {
       expect(find.text('Next'), findsNothing);
     });
 
-    testWidgets('Skip leaves for Home and remembers the tour was seen', (
+    testWidgets('Sign in leaves for the first page and remembers the tour was seen', (
       tester,
     ) async {
       await pumpIntro(tester);
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
 
       expect(find.text('home'), findsOneWidget);
@@ -222,11 +223,11 @@ void main() {
       expect(find.text('home'), findsOneWidget);
     });
 
-    testWidgets('after sign-in, Skip continues to where the person was going', (
+    testWidgets('Sign in continues to where the person was going', (
       tester,
     ) async {
       await pumpIntro(tester, next: '/plans');
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('plans'), findsOneWidget);
     });

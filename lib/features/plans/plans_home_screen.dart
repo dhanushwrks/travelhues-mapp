@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
-import '../../core/session_controller.dart';
 import '../../core/theme.dart';
 import '../../shared/models/story.dart';
 import '../../shared/widgets/motion.dart';
@@ -18,11 +17,6 @@ class PlansHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionProvider).value;
-    if (session == null) {
-      return Scaffold(body: _GuestGate(onLogin: () => context.push('/login')));
-    }
-
     final async = ref.watch(myPlansProvider);
 
     return Scaffold(
@@ -278,55 +272,6 @@ class _EmptyPlans extends StatelessWidget {
             child: const Text('See how trips work'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _GuestGate extends StatelessWidget {
-  const _GuestGate({required this.onLogin});
-
-  final VoidCallback onLogin;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: Hue.dark ? [Hue.white, Hue.white] : [const Color(0xFFE8F2F4), ThColors.background],
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.luggage_outlined,
-                size: 48,
-                color: ThColors.accent,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Plan trips your way',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Sign in to build itineraries with finds, day notes, and bookings.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: ThColors.muted, height: 1.45),
-              ),
-              const SizedBox(height: 24),
-              FilledButton(onPressed: onLogin, child: const Text('Sign in')),
-            ],
-          ),
-        ),
       ),
     );
   }

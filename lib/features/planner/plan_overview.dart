@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import 'experts.dart';
 import 'packing.dart';
 import 'planner_models.dart';
 import 'trip_weather.dart';
@@ -54,14 +55,14 @@ class TripOverview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Hero(plan: plan),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         HueButton(
           'View itinerary',
           icon: Icons.menu_book_rounded,
           secondary: true,
           onPressed: onView,
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 20),
         ?nextStep,
         ?nudge,
         IntrinsicHeight(
@@ -81,7 +82,7 @@ class TripOverview extends StatelessWidget {
                   onTap: () => onTab('Bookings'),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: _Progress(
                   label: 'Before you go',
@@ -98,18 +99,18 @@ class TripOverview extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         PackingCard(planId: s.id),
-        const SizedBox(height: 22),
+        const SizedBox(height: 32),
         _head('Your route', action: onRoute == null ? null : 'Change'),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         HueCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Column(children: _route()),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         map,
-        const SizedBox(height: 22),
+        const SizedBox(height: 32),
         HueSectionHeader(
           'Day by day',
           action: weather.days.isEmpty ? null : 'Weather',
@@ -117,7 +118,7 @@ class TripOverview extends StatelessWidget {
               ? null
               : () => showTripWeather(context, plan, weather),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         HueCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(
@@ -138,11 +139,12 @@ class TripOverview extends StatelessWidget {
             child: WeatherCredits(weather),
           ),
         if (toBook != null) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 32),
           _head('Worth booking'),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           toBook!,
         ],
+        ExpertRail(countries: expertsKey(s), where: s.where),
       ],
     );
   }

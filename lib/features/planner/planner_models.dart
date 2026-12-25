@@ -1001,12 +1001,19 @@ class DraftDay {
 /// Why Niya was not asked: the day's requests are used up, or AI help is
 /// switched off for a while. [signIn] when an account gives more.
 class AiStop {
-  const AiStop(this.message, {this.signIn = false});
+  const AiStop(this.message, {this.signIn = false, this.pro = false});
   final String message;
   final bool signIn;
 
+  /// Pro gives more questions a day.
+  final bool pro;
+
   static AiStop? maybe(Object? v) => v is Map && _s(v['message']).isNotEmpty
-      ? AiStop(_s(v['message']), signIn: _b(v['signIn']))
+      ? AiStop(
+          _s(v['message']),
+          signIn: _b(v['signIn']),
+          pro: _b(v['pro']),
+        )
       : null;
 }
 
@@ -1294,6 +1301,54 @@ class Hop {
 
   /// What most people would do comes first.
   final List<CommuteOption> options;
+}
+
+/// Where a day starts or ends: the stay, and how to get from it to the first
+/// place, or back to it from the last one.
+class DayEnd {
+  const DayEnd({
+    required this.title,
+    required this.itemId,
+    this.placeId = '',
+    this.options = const [],
+  });
+  final String title;
+
+  /// The stay on the plan.
+  final String itemId;
+
+  /// The item it leads to or comes from. Empty: they travel on.
+  final String placeId;
+
+  /// Empty when one of the two is not on the map.
+  final List<CommuteOption> options;
+
+  static DayEnd? maybe(dynamic m) => m is Map && _s(m['title']).isNotEmpty
+      ? DayEnd(
+          title: _s(m['title']),
+          itemId: _s(m['itemId']),
+          placeId: _s(m['placeId']),
+          options: CommuteOption.list(m['options']),
+        )
+      : null;
+}
+
+/// The stay they leave for good on a day.
+class CheckOut {
+  const CheckOut({required this.itemId, required this.title, this.time = ''});
+  final String itemId;
+  final String title;
+
+  /// HH:MM, or empty when they have not said.
+  final String time;
+
+  static CheckOut? maybe(dynamic m) => m is Map && _s(m['title']).isNotEmpty
+      ? CheckOut(
+          itemId: _s(m['itemId']),
+          title: _s(m['title']),
+          time: _s(m['time']),
+        )
+      : null;
 }
 
 /// Ways to get from one place to the next on a day.
@@ -1827,7 +1882,15 @@ class PlanItem {
     this.carrier = '',
     this.number = '',
     this.arrive = '',
+    this.checkOut = '',
+    this.back = false,
   });
+
+  /// Stays: when they leave, HH:MM. [time] is the check-in.
+  final String checkOut;
+
+  /// The ride back to the stay at the end of a day.
+  final bool back;
 
   /// Journeys: airport or town, who runs it, its number and when it gets in.
   final String from;
@@ -1926,6 +1989,8 @@ class PlanItem {
     carrier: _s((m['details'] as Map?)?['carrier']),
     number: _s((m['details'] as Map?)?['number']),
     arrive: _s((m['details'] as Map?)?['arrive']),
+    checkOut: _s((m['details'] as Map?)?['checkOut']),
+    back: _b((m['details'] as Map?)?['back']),
     mode: _s((m['details'] as Map?)?['mode']),
     ways: TravelWay.list((m['details'] as Map?)?['ways']),
     mapUrl: _s(m['mapUrl']),
@@ -2200,7 +2265,29 @@ class PlanDay {
     this.arrivals = const [],
     this.closedAt = '',
     this.line = '',
+    this.start,
+    this.end,
+    this.checkOut,
   });
+
+  /// The stay they wake up in, and the one they go back to. Null when there is
+  /// none, or when the way back is on the plan already.
+  final DayEnd? start;
+  final DayEnd? end;
+
+  /// The stay they leave for good today.
+  final CheckOut? checkOut;
+
+  /// Where the check-out goes among the items: after what has an earlier time,
+  /// else first.
+  int get checkOutAt {
+    final time = checkOut?.time ?? '';
+    if (time.isEmpty) return 0;
+    return items.lastIndexWhere(
+          (i) => i.time.isNotEmpty && i.time.compareTo(time) <= 0,
+        ) +
+        1;
+  }
 
   /// When the day was closed, and what they wrote about it.
   final String closedAt;
@@ -2248,6 +2335,9 @@ class PlanDay {
     arrivals: arrivals,
     closedAt: closedAt,
     line: line,
+    start: start,
+    end: end,
+    checkOut: checkOut,
   );
   final int n;
   final String date;
@@ -2294,6 +2384,9 @@ class PlanDay {
     trips: _trips(m['trips']),
     closedAt: _s(m['closedAt']),
     line: _s(m['line']),
+    start: DayEnd.maybe(m['start']),
+    end: DayEnd.maybe(m['end']),
+    checkOut: CheckOut.maybe(m['checkOut']),
     arrivals: [
       for (final a in _maps(m['arrivals']))
         (
@@ -3696,6 +3789,46 @@ class PackingItem {
 }
 
 /// What one person packs for one trip.
+/// A creator to ask about a country they planned a trip to.
+class Expert {
+  const Expert({
+    required this.name,
+    required this.username,
+    this.avatar = '',
+    this.places = const [],
+    this.rating = 0,
+    this.reviews = 0,
+    this.services = const [],
+  });
+  final String name;
+  final String username;
+  final String avatar;
+  final List<String> places;
+  final double rating;
+  final int reviews;
+
+  /// What they do, with the price in rupees.
+  final List<({String kind, int price})> services;
+
+  factory Expert.fromJson(Map<String, dynamic> m) {
+    final who = m['creator'] is Map
+        ? (m['creator'] as Map).cast<String, dynamic>()
+        : const <String, dynamic>{};
+    return Expert(
+      name: _s(who['displayName']),
+      username: _s(who['username']),
+      avatar: _s(who['avatarUrl']),
+      places: _strings(m['places']),
+      rating: m['rating'] is num ? (m['rating'] as num).toDouble() : 0,
+      reviews: _i(m['reviews']),
+      services: [
+        for (final s in _maps(m['services']))
+          (kind: _s(s['kind']), price: _i(s['priceInr'])),
+      ],
+    );
+  }
+}
+
 class PackingList {
   const PackingList({
     required this.groups,

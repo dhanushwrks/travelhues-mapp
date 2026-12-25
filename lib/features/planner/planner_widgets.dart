@@ -238,7 +238,10 @@ class PlanItemRow extends StatelessWidget {
       when,
       if (item.visit.isNotEmpty) visitName(item),
       if (pin > 0) kindName(item.kind),
-      item.time,
+      if (item.kind == 'Stay')
+        ['Check-in', item.time].where((e) => e.isNotEmpty).join(' ')
+      else
+        item.time,
       if (item.kind == 'Stay' && item.nights > 0)
         '${item.nights} ${item.nights == 1 ? 'night' : 'nights'}'
       else

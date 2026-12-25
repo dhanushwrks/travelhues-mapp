@@ -48,6 +48,9 @@ class MemoryBox implements PrivateBox {
   Future<void> clear() async => files.clear();
 }
 
+/// Which trips somebody asked to keep. See `trip_save.dart`.
+const savedTripsFile = 'offline-trips';
+
 final privateBoxProvider = Provider<PrivateBox>((_) => MemoryBox());
 
 /// Files sealed with a key that stays in the phone's own key store.
@@ -132,9 +135,24 @@ class SealedBox implements PrivateBox {
     try {
       final old = (now ?? DateTime.now()).subtract(_keep);
       final copies = base64Url.encode(utf8.encode('/pl')).replaceAll('=', '');
+      final wanted = <String>{};
+      final index = _file(savedTripsFile);
+      if (await index.exists()) {
+        final list = jsonDecode(
+          utf8.decode(
+            await compute(_openSealed, (_key, await index.readAsBytes())),
+          ),
+        );
+        for (final id in list is Map ? list.keys : const <Object?>[]) {
+          for (final page in ['', '/packing', '/journal']) {
+            wanted.add(_file('/plans/$id$page').uri.pathSegments.last);
+          }
+        }
+      }
       await for (final f in _dir.list()) {
         if (f is! File) continue;
-        if (!f.uri.pathSegments.last.startsWith(copies)) continue;
+        final name = f.uri.pathSegments.last;
+        if (!name.startsWith(copies) || wanted.contains(name)) continue;
         if ((await f.lastModified()).isBefore(old)) await f.delete();
       }
     } catch (_) {

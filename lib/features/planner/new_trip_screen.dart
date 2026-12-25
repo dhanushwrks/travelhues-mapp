@@ -6,6 +6,7 @@ import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/voice.dart';
 import '../../shared/hue/hue_pickers.dart';
+import 'creator_picks.dart';
 import 'found_bookings.dart';
 import 'getting_there.dart';
 import 'planner_models.dart';
@@ -29,6 +30,14 @@ class NewTripController extends Notifier<Answers> {
   void clear() => state = const Answers();
 }
 
+/// Usual lengths; the counter does the rest.
+const _lengths = {
+  'Weekend': 3,
+  '5 days': 5,
+  '1 week': 7,
+  '10 days': 10,
+  '2 weeks': 14,
+};
 const _whos = ['Solo', 'Couple', 'Friends', 'Family'];
 final areasProvider = FutureProvider.autoDispose.family<List<TripArea>, String>(
   (ref, destination) => ref.watch(plannerRepositoryProvider).areas(destination),
@@ -350,6 +359,16 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
     if (id != null) context.go('/trips/plan/$id');
   }
 
+  /// They know when: now a creator's whole trip there is worth a look.
+  Future<void> _dated() async {
+    await offerCreatorPicks(
+      context,
+      ref,
+      ref.read(newTripProvider).destination,
+    );
+    if (mounted) _next('when');
+  }
+
   Future<void> _pickDates(Answers a) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -369,7 +388,7 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
           .read(newTripProvider)
           .copyWith(dateMode: 'specific', start: range.start, end: range.end),
     );
-    _next('when');
+    await _dated();
   }
 
   @override
@@ -495,6 +514,11 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
             ],
           ),
           if (a.destination.isNotEmpty)
+            CreatorPicksRow(
+              key: ValueKey('picks ${a.destination}'),
+              country: a.destination,
+            ),
+          if (a.destination.isNotEmpty)
             TextButton.icon(
               onPressed: () => context.push('/trips/new/browse'),
               icon: const Icon(Icons.auto_stories_outlined, size: 18),
@@ -546,13 +570,13 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
         ),
       ],
       if (a.dateMode == 'flexible') ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         Row(
           children: [
             Expanded(
               child: Text(
                 'How many days?',
-                style: Hue.body(14, weight: FontWeight.w700),
+                style: Hue.body(15, weight: FontWeight.w700),
               ),
             ),
             HueCounter(
@@ -568,14 +592,27 @@ class _NewTripScreenState extends ConsumerState<NewTripScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        HueChipWrap(
+          options: _lengths.keys.toList(),
+          isSelected: (o) => _lengths[o] == a.days,
+          onTap: (o) => _update(a.copyWith(days: _lengths[o])),
+        ),
+        const SizedBox(height: 20),
+        Text('Which month?', style: Hue.body(15, weight: FontWeight.w700)),
+        const SizedBox(height: 10),
         HueChipWrap(
           options: monthsFrom(DateTime.now()),
           isSelected: (m) => a.month == m,
-          onTap: (m) {
-            _update(a.copyWith(month: m));
-            _next('when');
-          },
+          // Stays open: the days may still need a change.
+          onTap: (m) => _update(a.copyWith(month: m)),
+        ),
+        const SizedBox(height: 18),
+        HueButton(
+          a.month.isEmpty
+              ? 'Pick a month to go on'
+              : 'Go for ${a.days} days in ${a.month}',
+          onPressed: a.month.isEmpty ? null : _dated,
         ),
       ],
       if (a.datesProblem.isNotEmpty) ...[

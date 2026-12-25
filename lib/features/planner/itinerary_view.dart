@@ -19,6 +19,7 @@ import 'planner_repository.dart';
 import 'share_trip_sheet.dart';
 import 'stop_photo.dart';
 import 'trip_weather.dart';
+import 'stay_day.dart';
 
 /// The trip to read, like the itinerary page on the website: the days and the
 /// map stay in place, a page per day slides under them, and what is picked in
@@ -387,7 +388,10 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
             style: Hue.body(15, color: Hue.muted),
           ),
         ),
+      ...dayStart(d, onStay: _details, onWay: () => _wayFrom(d)),
       for (final (i, item) in d.items.indexed) ...[
+        if (d.checkOut != null && i > 0 && d.checkOutAt == i)
+          checkOutRow(d, onStay: _details),
         if (item.ride case final ride?)
           Padding(
             padding: const EdgeInsets.only(left: 42, bottom: 10),
@@ -433,11 +437,16 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               : null,
         ),
       ],
+      if (d.items.isNotEmpty &&
+          d.checkOut != null &&
+          d.checkOutAt == d.items.length)
+        checkOutRow(d, onStay: _details),
       if (d.overnight.isNotEmpty)
         NightOnTheWay(to: d.overnight)
       else if (!d.last)
         TonightCard(
           stay: d.stay,
+          way: wayWords(d.end),
           action: gap != null ? 'See stays' : '',
           onTap: gap != null
               ? () => _findStay(plan, gap)
@@ -470,6 +479,18 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
         ),
     ];
   }
+
+  Future<void> _wayFrom(PlanDay d) => showWays(
+    context,
+    from: d.start!.title,
+    to: d.items.where((i) => i.id == d.start!.placeId).firstOrNull?.title ?? '',
+    hop: Hop(
+      from: d.start!.itemId,
+      to: d.start!.placeId,
+      options: d.start!.options,
+    ),
+    canAdd: false,
+  );
 
   Future<void> _findStay(PlanView plan, PlanTodo gap) async {
     try {
