@@ -2532,6 +2532,25 @@ class PlanDay {
   );
 }
 
+/// The page about a place of a trip: its own, that of its island, or that of
+/// its country.
+class StopPage {
+  const StopPage({required this.id, required this.name, this.kind = 'place'});
+  final String id;
+  final String name;
+
+  /// `place` or `country`, as in the path.
+  final String kind;
+
+  static StopPage? maybe(Object? v) => v is Map && _s(v['id']).isNotEmpty
+      ? StopPage(
+          id: _s(v['id']),
+          name: _s(v['name']),
+          kind: v['kind'] == 'country' ? 'country' : 'place',
+        )
+      : null;
+}
+
 class PlanStop {
   const PlanStop({
     required this.id,
@@ -2549,8 +2568,12 @@ class PlanStop {
     this.early = '',
     this.dayTrip = false,
     this.day = 0,
+    this.page,
   });
   final String country;
+
+  /// Null: we have nothing written about it.
+  final StopPage? page;
 
   /// They travel here through the night.
   final bool overnight;
@@ -2590,6 +2613,7 @@ class PlanStop {
     early: _s(m['early']),
     dayTrip: _b(m['dayTrip']),
     day: _i(m['day']),
+    page: StopPage.maybe(m['page']),
   );
 }
 

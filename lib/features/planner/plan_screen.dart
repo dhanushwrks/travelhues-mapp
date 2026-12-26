@@ -14,6 +14,7 @@ import '../creator_studio/creator_day.dart';
 import '../creator_studio/studio_api.dart' show refreshStudioTrips;
 import '../../shared/hue/hue_pickers.dart';
 import '../notifications/notifications.dart';
+import '../places/place_for_trip.dart';
 import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
 import 'add_home.dart';
@@ -692,6 +693,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     _drag.days = plan.days;
     // A place they only pass through or visit for the day has no nights to set.
     final firsts = <int, PlanStop>{};
+    // Two stops on one island share a page: once is enough.
+    final pages = <String>{};
+    final explore = {
+      for (final s in plan.stops)
+        if (s.nights > 0 && s.page != null && pages.add(s.page!.id)) s.id,
+    };
     var n = 1;
     for (final s in plan.stops) {
       if (s.nights > 0) firsts[s.day > 0 ? s.day : n] = s;
@@ -700,7 +707,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     return [
       for (final d in plan.days) ...[
         SizedBox(height: d.n == 1 ? 6 : 30),
-        if (firsts[d.n] case final stop?) _stopHeader(plan, stop),
+        if (firsts[d.n] case final stop?) ...[
+          _stopHeader(plan, stop),
+          if (explore.contains(stop.id)) _explore(plan, stop, d),
+        ],
         KeyedSubtree(
           key: _dayKeys.putIfAbsent(d.n, GlobalKey.new),
           child: _daySection(plan, d),
@@ -759,6 +769,23 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       ),
     );
   }
+
+  Widget _explore(PlanView plan, PlanStop stop, PlanDay d) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: ExplorePlace(
+      page: stop.page!,
+      country: stop.country,
+      onTap: () => context.push(
+        ForTrip.link(
+          stop.page!,
+          planId: plan.canEdit ? widget.id : '',
+          day: d.n,
+          town: stop.place,
+          month: DateTime.tryParse(d.date)?.month ?? 0,
+        ),
+      ),
+    ),
+  );
 
   TripWeather _weather(PlanView plan) => watchWeather(ref, widget.id, plan);
 

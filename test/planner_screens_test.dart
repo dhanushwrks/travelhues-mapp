@@ -1161,6 +1161,54 @@ void main() {
     expect(find.text('HOME'), findsOneWidget);
   });
 
+  testWidgets('a stop of the days leads to all about the place, once', (
+    tester,
+  ) async {
+    _phone(tester);
+    final json = _planJson();
+    for (final stop in json['stops'] as List) {
+      (stop as Map)['page'] = {'id': 'bali', 'name': 'Bali', 'kind': 'place'};
+    }
+    final went = <Uri>[];
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const PlanScreen(id: 'p1', day: 1)),
+        GoRoute(
+          path: '/place/:id',
+          builder: (_, s) {
+            went.add(s.uri);
+            return const SizedBox();
+          },
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_SignedIn.new),
+          plannerRepositoryProvider.overrideWithValue(_FixedPlanner(json)),
+          skippedStepsProvider.overrideWith2(_NoneSkipped.new),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await _settle(tester);
+    // Both stops are on the island: one card, at the first.
+    final card = find.text('Explore Bali', skipOffstage: false);
+    expect(card, findsOneWidget);
+    await tester.ensureVisible(card);
+    await _settle(tester);
+    await tester.tap(card);
+    await _settle(tester);
+    expect(went.last.path, '/place/bali');
+    expect(went.last.queryParameters, {
+      'trip': 'p1',
+      'day': '1',
+      'town': 'Hanoi',
+      'month': '3',
+    });
+  });
+
   testWidgets('Edit on a day of the itinerary opens that day of the plan', (
     tester,
   ) async {

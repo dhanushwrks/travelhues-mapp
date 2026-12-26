@@ -19,7 +19,9 @@ import '../planner/nearby_rail.dart';
 import '../planner/planner_models.dart';
 import '../planner/planner_repository.dart';
 import '../reels/wishlist.dart';
+import '../planner/add_to_day.dart';
 import 'ask_place_sheet.dart';
+import 'place_for_trip.dart';
 import 'place_page_models.dart';
 import 'place_parts.dart';
 import 'spot_map.dart';
@@ -402,12 +404,15 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
                           ),
                         ),
                       ),
-                    const SizedBox(width: 8),
-                    HueRoundButton(
-                      icon: Icons.add_rounded,
-                      label: 'Plan a trip here',
-                      onTap: () => _plan(page),
-                    ),
+                    // They have one already.
+                    if (ForTrip.of(context) == null) ...[
+                      const SizedBox(width: 8),
+                      HueRoundButton(
+                        icon: Icons.add_rounded,
+                        label: 'Plan a trip here',
+                        onTap: () => _plan(page),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     HueRoundButton(
                       icon: Icons.ios_share_rounded,
@@ -515,10 +520,44 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
 
   // ---- A place ----
 
-  NearbyRail _near(GuidePage p, String want) => NearbyRail(
-    ask: NearbyAsk(want: want, destination: p.country, place: p.name),
-    surface: 'place-page-$want',
-  );
+  Widget _near(GuidePage p, String want) {
+    final trip = ForTrip.of(context);
+    if (want == 'stay' && trip != null) {
+      // No other hotels for someone who has booked theirs.
+      final plan = ref.watch(planProvider(trip.planId)).asData?.value;
+      if (plan != null && openNights(plan, place: trip.town).isEmpty) {
+        return const SizedBox.shrink();
+      }
+    }
+    return NearbyRail(
+      ask: NearbyAsk(want: want, destination: p.country, place: p.name),
+      surface: 'place-page-$want',
+      tripId: trip?.planId ?? '',
+      onAdd: trip == null
+          ? null
+          : (found) => want == 'stay'
+                ? addStay(
+                    context,
+                    ref,
+                    trip.planId,
+                    found,
+                    place: trip.town,
+                    day: trip.day,
+                  )
+                : addToDay(
+                    context,
+                    ref,
+                    trip.planId,
+                    name: found.name,
+                    place: trip.town,
+                    suggest: trip.day,
+                    body: (day) => {
+                      ...nearbyItemBody(day, found),
+                      if (want == 'eat') 'kind': 'Food',
+                    },
+                  ),
+    );
+  }
 
   List<Widget> _place(GuidePage p) => switch (_tab) {
     'see' => [
@@ -545,7 +584,7 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
     'around' => [
       if (p.ease.isNotEmpty)
         GuideEase(level: p.ease, text: p.easeText, source: p.easeSource),
-      ...linesPart('In ${p.name}', p.around),
+      ...linesPart('In ${p.whereOf('around')}', p.around),
       ...linesPart('Getting there', p.arriving),
       if (p.ease.isEmpty && p.around.isEmpty && p.arriving.isEmpty)
         const _Nothing(),
@@ -601,7 +640,7 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
     head: PageHead(
       icon: Icons.restaurant_rounded,
       title: 'Food to try',
-      sub: 'What ${p.name} is known for',
+      sub: 'What ${p.whereOf('food')} is known for',
       all: 'All ${p.food.length}',
       onAll: big ? null : () => _open('food'),
     ),
@@ -757,6 +796,7 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
   };
 
   List<Widget> _placeOverview(GuidePage p) => [
+    if (!p.full) NotWritten(p),
     if (p.sights.isNotEmpty)
       _sights(
         p,
@@ -817,10 +857,13 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
     ]);
   }
 
+  String _wide(String title, GuidePage p, String part) =>
+      p.wideParts.contains(part) ? '$title in ${p.wide}' : title;
+
   List<Widget> _tips(GuidePage p) {
     final parts = [
-      ...linesPart('Good to know', p.know),
-      ...linesPart('Tips from travellers', p.tips),
+      ...linesPart(_wide('Good to know', p, 'know'), p.know),
+      ...linesPart(_wide('Tips from travellers', p, 'tips'), p.tips),
       ...linesPart(
         'Scam alerts',
         p.scams,
@@ -833,7 +876,9 @@ class _PlacePageScreenState extends ConsumerState<PlacePageScreen> {
 
   // ---- A country ----
 
-  void _to(PlaceCard c) => context.push('/place/${Uri.encodeComponent(c.id)}');
+  void _to(PlaceCard c) => context.push(
+    ForTrip.keep(context, '/place/${Uri.encodeComponent(c.id)}'),
+  );
 
   PlaceAsk _askOf(PlaceCard c) =>
       PlaceAsk(name: c.name, place: c.name, destination: c.country);

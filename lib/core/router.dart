@@ -35,6 +35,7 @@ import '../features/planner/pro.dart';
 import '../features/planner/watch_screen.dart';
 import '../features/planner/ai_plan_screen.dart';
 import '../features/india/india_screen.dart';
+import '../features/places/place_for_trip.dart';
 import '../features/places/place_page_models.dart' show GuideKind;
 import '../features/places/place_page_screen.dart';
 import '../features/planner/new_trip_screen.dart';
@@ -513,13 +514,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         GoRoute(
           path: '/${kind.name}/:id',
           parentNavigatorKey: _rootKey,
-          builder: (_, state) => PlacePageScreen(
-            // One page can open another of the same kind.
-            key: ValueKey(state.uri),
-            id: state.pathParameters['id']!,
-            kind: kind,
-            month: (int.tryParse(state.uri.queryParameters['month'] ?? '') ?? 0).clamp(0, 12),
-          ),
+          builder: (_, state) {
+            final query = state.uri.queryParameters;
+            final page = PlacePageScreen(
+              // One page can open another of the same kind.
+              key: ValueKey(state.uri),
+              id: state.pathParameters['id']!,
+              kind: kind,
+              month: (int.tryParse(query['month'] ?? '') ?? 0).clamp(0, 12),
+            );
+            final trip = query['trip'] ?? '';
+            if (trip.isEmpty) return page;
+            return ForTrip(
+              planId: trip,
+              day: int.tryParse(query['day'] ?? '') ?? 0,
+              town: query['town'] ?? '',
+              child: page,
+            );
+          },
         ),
       // Trip planner (traveler).
       GoRoute(

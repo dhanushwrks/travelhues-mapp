@@ -22,7 +22,7 @@ class StudioNotes extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('NOTES', style: Hue.label()),
+          Text('NOTES (OPTIONAL)', style: Hue.label()),
           const SizedBox(height: 6),
           if (notes.isEmpty)
             Text(

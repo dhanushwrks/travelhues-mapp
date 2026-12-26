@@ -262,14 +262,14 @@ void main() {
   ) async {
     player.bad = 'b.mp4';
     await _pump(tester, _home([_reel('i', source: 'instagram'), _reel('b')]));
-    expect(find.text('Watch on Instagram'), findsWidgets);
+    expect(find.text('Watch the reel'), findsWidgets);
     expect(player.playing, isEmpty);
     await tester.pump(const Duration(seconds: 6));
     await _settle(tester);
     expect(find.text('Trip b').hitTestable(), findsOneWidget);
     await tester.pump(const Duration(seconds: 7));
     await _settle(tester);
-    expect(find.text('Watch on Instagram').hitTestable(), findsOneWidget);
+    expect(find.text('Watch the reel').hitTestable(), findsOneWidget);
     // Leave nothing waiting.
     await tester.pumpWidget(const SizedBox());
   });
@@ -399,6 +399,6 @@ void main() {
       'https://www.instagram.com/reel/abc/',
     );
     await _settle(tester);
-    expect(find.textContaining('does not let reels play'), findsOneWidget);
+    expect(find.textContaining('own player after a tap'), findsOneWidget);
   });
 }
