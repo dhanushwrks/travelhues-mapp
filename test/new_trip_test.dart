@@ -48,6 +48,10 @@ class _Planner extends PlannerRepository {
     return const [_bangkok, _krabi];
   }
 
+  List<DraftWish> understood = const [];
+  List<DraftCredit> inspiredBy = const [];
+  String question = '';
+
   @override
   Future<Draft> draft(
     Answers answers, {
@@ -61,6 +65,10 @@ class _Planner extends PlannerRepository {
     return Draft(
       there: there,
       home: home,
+      wishes: understood,
+      inspiredBy: inspiredBy,
+      question: change.isEmpty ? question : '',
+      options: const ['Temples', 'Beaches'],
       fromAi: aiUp && stopped == null,
       stopped: stopped,
       headline: change.isEmpty ? 'Slow Thailand' : 'Slower Thailand',
@@ -557,6 +565,74 @@ void main() {
     expect(find.byType(WritingPage), findsNothing);
     expect(find.text('Slow Thailand'), findsOneWidget);
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('creators Niya learned from are thanked', (tester) async {
+    final credits = Draft.fromJson({
+      'inspiredBy': [
+        {
+          'title': 'Bangkok food in three nights',
+          'creator': {'username': 'nila', 'displayName': 'Nila Sen'},
+        },
+        {'title': 'No creator', 'creator': null},
+      ],
+    }).inspiredBy;
+    expect(credits.single.username, 'nila');
+    await _pump(
+      tester,
+      const AiPlanScreen(),
+      _Planner()
+        ..inspiredBy = credits
+        ..understood = const [
+          DraftWish(wish: 'vegetarian', met: 'yes', note: ''),
+        ],
+      answers: _flexible,
+    );
+    expect(find.text('Inspired by'), findsOneWidget);
+    expect(find.textContaining('Nila Sen'), findsOneWidget);
+    expect(find.text('Vegetarian'), findsOneWidget);
+  });
+
+  test('a draft says what was understood, and drops a way with its place', () {
+    final draft = Draft.fromJson({
+      'source': 'ai',
+      'wishes': [
+        {'wish': 'Vegetarian food', 'met': 'yes', 'note': 'Market stalls'},
+      ],
+      'question': {
+        'ask': 'Temples or beaches first?',
+        'options': ['Temples', 'Beaches'],
+      },
+      'days': [
+        {
+          'n': 1,
+          'items': [
+            {'title': 'Museum'},
+            {'title': 'Market', 'way': 'Walk, 1 km, about 13 min'},
+          ],
+        },
+      ],
+    });
+    expect(draft.wishes.single.met, 'yes');
+    expect(draft.options, ['Temples', 'Beaches']);
+    final day = draft.days.single;
+    expect(day.items.last.way, isNotEmpty);
+    expect(day.without(day.items.first).items.single.way, isEmpty);
+    expect(Draft.fromJson({'question': null}).question, isEmpty);
+  });
+
+  testWidgets('a question from Niya is answered with one tap', (tester) async {
+    final planner = _Planner()
+      ..understood = const [
+        DraftWish(wish: 'Slow days', met: 'yes', note: 'Two places a day'),
+        DraftWish(wish: 'See Phi Phi', met: 'no', note: 'Too far for a day'),
+      ]
+      ..question = 'Temples or beaches first?';
+    await _pump(tester, const AiPlanScreen(), planner, answers: _flexible);
+    expect(find.text('What you asked for'), findsOneWidget);
+    expect(find.text('Too far for a day'), findsOneWidget);
+    await _tap(tester, find.text('Beaches'));
+    expect(planner.drafts.last.change, 'Temples or beaches first? Beaches');
   });
 
   testWidgets('getting there: asked once after the dates, five ways in India', (

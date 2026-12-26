@@ -1007,17 +1007,30 @@ class DraftItem {
     required this.kind,
     required this.title,
     required this.sub,
+    this.way = '',
+    this.unsure = false,
   });
   final String time;
   final String kind;
   final String title;
   final String sub;
 
+  /// From the place before it: "Walk, 0.8 km, about 11 min".
+  final String way;
+
+  /// Not found on the map, so worth a check.
+  final bool unsure;
+
+  DraftItem get withoutWay =>
+      DraftItem(time: time, kind: kind, title: title, sub: sub, unsure: unsure);
+
   factory DraftItem.fromJson(Map<String, dynamic> m) => DraftItem(
     time: _s(m['time']),
     kind: _s(m['kind']),
     title: _s(m['title']),
     sub: _s(m['sub']),
+    way: _s(m['way']),
+    unsure: _b(m['unsure']),
   );
 
   Map<String, dynamic> toItem(int day) => {
@@ -1071,7 +1084,12 @@ class DraftDay {
     label: label,
     place: place,
     last: last,
-    items: [...items]..remove(item),
+    items: [
+      for (final (i, row) in items.indexed)
+        if (row != item)
+          // Its way came from the place that is gone.
+          i > 0 && items[i - 1] == item ? row.withoutWay : row,
+    ],
     country: country,
     overnight: overnight,
     home: home,
@@ -1084,6 +1102,30 @@ class DraftDay {
   final String place;
   final bool last;
   final List<DraftItem> items;
+}
+
+/// One thing they asked for, and whether the plan has it.
+class DraftWish {
+  const DraftWish({required this.wish, required this.met, required this.note});
+  final String wish;
+
+  /// `yes`, `partly` or `no`.
+  final String met;
+  final String note;
+}
+
+/// A creator's trip Niya learned from.
+class DraftCredit {
+  const DraftCredit({
+    required this.title,
+    required this.username,
+    required this.name,
+    this.avatarUrl = '',
+  });
+  final String title;
+  final String username;
+  final String name;
+  final String avatarUrl;
 }
 
 /// An itinerary that is not saved yet.
@@ -1116,7 +1158,21 @@ class Draft {
     required this.days,
     this.there,
     this.home,
+    this.wishes = const [],
+    this.question = '',
+    this.options = const [],
+    this.inspiredBy = const [],
   });
+
+  /// Creators to thank. Only with Pro.
+  final List<DraftCredit> inspiredBy;
+
+  /// What Niya read in their words.
+  final List<DraftWish> wishes;
+
+  /// One thing Niya had to guess, with answers to tap. Usually empty.
+  final String question;
+  final List<String> options;
 
   /// How the trip starts and ends.
   final DraftLeg? there;
@@ -1132,6 +1188,10 @@ class Draft {
         days: days ?? this.days,
         there: there ?? this.there,
         home: home ?? this.home,
+        wishes: wishes,
+        question: question,
+        options: options,
+        inspiredBy: inspiredBy,
       );
 
   /// Both journeys, to save with the trip.
@@ -1161,6 +1221,24 @@ class Draft {
     stopped: AiStop.maybe(m['stopped']),
     there: DraftLeg.maybe(m['there']),
     home: DraftLeg.maybe(m['home']),
+    wishes: [
+      for (final w in _maps(m['wishes']))
+        DraftWish(wish: _s(w['wish']), met: _s(w['met']), note: _s(w['note'])),
+    ],
+    inspiredBy: [
+      for (final c in _maps(m['inspiredBy']))
+        if (c['creator'] case final Map<dynamic, dynamic> by)
+          DraftCredit(
+            title: _s(c['title']),
+            username: _s(by['username']),
+            name: _s(by['displayName']),
+            avatarUrl: _s(by['avatarUrl']),
+          ),
+    ],
+    question: m['question'] is Map ? _s((m['question'] as Map)['ask']) : '',
+    options: m['question'] is Map
+        ? _strings((m['question'] as Map)['options'])
+        : const [],
     headline: _s(m['headline']),
     summary: _s(m['summary']),
     stops: _maps(m['stops']).map(RouteStop.fromJson).toList(),
@@ -3300,6 +3378,12 @@ class TripChange {
   /// `overnight`.
   final String type;
   final Map<String, dynamic> body;
+
+  /// "Taxi, 3.2 km, about 10 min from Wat Pho", for a new place.
+  String get way => _s(body['way']);
+
+  /// Not found on the map, so worth a check.
+  bool get unsure => _b(body['unsure']);
 
   factory TripChange.fromJson(Map<String, dynamic> m) =>
       TripChange(_s(m['label']), _s(m['type']), {...m}..remove('label'));

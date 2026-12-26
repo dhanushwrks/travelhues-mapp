@@ -491,14 +491,28 @@ class _AskTripState extends ConsumerState<_AskTrip> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 9),
-              child: Text(
-                c.label,
-                style: Hue.body(
-                  13,
-                  weight: FontWeight.w600,
-                  height: 1.35,
-                  color: m.picked.contains(i) ? Hue.ink : Hue.muted,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    c.label,
+                    style: Hue.body(
+                      13,
+                      weight: FontWeight.w600,
+                      height: 1.35,
+                      color: m.picked.contains(i) ? Hue.ink : Hue.muted,
+                    ),
+                  ),
+                  if (c.unsure || c.way.isNotEmpty)
+                    Text(
+                      c.unsure ? 'We could not match this on the map' : c.way,
+                      style: Hue.body(
+                        12,
+                        height: 1.35,
+                        color: c.unsure ? Hue.warn : Hue.muted,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

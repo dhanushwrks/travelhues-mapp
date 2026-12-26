@@ -308,6 +308,27 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
             style: Hue.body(14, color: Hue.green, height: 1.5),
           ),
         ),
+        if (d.wishes.isNotEmpty) _WishesCard(wishes: d.wishes),
+        if (d.question.isNotEmpty)
+          HueCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(d.question, style: Hue.body(15, weight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                HueChipWrap(
+                  options: d.options,
+                  isSelected: (_) => false,
+                  onTap: (o) {
+                    if (busy.isEmpty) {
+                      _write(current: d, change: '${d.question} $o');
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        if (d.inspiredBy.isNotEmpty) _CreditsCard(credits: d.inspiredBy),
         HueCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,6 +390,108 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   );
 }
 
+/// Thanks the creators whose trips Niya learned from; a tap opens their page.
+class _CreditsCard extends StatelessWidget {
+  const _CreditsCard({required this.credits});
+  final List<DraftCredit> credits;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Inspired by', style: Hue.body(15, weight: FontWeight.w700)),
+        for (final c in credits)
+          InkWell(
+            onTap: () => context.push('/u/${c.username}'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Row(
+                children: [
+                  HueAvatar(name: c.name, image: c.avatarUrl),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${c.name}\n${c.title}',
+                      style: Hue.body(13.5, height: 1.4),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// What Niya read in their words, and whether the plan has it.
+class _WishesCard extends StatelessWidget {
+  const _WishesCard({required this.wishes});
+  final List<DraftWish> wishes;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'What you asked for',
+          style: Hue.body(15, weight: FontWeight.w700),
+        ),
+        for (final w in wishes.where((w) => w.wish.isNotEmpty))
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                switch (w.met) {
+                  'yes' => Icon(
+                    Icons.check_circle_rounded,
+                    size: 19,
+                    color: Hue.green,
+                    semanticLabel: 'In the plan',
+                  ),
+                  'partly' => Icon(
+                    Icons.timelapse_rounded,
+                    size: 19,
+                    color: Hue.muted,
+                    semanticLabel: 'Partly in the plan',
+                  ),
+                  _ => Icon(
+                    Icons.cancel_outlined,
+                    size: 19,
+                    color: Hue.warn,
+                    semanticLabel: 'Not in the plan',
+                  ),
+                },
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        // Their own words often start small.
+                        '${w.wish.substring(0, 1).toUpperCase()}${w.wish.substring(1)}',
+                        style: Hue.body(14, weight: FontWeight.w600),
+                      ),
+                      if (w.note.isNotEmpty)
+                        Text(
+                          w.note,
+                          style: Hue.body(12, color: Hue.muted, height: 1.35),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 class _DayCard extends StatelessWidget {
   const _DayCard({
     required this.day,
@@ -420,51 +543,83 @@ class _DayCard extends StatelessWidget {
         HueRows(
           children: [
             for (final (n, i) in day.items.indexed)
-              Row(
+              Column(
                 key: ValueKey(
                   '${i.title} ${day.items.take(n).where((x) => x.title == i.title).length}',
                 ),
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 46,
-                    child: Text(
-                      i.time,
-                      style: Hue.body(
-                        12,
-                        weight: FontWeight.w600,
-                        color: Hue.muted,
+                  if (i.way.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: 46,
+                        right: 8,
+                        top: 4,
+                      ),
+                      child: Text(
+                        i.way,
+                        style: Hue.body(12, color: Hue.muted, height: 1.35),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            i.title,
-                            style: Hue.body(14, weight: FontWeight.w600),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 46,
+                        child: Text(
+                          i.time,
+                          style: Hue.body(
+                            12,
+                            weight: FontWeight.w600,
+                            color: Hue.muted,
                           ),
-                          if (i.sub.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              i.sub,
-                              style: Hue.body(
-                                12,
-                                color: Hue.muted,
-                                height: 1.35,
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Remove ${i.title}',
-                    icon: Icon(Icons.close_rounded, size: 16, color: Hue.faint),
-                    onPressed: () => onRemove(i),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                i.title,
+                                style: Hue.body(14, weight: FontWeight.w600),
+                              ),
+                              if (i.sub.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  i.sub,
+                                  style: Hue.body(
+                                    12,
+                                    color: Hue.muted,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                              if (i.unsure) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'We could not match this on the map',
+                                  style: Hue.body(
+                                    12,
+                                    color: Hue.warn,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove ${i.title}',
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: Hue.faint,
+                        ),
+                        onPressed: () => onRemove(i),
+                      ),
+                    ],
                   ),
                 ],
               ),
