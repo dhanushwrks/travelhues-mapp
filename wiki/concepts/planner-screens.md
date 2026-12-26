@@ -408,3 +408,9 @@ Everything stands still when the phone asks for less motion, except how long to 
 ## Home city
 
 `shared/home_picker.dart`, on `/welcome` and under Me. "Use my location" asks the phone, finds the town and picks its airport; or any town is typed (new and old names, or an airport code). `shared/towns.dart` looks it up in `assets/towns/towns.json` (GeoNames and airport-data-js, CC BY 4.0, credited in the picker), so the location never leaves the phone: only the name of the town and the airport code are saved. A large airport somewhat further away comes before a small one next door; up to four within 300 km are offered. `homeTown` starts new trips from the city.
+
+## What Niya understood
+
+For travellers with Pro a draft can carry `inspiredBy`: creators whose trips Niya learned from. They are thanked under the wishes, and a tap opens `/u/:username`.
+
+A draft can carry `wishes` (what they asked for, and `met`: yes, partly or no), one `question` with answers to tap, the `way` to each place, and `unsure` for a place Google does not know. A tapped answer goes out as a normal change. A change from Niya in a saved trip can have `way` and `unsure` too.
