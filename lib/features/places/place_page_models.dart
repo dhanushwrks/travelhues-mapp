@@ -209,11 +209,27 @@ class GuidePage {
     this.festivals = const [],
     this.arts = const [],
     this.permit,
+    this.full = true,
+    this.wide = '',
+    this.wideParts = const {},
+    this.within,
   });
   final String id;
   final String name;
   final String country;
   final GuideKind kind;
+
+  /// Written in full. When not, some lines are about all of [wide], and
+  /// [within] is the island with a page.
+  final bool full;
+  final String wide;
+
+  /// Which: food, around, know, tips.
+  final Set<String> wideParts;
+
+  /// Where the lines of [part] hold: in the place, or in the whole country.
+  String whereOf(String part) => wideParts.contains(part) ? wide : name;
+  final ({String id, String name})? within;
   bool get isCountry => kind == GuideKind.country;
   bool get isState => kind == GuideKind.state;
 
@@ -359,6 +375,15 @@ class GuidePage {
       history: lines('history'),
       festivals: lines('festivals'),
       arts: lines('arts'),
+      full: m['full'] != false,
+      wide: _s(_m(m['wide'])['name']),
+      wideParts: {
+        if (_m(m['wide'])['parts'] case final List parts)
+          for (final part in parts) _s(part),
+      },
+      within: m['within'] is Map
+          ? (id: _s(_m(m['within'])['id']), name: _s(_m(m['within'])['name']))
+          : null,
       permit: m['permit'] is Map ? GuideLine.fromJson(_m(m['permit'])) : null,
     );
   }

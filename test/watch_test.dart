@@ -10,6 +10,7 @@ import 'package:travelhues_mapp/core/private_box.dart';
 import 'package:travelhues_mapp/core/session.dart';
 import 'package:travelhues_mapp/core/session_controller.dart';
 import 'package:travelhues_mapp/features/planner/creator_picks.dart';
+import 'package:travelhues_mapp/features/planner/instagram_stage.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
 import 'package:travelhues_mapp/features/planner/pro.dart';
@@ -75,8 +76,11 @@ Map<String, dynamic> _trip(String id) => {
 };
 
 class _Planner extends PlannerRepository {
-  _Planner({this.pro0 = false}) : super(Dio());
+  _Planner({this.pro0 = false, this.gram = false}) : super(Dio());
   final bool pro0;
+
+  /// The first video is a reel on Instagram.
+  final bool gram;
   bool waiting = false;
   final seen = <String>[];
   final asked = <String>[];
@@ -89,8 +93,10 @@ class _Planner extends PlannerRepository {
       for (final id in ['a', 'b', 'c', 'd'])
         TripReel.fromJson({
           'id': id,
-          'source': 'upload',
-          'url': '/media/$id.mp4',
+          'source': gram && id == 'a' ? 'instagram' : 'upload',
+          'url': gram && id == 'a'
+              ? 'https://www.instagram.com/reel/$id/'
+              : '/media/$id.mp4',
           'caption': 'Caption $id',
           'trip': _trip(id),
         }),
@@ -183,6 +189,10 @@ Future<_Planner> _open(
         contentRepositoryProvider.overrideWithValue(_Content(ads)),
         sessionProvider.overrideWith(_SignedIn.new),
         privateBoxProvider.overrideWithValue(box ?? MemoryBox()),
+        instagramStageProvider.overrideWithValue(
+          (url, onBroken) =>
+              TextButton(onPressed: onBroken, child: Text('EMBED $url')),
+        ),
       ],
       child: MaterialApp.router(
         routerConfig: GoRouter(
@@ -264,6 +274,38 @@ void main() {
     expect(find.text('OPEN /t/trip-a'), findsOneWidget);
     expect(player.playing, isEmpty);
     expect(planner.seen, contains('a open'));
+  });
+
+  testWidgets('a reel plays in Instagram\'s own player, only in sight', (
+    tester,
+  ) async {
+    final planner = await _open(
+      tester,
+      const WatchScreen(country: 'Thailand', start: 'a'),
+      planner: _Planner(gram: true),
+    );
+    final embed = find.text('EMBED https://www.instagram.com/reel/a/');
+    expect(embed, findsOneWidget);
+    expect(find.text('Trip a'), findsOneWidget);
+    // Meta forbids reading anything out of it, so no play is counted.
+    expect(planner.seen, isEmpty);
+    await _up(tester);
+    expect(embed, findsNothing);
+    expect(player.playing, {'b.mp4'});
+    await tester.drag(find.byType(PageView), const Offset(0, 600));
+    await _settle(tester);
+    expect(embed, findsOneWidget);
+    // When it does not load, the way to Instagram is still there.
+    await tester.tap(embed);
+    await _settle(tester);
+    expect(embed, findsNothing);
+    expect(find.text('Watch on Instagram').hitTestable(), findsOneWidget);
+  });
+
+  test('the embed is Instagram\'s own, with a safe address', () {
+    final page = instagramPage('https://www.instagram.com/reel/a/"><b>');
+    expect(page, contains('https://www.instagram.com/embed.js'));
+    expect(page, isNot(contains('"><b>')));
   });
 
   testWidgets('Pro watches without ads', (tester) async {

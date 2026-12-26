@@ -12,6 +12,7 @@ import '../planner/planner_models.dart';
 import '../planner/planner_widgets.dart' show HueRail;
 import '../planner/stop_photo.dart';
 import '../reels/wishlist.dart';
+import 'place_for_trip.dart';
 import 'place_page_models.dart';
 
 /// Title of a part of a page: what it is, one line on it, and the way to all.
@@ -596,8 +597,9 @@ void openSpot(BuildContext context, GuidePage page, PlaceSpot s, String kind) =>
               secondary: true,
               onPressed: () {
                 final router = GoRouter.of(context);
+                final path = ForTrip.keep(context, '/place/${s.page}');
                 Navigator.of(sheet).pop();
-                router.push('/place/${s.page}');
+                router.push(path);
               },
             ),
           ],
@@ -615,6 +617,11 @@ void openSpot(BuildContext context, GuidePage page, PlaceSpot s, String kind) =>
           ),
         ],
       ),
+      footer: switch (ForTrip.of(context)) {
+        null => null,
+        final trip => (_) =>
+            AddSpot(trip: trip, page: page, spot: s, kind: kind),
+      },
     );
 
 /// Lines under a heading, or nothing when there are none.

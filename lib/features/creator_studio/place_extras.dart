@@ -53,14 +53,14 @@ class _PlaceExtrasState extends State<PlaceExtras> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('YOUR PHOTOS', style: Hue.label()),
+        Text('YOUR PHOTOS (OPTIONAL)', style: Hue.label()),
         const SizedBox(height: 8),
         PhotoStrip(
           photos: widget.item.photos,
           onChanged: (photos) => widget.onSave({'photos': photos}),
         ),
         const SizedBox(height: 18),
-        Text('YOUR BOOKING LINK', style: Hue.label()),
+        Text('YOUR BOOKING LINK (OPTIONAL)', style: Hue.label()),
         const SizedBox(height: 8),
         TextField(
           key: const ValueKey('book-link'),

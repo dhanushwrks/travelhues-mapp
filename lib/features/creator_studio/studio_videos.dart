@@ -139,7 +139,7 @@ class TripVideos extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('TRIP VIDEO', style: Hue.label()),
+        Text('TRIP VIDEO (OPTIONAL)', style: Hue.label()),
         const SizedBox(height: 8),
         for (final v in list)
           Padding(
@@ -170,7 +170,8 @@ class TripVideos extends ConsumerWidget {
                       style: Hue.body(14, weight: FontWeight.w700),
                     ),
                     Text(
-                      'It plays on Home and Discover, and a tap opens this trip.',
+                      'Upload it, or paste an Instagram reel or YouTube Short. '
+                      'It shows on Home and Discover, and opens this trip.',
                       style: Hue.body(12, color: Hue.muted, height: 1.4),
                     ),
                   ],
@@ -535,10 +536,10 @@ class _VideoFormState extends ConsumerState<_VideoForm> {
               if (link.contains('instagram.')) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Instagram does not let reels play in other apps. Yours will '
-                  'show as a picture that opens Instagram. Upload the video '
-                  'instead and it plays in the app; you can add the Instagram link too.',
-                  style: Hue.body(13, color: Hue.rust),
+                  'It plays in Instagram\'s own player after a tap. Upload the '
+                  'video instead if you want it to start by itself; you can '
+                  'add the Instagram link too.',
+                  style: Hue.body(13, color: Hue.muted),
                 ),
               ],
             ],

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:travelhues_mapp/features/places/place_for_trip.dart';
 import 'package:travelhues_mapp/features/places/place_page_models.dart';
 import 'package:travelhues_mapp/features/places/place_page_screen.dart';
 import 'package:travelhues_mapp/features/places/place_parts.dart';
@@ -29,6 +30,37 @@ class _Planner extends PlannerRepository {
   bool down;
   final asked = <String>[];
 
+  /// Laid over the page of the fixture.
+  Map<String, dynamic> more = const {};
+  final added = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> found = const [];
+
+  @override
+  Future<PlanView> plan(String id) async => PlanView.fromJson({
+    'id': id,
+    'days': [
+      for (final (n, place) in [(1, 'Hanoi'), (2, 'Hanoi'), (3, 'Sapa')])
+        {'n': n, 'label': 'Day $n', 'place': place, 'items': <Object>[]},
+    ],
+  });
+  @override
+  Future<PlanView> addItem(String id, Map<String, dynamic> body) async {
+    added.add(body);
+    return plan(id);
+  }
+
+  @override
+  Future<PlaceSearchResult> searchAround(
+    String destination,
+    String place,
+    String q, {
+    String kind = '',
+  }) async => PlaceSearchResult.fromJson({
+    'place': place,
+    'source': 'google',
+    'results': found,
+  });
+
   @override
   Future<GuidePage> guidePage(
     String id, {
@@ -42,7 +74,8 @@ class _Planner extends PlannerRepository {
                       ? 'short'
                       : 'place']
                   as Map)
-              .cast<String, dynamic>(),
+              .cast<String, dynamic>()
+            ..addAll(more),
           kind: kind,
         );
   @override
@@ -258,6 +291,65 @@ void main() {
     expect(find.textContaining('We have not looked into this'), findsOneWidget);
     await _tab(tester, 'Stay');
     expect(planner.asked, contains('stay near Sapporo, Japan'));
+  });
+
+  testWidgets('says which notes are for the whole country, and leads to the island', (
+    tester,
+  ) async {
+    final planner = _Planner()
+      ..more = {
+        'within': {'id': 'bali', 'name': 'Bali'},
+        'wide': {
+          'name': 'Indonesia',
+          'parts': ['know'],
+        },
+        'know': [
+          {
+            'title': 'Cover up in temples',
+            'text': 'Bring a sarong.',
+            'source': {'label': 'Wikivoyage', 'url': 'https://example.org'},
+          },
+        ],
+      };
+    final went = await _open(
+      tester,
+      const PlacePageScreen(id: 'sapporo'),
+      planner: planner,
+    );
+    expect(find.textContaining('for all of Indonesia'), findsOneWidget);
+    await _to(tester, find.text('Explore all of Bali'));
+    await tester.tap(find.text('Explore all of Bali'));
+    await _settle(tester);
+    expect(went, ['/place/bali']);
+  });
+
+  testWidgets('from a trip, a sight goes onto one of its days', (tester) async {
+    final planner = _Planner()
+      ..found = [
+        {'placeId': 'g9', 'name': 'Hoan Kiem Lake Hotel', 'lat': 10.8, 'lng': 106.6},
+        {'placeId': 'g1', 'name': 'Hoan Kiem Lake', 'lat': 21.0288, 'lng': 105.8525},
+      ];
+    await _open(
+      tester,
+      const ForTrip(planId: 'p1', day: 2, town: 'Hanoi', child: hanoi),
+      planner: planner,
+    );
+    // They have a trip already.
+    expect(find.bySemanticsLabel('Plan a trip here'), findsNothing);
+    await _to(tester, find.text('Hoan Kiem Lake'));
+    await tester.tap(find.text('Hoan Kiem Lake').first);
+    await _settle(tester);
+    await tester.tap(find.text('Add to a day'));
+    await _settle(tester);
+    expect(find.text('IN HANOI'), findsOneWidget);
+    await tester.tap(find.textContaining('Day 2').last);
+    await _settle(tester);
+    // The hotel of the same name is in another city.
+    expect(planner.added.single, containsPair('day', 2));
+    expect(planner.added.single['title'], 'Hoan Kiem Lake');
+    expect((planner.added.single['place'] as Map)['placeId'], 'g1');
+    expect(find.text('Add to a day'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('Niya answers about the page, and remembers the talk', (

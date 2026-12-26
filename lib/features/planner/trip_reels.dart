@@ -396,7 +396,9 @@ class _ReelCard extends StatelessWidget {
                             top: 10,
                             child: Align(
                               alignment: Alignment.topRight,
-                              child: WatchThere(reel),
+                              child: reel.source == 'instagram' && !kIsWeb
+                                  ? WatchHere(onTap: onWatch)
+                                  : WatchThere(reel),
                             ),
                           ),
                       ],
@@ -518,7 +520,38 @@ class ReelButton extends StatelessWidget {
   );
 }
 
-/// Instagram does not let other apps play its videos by themselves.
+/// Instagram's player is too wide for a card and waits for a tap, so a reel
+/// plays full screen.
+class WatchHere extends StatelessWidget {
+  const WatchHere({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Hue.white,
+    shape: const StadiumBorder(),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.play_arrow_rounded, size: 20, color: Hue.link),
+            const SizedBox(width: 4),
+            Text(
+              'Watch the reel',
+              style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// The way out, when their player cannot show it here.
 class WatchThere extends StatelessWidget {
   const WatchThere(this.reel, {super.key});
   final TripReel reel;

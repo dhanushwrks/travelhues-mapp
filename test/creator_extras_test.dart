@@ -308,7 +308,7 @@ void main() {
     await _open(tester, '/item', planner: planner);
     await tester.tap(find.text('open'));
     await _settle(tester);
-    expect(find.text('YOUR PHOTOS'), findsOneWidget);
+    expect(find.text('YOUR PHOTOS (OPTIONAL)'), findsOneWidget);
     expect(find.text('Save the link'), findsNothing);
     await tester.runAsync(() async {
       await tester.tap(find.text('Add photos'));
@@ -358,7 +358,7 @@ void main() {
     expect(find.text('Photos by Nila'), findsOneWidget);
     expect(find.text('Book on Klook'), findsOneWidget);
     expect(find.textContaining('Nila may earn'), findsOneWidget);
-    expect(find.text('YOUR PHOTOS'), findsNothing);
+    expect(find.text('YOUR PHOTOS (OPTIONAL)'), findsNothing);
   });
 
   testWidgets('a creator names a day and takes the name off', (tester) async {

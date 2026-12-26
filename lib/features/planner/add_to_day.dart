@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -120,7 +121,7 @@ Future<void> addToDay(
   WidgetRef ref,
   String planId, {
   required String name,
-  required Map<String, dynamic> Function(int day) body,
+  required FutureOr<Map<String, dynamic>> Function(int day) body,
   String place = '',
   int suggest = 0,
 
@@ -136,7 +137,9 @@ Future<void> addToDay(
     suggest: suggest,
   );
   if (day == null || !context.mounted) return;
-  await ref.read(planProvider(planId).notifier).addItem(body(day));
+  final item = await body(day);
+  if (!context.mounted) return;
+  await ref.read(planProvider(planId).notifier).addItem(item);
   if (!context.mounted) return;
   _said(context, 'Added to day $day', planId, open ? day : 0);
   onAdded?.call();

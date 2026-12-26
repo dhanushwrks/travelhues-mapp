@@ -18,6 +18,7 @@ import 'planner_widgets.dart' show dayCount;
 import 'pro.dart';
 import 'traveler_tabs.dart' show openTemplate;
 import 'trip_reels.dart';
+import 'instagram_stage.dart';
 import 'youtube_stage.dart';
 
 /// An ad between videos: one we were paid for, a partner's tours in the
@@ -237,6 +238,7 @@ class _WatchScreenState extends ConsumerState<WatchScreen> {
       key: ValueKey(reel.id),
       reel: reel,
       load: (i - _at).abs() <= 1 && !_broken.contains(reel.id),
+      on: on,
       live: _live,
       play: on && !_paused && !still,
       paused: on && (_paused || still),
@@ -266,6 +268,7 @@ class _VideoPage extends StatelessWidget {
     super.key,
     required this.reel,
     required this.load,
+    required this.on,
     required this.live,
     required this.play,
     required this.paused,
@@ -279,6 +282,9 @@ class _VideoPage extends StatelessWidget {
   });
   final TripReel reel;
   final bool load;
+
+  /// The one in sight.
+  final bool on;
   final ValueListenable<bool> live;
   final bool play;
   final bool paused;
@@ -316,6 +322,34 @@ class _VideoPage extends StatelessWidget {
                   onDone: () {},
                   onBroken: onBroken,
                 ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: _Info(reel: reel, onTrip: onTrip),
+            ),
+          ],
+        ),
+      );
+    }
+    if (reel.source == 'instagram' && load && !kIsWeb) {
+      // Instagram's own player, whole and with nothing laid over it. Only
+      // while it is in sight, because taking it away is how it stops.
+      return SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Bar(onBack: onBack),
+            Expanded(
+              child: ValueListenableBuilder(
+                valueListenable: live,
+                builder: (_, live, _) => on && live
+                    ? Consumer(
+                        builder: (_, ref, _) => ref.watch(
+                          instagramStageProvider,
+                        )(reel.url, onBroken),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ),
             Padding(
