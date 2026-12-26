@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,8 @@ import 'package:travelhues_mapp/features/trips/shared_booking.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_shop.dart';
+import 'package:travelhues_mapp/features/places/place_for_trip.dart';
+import 'package:travelhues_mapp/features/places/place_page_models.dart';
 import 'package:travelhues_mapp/features/planner/plan_extras.dart';
 import 'package:travelhues_mapp/features/planner/day_drag.dart';
 import 'package:travelhues_mapp/features/planner/deal_cards.dart';
@@ -904,6 +908,38 @@ class _NoneSkipped extends SkippedSteps {
   Future<Set<String>> build() async => {};
 }
 
+/// Hanoi has a page, and what is added stays.
+class _GuidedPlanner extends _FixedPlanner {
+  _GuidedPlanner(super.json);
+
+  @override
+  Future<GuidePage> guidePage(
+    String id, {
+    GuideKind kind = GuideKind.place,
+  }) async => GuidePage.fromJson(
+    ((jsonDecode(File('test/fixtures/place_pages.json').readAsStringSync())
+                as Map)['place']
+            as Map)
+        .cast<String, dynamic>(),
+    kind: kind,
+  );
+
+  @override
+  Future<PlaceSearchResult> searchAround(
+    String destination,
+    String place,
+    String q, {
+    String kind = '',
+  }) async => throw Exception('no');
+
+  @override
+  Future<PlanView> addItem(String id, Map<String, dynamic> body) {
+    (((this.json['days'] as List)[(body['day'] as int) - 1] as Map)['items'] as List)
+        .add({...body, 'id': 'new${added.length}', 'booking': 'none'});
+    return super.addItem(id, body);
+  }
+}
+
 /// A booking email shared from another app.
 class _Shared extends SharedBooking {
   _Shared(this.text);
@@ -1161,14 +1197,22 @@ void main() {
     expect(find.text('HOME'), findsOneWidget);
   });
 
-  testWidgets('a stop of the days leads to all about the place, once', (
+  testWidgets('the name of a stop leads to all about the place', (
     tester,
   ) async {
     _phone(tester);
     final json = _planJson();
-    for (final stop in json['stops'] as List) {
-      (stop as Map)['page'] = {'id': 'bali', 'name': 'Bali', 'kind': 'place'};
-    }
+    final stops = json['stops'] as List;
+    (stops[0] as Map)['page'] = {
+      'id': 'bali',
+      'name': 'Bali',
+      'kind': 'place',
+    };
+    (stops[1] as Map)['page'] = {
+      'id': 'ha-long-bay',
+      'name': 'Ha Long Bay',
+      'kind': 'place',
+    };
     final went = <Uri>[];
     final router = GoRouter(
       routes: [
@@ -1193,9 +1237,11 @@ void main() {
       ),
     );
     await _settle(tester);
-    // Both stops are on the island: one card, at the first.
-    final card = find.text('Explore Bali', skipOffstage: false);
+    // Its own name is not said twice, that of the island is.
+    final card = find.bySemanticsLabel('Explore Bali');
     expect(card, findsOneWidget);
+    expect(find.textContaining('Explore Ha Long Bay'), findsNothing);
+    expect(find.text('Day 1 of 2, Sat 6 Mar'), findsOneWidget);
     await tester.ensureVisible(card);
     await _settle(tester);
     await tester.tap(card);
@@ -1727,7 +1773,7 @@ void main() {
     await tester.tap(find.text('Add').last);
     await _settle(tester);
     expect(find.text('Search a place in Hanoi'), findsOneWidget);
-    for (final t in ['Things to do', 'Food', 'Saved', 'Ideas', 'Get around']) {
+    for (final t in ['Things to do', 'Food', 'Saved', 'Niya’s ideas', 'Get around']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     expect(find.text('Check in at Lake House'), findsOneWidget);
@@ -1750,6 +1796,49 @@ void main() {
     await tester.tap(find.byTooltip('More to add'));
     await _settle(tester);
     expect(find.text('Things to do'), findsOneWidget);
+  });
+
+  testWidgets('the best of the place is where things are added to a day', (
+    tester,
+  ) async {
+    _phone(tester);
+    // Through text, so that the lists take new items.
+    final json =
+        jsonDecode(jsonEncode(_planJson())) as Map<String, dynamic>;
+    ((json['stops'] as List)[0] as Map)['page'] = {
+      'id': 'hanoi',
+      'name': 'Hanoi',
+      'kind': 'place',
+    };
+    final planner = _GuidedPlanner(json);
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Add').last);
+    await _settle(tester);
+    await tester.tap(find.text('Things to do'));
+    await _settle(tester);
+    expect(find.text('THE BEST OF HANOI'), findsOneWidget);
+    final lake = find.descendant(
+      of: find.byType(BestHere),
+      matching: find.text('Hoan Kiem Lake'),
+    );
+    await tester.tap(lake);
+    await _settle(tester);
+    // The day was picked already, so it is not asked again.
+    await tester.tap(find.text('Add to day 1'));
+    await _settle(tester);
+    expect(planner.added.single['title'], 'Hoan Kiem Lake');
+    expect(planner.added.single['day'], 1);
+    // Back where they were, and the card says it.
+    expect(find.text('THE BEST OF HANOI'), findsOneWidget);
+    expect(find.text('On day 1'), findsOneWidget);
+    await tester.tap(lake);
+    await _settle(tester);
+    expect(find.text('Already on day 1 of your trip'), findsOneWidget);
+    expect(find.text('Add to day 1'), findsNothing);
+    expect(find.text('Add it once more'), findsOneWidget);
   });
 
   testWidgets('the itinerary to read: every day, then one day at a time', (

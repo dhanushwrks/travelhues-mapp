@@ -693,12 +693,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     _drag.days = plan.days;
     // A place they only pass through or visit for the day has no nights to set.
     final firsts = <int, PlanStop>{};
-    // Two stops on one island share a page: once is enough.
-    final pages = <String>{};
-    final explore = {
-      for (final s in plan.stops)
-        if (s.nights > 0 && s.page != null && pages.add(s.page!.id)) s.id,
-    };
     var n = 1;
     for (final s in plan.stops) {
       if (s.nights > 0) firsts[s.day > 0 ? s.day : n] = s;
@@ -707,13 +701,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     return [
       for (final d in plan.days) ...[
         SizedBox(height: d.n == 1 ? 6 : 30),
-        if (firsts[d.n] case final stop?) ...[
-          _stopHeader(plan, stop),
-          if (explore.contains(stop.id)) _explore(plan, stop, d),
-        ],
+        if (firsts[d.n] case final stop?) _stopHeader(plan, stop, d),
         KeyedSubtree(
           key: _dayKeys.putIfAbsent(d.n, GlobalKey.new),
-          child: _daySection(plan, d),
+          child: _daySection(plan, d, first: firsts[d.n] != null),
         ),
       ],
       const SizedBox(height: 14),
@@ -730,66 +721,47 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     booking: tab == 'Bookings',
   );
 
-  Widget _stopHeader(PlanView plan, PlanStop stop) {
+  Widget _stopHeader(PlanView plan, PlanStop stop, PlanDay d) {
     void nights(int n) => _run(() => _plan.setNights(stop.id, n));
     final label = nightsText(stop.nights);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Icon(Icons.place_outlined, size: 20, color: Hue.link),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: stop.place,
-                style: Hue.body(17, weight: FontWeight.w700),
-                children: [
-                  if (plan.summary.countries.length > 1 &&
-                      stop.country != stop.place)
-                    TextSpan(
-                      text: '  ${stop.country}',
-                      style: Hue.body(13, color: Hue.muted),
-                    ),
-                ],
+      padding: const EdgeInsets.only(bottom: 14),
+      child: StopHead(
+        stop: stop,
+        country:
+            plan.summary.countries.length > 1 && stop.country != stop.place
+            ? stop.country
+            : '',
+        onExplore: stop.page == null
+            ? null
+            : () => context.push(
+                ForTrip.link(
+                  stop.page!,
+                  planId: plan.canEdit ? widget.id : '',
+                  day: d.n,
+                  town: stop.place,
+                  month: DateTime.tryParse(d.date)?.month ?? 0,
+                ),
               ),
-            ),
-          ),
-          if (plan.canEdit)
-            HueCounter(
-              text: label,
-              lessLabel: 'Fewer nights in ${stop.place}',
-              moreLabel: 'More nights in ${stop.place}',
-              onLess: stop.nights > 1 ? () => nights(stop.nights - 1) : null,
-              onMore: stop.nights < 30 ? () => nights(stop.nights + 1) : null,
-            )
-          else
-            Text(label, style: Hue.body(14, weight: FontWeight.w700)),
-        ],
+        trailing: plan.canEdit
+            ? HueCounter(
+                text: label,
+                lessLabel: 'Fewer nights in ${stop.place}',
+                moreLabel: 'More nights in ${stop.place}',
+                onLess: stop.nights > 1 ? () => nights(stop.nights - 1) : null,
+                onMore: stop.nights < 30 ? () => nights(stop.nights + 1) : null,
+              )
+            : Text(label, style: Hue.body(14, weight: FontWeight.w700)),
       ),
     );
   }
 
-  Widget _explore(PlanView plan, PlanStop stop, PlanDay d) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: ExplorePlace(
-      page: stop.page!,
-      country: stop.country,
-      onTap: () => context.push(
-        ForTrip.link(
-          stop.page!,
-          planId: plan.canEdit ? widget.id : '',
-          day: d.n,
-          town: stop.place,
-          month: DateTime.tryParse(d.date)?.month ?? 0,
-        ),
-      ),
-    ),
-  );
-
   TripWeather _weather(PlanView plan) => watchWeather(ref, widget.id, plan);
 
-  Widget _daySection(PlanView plan, PlanDay d) {
+  /// [first] is right under the name of its stop, so it does not say it again.
+  Widget _daySection(PlanView plan, PlanDay d, {bool first = false}) {
+    final title = dayTitle(d);
+    final where = first && d.where == d.place ? '' : d.where;
     final weather = _weather(plan);
     final pins = pinNumbers(d);
     final hops = {for (final h in d.hops) h.to: h};
@@ -807,9 +779,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 over: [
                   'Day ${d.n} of ${plan.days.length}',
                   if (d.date.isNotEmpty) d.label,
-                  if (d.last) 'last day' else d.where,
+                  if (d.last) 'last day' else where,
                 ].where((e) => e.isNotEmpty).join(', '),
-                title: dayTitle(d),
+                title: first && title == d.place
+                    ? 'Arriving in ${d.place}'
+                    : title,
                 weather: weather.days[d.n] == null
                     ? null
                     : DayWeatherLine(plan: plan, weather: weather, day: d.n),
@@ -1345,8 +1319,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                 },
               ),
-            if (tab == 'Activities') offerList('Activities'),
-            if (tab == 'Food') offerList('Food'),
+            if (tab == 'Activities' || tab == 'Food') ...[
+              BestHere(
+                planId: widget.id,
+                day: d.n,
+                stop: plan.stops.where((s) => s.place == d.place).firstOrNull,
+                food: tab == 'Food',
+              ),
+              offerList(tab),
+            ],
             if (tab == 'Reel')
               CreatorReelForm(
                 onAdd: (link) async {

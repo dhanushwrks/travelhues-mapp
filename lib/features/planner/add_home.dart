@@ -12,7 +12,7 @@ const addPages = {
   'Food': 'Food to try',
   'Activities': 'Things to do',
   'Saved': 'From your saved',
-  'Ideas': 'Ideas for the day',
+  'Ideas': 'Niya’s ideas for the day',
   'Get around': 'Ways to get around',
   'Note': 'Your note',
   'Reel': 'Your reel',
@@ -23,21 +23,21 @@ const _tiles = [
   ('Activities', Icons.local_activity_outlined, 'Things to do'),
   ('Food', Icons.restaurant_rounded, 'Food'),
   ('Saved', Icons.favorite_border_rounded, 'Saved'),
-  ('Ideas', Icons.auto_awesome_rounded, 'Ideas'),
+  ('Ideas', Icons.auto_awesome_rounded, 'Niya’s ideas'),
   ('Get around', Icons.directions_transit_outlined, 'Get around'),
   ('Note', Icons.edit_note_rounded, 'Note'),
 ];
 
-/// For a creator building a trip: what only they can add.
-const _creatorTiles = [
-  ('Activities', Icons.local_activity_outlined, 'Things to do'),
-  ('Food', Icons.restaurant_rounded, 'Food'),
+/// The same for a creator building a trip, only that a note is a tip there.
+final _creatorTiles = [
+  ..._tiles.take(5),
   ('Note', Icons.lightbulb_outline_rounded, 'A tip'),
+];
+
+/// What only a creator can add.
+const _creatorExtras = [
   ('Reel', Icons.play_circle_outline_rounded, 'Your reel'),
   ('Buy', Icons.shopping_bag_outlined, 'Things you use'),
-  ('Ideas', Icons.auto_awesome_rounded, 'Ideas'),
-  ('Saved', Icons.favorite_border_rounded, 'Saved'),
-  ('Get around', Icons.directions_transit_outlined, 'Get around'),
 ];
 
 /// The first page of the add sheet: search, what can go on the day, and the
@@ -107,36 +107,16 @@ class AddHome extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, box) {
-            final across = MediaQuery.textScalerOf(context).scale(1) > 1.3
-                ? 2
-                : 3;
-            final width = (box.maxWidth - 10 * (across - 1)) / across;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final (page, icon, name)
-                    in plan.building ? _creatorTiles : _tiles)
-                  SizedBox(
-                    width: width,
-                    child: _Tile(
-                      icon: icon,
-                      name: name,
-                      onTap: () => onPage(page),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
+        _tilesOf(plan.building ? _creatorTiles : _tiles),
+        if (plan.building) ...[
+          const SizedBox(height: 20),
+          Text('EXTRAS, IF YOU LIKE', style: Hue.label()),
+          const SizedBox(height: 8),
+          _tilesOf(_creatorExtras, most: 2),
+        ],
         if (stay.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Text(
-            plan.building ? 'THE STAY' : 'YOUR STAY',
-            style: Hue.label(),
-          ),
+          Text(plan.building ? 'THE STAY' : 'YOUR STAY', style: Hue.label()),
           const SizedBox(height: 8),
           HueCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
@@ -150,21 +130,44 @@ class AddHome extends ConsumerWidget {
             ),
           ),
         ],
-        if (!plan.building) ...[const SizedBox(height: 12),
-        HueCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
-          onTap: onBooking,
-          child: StayRow(
-            icon: Icons.confirmation_number_outlined,
-            title: 'I have a booking',
-            sub: 'Upload the ticket or type it in',
-            action: 'Add',
+        if (!plan.building) ...[
+          const SizedBox(height: 12),
+          HueCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
             onTap: onBooking,
+            child: StayRow(
+              icon: Icons.confirmation_number_outlined,
+              title: 'I have a booking',
+              sub: 'Upload the ticket or type it in',
+              action: 'Add',
+              onTap: onBooking,
+            ),
           ),
-        ),],
+        ],
       ],
     );
   }
+
+  Widget _tilesOf(
+    List<(String, IconData, String)> tiles, {
+    int most = 3,
+  }) => LayoutBuilder(
+    builder: (context, box) {
+      final across = MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 2 : most;
+      final width = (box.maxWidth - 10 * (across - 1)) / across;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final (page, icon, name) in tiles)
+            SizedBox(
+              width: width,
+              child: _Tile(icon: icon, name: name, onTap: () => onPage(page)),
+            ),
+        ],
+      );
+    },
+  );
 
   List<Widget> _stay(
     BuildContext context,
