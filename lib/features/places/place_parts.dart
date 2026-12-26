@@ -558,71 +558,83 @@ Wish spotWish(GuidePage page, PlaceSpot s, String kind) => Wish(
 );
 
 /// Photos, hours and reviews of one spot, where to book it, and what is near.
-void openSpot(BuildContext context, GuidePage page, PlaceSpot s, String kind) =>
-    showHueSheet<void>(
-      context,
-      title: s.name,
-      sub: factsOf(s).isEmpty ? page.fullName : factsOf(s),
-      mark: SaveHeart(spotWish(page, s, kind)),
-      builder: (sheet, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (s.photo != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: SizedBox(
-                height: 220,
-                child: PagePhoto(null, photo: s.photo),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          if (s.text.isNotEmpty) ...[
-            Text(s.text, style: Hue.body(15, height: 1.5)),
-            GuideFrom(s.source),
-          ],
-          if (s.links.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            BookWith(
-              links: s.links,
-              title: 'Tours and tickets on',
-              surface: 'place-page',
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (s.page.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            HueButton(
-              'Everything about ${s.name}',
-              secondary: true,
-              onPressed: () {
-                final router = GoRouter.of(context);
-                final path = ForTrip.keep(context, '/place/${s.page}');
-                Navigator.of(sheet).pop();
-                router.push(path);
-              },
-            ),
-          ],
-          if (kind != 'Activity') PlaceAbout(ask: spotAsk(page, s, kind)),
-          NearbyRail(
-            ask: NearbyAsk(
-              want: kind == 'Food' ? 'eat' : 'do',
-              destination: page.country,
-              place: page.name,
-              name: s.name,
-              lat: s.lat,
-              lng: s.lng,
-            ),
-            surface: 'place-page-near',
-          ),
-        ],
+void openSpot(
+  BuildContext context,
+  GuidePage page,
+  PlaceSpot s,
+  String kind, {
+
+  /// At the bottom of the sheet. Without it, a page that came from a trip
+  /// offers to add to that trip.
+  Widget? add,
+}) => showHueSheet<void>(
+  context,
+  title: s.name,
+  sub: factsOf(s).isEmpty ? page.fullName : factsOf(s),
+  mark: SaveHeart(spotWish(page, s, kind)),
+  builder: (sheet, _) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (s.photo != null) ...[
+        ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: SizedBox(height: 220, child: PagePhoto(null, photo: s.photo)),
+        ),
+        const SizedBox(height: 14),
+      ],
+      if (s.text.isNotEmpty) ...[
+        Text(s.text, style: Hue.body(15, height: 1.5)),
+        GuideFrom(s.source),
+      ],
+      if (s.links.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        BookWith(
+          links: s.links,
+          title: 'Tours and tickets on',
+          surface: 'place-page',
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (s.page.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        HueButton(
+          'Everything about ${s.name}',
+          secondary: true,
+          onPressed: () {
+            final router = GoRouter.of(context);
+            final path = ForTrip.keep(context, '/place/${s.page}');
+            Navigator.of(sheet).pop();
+            router.push(path);
+          },
+        ),
+      ],
+      if (kind != 'Activity') PlaceAbout(ask: spotAsk(page, s, kind)),
+      NearbyRail(
+        ask: NearbyAsk(
+          want: kind == 'Food' ? 'eat' : 'do',
+          destination: page.country,
+          place: page.name,
+          name: s.name,
+          lat: s.lat,
+          lng: s.lng,
+        ),
+        surface: 'place-page-near',
       ),
-      footer: switch (ForTrip.of(context)) {
-        null => null,
-        final trip => (_) =>
-            AddSpot(trip: trip, page: page, spot: s, kind: kind),
-      },
-    );
+    ],
+  ),
+  footer: switch ((add, ForTrip.of(context))) {
+    (final Widget own, _) => (_) => own,
+    (_, final ForTrip trip) => (_) => AddSpot(
+      planId: trip.planId,
+      page: page,
+      spot: s,
+      kind: kind,
+      town: trip.town,
+      suggest: trip.day,
+    ),
+    _ => null,
+  },
+);
 
 /// Lines under a heading, or nothing when there are none.
 List<Widget> linesPart(String title, List<GuideLine> lines, {IconData? icon}) =>
