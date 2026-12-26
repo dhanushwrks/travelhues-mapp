@@ -99,6 +99,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   final _listKey = GlobalKey();
   final _dayKeys = <int, GlobalKey>{};
 
+  /// The place a day starts with, when it has one above it.
+  final _stopKeys = <int, GlobalKey>{};
+
   late final _drag = DayDrag(
     scroll: _scroll,
     dayKey: (n) => _dayKeys.putIfAbsent(n, GlobalKey.new),
@@ -220,7 +223,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   double? _topOf(int n) {
     final list = _listKey.currentContext?.findRenderObject() as RenderBox?;
-    final box = _dayKeys[n]?.currentContext?.findRenderObject() as RenderBox?;
+    // A place's name, Explore and nights belong to its first day.
+    final at =
+        _stopKeys[n]?.currentContext ?? _dayKeys[n]?.currentContext;
+    final box = at?.findRenderObject() as RenderBox?;
     if (list == null || box == null || !box.attached) return null;
     return box.localToGlobal(Offset.zero, ancestor: list).dy;
   }
@@ -701,7 +707,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     return [
       for (final d in plan.days) ...[
         SizedBox(height: d.n == 1 ? 6 : 30),
-        if (firsts[d.n] case final stop?) _stopHeader(plan, stop, d),
+        if (firsts[d.n] case final stop?)
+          KeyedSubtree(
+            key: _stopKeys.putIfAbsent(d.n, GlobalKey.new),
+            child: _stopHeader(plan, stop, d),
+          ),
         KeyedSubtree(
           key: _dayKeys.putIfAbsent(d.n, GlobalKey.new),
           child: _daySection(plan, d, first: firsts[d.n] != null),
@@ -1168,74 +1178,76 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       title: 'Add to your trip',
       sub: at == null || at < 1 ? '' : 'After ${first.items[at - 1].title}',
       builder: (sheetContext, setSheet) {
-        final offers = ref.watch(
-          dayOffersProvider((planId: widget.id, day: d.n)),
-        );
-        Widget offerList(String t) => offers.when(
-          loading: () => const HueLoading(height: 120),
-          error: (e, _) => HueError(
-            error: e,
-            onRetry: () => ref.invalidate(dayOffersProvider),
-          ),
-          data: (o) => Column(
-            children: [
-              for (final row in o.offers.where((x) => x.tab == t))
-                _OfferRow(
-                  offer: row,
-                  // Without a partner it is a general idea, not a place to describe.
-                  onTap: row.bookAt.isEmpty
-                      ? null
-                      : () => showThingSheet(
-                          context,
-                          title: row.title,
-                          about: PlaceAsk(
-                            name: row.title,
-                            place: d.place,
-                            destination: country(),
-                            kind: row.kind,
-                          ),
-                          links: row.bookAt,
-                          surface: 'add-to-day',
-                          tripId: widget.id,
-                          action: 'Add to day ${d.n}',
-                          onAction: () async {
-                            Navigator.of(sheetContext).pop();
-                            await _addOffer(d, row);
-                          },
+        // Asks for itself: the sheet is not redrawn when the page behind it is.
+        Widget offerList(String t) => Consumer(
+          builder: (context, ref, _) => ref
+              .watch(dayOffersProvider((planId: widget.id, day: d.n)))
+              .when(
+                loading: () => const HueLoading(height: 120),
+                error: (e, _) => HueError(
+                  error: e,
+                  onRetry: () => ref.invalidate(dayOffersProvider),
+                ),
+                data: (o) => Column(
+                  children: [
+                    for (final row in o.offers.where((x) => x.tab == t))
+                      _OfferRow(
+                        offer: row,
+                        // Without a partner it is a general idea, not a place to describe.
+                        onTap: row.bookAt.isEmpty
+                            ? null
+                            : () => showThingSheet(
+                                context,
+                                title: row.title,
+                                about: PlaceAsk(
+                                  name: row.title,
+                                  place: d.place,
+                                  destination: country(),
+                                  kind: row.kind,
+                                ),
+                                links: row.bookAt,
+                                surface: 'add-to-day',
+                                tripId: widget.id,
+                                action: 'Add to day ${d.n}',
+                                onAction: () async {
+                                  Navigator.of(sheetContext).pop();
+                                  await _addOffer(d, row);
+                                },
+                              ),
+                        onAdd: () async {
+                          Navigator.of(sheetContext).pop();
+                          await _addOffer(d, row);
+                        },
+                      ),
+                    if (t == 'Activities')
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Tap one to see tours and live prices.',
+                          style: Hue.body(12, color: Hue.muted),
                         ),
-                  onAdd: () async {
-                    Navigator.of(sheetContext).pop();
-                    await _addOffer(d, row);
-                  },
+                      ),
+                    if (t == 'Activities')
+                      NearbyRail(
+                        ask: NearbyAsk(
+                          want: 'do',
+                          destination: country(),
+                          place: d.place,
+                        ),
+                        surface: 'add-to-day-nearby',
+                        title: 'Popular in ${d.place}',
+                        tripId: widget.id,
+                        addLabel: 'Add to day ${d.n}',
+                        onAdd: (p) async {
+                          Navigator.of(sheetContext).pop();
+                          await _run(
+                            () => _plan.addItem(nearbyItemBody(d.n, p)),
+                            'Added to day ${d.n}',
+                          );
+                        },
+                      ),
+                  ],
                 ),
-              if (t == 'Activities')
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Tap one to see tours and live prices.',
-                    style: Hue.body(12, color: Hue.muted),
-                  ),
-                ),
-              if (t == 'Activities')
-                NearbyRail(
-                  ask: NearbyAsk(
-                    want: 'do',
-                    destination: country(),
-                    place: d.place,
-                  ),
-                  surface: 'add-to-day-nearby',
-                  title: 'Popular in ${d.place}',
-                  tripId: widget.id,
-                  addLabel: 'Add to day ${d.n}',
-                  onAdd: (p) async {
-                    Navigator.of(sheetContext).pop();
-                    await _run(
-                      () => _plan.addItem(nearbyItemBody(d.n, p)),
-                      'Added to day ${d.n}',
-                    );
-                  },
-                ),
-            ],
           ),
         );
         return Column(

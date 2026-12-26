@@ -14,6 +14,7 @@ import 'package:travelhues_mapp/features/trips/shared_booking.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_home.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_shop.dart';
+import 'package:travelhues_mapp/shared/hue/hue_kit.dart' show HueLoading;
 import 'package:travelhues_mapp/features/places/place_for_trip.dart';
 import 'package:travelhues_mapp/features/places/place_page_models.dart';
 import 'package:travelhues_mapp/features/planner/plan_extras.dart';
@@ -268,6 +269,16 @@ class _FixedPlanner extends _FakePlanner {
   final Map<String, dynamic> json;
   @override
   Future<PlanView> plan(String id) async => PlanView.fromJson(json);
+}
+
+/// Offers take a moment, as they do on a phone.
+class _SlowOffers extends _FixedPlanner {
+  _SlowOffers(super.json);
+  @override
+  Future<DayOffers> dayOffers(String id, int day) async {
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    return super.dayOffers(id, day);
+  }
 }
 
 /// The flight that was just saved is on day 1, with the way to its airport.
@@ -1313,6 +1324,70 @@ void main() {
     // Right under the map, not somewhere down the page.
     final map = tester.getBottomLeft(find.byType(PlanMapCard)).dy;
     expect(tester.getTopLeft(find.text('Stop 2-0')).dy - map, lessThan(140));
+  });
+
+  testWidgets('things to do arrive in the open Add sheet, also when slow', (
+    tester,
+  ) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _app(
+        const PlanScreen(id: 'p1', day: 1),
+        planner: _SlowOffers(_planJson()),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Add').last);
+    await _settle(tester);
+    // Long enough for the page behind the sheet to have been redrawn.
+    await tester.pump(const Duration(seconds: 1));
+    await _settle(tester);
+    await tester.tap(find.text('Things to do'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(find.text('Hanoi street food by scooter'), findsOneWidget);
+    expect(find.byType(HueLoading), findsNothing);
+  });
+
+  testWidgets('going back to day 1 shows its place, not only the day', (
+    tester,
+  ) async {
+    _phone(tester);
+    final json = _planJson();
+    for (final d in json['days'] as List) {
+      (d as Map)['items'] = [
+        for (var i = 0; i < 9; i++)
+          {
+            'id': 'd${d['n']}-$i',
+            'day': d['n'],
+            'time': '',
+            'kind': 'Place',
+            'title': 'Stop ${d['n']}-$i',
+            'sub': '',
+            'price': 0,
+            'booking': 'none',
+          },
+      ];
+    }
+    await tester.pumpWidget(
+      _app(
+        const PlanScreen(id: 'p1', day: 1),
+        planner: _FixedPlanner(json),
+      ),
+    );
+    await _settle(tester);
+    Finder chip(int n) => find.descendant(
+      of: find.byType(DayStrip),
+      matching: find.textContaining('Day $n'),
+    );
+    await tester.tap(chip(2).first);
+    await _settle(tester);
+    await tester.tap(chip(1).first);
+    await _settle(tester);
+    final map = tester.getBottomLeft(find.byType(PlanMapCard)).dy;
+    final head = tester.getTopLeft(find.byType(StopHead).first).dy;
+    expect(head, greaterThanOrEqualTo(map));
   });
 
   testWidgets('an activity shows Klook and GetYourGuide until it is booked', (
