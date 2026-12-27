@@ -24,7 +24,7 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v28 | 27 Dec | [50](https://github.com/dhanushwrks/travelhues-mapp/pull/50) | Moving pictures for any trip while Niya plans | Four of the fifteen pictures |
 | v29 | 27 Dec | [51](https://github.com/dhanushwrks/travelhues-mapp/pull/51) | Ask a creator: who takes a Priority DM, and sending one from Calls and DMs | The list, the sheet and a search; nothing was sent |
 | v30 | 27 Dec | [52](https://github.com/dhanushwrks/travelhues-mapp/pull/52) | Asking for and sending files in a Priority DM | Home, Calls and DMs, Ask a creator; no file was sent |
-| v31 | 27 Dec | Branch `footer-shadow` | No grey shadow at the bottom of pages without a button there | Not yet |
+| v31 | 27 Dec | [53](https://github.com/dhanushwrks/travelhues-mapp/pull/53) | No grey shadow at the bottom of pages without a button there | Not yet |
 
 ## Never seen on a phone
 
