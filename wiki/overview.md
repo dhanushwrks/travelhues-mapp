@@ -1,6 +1,8 @@
 # travelhues-mapp overview
 
-Flutter mobile client mirroring **travelhues-app**: stories, hues, plans, storefront/studio (TCC), and admin stubs — role-conditional navigation.
+The Travelhues app, Android first: travellers plan a trip with Niya (our AI), by themselves or from a creator's trip, keep their bookings in it, and use it on the way. Creators build trips and run their page. Everyone signs in first. The website has no signed-in features; admins use their own website.
+
+What each build added and what was seen on a phone: [releases.md](releases.md).
 
 ## Run
 
@@ -10,7 +12,7 @@ flutter pub get
 flutter run
 ```
 
-API base defaults to the same host as the web app (`API_BASE_URL` dart-define).
+The API address is `https://api.travelhues.in` unless `API_BASE_URL` (dart-define) says otherwise.
 
 ## Code map
 
@@ -20,9 +22,15 @@ API base defaults to the same host as the web app (`API_BASE_URL` dart-define).
 | Env / theme / session / router | `lib/core/` |
 | Features | `lib/features/` |
 | Models + API repo | `lib/shared/` |
-| Trip collaboration (travellers, reservations, expenses) | `lib/features/trips/`, routes under `/plans/:slug/*` |
 | Trip planner (traveler tabs, plans, templates) | `lib/features/planner/`, see [concepts/planner-screens.md](concepts/planner-screens.md) |
+| Discover and search | `lib/features/discover/` |
+| Place, country and state pages, Explore India | `lib/features/places/`, `lib/features/india/` |
+| Reels to places, saved places | `lib/features/reels/` |
+| Sign-in, tour, welcome questions, account | `lib/features/auth/`, `intro/`, `onboarding/`, `account/` |
+| Calls, DMs and requests | `lib/features/orders/` |
+| Notifications | `lib/features/notifications/` |
 | Creator studio (home, trips, build, group trips, shop, earn) | `lib/features/creator_studio/` |
+| Older screens: stories, finds, videos, notebooks with travellers and expenses | `lib/features/stories/`, `studio/`, `hues/`, `trips/`, `plans/` |
 | Design kit and stock art | `lib/shared/hue/`, `assets/stock/` |
 
 ## Related

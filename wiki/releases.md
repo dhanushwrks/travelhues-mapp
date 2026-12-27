@@ -1,0 +1,38 @@
+---
+title: Builds and what was checked
+tags: [flutter, releases, testing]
+updated: 2026-12-27
+---
+
+# Builds and what was checked
+
+Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, so the number is only in the file name. "Seen" means somebody looked at it working on the owner's phone. Everything else has tests only.
+
+| Build | Date | Pull requests | What came | Seen on a phone |
+|---|---|---|---|---|
+| v17 | 24 Dec | [38](https://github.com/dhanushwrks/travelhues-mapp/pull/38) | Says when the day's AI requests are used up | The message and its button |
+| v18 | 25 Dec | [39](https://github.com/dhanushwrks/travelhues-mapp/pull/39) | More room on pages, softer changes | Plan a trip, a plan by Niya |
+| v19 | 25 Dec | [40](https://github.com/dhanushwrks/travelhues-mapp/pull/40) | Sign-in first, Discover, full-screen videos with ads, Pro page, offline trips, trip menu, one Add sheet, the stay in a day, days and month | Sign-in pages, Home, Discover, videos and their ad, Pro page, flexible dates, country search |
+| v20 | 25 Dec | [41](https://github.com/dhanushwrks/travelhues-mapp/pull/41) | The next video no longer shows under the one before | Yes |
+| v21 | 26 Dec | [42](https://github.com/dhanushwrks/travelhues-mapp/pull/42) | Search by meaning, promo groups, creators build in the planner | Building a private trip and saving a draft; the promo form, without saving |
+| v22 | 26 Dec | [43](https://github.com/dhanushwrks/travelhues-mapp/pull/43) | Creators accept first; photos, booking links, day names, videos, notes | It starts |
+| v23 | 26 Dec | [44](https://github.com/dhanushwrks/travelhues-mapp/pull/44) | Explore a place from a trip, Instagram reels | It starts |
+| v24 | 26 Dec | [45](https://github.com/dhanushwrks/travelhues-mapp/pull/45) | Simpler planning page | Yes, with a Bali trip. Two faults found |
+| v25 | 26 Dec | [46](https://github.com/dhanushwrks/travelhues-mapp/pull/46) | Both faults fixed | Yes |
+| v26 | 26 Dec | [47](https://github.com/dhanushwrks/travelhues-mapp/pull/47) | What Niya understood, her question, creators she learned from | What you asked for, the way to places, places not on the map |
+| v27 | 27 Dec | [48](https://github.com/dhanushwrks/travelhues-mapp/pull/48) | Playful lines while Niya plans | Not yet |
+
+## Never seen on a phone
+
+- Save for offline, the trip menu and ticket files without a connection
+- An Instagram reel playing in the app
+- What creators add to a trip, as a traveller sees it
+- Publishing a trip, saving a promo group with photos, Niya's draft for a creator
+- A question from Niya, and "Inspired by" (needs Pro)
+- Reminders of a started trip, and everything on an iPhone
+
+## Server it needs
+
+v27 works with the live server. Boats between islands and temples by their local names come with [API pull request 42](https://github.com/dhanushwrks/travelhues-api/pull/42), merged on 27 December and not deployed when this was written.
+
+Add a row for every build, and move a line out of the list above once it was seen.

@@ -5,9 +5,10 @@
 | Page | Summary |
 |------|---------|
 | [overview.md](overview.md) | Flutter app purpose, run, code map |
-| [ecosystem.md](ecosystem.md) | Four-repo integration |
+| [ecosystem.md](ecosystem.md) | How the five repos connect |
 | [SCHEMA.md](SCHEMA.md) | Wiki conventions |
-| [parity-backlog.md](parity-backlog.md) | Phase 4+ feature backlog |
+| [releases.md](releases.md) | Each build since v17: what came, its pull requests, what was seen on a phone |
+| [parity-backlog.md](parity-backlog.md) | History: what was carried over from the first web app, and what was left |
 
 ## Concepts
 
