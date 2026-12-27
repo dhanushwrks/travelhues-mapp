@@ -198,12 +198,14 @@ class ContentRepository {
     String? country,
     int page = 1,
     int limit = 12,
+    String ask = '',
   }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/creators',
       queryParameters: {
         if (q.trim().isNotEmpty) 'q': q.trim(),
         if (country != null && country.isNotEmpty) 'country': country,
+        if (ask.isNotEmpty) 'ask': ask,
         'page': page,
         'limit': limit.clamp(1, 24),
       },

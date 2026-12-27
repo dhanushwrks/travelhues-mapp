@@ -54,7 +54,7 @@ class OrdersScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     HueButton(
                       'Find a creator',
-                      onPressed: () => context.push('/creators'),
+                      onPressed: () => context.push('/orders/ask'),
                     ),
                   ],
                 ),
@@ -62,6 +62,12 @@ class OrdersScreen extends ConsumerWidget {
             }
             return Column(
               children: [
+                HueButton(
+                  'Ask a creator',
+                  icon: Icons.forum_outlined,
+                  onPressed: () => context.push('/orders/ask'),
+                ),
+                const SizedBox(height: 16),
                 for (final o in list) ...[
                   OrderTile(order: o),
                   const SizedBox(height: 10),

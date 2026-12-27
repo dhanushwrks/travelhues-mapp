@@ -21,7 +21,8 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v25 | 26 Dec | [46](https://github.com/dhanushwrks/travelhues-mapp/pull/46) | Both faults fixed | Yes |
 | v26 | 26 Dec | [47](https://github.com/dhanushwrks/travelhues-mapp/pull/47) | What Niya understood, her question, creators she learned from | What you asked for, the way to places, places not on the map |
 | v27 | 27 Dec | [48](https://github.com/dhanushwrks/travelhues-mapp/pull/48) | Playful lines while Niya plans | Yes |
-| v28 | 27 Dec | [50](https://github.com/dhanushwrks/travelhues-mapp/pull/50) | Moving pictures for any trip while Niya plans | Not yet |
+| v28 | 27 Dec | [50](https://github.com/dhanushwrks/travelhues-mapp/pull/50) | Moving pictures for any trip while Niya plans | Four of the fifteen pictures |
+| v29 | 27 Dec | [51](https://github.com/dhanushwrks/travelhues-mapp/pull/51) | Ask a creator: who takes a Priority DM, and sending one from Calls and DMs | Not yet |
 
 ## Never seen on a phone
 
@@ -34,6 +35,6 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 
 ## Server it needs
 
-The live server has everything up to v27, with boats between islands and temples by their local names ([API pull request 42](https://github.com/dhanushwrks/travelhues-api/pull/42)), deployed on 27 December.
+The live server has everything up to v29, deployed on 27 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)). Payments are closed there, so nothing can be sent or bought yet.
 
 Add a row for every build, and move a line out of the list above once it was seen.

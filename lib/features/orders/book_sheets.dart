@@ -124,6 +124,17 @@ class _BookFormState extends ConsumerState<_BookForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Before they write, not after.
+        if (!widget.paymentsOpen) ...[
+          HueCard(
+            color: Hue.blush,
+            child: Text(
+              'Booking opens soon. We are still setting up payments.',
+              style: Hue.body(13, height: 1.4),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         if (s.s('description').isNotEmpty) ...[
           Text(s.s('description'), style: Hue.body(14)),
           const SizedBox(height: 14),
@@ -204,15 +215,8 @@ class _BookFormState extends ConsumerState<_BookForm> {
             textAlign: TextAlign.center,
             style: Hue.body(12, color: Hue.muted),
           ),
-        ] else ...[
+        ] else
           HueButton('Pay $price', onPressed: null),
-          const SizedBox(height: 8),
-          Text(
-            'Booking opens soon. We are still setting up payments.',
-            textAlign: TextAlign.center,
-            style: Hue.body(12, color: Hue.muted),
-          ),
-        ],
       ],
     );
   }

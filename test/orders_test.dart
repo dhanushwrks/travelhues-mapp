@@ -10,12 +10,16 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/core/session.dart';
 import 'package:travelhues_mapp/core/session_controller.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
+import 'package:travelhues_mapp/features/creators/creator_shelves.dart';
+import 'package:travelhues_mapp/features/orders/ask_creator_screen.dart';
 import 'package:travelhues_mapp/features/orders/book_sheets.dart';
 import 'package:travelhues_mapp/features/orders/order_screen.dart';
 import 'package:travelhues_mapp/features/orders/orders_repository.dart';
 import 'package:travelhues_mapp/features/orders/orders_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/shared/content_repository.dart';
+import 'package:travelhues_mapp/shared/models/person.dart';
 
 /// Requests between a traveller (Dev) and a creator (Nila): what each side
 /// sees before and after the yes.
@@ -55,6 +59,19 @@ class _Orders extends OrdersRepository {
   @override
   Future<Json> one(String id) async => order;
   @override
+  Future<Json> page(String username) async => {
+    'sections': ['help'],
+    'services': <Json>[],
+  };
+  @override
+  Future<Json> create(String kind, String creator, Json details) async {
+    done.add('$kind to $creator: ${details['question']}');
+    return order;
+  }
+
+  @override
+  Future<void> payTest(String id) async => done.add('pay');
+  @override
   Future<List<Json>> mine() async => [order];
   @override
   Future<List<Json>> messages(String id) async => [];
@@ -67,6 +84,39 @@ class _Orders extends OrdersRepository {
     done.add('accept');
     status = 'in_progress';
   }
+}
+
+/// Nila takes questions, Maya does not.
+class _Content extends ContentRepository {
+  _Content({this.paymentsOpen = true}) : super(Dio());
+  final bool paymentsOpen;
+
+  @override
+  Future<CreatorsPage> loadCreators({
+    String q = '',
+    String? country,
+    int page = 1,
+    int limit = 12,
+    String ask = '',
+  }) async => CreatorsPage.fromJson({
+    'page': 1,
+    'limit': 24,
+    'total': 2,
+    'hasMore': false,
+    'paymentsOpen': paymentsOpen,
+    'items': [
+      for (final c in [
+        {
+          'username': 'nila',
+          'displayName': 'Nila Rao',
+          'blurb': 'Slow islands and ferries',
+          'dm': {'kind': 'dm', 'priceInr': 199, 'slaHours': 24},
+        },
+        {'username': 'maya', 'displayName': 'Maya Sen', 'dm': null},
+      ])
+        if ('${c['displayName']}'.toLowerCase().contains(q.toLowerCase())) c,
+    ],
+  });
 }
 
 class _SignedIn extends SessionController {
@@ -86,7 +136,12 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _pump(WidgetTester tester, Widget child, _Orders orders) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child,
+  _Orders orders, {
+  bool paymentsOpen = true,
+}) async {
   tester.view.physicalSize = const Size(360, 780);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -95,13 +150,27 @@ Future<void> _pump(WidgetTester tester, Widget child, _Orders orders) async {
       overrides: [
         sessionProvider.overrideWith(_SignedIn.new),
         ordersRepositoryProvider.overrideWithValue(orders),
+        contentRepositoryProvider.overrideWithValue(
+          _Content(paymentsOpen: paymentsOpen),
+        ),
       ],
       child: Consumer(
         builder: (_, ref, _) {
           ref.watch(sessionProvider);
           return MaterialApp.router(
             routerConfig: GoRouter(
-              routes: [GoRoute(path: '/', builder: (_, _) => child)],
+              routes: [
+                GoRoute(path: '/', builder: (_, _) => child),
+                GoRoute(
+                  path: '/orders/ask',
+                  builder: (_, _) => const AskCreatorScreen(),
+                ),
+                GoRoute(
+                  path: '/orders/:id',
+                  builder: (_, state) =>
+                      OrderScreen(id: state.pathParameters['id']!),
+                ),
+              ],
             ),
           );
         },
@@ -242,6 +311,79 @@ void main() {
       find.textContaining('Nila has to accept first, within 24 hours'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('from Calls and DMs to a sent Priority DM', (tester) async {
+    final orders = _Orders('dm', 'in_progress', role: 'buyer');
+    await _pump(tester, const OrdersScreen(), orders);
+    await tester.tap(find.text('Ask a creator'));
+    await _settle(tester);
+    expect(find.text('Nila Rao'), findsOneWidget);
+    expect(find.text('₹199'), findsOneWidget);
+    expect(find.text('Answer within 24 hours'), findsOneWidget);
+    // Not in the way until somebody looks for them.
+    expect(find.text('Maya Sen'), findsNothing);
+    // ask-list
+    await tester.tap(find.text('Priority DM'));
+    await _settle(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('book-text')),
+      'Is Koh Lanta calm in July?',
+    );
+    await _settle(tester);
+    // ask-sheet
+    await tester.ensureVisible(find.text('Pay ₹199'));
+    await tester.tap(find.text('Pay ₹199'));
+    await _settle(tester);
+    expect(orders.done, ['dm to nila: Is Koh Lanta calm in July?', 'pay']);
+    expect(find.text('Nila has your message'), findsOneWidget);
+  });
+
+  testWidgets('a search says who takes no questions', (tester) async {
+    await _pump(tester, const AskCreatorScreen(), _Orders('dm', 'paid'));
+    final search = find.byKey(const ValueKey('ask-search'));
+    await tester.enterText(search, 'maya');
+    await _settle(tester);
+    expect(find.text('Takes no questions right now'), findsOneWidget);
+    expect(find.text('Priority DM'), findsNothing);
+    // ask-closed
+    await tester.tap(find.text('See who takes questions'));
+    await _settle(tester);
+    expect(find.text('Priority DM'), findsOneWidget);
+    await tester.enterText(search, 'zed');
+    await _settle(tester);
+    expect(find.text('No creator called "zed".'), findsOneWidget);
+  });
+
+  testWidgets('closed payments are said before writing', (tester) async {
+    await _pump(
+      tester,
+      const AskCreatorScreen(),
+      _Orders('dm', 'paid'),
+      paymentsOpen: false,
+    );
+    expect(find.textContaining('Sending opens soon'), findsOneWidget);
+    await tester.tap(find.text('Priority DM'));
+    await _settle(tester);
+    expect(find.textContaining('Booking opens soon'), findsOneWidget);
+  });
+
+  testWidgets('a creator page without services shows who does answer', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const Scaffold(
+        body: CreatorShelves(username: 'maya', name: 'Maya Sen', isOwn: false),
+      ),
+      _Orders('dm', 'paid'),
+    );
+    expect(find.text('Maya takes no questions right now'), findsOneWidget);
+    // ask-page
+    await tester.tap(find.text('See creators who do'));
+    await _settle(tester);
+    expect(find.text('Ask a creator'), findsOneWidget);
+    expect(find.text('Nila Rao'), findsOneWidget);
   });
 
   test('a creator trip keeps "any month"', () async {

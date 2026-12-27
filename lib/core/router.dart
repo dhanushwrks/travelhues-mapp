@@ -84,6 +84,7 @@ import '../features/creator_studio/setup_screen.dart';
 import '../features/notifications/notifications.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/orders/order_screen.dart';
+import '../features/orders/ask_creator_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../shared/widgets/motion.dart';
 import '../shared/hue/hue_kit.dart';
@@ -632,6 +633,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/notifications', parentNavigatorKey: _rootKey, builder: (_, _) => const NotificationsScreen()),
       // Bookings between a traveler and a creator; both sides open the same page.
       GoRoute(path: '/orders', parentNavigatorKey: _rootKey, builder: (_, _) => const OrdersScreen()),
+      GoRoute(path: '/orders/ask', parentNavigatorKey: _rootKey, builder: (_, _) => const AskCreatorScreen()),
       GoRoute(
         path: '/orders/:id',
         parentNavigatorKey: _rootKey,
