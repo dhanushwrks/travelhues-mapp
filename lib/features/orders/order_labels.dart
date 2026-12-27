@@ -34,6 +34,12 @@ String statusLabel(Json o) {
   return switch (o.s('status')) {
     'pending_payment' => 'Not paid',
     'paid' when isWaitingOrder(o) => creator ? 'To accept' : 'Waiting',
+    'in_progress' when o.m('fileAsk')['open'] == true =>
+      o.m('fileAsk').i('sent') > 0
+          ? 'Files sent'
+          : creator
+          ? 'Waiting for files'
+          : 'Files needed',
     'paid' ||
     'in_progress' when o.s('kind') == 'dm' => creator ? 'New' : 'Sent',
     'in_progress' when call => 'Booked',

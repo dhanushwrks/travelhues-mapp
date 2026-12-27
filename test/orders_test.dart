@@ -13,11 +13,13 @@ import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creators/creator_shelves.dart';
 import 'package:travelhues_mapp/features/orders/ask_creator_screen.dart';
 import 'package:travelhues_mapp/features/orders/book_sheets.dart';
+import 'package:travelhues_mapp/features/orders/order_files.dart';
 import 'package:travelhues_mapp/features/orders/order_screen.dart';
 import 'package:travelhues_mapp/features/orders/orders_repository.dart';
 import 'package:travelhues_mapp/features/orders/orders_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/features/trips/attachment_picker.dart';
 import 'package:travelhues_mapp/shared/content_repository.dart';
 import 'package:travelhues_mapp/shared/models/person.dart';
 
@@ -29,6 +31,9 @@ class _Orders extends OrdersRepository {
   final String role;
   String status;
   final done = <String>[];
+  Json? ask;
+  final thread = <Json>[];
+  bool offline = false;
 
   Json get order => {
     'id': 'o1',
@@ -43,6 +48,7 @@ class _Orders extends OrdersRepository {
       if (kind == 'custom_plan')
         'brief': {'destination': 'Krabi', 'days': 6, 'travellers': 2},
     },
+    'fileAsk': ?ask,
     'amountInr': 999,
     'youGetInr': 849.15,
     'dueAt': '2027-01-05T12:30:00.000Z',
@@ -74,7 +80,40 @@ class _Orders extends OrdersRepository {
   @override
   Future<List<Json>> mine() async => [order];
   @override
-  Future<List<Json>> messages(String id) async => [];
+  Future<List<Json>> messages(String id) async => [...thread];
+  @override
+  Future<void> askForFiles(String id, String note) async {
+    done.add('ask: $note');
+    ask = {'note': note, 'sent': 0, 'left': 5, 'open': true};
+  }
+
+  @override
+  Future<void> sendFile(
+    String id,
+    PickedFile file, {
+    void Function(double done)? onProgress,
+  }) async {
+    if (offline) throw DioException.connectionError(requestOptions: RequestOptions(), reason: 'off');
+    onProgress?.call(.5);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    done.add('sent ${file.name}');
+    thread.add({
+      'senderId': 'b',
+      'body': '',
+      'attachments': [
+        {'id': file.name, 'name': file.name, 'mimeType': file.mimeType, 'sizeBytes': file.bytes.length},
+      ],
+    });
+    ask = {...ask!, 'sent': thread.length, 'left': 5 - thread.length};
+  }
+
+  @override
+  Future<void> removeFile(String id, String fileId) async {
+    done.add('removed $fileId');
+    thread
+      ..clear()
+      ..add({'senderId': 'b', 'body': 'File removed', 'attachments': <Json>[]});
+  }
   @override
   Future<List<Json>> slots(String username) async => [
     {'startsAt': '2027-01-08T12:30:00.000Z'},
@@ -141,6 +180,7 @@ Future<void> _pump(
   Widget child,
   _Orders orders, {
   bool paymentsOpen = true,
+  PickedFiles picked = (files: const [], skipped: 0),
 }) async {
   tester.view.physicalSize = const Size(360, 780);
   tester.view.devicePixelRatio = 1;
@@ -150,6 +190,7 @@ Future<void> _pump(
       overrides: [
         sessionProvider.overrideWith(_SignedIn.new),
         ordersRepositoryProvider.overrideWithValue(orders),
+        orderFilePicker.overrideWithValue(() async => picked),
         contentRepositoryProvider.overrideWithValue(
           _Content(paymentsOpen: paymentsOpen),
         ),
@@ -183,6 +224,7 @@ Future<void> _pump(
 /// Keeps the last thing the app sent.
 class _Wire implements HttpClientAdapter {
   Object? sent;
+  late RequestOptions options;
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -190,6 +232,7 @@ class _Wire implements HttpClientAdapter {
     Future<void>? cancel,
   ) async {
     sent = options.data;
+    this.options = options;
     return ResponseBody.fromString(
       jsonEncode({'id': 'p1'}),
       200,
@@ -246,6 +289,98 @@ void main() {
     expect(find.text('Priority DM · New'), findsOneWidget);
     expect(find.text('Accept'), findsNothing);
     expect(find.textContaining('Answer by'), findsOneWidget);
+  });
+
+  testWidgets('a creator asks for files and still has to answer', (
+    tester,
+  ) async {
+    final orders = _Orders('dm', 'in_progress');
+    await _pump(tester, const OrderScreen(id: 'o1'), orders);
+    await tester.ensureVisible(find.text('Ask for files'));
+    await tester.tap(find.text('Ask for files'));
+    await _settle(tester);
+    expect(find.textContaining('This is not your answer yet'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Your hotel booking');
+    await tester.tap(find.text('Ask'));
+    await _settle(tester);
+    expect(orders.done, ['ask: Your hotel booking']);
+    expect(find.text('You asked for files'), findsOneWidget);
+    expect(find.text('Priority DM · Waiting for files'), findsOneWidget);
+    expect(find.textContaining('Answer by'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('nobody is asked for files in a call, or before the creator asks', (
+    tester,
+  ) async {
+    await _pump(tester, const OrderScreen(id: 'o1'), _Orders('call', 'in_progress'));
+    expect(find.text('Ask for files'), findsNothing);
+    await _pump(tester, const SizedBox.shrink(), _Orders('dm', 'in_progress'));
+    await _pump(tester, const OrderScreen(id: 'o1'), _Orders('dm', 'in_progress', role: 'buyer'));
+    expect(find.text('Choose files'), findsNothing);
+  });
+
+  testWidgets('the traveller sends what was asked for, and can take it back', (
+    tester,
+  ) async {
+    PickedFile file(String name) => (name: name, mimeType: 'application/pdf', bytes: Uint8List(2400000));
+    final orders = _Orders('dm', 'in_progress', role: 'buyer')
+      ..ask = {'note': 'Your hotel booking', 'sent': 0, 'left': 5, 'open': true};
+    await _pump(
+      tester,
+      const OrderScreen(id: 'o1'),
+      orders,
+      picked: (files: [file('hotel.pdf'), file('map.pdf')], skipped: 1),
+    );
+    expect(find.text('Nila asked for files'), findsOneWidget);
+    expect(find.text('Your hotel booking'), findsOneWidget);
+    await tester.tap(find.text('Choose files'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Sending hotel.pdf'), findsOneWidget);
+    await _settle(tester);
+    expect(orders.done, ['sent hotel.pdf', 'sent map.pdf']);
+    expect(find.text('You sent 2 files'), findsOneWidget);
+    expect(find.textContaining('1 file left out'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await _settle(tester);
+    expect(find.text('2.3 MB'), findsNWidgets(2));
+    await tester.ensureVisible(find.byTooltip('Remove map.pdf'));
+    await tester.tap(find.byTooltip('Remove map.pdf'));
+    await _settle(tester);
+    await tester.tap(find.text('Remove'));
+    await _settle(tester);
+    expect(orders.done.last, 'removed map.pdf');
+    expect(find.text('File removed'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a file that does not go through can be sent again', (tester) async {
+    final orders = _Orders('dm', 'in_progress', role: 'buyer')
+      ..offline = true
+      ..ask = {'note': '', 'sent': 0, 'left': 5, 'open': true};
+    await _pump(
+      tester,
+      const OrderScreen(id: 'o1'),
+      orders,
+      picked: (files: [(name: 'a.pdf', mimeType: 'application/pdf', bytes: Uint8List(9))], skipped: 0),
+    );
+    await tester.tap(find.text('Choose files'));
+    await _settle(tester);
+    expect(find.textContaining('No connection'), findsOneWidget);
+    expect(find.text('Choose files'), findsOneWidget);
+  });
+
+  test('a file goes as it is, with its name beside it', () async {
+    final wire = _Wire();
+    await OrdersRepository(Dio()..httpClientAdapter = wire).sendFile(
+      'o1',
+      (name: 'Höt el.pdf', mimeType: 'application/pdf', bytes: Uint8List(9)),
+    );
+    expect(wire.options.path, '/orders/o1/files');
+    expect(wire.options.contentType, 'application/pdf');
+    expect(wire.options.headers['X-File-Name'], 'H%C3%B6t%20el.pdf');
+    expect((wire.sent! as Uint8List).length, 9);
   });
 
   testWidgets('the traveller sees what they wait for', (tester) async {

@@ -117,7 +117,7 @@ A call, a custom plan or a plan review waits for the creator's yes; both sides s
 
 `/orders` lists a traveler's calls and DMs. Its "Ask a creator" opens `/orders/ask`: creators who take a Priority DM (`GET /creators?ask=dm`), with price and answer time, and a button that opens the DM right there. A search also finds the others and says they take no questions; so does a creator's page without services.
 
-`/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
+`/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). In a Priority DM the creator can **ask for files** (`order_files.dart`): what they need, in a sheet that says it is not the answer and that the deadline stays. The traveller then gets a card with "Choose files": 5 PDFs or pictures for each ask, 10 MB each, sent one by one as they are (`POST /orders/:id/files`, not base64) with a progress bar. Each file is a message; a tap opens it, and the traveller can remove it. When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
 
 ## Before you go
 
