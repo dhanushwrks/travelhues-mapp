@@ -8,24 +8,59 @@ import 'package:go_router/go_router.dart';
 import '../../shared/hue/hue_kit.dart';
 import 'planner_models.dart';
 
-/// Old enough to be free to use, and checked in the books themselves.
-const travelLines = <({String text, String by})>[
-  (
-    text: 'I travel not to go anywhere, but to go.',
-    by: 'Robert Louis Stevenson',
-  ),
-  (
-    text: 'A journey of a thousand miles begins with a single step.',
-    by: 'Lao Tzu',
-  ),
-  (
-    text: 'To travel hopefully is a better thing than to arrive.',
-    by: 'Robert Louis Stevenson',
-  ),
-  (
-    text: 'Travel is fatal to prejudice, bigotry, and narrow-mindedness.',
-    by: 'Mark Twain',
-  ),
+/// Something to smile at while they wait. Only jokes: nothing here may sound
+/// like a real booking. The line under it says what Niya is really doing.
+const _anyTrip = [
+  'Packing your luggage',
+  'Sitting on the suitcase to close it',
+  'Looking for the other sock',
+  'Checking the passport. Then checking it again',
+  'Untangling your charger',
+  'Asking the locals where they eat',
+  'Leaving room for dessert',
+  'Practising your holiday face',
+  'Writing your out of office reply',
+  'Telling the sun you are coming',
+];
+
+const _byAir = [
+  'Getting your jet ready',
+  'Bargaining for the window seat',
+  'Warming up the cabin crew smiles',
+];
+
+const _byRoad = [
+  'Filling up the tank',
+  'Fighting over the road trip playlist',
+  'Hiding the snacks from the back seat',
+];
+
+const _byRail = [
+  'Calling dibs on the window seat',
+  'Waiting for the chai to come round',
+  'Folding the blanket back the way it was',
+];
+
+const _changes = [
+  'Unpacking and packing again',
+  'Shuffling the days like cards',
+  'Bribing the itinerary with snacks',
+  'Making room for your good idea',
+  'Rubbing out the boring bits',
+];
+
+/// The lines for this wait: about how they travel, or about the change.
+List<String> playfulLines(Answers a, {bool changing = false}) => [
+  if (changing)
+    ..._changes
+  else ...[
+    ...switch (a.getting.mode) {
+      'Drive' || 'Taxi' || 'Bus' => _byRoad,
+      'Train' => _byRail,
+      _ => _byAir,
+    },
+    ..._anyTrip,
+  ],
 ];
 
 /// The names on the drawn route: home, then each stop, or the countries when
@@ -49,7 +84,7 @@ List<String> writingArt(Answers a) {
 }
 
 /// Covers the whole screen while Niya writes or changes a plan: the place, a
-/// route that draws itself, and lines to read. It says honestly how long it can
+/// route that draws itself, and playful lines. It says honestly how long it can
 /// take and never shows a made-up percentage.
 class WritingPage extends StatefulWidget {
   const WritingPage({super.key, required this.answers, this.change = ''});
@@ -67,8 +102,11 @@ class _WritingPageState extends State<WritingPage> {
   late final _art = writingArt(widget.answers);
   late final _names = routeNames(widget.answers);
 
-  /// Not the same line first every time.
-  final _first = math.Random().nextInt(travelLines.length);
+  /// In another order every time.
+  late final _lines = playfulLines(
+    widget.answers,
+    changing: widget.change.isNotEmpty,
+  )..shuffle();
   int _at = 0;
 
   @override
@@ -99,10 +137,9 @@ class _WritingPageState extends State<WritingPage> {
       'Choosing things to do each day',
       'Still going. It can take up to a minute',
     ];
-    // Long enough to read each one.
-    final turn = _at ~/ 2;
-    final line = travelLines[(_first + turn) % travelLines.length];
-    final art = _art[turn % _art.length];
+    final line = _lines[_at % _lines.length];
+    // The drawing stays longer than the words.
+    final art = _art[_at ~/ 2 % _art.length];
     final step = steps[_at.clamp(0, steps.length - 1)];
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -205,22 +242,18 @@ class _WritingPageState extends State<WritingPage> {
     );
   }
 
-  Widget _words(({String text, String by}) line, String step) => Column(
+  Widget _words(String line, String step) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       HueSwap(
-        id: line.text,
+        id: line,
         duration: const Duration(milliseconds: 600),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              line.text,
-              style: Hue.display(24, color: Colors.white, height: 1.25),
-            ),
-            const SizedBox(height: 8),
-            Text(line.by, style: Hue.body(14, color: Hue.peach)),
-          ],
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            line,
+            style: Hue.display(24, color: Colors.white, height: 1.25),
+          ),
         ),
       ),
       const SizedBox(height: 24),

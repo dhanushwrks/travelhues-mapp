@@ -44,9 +44,8 @@ Future<void> _show(
 }
 
 /// The one line to read that is on screen.
-String _line(WidgetTester tester) => travelLines
-    .map((l) => l.text)
-    .singleWhere((t) => find.text(t).evaluate().isNotEmpty);
+String _line(WidgetTester tester) =>
+    playfulLines(_three).singleWhere((t) => find.text(t).evaluate().isNotEmpty);
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -80,14 +79,31 @@ void main() {
     final first = _line(tester);
     await tester.pump(const Duration(seconds: 4));
     expect(find.text('Putting the places in order'), findsOneWidget);
-    expect(_line(tester), first);
-    await tester.pump(const Duration(seconds: 4));
     expect(_line(tester), isNot(first));
     await tester.pump(const Duration(seconds: 60));
     expect(
       find.text('Still going. It can take up to a minute'),
       findsOneWidget,
     );
+  });
+
+  test('the jokes fit how they travel', () {
+    Answers by(String mode) => Answers(
+      destination: 'India',
+      getting: Getting(from: 'Bengaluru', mode: mode),
+    );
+    const jet = 'Getting your jet ready';
+    expect(playfulLines(by('')), contains(jet));
+    expect(playfulLines(by('Flight')), contains(jet));
+    for (final mode in ['Drive', 'Taxi', 'Bus', 'Train']) {
+      expect(playfulLines(by(mode)), isNot(contains(jet)), reason: mode);
+      expect(playfulLines(by(mode)), contains('Packing your luggage'));
+    }
+    expect(
+      playfulLines(by('Flight'), changing: true),
+      contains('Unpacking and packing again'),
+    );
+    expect(playfulLines(by('Flight'), changing: true), isNot(contains(jet)));
   });
 
   testWidgets('it fits small phones and very large words', (tester) async {
