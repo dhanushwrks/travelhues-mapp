@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../creator_studio/studio_api.dart';
+import '../trips/attachment_picker.dart';
 
 final ordersRepositoryProvider = Provider<OrdersRepository>(
   (ref) => OrdersRepository(ref.watch(dioProvider)),
@@ -69,6 +70,34 @@ class OrdersRepository {
       _l(await _dio.get<dynamic>('/orders/$id/messages'));
   Future<void> send(String id, String body) async =>
       _dio.post<dynamic>('/orders/$id/messages', data: {'body': body});
+
+  // Files in a Priority DM.
+  Future<void> askForFiles(String id, String note) async => _dio.post<dynamic>(
+    '/me/creator/orders/$id/ask-files',
+    data: {'note': note},
+  );
+  Future<void> sendFile(
+    String id,
+    PickedFile file, {
+    void Function(double done)? onProgress,
+  }) async => _dio.post<dynamic>(
+    '/orders/$id/files',
+    data: file.bytes,
+    options: Options(
+      headers: {
+        Headers.contentLengthHeader: file.bytes.length,
+        'X-File-Name': _u(file.name),
+      },
+      contentType: file.mimeType,
+      sendTimeout: const Duration(minutes: 5),
+      receiveTimeout: const Duration(minutes: 1),
+    ),
+    onSendProgress: (done, _) => onProgress?.call(done / file.bytes.length),
+  );
+  Future<void> removeFile(String id, String fileId) async =>
+      _dio.delete<dynamic>('/orders/$id/files/$fileId');
+  Future<String> fileLink(String id, String fileId) async =>
+      _m(await _dio.get<dynamic>('/orders/$id/files/$fileId/link')).s('url');
 
   // Creator side.
   Future<void> accept(String id) async =>

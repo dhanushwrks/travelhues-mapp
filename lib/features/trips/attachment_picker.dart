@@ -49,22 +49,39 @@ class PickedAttachments {
   final int skipped;
 }
 
-/// Opens the system file picker for tickets, vouchers, and confirmations.
-Future<PickedAttachments> pickAttachments() async {
+/// A PDF or a picture as it is on the phone.
+typedef PickedFile = ({String name, String mimeType, Uint8List bytes});
+
+/// `skipped`: files left out for being too large or an unsupported type.
+typedef PickedFiles = ({List<PickedFile> files, int skipped});
+
+/// Opens the system file picker for PDFs and pictures.
+Future<PickedFiles> pickFiles({required int maxBytes}) async {
   final picked = await FilePicker.pickFiles(
     type: FileType.custom,
     allowedExtensions: _mimeByExtension.keys.toList(),
   );
-  final files = <PendingAttachment>[];
+  final files = <PickedFile>[];
   var skipped = 0;
   for (final file in picked) {
     final mime = _mimeByExtension[(file.extension ?? '').toLowerCase()];
     final size = await file.length() ?? 0;
-    if (mime == null || size == 0 || size > maxAttachmentBytes) {
+    if (mime == null || size == 0 || size > maxBytes) {
       skipped++;
       continue;
     }
-    final ready = attachmentFrom(file.name, await file.readAsBytes());
+    files.add((name: file.name, mimeType: mime, bytes: await file.readAsBytes()));
+  }
+  return (files: files, skipped: skipped);
+}
+
+/// The same for tickets, vouchers and confirmations, ready to upload.
+Future<PickedAttachments> pickAttachments() async {
+  final picked = await pickFiles(maxBytes: maxAttachmentBytes);
+  final files = <PendingAttachment>[];
+  var skipped = picked.skipped;
+  for (final file in picked.files) {
+    final ready = attachmentFrom(file.name, file.bytes);
     ready == null ? skipped++ : files.add(ready);
   }
   return PickedAttachments(files, skipped);

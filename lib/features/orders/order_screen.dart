@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../creator_studio/service_forms.dart';
 import '../creator_studio/studio_api.dart';
+import 'order_files.dart';
 import 'order_labels.dart';
 import 'orders_repository.dart';
 
@@ -96,7 +97,11 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       footer: canWrite ? _composer(o, creator) : null,
       children: [
         if (isOpenOrder(o)) _next(o, creator),
+        if (!creator && filesAsked(o))
+          SendFilesCard(order: o, onSent: _refresh),
         _summary(o, creator),
+        if (canAskForFiles(o))
+          AskFilesCard(order: o, onAsk: () => _askFiles(o)),
         if (o.s('kind') == 'call') _call(o, creator),
         // The yes or no comes before the talk.
         if (isWaitingOrder(o)) ..._actions(o, creator),
@@ -309,13 +314,30 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   color: m.s('senderId') == me ? Hue.panel : Hue.white,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Text(
-                  m.s('body'),
-                  style: Hue.body(
-                    14,
-                    height: 1.4,
-                    color: m.s('senderId') == me ? Colors.white : Hue.ink,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (m.s('body').isNotEmpty)
+                      Text(
+                        m.s('body'),
+                        style: Hue.body(
+                          14,
+                          height: 1.4,
+                          color: m.s('senderId') == me ? Colors.white : Hue.ink,
+                        ),
+                      ),
+                    for (final f in m.l('attachments'))
+                      if (f.s('id').isNotEmpty)
+                        OrderFileTile(
+                          orderId: widget.id,
+                          file: f,
+                          color: m.s('senderId') == me ? Colors.white : Hue.ink,
+                          onRemove: m.s('senderId') == me && !_busy
+                              ? () => _removeFile(f)
+                              : null,
+                        ),
+                  ],
                 ),
               ),
             ),
@@ -415,6 +437,44 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           onPressed: () => _do(() => _repo.complete(widget.id), 'Thanks'),
         ),
     ];
+  }
+
+  Future<void> _askFiles(Json o) async {
+    final open = isOpenOrder(o);
+    final note = await _ask(
+      title: 'Ask for files',
+      sub:
+          'They can send 5 PDFs or pictures, up to 10 MB each. Never ask for passports, cards or passwords.'
+          '${open ? ' This is not your answer yet: you still answer by ${momentLabel(o.s('dueAt'))}.' : ''}',
+      hint: 'What do you need? Your hotel booking...',
+      action: 'Ask',
+    );
+    if (note != null) {
+      await _do(() => _repo.askForFiles(widget.id, note), 'Asked');
+    }
+  }
+
+  Future<void> _removeFile(Json file) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Remove this file?'),
+        content: Text('${file.s('name')} is deleted for both of you.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _do(() => _repo.removeFile(widget.id, file.s('id')), 'Removed');
+    }
   }
 
   Future<void> _meetingLink(String current) async {
