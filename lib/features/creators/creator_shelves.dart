@@ -70,8 +70,42 @@ class CreatorShelves extends ConsumerWidget {
 
   List<Widget> _services(BuildContext context, WidgetRef ref, Json page) {
     final list = page.l('services');
-    if (list.isEmpty) return const [];
     final first = name.split(' ').first;
+    if (list.isEmpty) {
+      return isOwn
+          ? const []
+          : [
+              HueCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                onTap: () => context.push('/orders/ask'),
+                child: Row(
+                  children: [
+                    Icon(Icons.forum_outlined, color: Hue.muted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$first takes no questions right now',
+                            style: Hue.body(14, weight: FontWeight.w700),
+                          ),
+                          Text(
+                            'See creators who do',
+                            style: Hue.body(13, color: Hue.link),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: Hue.muted),
+                  ],
+                ),
+              ),
+            ];
+    }
     final stats = page.m('stats');
     final next = page.s('nextCall');
     return [
@@ -168,11 +202,7 @@ class CreatorShelves extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   price == 0 ? 'Free' : formatInr(price),
-                  style: Hue.body(
-                    13,
-                    weight: FontWeight.w700,
-                    color: Hue.link,
-                  ),
+                  style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
                 ),
               ],
             ),

@@ -99,6 +99,7 @@ class _Content extends ContentRepository {
     String? country,
     int page = 1,
     int limit = 12,
+    String ask = '',
   }) async {
     asked.add(q);
     return CreatorsPage(

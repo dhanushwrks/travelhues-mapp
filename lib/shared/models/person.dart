@@ -220,6 +220,7 @@ class CreatorListItem {
     this.rating,
     this.reviews = 0,
     this.instagram = '',
+    this.dm,
   });
 
   final String username;
@@ -244,6 +245,9 @@ class CreatorListItem {
   /// Their Instagram name, from the link on their profile.
   final String instagram;
 
+  /// The Priority DM they offer now; null when they take no questions.
+  final Map<String, dynamic>? dm;
+
   bool get hasIntro => introVideoUrl.trim().isNotEmpty;
 
   factory CreatorListItem.fromJson(Map<String, dynamic> json) {
@@ -263,6 +267,7 @@ class CreatorListItem {
       rating: (json['rating'] as num?)?.toDouble(),
       reviews: (json['reviews'] as num?)?.toInt() ?? 0,
       instagram: json['instagram'] as String? ?? '',
+      dm: (json['dm'] as Map?)?.cast<String, dynamic>(),
     );
   }
 }
@@ -274,6 +279,7 @@ class CreatorsPage {
     required this.total,
     required this.hasMore,
     required this.items,
+    this.paymentsOpen = false,
   });
 
   final int page;
@@ -282,12 +288,16 @@ class CreatorsPage {
   final bool hasMore;
   final List<CreatorListItem> items;
 
+  /// Whether a question can be sent at all.
+  final bool paymentsOpen;
+
   factory CreatorsPage.fromJson(Map<String, dynamic> json) {
     return CreatorsPage(
       page: (json['page'] as num?)?.toInt() ?? 1,
       limit: (json['limit'] as num?)?.toInt() ?? 8,
       total: (json['total'] as num?)?.toInt() ?? 0,
       hasMore: json['hasMore'] as bool? ?? false,
+      paymentsOpen: json['paymentsOpen'] as bool? ?? false,
       items: (json['items'] as List?)
               ?.whereType<Map>()
               .map((e) => CreatorListItem.fromJson(e.cast<String, dynamic>()))

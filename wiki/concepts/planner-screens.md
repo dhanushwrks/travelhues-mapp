@@ -115,7 +115,9 @@ What creators add to a trip: on a place or a stay, `PlaceExtras` has their photo
 
 A call, a custom plan or a plan review waits for the creator's yes; both sides see how long there is to answer. Priority DMs start at once.
 
-`/orders` lists a traveler's calls and DMs; `/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
+`/orders` lists a traveler's calls and DMs. Its "Ask a creator" opens `/orders/ask`: creators who take a Priority DM (`GET /creators?ask=dm`), with price and answer time, and a button that opens the DM right there. A search also finds the others and says they take no questions; so does a creator's page without services.
+
+`/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
 
 ## Before you go
 
