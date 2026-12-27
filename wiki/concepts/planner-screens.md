@@ -2,7 +2,7 @@
 title: Planner and creator studio screens
 tags: [flutter, planner, studio, navigation]
 sources: [Design canvas "TravelHues traveler and creator app mock", rounds 5 and 6]
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # Planner and creator studio screens
@@ -17,7 +17,7 @@ Built from the round 5 and 6 design mock. API contracts: `travelhues-api/wiki/co
 
 | Role | Tabs (path) |
 |------|-------------|
-| Traveler | Home `/`, Discover `/discover`, Trips `/trips`, Help `/help`, Me `/me` |
+| Traveler | Home `/`, Discover `/discover`, **Plan** (opens a sheet), Trips `/trips`, Me `/me`. Help is a page, `/help` |
 | Creator (`tcc`) | Home `/storefront`, Trips `/creator/trips`, Create `/creator/create`, Shop `/creator/shop`, Earn `/creator/earn` |
 
 **Everyone signs in first**, as a traveller or a creator: there is no guest mode. `openToAll` in `router.dart` lists the only pages that open without an account (`/intro`, `/login*`, `/signup`, `/join*`); any other address leads to `signInPage`, which picks the traveller, creator or team sign-in and comes back to that address after. `main.dart` waits for the saved session (3 seconds at most) so Home never flashes first.

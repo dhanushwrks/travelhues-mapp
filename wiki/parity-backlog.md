@@ -1,5 +1,7 @@
 # Parity backlog (Phase 5+)
 
+History. This follows the first web app, which was removed on 2026-12-24. For the app of today read [planner screens](concepts/planner-screens.md) and [releases](releases.md).
+
 Shipped: Flutter scaffold, role shells (cross-fading tabs, selected-state icons), auth (email + Google), Explore, story detail, Hues, Account, Search, Deals, Destinations, Creators, **My plans** list/desk, **itinerary planner** (Timeline/Map), and — added in this pass:
 
 - **Creator onboarding** — `/join` waitlist (8 steps, last two optional) → request received → admin accepts → `/join/:token` invite redemption (4 steps: account, name and handle, country and birthday, main channel) → guided setup at `/creator/setup`. Paste-an-invite dialog on creator login; `travelhues://open/join/<token>` deep link.
