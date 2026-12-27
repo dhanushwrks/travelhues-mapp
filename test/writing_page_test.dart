@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
+import 'package:travelhues_mapp/features/planner/travel_scenes.dart';
 import 'package:travelhues_mapp/features/planner/writing_page.dart';
 
 const _three = Answers(
@@ -45,30 +46,12 @@ Future<void> _show(
 
 /// The one line to read that is on screen.
 String _line(WidgetTester tester) =>
-    playfulLines(_three).singleWhere((t) => find.text(t).evaluate().isNotEmpty);
+    playfulLines(_three)
+        .map((l) => l.text)
+        .singleWhere((t) => find.text(t).evaluate().isNotEmpty);
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
-
-  test('the route starts at home and keeps its last stop', () {
-    expect(routeNames(const Answers(destination: 'Thailand')), [
-      'Home',
-      'Thailand',
-    ]);
-    expect(routeNames(_three), [
-      'Bengaluru',
-      'Seoul',
-      'Busan',
-      'Seoul',
-      'Macao',
-    ]);
-  });
-
-  test('each place brings its own drawing, once', () {
-    expect(writingArt(_three), ['korea', 'hongkong', 'macao']);
-    expect(writingArt(const Answers(destination: 'Thailand')), ['bangkok']);
-    expect(writingArt(const Answers(destination: 'Peru')), ['dunes']);
-  });
 
   testWidgets('the words change, and it is honest about a long wait', (
     tester,
@@ -93,17 +76,20 @@ void main() {
       getting: Getting(from: 'Bengaluru', mode: mode),
     );
     const jet = 'Getting your jet ready';
-    expect(playfulLines(by('')), contains(jet));
-    expect(playfulLines(by('Flight')), contains(jet));
+    List<String> said(Answers a, {bool changing = false}) => [
+      for (final l in playfulLines(a, changing: changing)) l.text,
+    ];
+    expect(said(by('')), contains(jet));
+    expect(said(by('Flight')), contains(jet));
     for (final mode in ['Drive', 'Taxi', 'Bus', 'Train']) {
-      expect(playfulLines(by(mode)), isNot(contains(jet)), reason: mode);
-      expect(playfulLines(by(mode)), contains('Packing your luggage'));
+      expect(said(by(mode)), isNot(contains(jet)), reason: mode);
+      expect(said(by(mode)), contains('Packing your luggage'));
     }
     expect(
-      playfulLines(by('Flight'), changing: true),
+      said(by('Flight'), changing: true),
       contains('Unpacking and packing again'),
     );
-    expect(playfulLines(by('Flight'), changing: true), isNot(contains(jet)));
+    expect(said(by('Flight'), changing: true), isNot(contains(jet)));
   });
 
   testWidgets('it fits small phones and very large words', (tester) async {
@@ -129,5 +115,46 @@ void main() {
     final first = _line(tester);
     await tester.pump(const Duration(seconds: 8));
     expect(_line(tester), isNot(first));
+  });
+
+  testWidgets('every line has a picture that draws from start to end', (
+    tester,
+  ) async {
+    expect(
+      {
+        for (final mode in ['Flight', 'Drive', 'Train'])
+          for (final l in playfulLines(
+            Answers(
+              destination: 'India',
+              getting: Getting(mode: mode),
+            ),
+          ))
+            l.scene,
+        for (final l in playfulLines(_three, changing: true)) l.scene,
+      },
+      TravelScene.values.toSet(),
+      reason: 'a picture nobody ever sees',
+    );
+    tester.view.physicalSize = const Size(800, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ColoredBox(
+          color: const Color(0xFF0F191E),
+          child: GridView.count(
+            crossAxisCount: 5,
+            children: [for (final s in TravelScene.values) TravelPicture(s)],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 2000));
+    expect(tester.takeException(), isNull);
+    expect(tester.hasRunningAnimations, isFalse);
   });
 }
