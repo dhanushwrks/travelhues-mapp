@@ -21,6 +21,7 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v25 | 26 Dec | [46](https://github.com/dhanushwrks/travelhues-mapp/pull/46) | Both faults fixed | Yes |
 | v26 | 26 Dec | [47](https://github.com/dhanushwrks/travelhues-mapp/pull/47) | What Niya understood, her question, creators she learned from | What you asked for, the way to places, places not on the map |
 | v27 | 27 Dec | [48](https://github.com/dhanushwrks/travelhues-mapp/pull/48) | Playful lines while Niya plans | Yes |
+| v28 | 27 Dec | [50](https://github.com/dhanushwrks/travelhues-mapp/pull/50) | Moving pictures for any trip while Niya plans | Not yet |
 
 ## Never seen on a phone
 
