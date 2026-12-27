@@ -1100,14 +1100,17 @@ class _HuePageState extends State<HuePage> {
   Widget _foot(BuildContext context) {
     final open = widget.footer != null;
     _footer = widget.footer ?? _footer;
-    return DecoratedBox(
+    return AnimatedContainer(
+      key: const Key('page-foot'),
+      duration: HueMotion.of(context, HueMotion.soft),
       decoration: BoxDecoration(
         color: Hue.ground,
         boxShadow: [
           BoxShadow(
-            color: Color(0x3312232A),
+            // Without buttons the bar has no height, but its shadow would show.
+            color: open ? const Color(0x3312232A) : const Color(0x0012232A),
             blurRadius: 18,
-            offset: Offset(0, -10),
+            offset: const Offset(0, -10),
             spreadRadius: -14,
           ),
         ],

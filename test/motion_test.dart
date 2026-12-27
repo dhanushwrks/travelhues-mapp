@@ -237,6 +237,38 @@ void main() {
     expect(find.text('Save'), findsNothing);
   });
 
+  testWidgets('a page without buttons at the bottom shows no shadow there', (
+    tester,
+  ) async {
+    Widget page(bool ready) => _app(
+      HuePage(
+        title: 'Edit',
+        footer: ready ? HueButton('Save', onPressed: () {}) : null,
+        children: const [Text('Form')],
+      ),
+    );
+    double shadow() {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byKey(const Key('page-foot')),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return (box.decoration as BoxDecoration).boxShadow!.single.color.a;
+    }
+
+    await tester.pumpWidget(page(false));
+    expect(shadow(), 0);
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    expect(shadow(), greaterThan(0));
+    await tester.pumpWidget(page(false));
+    await tester.pumpAndSettle();
+    expect(shadow(), 0);
+  });
+
   testWidgets('with less motion everything is there at once', (tester) async {
     Widget page(bool loaded) => _app(
       still: true,

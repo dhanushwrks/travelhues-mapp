@@ -23,7 +23,8 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v27 | 27 Dec | [48](https://github.com/dhanushwrks/travelhues-mapp/pull/48) | Playful lines while Niya plans | Yes |
 | v28 | 27 Dec | [50](https://github.com/dhanushwrks/travelhues-mapp/pull/50) | Moving pictures for any trip while Niya plans | Four of the fifteen pictures |
 | v29 | 27 Dec | [51](https://github.com/dhanushwrks/travelhues-mapp/pull/51) | Ask a creator: who takes a Priority DM, and sending one from Calls and DMs | The list, the sheet and a search; nothing was sent |
-| v30 | 27 Dec | [52](https://github.com/dhanushwrks/travelhues-mapp/pull/52) | Asking for and sending files in a Priority DM | Not yet |
+| v30 | 27 Dec | [52](https://github.com/dhanushwrks/travelhues-mapp/pull/52) | Asking for and sending files in a Priority DM | Home, Calls and DMs, Ask a creator; no file was sent |
+| v31 | 27 Dec | Branch `footer-shadow` | No grey shadow at the bottom of pages without a button there | Not yet |
 
 ## Never seen on a phone
 
@@ -37,6 +38,6 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 
 ## Server it needs
 
-The live server has everything up to v30, deployed on 27 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
+The live server has everything up to v31, deployed on 27 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
 
 Add a row for every build, and move a line out of the list above once it was seen.
