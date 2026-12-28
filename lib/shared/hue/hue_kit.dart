@@ -201,6 +201,7 @@ class StockArt extends StatelessWidget {
     'china',
     'armenia',
     'azerbaijan',
+    'srilanka',
     'sakura',
     'songkran',
     'rhododendron',
@@ -242,6 +243,7 @@ class StockArt extends StatelessWidget {
     if (p.contains(RegExp('armenia|yerevan'))) return 'armenia';
     if (p.contains(RegExp('azerbaijan|baku'))) return 'azerbaijan';
     if (p.contains(RegExp('georgia|tbilisi|kazbegi'))) return 'georgia';
+    if (p.contains(RegExp('sri ?lanka|colombo|sigiriya'))) return 'srilanka';
     // Not Chinatown.
     if (p.contains(RegExp(r'\bchina\b|beijing|shanghai'))) return 'china';
     if (p.contains('korea') || p.contains('seoul')) return 'korea';
@@ -498,7 +500,7 @@ class HueButton extends StatelessWidget {
         Size(expand ? double.infinity : 0, secondary ? 44 : 50),
       ),
       padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 18),
+        EdgeInsets.symmetric(horizontal: 18, vertical: 6),
       ),
       shape: WidgetStatePropertyAll(
         StadiumBorder(
@@ -535,7 +537,15 @@ class HueButton extends StatelessWidget {
                 Icon(icon, size: 18),
                 const SizedBox(width: 6),
               ],
-              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+              // Two lines when the phone's text is large.
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           );
     final enabled = !busy && onPressed != null;
@@ -562,11 +572,15 @@ class HueChip extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onTap,
+    this.tick = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Shows a tick in front once chosen, where several can be.
+  final bool tick;
 
   @override
   Widget build(BuildContext context) {
@@ -592,17 +606,41 @@ class HueChip extends StatelessWidget {
             },
             child: Container(
               constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              // As wide with its tick as without: the others must not move
+              // under the finger.
+              padding: EdgeInsets.symmetric(
+                horizontal: !tick
+                    ? 14
+                    : selected
+                    ? 10
+                    : 20,
+              ),
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(
-                  label,
-                  style: Hue.body(
-                    13,
-                    weight: FontWeight.w600,
-                    color: Color.lerp(Hue.ink, Colors.white, on)!,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (tick && selected)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 4),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: Hue.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: Color.lerp(Hue.ink, Colors.white, on)!,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

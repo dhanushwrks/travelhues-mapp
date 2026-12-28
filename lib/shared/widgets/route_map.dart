@@ -33,6 +33,7 @@ class RouteMapPoint {
     this.byRoad = true,
     this.named = false,
     this.dot,
+    this.again = false,
   });
 
   final String id;
@@ -56,6 +57,9 @@ class RouteMapPoint {
 
   /// A small dot of this colour in place of a numbered pin.
   final Color? dot;
+
+  /// Back at a point that has its pin already: only the line goes there.
+  final bool again;
 
   LatLng get latLng => LatLng(lat, lng);
 
@@ -496,6 +500,7 @@ class _RouteMapState extends ConsumerState<RouteMap>
           a[i].number != b[i].number ||
           a[i].byRoad != b[i].byRoad ||
           a[i].dot != b[i].dot ||
+          a[i].again != b[i].again ||
           a[i].area != b[i].area) {
         return false;
       }
@@ -721,7 +726,8 @@ class _RouteMapState extends ConsumerState<RouteMap>
           markers: {
             for (var i = 0; i < points.length; i++)
               if (_pinOf(points, i) case final pin
-                  when pin == null || _pins.containsKey(pin))
+                  when !points[i].again &&
+                      (pin == null || _pins.containsKey(pin)))
                 Marker(
                   // A new marker for a new picture, see [_loadPins].
                   markerId: MarkerId(

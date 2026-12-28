@@ -154,6 +154,8 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     // Signing in to save keeps this plan.
     ref.read(aiDraftProvider.notifier).askOnReturn = false;
     setState(() => busy = 'save');
+    // Saving clears the answers.
+    final been = ref.read(newTripProvider).isPast;
     final id = await createPlan(
       context,
       ref,
@@ -167,7 +169,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     if (!mounted) return;
     // The questions open the planner in their own place.
     if (id != null && widget.forCreator) return context.pop(id);
-    if (id != null && d.fromAi) {
+    if (id != null && d.fromAi && !been) {
       await offerPro(
         context,
         ref,
@@ -247,7 +249,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
   );
 
   /// Why this is not Niya's plan, and what they can do about it.
-  List<Widget> _standard(Draft d) {
+  List<Widget> _standard(Draft d, bool been) {
     final stop = d.stopped;
     final signedIn = ref.watch(sessionProvider).value != null;
     final why = stop == null
@@ -259,7 +261,9 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       HueCard(
         color: Hue.blush,
         child: Text(
-          '$why This is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
+          been
+              ? '$why ${d.summary}'
+              : '$why This is our standard plan from your answers. It does not use what you wrote. ${d.summary}',
           style: Hue.body(14, color: Hue.rust, height: 1.5),
         ),
       ),
@@ -299,7 +303,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
     ),
     children: [
       if (!d.fromAi)
-        ..._standard(d)
+        ..._standard(d, a.isPast)
       else ...[
         HueCard(
           color: Hue.mint,
@@ -308,7 +312,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
             style: Hue.body(14, color: Hue.green, height: 1.5),
           ),
         ),
-        if (d.wishes.isNotEmpty) _WishesCard(wishes: d.wishes),
+        if (d.wishes.isNotEmpty) _WishesCard(wishes: d.wishes, been: a.isPast),
         if (d.question.isNotEmpty)
           HueCard(
             child: Column(
@@ -334,16 +338,19 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Want something different?',
+                a.isPast ? 'Is this how it went?' : 'Want something different?',
                 style: Hue.body(15, weight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
-              HueChipWrap(
-                options: changesFor(d),
-                isSelected: (c) => _change.text == c,
-                onTap: (c) => setState(() => _change.text = c),
-              ),
-              const SizedBox(height: 12),
+              // Nobody but them knows what is missing.
+              if (!a.isPast) ...[
+                HueChipWrap(
+                  options: changesFor(d),
+                  isSelected: (c) => _change.text == c,
+                  onTap: (c) => setState(() => _change.text = c),
+                ),
+                const SizedBox(height: 12),
+              ],
               TextField(
                 controller: _change,
                 onChanged: (_) => setState(() {}),
@@ -351,7 +358,11 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
                 maxLines: 3,
                 maxLength: 500,
                 style: Hue.body(14),
-                decoration: tripInput('Or say it your way').copyWith(
+                decoration: tripInput(
+                  a.isPast
+                      ? 'Say what is missing or did not happen'
+                      : 'Or say it your way',
+                ).copyWith(
                   suffixIcon: VoiceButton(
                     controller: _change,
                     maxLength: 500,
@@ -361,7 +372,7 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
               ),
               const SizedBox(height: 12),
               HueButton(
-                'Change my plan',
+                a.isPast ? 'Change my days' : 'Change my plan',
                 icon: Icons.auto_awesome_rounded,
                 secondary: true,
                 onPressed: _change.text.trim().isEmpty || busy.isNotEmpty
@@ -375,13 +386,18 @@ class _AiPlanScreenState extends ConsumerState<AiPlanScreen> {
       for (final day in d.days)
         _DayCard(
           day: day,
+          been: a.isPast,
           onRemove: (i) => _dropItem(d, day.n, i),
           there: day.n == 1 && !widget.forCreator ? d.there : null,
           home: day.last && !widget.forCreator ? d.home : null,
           onTravel: (mode, {required there}) => _travel(d, mode, there: there),
         ),
       Text(
-        d.fromAi
+        a.isPast
+            ? d.fromAi
+                  ? 'Written by Niya, our AI. Take out what you did not do.'
+                  : 'You can add to your days once the trip is saved.'
+            : d.fromAi
             ? 'Written by Niya, our AI. Travel times are estimates. Check them, and opening days, before you go.'
             : 'Check opening days and times before you go.',
         style: Hue.body(12, color: Hue.muted),
@@ -428,7 +444,8 @@ class _CreditsCard extends StatelessWidget {
 
 /// What Niya read in their words, and whether the plan has it.
 class _WishesCard extends StatelessWidget {
-  const _WishesCard({required this.wishes});
+  const _WishesCard({required this.wishes, required this.been});
+  final bool been;
   final List<DraftWish> wishes;
 
   @override
@@ -437,7 +454,7 @@ class _WishesCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'What you asked for',
+          been ? 'What you told us' : 'What you asked for',
           style: Hue.body(15, weight: FontWeight.w700),
         ),
         for (final w in wishes.where((w) => w.wish.isNotEmpty))
@@ -499,7 +516,11 @@ class _DayCard extends StatelessWidget {
     required this.onTravel,
     this.there,
     this.home,
+    this.been = false,
   });
+
+  /// It has already happened.
+  final bool been;
 
   /// The day starts with the way there, or ends with the way home.
   final DraftLeg? there;
@@ -536,7 +557,11 @@ class _DayCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              day.last ? 'Pack and head home' : 'Free day',
+              been
+                  ? 'Nothing here yet'
+                  : day.last
+                  ? 'Pack and head home'
+                  : 'Free day',
               style: Hue.body(13, color: Hue.muted),
             ),
           ),

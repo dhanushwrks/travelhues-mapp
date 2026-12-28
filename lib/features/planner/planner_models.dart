@@ -724,6 +724,9 @@ class Answers {
 
   /// The API plans trips of up to this many days.
   static const maxDays = 31;
+
+  /// How long ago a past trip can have been. The API says the same.
+  static const yearsBack = 10;
   static const maxPeople = 12;
 
   /// The first country.
@@ -804,6 +807,15 @@ class Answers {
 
   bool get specific => dateMode == 'specific';
 
+  /// The last day is over: a trip to keep, not one to plan.
+  bool get isPast {
+    final now = DateTime.now();
+    return specific &&
+        start != null &&
+        end != null &&
+        end!.isBefore(DateTime(now.year, now.month, now.day));
+  }
+
   /// Friends and family are counted; solo is one and a couple is two.
   bool get countsPeople => who == 'Friends' || who == 'Family';
 
@@ -874,7 +886,7 @@ class Answers {
   String get when => !datesReady
       ? ''
       : specific
-      ? '${start!.day} ${_monthNames[start!.month - 1]} to ${end!.day} ${_monthNames[end!.month - 1]}'
+      ? '${start!.day} ${_monthNames[start!.month - 1]} to ${end!.day} ${_monthNames[end!.month - 1]}${isPast ? ' ${end!.year}' : ''}'
       : '$month, $days days';
 
   String get people {
@@ -970,7 +982,8 @@ class Answers {
     'pace': pace,
     'interests': interests.toList(),
     'brief': brief,
-    'getting': getting.toJson(),
+    // Nobody has to get to a trip that is over.
+    if (!isPast) 'getting': getting.toJson(),
   };
 
   /// The answers behind a saved plan (`answers` in the plan view).
@@ -1646,6 +1659,19 @@ class PlanSummary {
   final int daysToGo;
   final Bookings bookings;
 
+  /// Its days, with the one they only get home on.
+  int get dayCount {
+    final first = DateTime.tryParse(startDate);
+    final last = DateTime.tryParse(endDate);
+    if (flexible || first == null || last == null) return nights + 1;
+    return DateTime.utc(
+          last.year,
+          last.month,
+          last.day,
+        ).difference(DateTime.utc(first.year, first.month, first.day)).inDays +
+        1;
+  }
+
   /// How many days in [now] is, by the phone's clock: it follows the traveller
   /// to where they are. 0 is the day before, null without dates.
   int? dayAt(DateTime now) {
@@ -1661,6 +1687,13 @@ class PlanSummary {
 
   bool get ended => endedAt.isNotEmpty;
 
+  /// A completed trip: nothing to book or prepare, only to look back on.
+  bool isOver([DateTime? now]) {
+    if (buildsTrip.isNotEmpty) return false;
+    final at = dayAt(now ?? DateTime.now());
+    return ended || (at != null && at > dayCount && !isLive(now));
+  }
+
   /// Its first day has come: there is something to put in the journal.
   bool hasBegun([DateTime? now]) => (dayAt(now ?? DateTime.now()) ?? 0) >= 1;
 
@@ -1668,7 +1701,7 @@ class PlanSummary {
   /// more, then the trip is simply over.
   bool isLive([DateTime? now]) {
     final at = dayAt(now ?? DateTime.now());
-    return startedAt.isNotEmpty && !ended && at != null && at <= nights + 3;
+    return startedAt.isNotEmpty && !ended && at != null && at <= dayCount + 2;
   }
 
   /// From the day before it begins until its last day.
@@ -1678,26 +1711,29 @@ class PlanSummary {
         share.role != 'viewer' &&
         at != null &&
         at >= 0 &&
-        at <= nights + 1;
+        at <= dayCount;
   }
 
   /// Still to come, or going on right now.
   bool isCurrent([DateTime? now]) {
     if (ended) return false;
     final at = dayAt(now ?? DateTime.now());
-    return daysToGo >= 0 || isLive(now) || (at != null && at <= nights + 1);
+    return daysToGo >= 0 || isLive(now) || (at != null && at <= dayCount);
   }
+
+  /// Belongs with the past trips in a list.
+  bool isPast([DateTime? now]) => buildsTrip.isEmpty && !isCurrent(now);
 
   String get countdown => buildsTrip.isNotEmpty
       // A trip a creator writes never starts or ends.
       ? month
-      : ended
+      : isOver()
       ? 'Finished'
       : daysToGo <= 0 && !flexible && isCurrent()
       ? switch (dayAt(DateTime.now()) ?? 1) {
           < 1 => 'Tomorrow',
-          final n when n > nights + 1 => 'Last day to close',
-          final n => 'Day $n of ${nights + 1}',
+          final n when n > dayCount => 'Last day to close',
+          final n => 'Day $n of $dayCount',
         }
       : flexible && daysToGo >= 0
       ? month
@@ -2081,6 +2117,8 @@ class PlanItem {
     this.bookAt = const [],
     this.guide,
     this.ride,
+    this.leaves,
+    this.lands,
     this.leg = '',
     this.mode = '',
     this.ways = const [],
@@ -2113,7 +2151,10 @@ class PlanItem {
   /// Stays: when they leave, HH:MM. [time] is the check-in.
   final String checkOut;
 
-  /// The ride back to the stay at the end of a day.
+  /// What its mark shows: the way back to the stay is about the stay.
+  String get mark => back ? 'Stay' : kind;
+
+  /// A ride back to the stay, at the end of a day or in the middle of it.
   final bool back;
 
   /// Journeys: airport or town, who runs it, its number and when it gets in.
@@ -2141,6 +2182,10 @@ class PlanItem {
 
   /// Flights: how to get to the airport. Null for people who only look.
   final AirportRide? ride;
+
+  /// Flights: both airports, when we know them.
+  final AirportStop? leaves;
+  final AirportStop? lands;
 
   /// Partners to book it with. Empty once booked, and for things nobody books.
   final List<BookingLink> bookAt;
@@ -2207,6 +2252,8 @@ class PlanItem {
     ride: m['ride'] is Map<String, dynamic>
         ? AirportRide.fromJson(m['ride'] as Map<String, dynamic>)
         : null,
+    leaves: AirportStop.maybe(m['leaves']),
+    lands: AirportStop.maybe(m['lands']),
     leg: _s((m['details'] as Map?)?['leg']),
     from: _s((m['details'] as Map?)?['from']),
     to: _s((m['details'] as Map?)?['to']),
@@ -2239,9 +2286,21 @@ class AirportRide {
     this.url = '',
     this.itemId = '',
     this.bookAt = const [],
+    this.startKind = '',
+    this.startTitle = '',
+    this.options = const [],
   });
   final String code;
   final String name;
+
+  /// Where they set out from: `home`, `stay`, `place`, or empty when they are
+  /// on the way already. Home has no name: that stays private.
+  final String startKind;
+  final String startTitle;
+  bool get fromHome => startKind == 'home';
+
+  /// The ways from there. Empty: Google Maps has to say how long it takes.
+  final List<CommuteOption> options;
 
   /// False: the airport is our guess, so the ticket has the last word.
   final bool sure;
@@ -2272,8 +2331,40 @@ class AirportRide {
       url: _s(m['url']),
       itemId: _s(m['itemId']),
       bookAt: BookingLink.list(m['bookAt']),
+      startKind: _s((m['start'] as Map?)?['kind']),
+      startTitle: _s((m['start'] as Map?)?['title']),
+      options: CommuteOption.list(m['options']),
     );
   }
+}
+
+/// An airport as a stop of the day.
+class AirportStop {
+  const AirportStop({
+    required this.code,
+    required this.name,
+    this.time = '',
+    this.through = false,
+  });
+  final String code;
+
+  /// "Bengaluru airport".
+  final String name;
+
+  /// When they land, HH:MM. Empty: not known.
+  final String time;
+
+  /// They landed here a moment ago and fly on.
+  final bool through;
+
+  static AirportStop? maybe(Object? m) => m is Map && _s(m['name']).isNotEmpty
+      ? AirportStop(
+          code: _s(m['code']),
+          name: _s(m['name']),
+          time: _s(m['time']),
+          through: _b(m['through']),
+        )
+      : null;
 }
 
 /// A Google place pinned to a plan item.
@@ -2407,7 +2498,11 @@ class PlaceSearchResult {
     required this.place,
     required this.fromGoogle,
     required this.results,
+    this.bookAt = const [],
   });
+
+  /// Things to do: the same words on the pages of our partners.
+  final List<BookingLink> bookAt;
   final String place;
   final bool fromGoogle;
   final List<PlaceResult> results;
@@ -2417,6 +2512,7 @@ class PlaceSearchResult {
         place: _s(m['place']),
         fromGoogle: _s(m['source']) == 'google',
         results: _maps(m['results']).map(PlaceResult.fromJson).toList(),
+        bookAt: BookingLink.list(m['bookAt']),
       );
 }
 
@@ -2497,7 +2593,55 @@ class PlanDay {
     this.end,
     this.checkOut,
     this.title = '',
+    this.homeward = false,
+    this.woke = '',
+    this.sleeps = '',
   });
+
+  /// They only get home: the trip itself ended the evening before.
+  final bool homeward;
+
+  /// The names of the stay they wake up in and the one they sleep in.
+  final String woke;
+  final String sleeps;
+
+  /// Where a ride back at [at] goes. On a day that changes stays that is the
+  /// old one until they check in at the new one.
+  String stayAt(int at) {
+    if (woke.isEmpty || sleeps.isEmpty) return woke.isEmpty ? sleeps : woke;
+    final checkIn = items.indexWhere((i) => i.kind == 'Stay');
+    return checkIn >= at && woke != sleeps ? woke : sleeps;
+  }
+
+  /// Whether they can go back to their stay between two items.
+  bool canGoBackAt(int at) {
+    if (stayAt(at).isEmpty) return false;
+    PlanItem? stop(Iterable<PlanItem> rows) =>
+        rows.where((i) => i.kind != 'Note').firstOrNull;
+    final before = stop(items.take(at).toList().reversed);
+    final after = stop(items.skip(at));
+    return before != null &&
+        !before.back &&
+        before.kind != 'Stay' &&
+        before.kind != 'Flight' &&
+        !(after?.back ?? false);
+  }
+
+  /// Whether the day ends with a journey away: a flight, or a ride to it.
+  bool get endsAway =>
+      items.any((i) => i.leg == 'home' || (last && i.kind == 'Flight'));
+
+  /// What [hop] starts from, in words: a place, the stay, or an airport.
+  String fromOf(Hop hop) {
+    final i = items.where((i) => i.id == hop.from).firstOrNull;
+    if (i == null) return '';
+    if (i.back) return i.title.replaceFirst('Back to ', '');
+    return i.kind == 'Flight' ? (i.lands?.name ?? i.title) : i.title;
+  }
+
+  /// The flight that landed this morning, when the day starts at its airport.
+  bool get startsAtAirport =>
+      start != null && arrivals.any((a) => a.itemId == start!.itemId);
 
   /// The name somebody gave the day. Empty: called after what is on it.
   final String title;
@@ -2511,10 +2655,14 @@ class PlanDay {
   final CheckOut? checkOut;
 
   /// Where the check-out goes among the items: after what has an earlier time,
-  /// else first.
+  /// else after the last time they go back to it, else first.
   int get checkOutAt {
     final time = checkOut?.time ?? '';
-    if (time.isEmpty) return 0;
+    if (time.isEmpty) {
+      final checkIn = items.indexWhere((i) => i.kind == 'Stay');
+      final before = checkIn < 0 ? items : items.sublist(0, checkIn);
+      return before.lastIndexWhere((i) => i.back) + 1;
+    }
     return items.lastIndexWhere(
           (i) => i.time.isNotEmpty && i.time.compareTo(time) <= 0,
         ) +
@@ -2537,7 +2685,10 @@ class PlanDay {
   final List<DayTrip> trips;
 
   /// What arrives that morning, after a night on the way.
-  final List<({String itemId, String kind, String title, String time})>
+  /// [airport] is empty unless it is a flight whose airport we know.
+  final List<
+    ({String itemId, String kind, String title, String time, String airport})
+  >
   arrivals;
 
   /// "Home", or "Kowloon, day trip to Taipa".
@@ -2571,6 +2722,9 @@ class PlanDay {
     end: end,
     checkOut: checkOut,
     title: title,
+    homeward: homeward,
+    woke: woke,
+    sleeps: sleeps,
   );
   final int n;
   final String date;
@@ -2621,6 +2775,9 @@ class PlanDay {
     end: DayEnd.maybe(m['end']),
     checkOut: CheckOut.maybe(m['checkOut']),
     title: _s(m['title']),
+    homeward: _b(m['homeward']),
+    woke: _s(((m['stays'] as Map?)?['woke'] as Map?)?['title']),
+    sleeps: _s(((m['stays'] as Map?)?['sleeps'] as Map?)?['title']),
     arrivals: [
       for (final a in _maps(m['arrivals']))
         (
@@ -2628,6 +2785,7 @@ class PlanDay {
           kind: _s(a['kind']),
           title: _s(a['title']),
           time: _s(a['time']),
+          airport: _s(a['airport']),
         ),
     ],
   );
@@ -3180,6 +3338,10 @@ class PlanView {
 
   bool get canEdit => summary.share.role != 'viewer';
 
+  /// The last day of the trip itself. A day after it is only for getting home.
+  int get lastDay =>
+      days.where((d) => d.last).firstOrNull?.n ?? days.length;
+
   /// A creator is making it for others: nothing to book, pack or date.
   bool get building => summary.buildsTrip.isNotEmpty;
 
@@ -3200,9 +3362,14 @@ class PlanView {
     ],
   );
 
-  List<PlanItem> get bookable => [
-    for (final d in days) ...d.items.where((i) => i.bookable),
-  ];
+  /// What has a booking, or needs one. A trip that is over needs none.
+  List<PlanItem> get bookable {
+    final over = summary.isOver();
+    return [
+      for (final d in days)
+        ...d.items.where((i) => i.bookable && (i.done || !over)),
+    ];
+  }
 
   factory PlanView.fromJson(Map<String, dynamic> m) => PlanView(
     raw: m,
@@ -3358,6 +3525,19 @@ class TripShare {
   }
 }
 
+/// How emailing the invite to one address went.
+class EmailInvite {
+  const EmailInvite(this.email, this.state, this.message);
+  final String email;
+
+  /// `sent`, `member`, `recent`, `limit` or `failed`.
+  final String state;
+  final String message;
+
+  /// Nothing left to do about it.
+  bool get settled => state != 'failed' && state != 'limit';
+}
+
 /// What an invite code is for, before joining.
 class TripInvite {
   const TripInvite({
@@ -3436,6 +3616,9 @@ class TripWish {
   DateTime? get start => DateTime.tryParse(_s(_m['startDate']));
   DateTime? get end => DateTime.tryParse(_s(_m['endDate']));
 
+  /// They have been already.
+  bool get past => _b(_m['past']);
+
   bool get empty =>
       destination.isEmpty &&
       start == null &&
@@ -3497,6 +3680,13 @@ class TripWish {
               start!.month,
               start!.day + (days > 1 ? days : a.days) - 1,
             ),
+      );
+    } else if (past) {
+      // They were there on certain days, so those are asked for.
+      next = next.copyWith(
+        dateMode: '',
+        month: '',
+        days: days > 1 ? days : null,
       );
     } else if (days > 0 || month.isNotEmpty) {
       next = next.copyWith(

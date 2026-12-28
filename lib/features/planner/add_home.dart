@@ -107,7 +107,11 @@ class AddHome extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        _tilesOf(plan.building ? _creatorTiles : _tiles),
+        _tilesOf([
+          for (final t in plan.building ? _creatorTiles : _tiles)
+            // Nobody but them knows what they did.
+            if (t.$1 != 'Ideas' || !plan.summary.isOver()) t,
+        ]),
         if (plan.building) ...[
           const SizedBox(height: 20),
           Text('EXTRAS, IF YOU LIKE', style: Hue.label()),
@@ -215,6 +219,22 @@ class AddHome extends ConsumerWidget {
           sub: wayWords(end),
           action: 'Add',
           onTap: () => onBack(end),
+        )
+      else if (back == null &&
+          (d.last ||
+              d.endsAway ||
+              d.overnight.isNotEmpty ||
+              d.checkOut != null) &&
+          d.items.any((i) => i.isPlace) &&
+          d.stayAt(d.items.length).isNotEmpty)
+        // The day they leave: back for the bags, then on.
+        StayRow(
+          icon: Icons.keyboard_return_rounded,
+          title: 'Back to ${d.stayAt(d.items.length)}',
+          sub: 'Pick up your bags before you leave',
+          action: 'Add',
+          onTap: () =>
+              onBack(DayEnd(title: d.stayAt(d.items.length), itemId: '')),
         )
       else if (back != null)
         StayRow(

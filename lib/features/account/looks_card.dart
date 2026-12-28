@@ -44,7 +44,8 @@ class LooksCard extends ConsumerWidget {
 }
 
 /// Beside Settings on Me: a moon to go dark, a sun to go light, in one tap.
-/// Following the phone again is on the message after it, and in Settings.
+/// The page changing is answer enough, so no message. Following the phone again
+/// is in Settings.
 class LooksButton extends ConsumerWidget {
   const LooksButton({super.key});
 
@@ -67,14 +68,9 @@ class LooksButton extends ConsumerWidget {
         label: dark ? 'Switch to light' : 'Switch to dark',
         onTap: () {
           HapticFeedback.selectionClick();
-          final looks = ref.read(looksProvider.notifier);
-          looks.choose(dark ? Looks.light : Looks.dark);
-          hueToast(
-            context,
-            dark ? 'Light from now on' : 'Dark from now on',
-            action: 'Same as phone',
-            onAction: () => looks.choose(Looks.auto),
-          );
+          ref
+              .read(looksProvider.notifier)
+              .choose(dark ? Looks.light : Looks.dark);
         },
       ),
     );

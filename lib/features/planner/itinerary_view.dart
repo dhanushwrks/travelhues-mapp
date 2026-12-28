@@ -283,12 +283,12 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
     for (final d in plan.days)
       DayRow(
         n: d.n,
-        title: dayTitle(d),
+        title: dayTitle(d, over: plan.summary.isOver()),
         sub: [
           if (d.date.isNotEmpty) d.label,
           d.where,
         ].where((e) => e.isNotEmpty).join(', '),
-        text: d.planned == dayTitle(d) ? '' : d.planned,
+        text: d.planned == dayTitle(d, over: plan.summary.isOver()) ? '' : d.planned,
         asks: _asks(plan, d),
         art: StockArt.forPlace('${d.place} ${plan.countryOn(d)}'),
         onTap: () => _go(d.n),
@@ -365,7 +365,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
           if (d.date.isNotEmpty) d.label,
           d.where,
         ].where((e) => e.isNotEmpty).join(', '),
-        title: dayTitle(d),
+        title: dayTitle(d, over: plan.summary.isOver()),
         weather: weather.days[d.n] == null
             ? null
             : DayWeatherLine(plan: plan, weather: weather, day: d.n),
@@ -384,7 +384,9 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Text(
-            'Nothing planned yet.',
+            d.homeward
+                ? 'You travel overnight and get home today.'
+                : 'Nothing planned yet.',
             style: Hue.body(15, color: Hue.muted),
           ),
         ),
@@ -392,7 +394,9 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
       for (final (i, item) in d.items.indexed) ...[
         if (d.checkOut != null && i > 0 && d.checkOutAt == i)
           checkOutRow(d, onStay: _details),
-        if (item.ride case final ride?)
+        if (leavesHomeBefore(d, item))
+          const StayRow(icon: Icons.home_rounded, title: 'Leave home'),
+        if (item.ride case final ride? when !(item.leaves?.through ?? false))
           Padding(
             padding: const EdgeInsets.only(left: 42, bottom: 10),
             child: AirportRideRow(
@@ -402,7 +406,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
           ),
         TripStop(
           key: _rows.putIfAbsent(item.id, GlobalKey.new),
-          kind: item.kind,
+          kind: item.mark,
           time: item.time,
           title: item.title,
           text: item.kind == 'Stay' && item.nights > 0
@@ -421,12 +425,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               : () => _pick(item.id),
           onHop: () => showWays(
             context,
-            from:
-                d.items
-                    .where((x) => x.id == hops[item.id]!.from)
-                    .firstOrNull
-                    ?.title ??
-                '',
+            from: d.fromOf(hops[item.id]!),
             to: item.title,
             hop: hops[item.id]!,
             canAdd: false,
@@ -439,6 +438,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               ? () => _details(item.id, booking: true)
               : null,
         ),
+        ?airportAfter(d, item),
       ],
       if (d.items.isNotEmpty &&
           d.checkOut != null &&
@@ -446,7 +446,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
         checkOutRow(d, onStay: _details),
       if (d.overnight.isNotEmpty)
         NightOnTheWay(to: d.overnight)
-      else if (!d.last)
+      else if (!d.last && !d.homeward)
         TonightCard(
           stay: d.stay,
           way: wayWords(d.end),
@@ -473,7 +473,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
       ],
       const SizedBox(height: 20),
       if (next != null)
-        NextDay(n: next.n, title: dayTitle(next), onTap: () => _go(next.n))
+        NextDay(n: next.n, title: dayTitle(next, over: plan.summary.isOver()), onTap: () => _go(next.n))
       else
         HueButton(
           'Back to the overview',

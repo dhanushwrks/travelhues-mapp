@@ -36,6 +36,25 @@ List<RouteMapPoint> planPoints(PlanView plan, int day) {
     var byRoad = true;
     for (final i in d.items) {
       if (_notByRoad.contains(i.kind)) byRoad = false;
+      if (i.back && !whole) {
+        // Back at the stay: the way on starts there, not at the place before.
+        final stay = _stayNamed(plan, d, i.title.replaceFirst('Back to ', ''));
+        if (stay == null) continue;
+        points.add(
+          RouteMapPoint(
+            id: i.id,
+            lat: stay.lat!,
+            lng: stay.lng!,
+            label: i.title,
+            byRoad: byRoad && !i.sub.startsWith('Walk'),
+            // Without a pin of its own that day it gets a dot, once.
+            dot: Hue.green,
+            again: points.any((p) => p.lat == stay.lat && p.lng == stay.lng),
+          ),
+        );
+        byRoad = true;
+        continue;
+      }
       if (!(i.place?.hasPoint ?? false)) continue;
       n++;
       final way = hops[i.id];
@@ -76,6 +95,16 @@ List<RouteMapPoint> planPoints(PlanView plan, int day) {
   }
   return [...points, ...areas.values];
 }
+
+/// Where the stay called [name] is, when it was found on Google. The latest one
+/// before the end of day [d].
+PlacePin? _stayNamed(PlanView plan, PlanDay d, String name) => [
+  for (final o in plan.days)
+    if (o.n <= d.n)
+      for (final i in o.items)
+        if (i.kind == 'Stay' && i.title == name && (i.place?.hasPoint ?? false))
+          i.place!,
+].lastOrNull;
 
 PlanStop? _stopOf(PlanView plan, String place) => plan.stops
     .where((s) => s.place == place && s.lat != null && s.lng != null)
@@ -326,10 +355,12 @@ class _MapControls extends StatelessWidget {
 }
 
 /// Whether a line joins them: the stops of a day, or the places of the trip.
-bool joined(List<RouteMapPoint> points) =>
-    points.length > 1 &&
-    (points.every((p) => p.named) ||
-        points.map((p) => p.number).toSet().length == points.length);
+bool joined(List<RouteMapPoint> points) {
+  if (points.length < 2) return false;
+  final pins = points.where((p) => p.dot == null);
+  return points.every((p) => p.named) ||
+      pins.map((p) => p.number).toSet().length == pins.length;
+}
 
 /// A day, or the whole trip when [day] is 0, on Google Maps. It keeps the same
 /// map while the day changes, so the camera glides from one day to the next.

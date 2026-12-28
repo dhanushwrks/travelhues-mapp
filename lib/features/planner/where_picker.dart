@@ -51,8 +51,11 @@ TripArea knownArea(WidgetRef ref, String name, String country) =>
 /// Where the trip goes: one or more countries, then the places in order. A
 /// place tapped again later comes back later in the trip.
 class WherePicker extends ConsumerStatefulWidget {
-  const WherePicker({super.key, required this.onDone});
+  const WherePicker({super.key, required this.onDone, this.been = false});
   final VoidCallback onDone;
+
+  /// It is about a trip they made already.
+  final bool been;
 
   @override
   ConsumerState<WherePicker> createState() => _WherePickerState();
@@ -180,7 +183,11 @@ class _WherePickerState extends ConsumerState<WherePicker> {
         const SizedBox(height: 12),
         Text(
           a.areas.length < 2
-              ? 'Tap places in the order you want to visit.'
+              ? widget.been
+                    ? 'Tap the places you went to.'
+                    : 'Tap the places you want to visit.'
+              : widget.been
+              ? 'Went back to a place later? Tap it again.'
               : 'Going back to a place later? Tap it again.',
           style: Hue.body(13, color: Hue.ink2, height: 1.4),
         ),
@@ -195,6 +202,16 @@ class _WherePickerState extends ConsumerState<WherePicker> {
             children: [
               const SizedBox(height: 18),
               Text('YOUR ROUTE', style: Hue.label()),
+              if (a.areas.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    widget.been
+                        ? 'You visited them in this order. Drag to change it.'
+                        : 'You visit them in this order. Drag to change it.',
+                    style: Hue.body(13, color: Hue.ink2, height: 1.4),
+                  ),
+                ),
               const SizedBox(height: 10),
               _route(a),
             ],
@@ -202,7 +219,11 @@ class _WherePickerState extends ConsumerState<WherePicker> {
         ),
         const SizedBox(height: 12),
         HueButton(
-          a.areas.isEmpty ? 'Not sure yet, suggest places' : 'Done',
+          a.areas.isNotEmpty
+              ? 'Done'
+              : widget.been
+              ? 'Add the places later'
+              : 'Not sure yet, suggest places',
           secondary: a.areas.isEmpty,
           onPressed: widget.onDone,
         ),
@@ -423,7 +444,8 @@ class _OwnPlaceState extends State<OwnPlace> {
   }
 }
 
-/// The known places of one country, numbered in the order they are visited.
+/// The known places of one country, with a tick on those that are chosen. The
+/// order is only in the route below them.
 class CountryAreas extends ConsumerWidget {
   const CountryAreas({
     super.key,
@@ -449,10 +471,14 @@ class CountryAreas extends ConsumerWidget {
         if (p.country == country && !known.any((k) => k.name == p.name))
           p.name: TripArea(name: p.name, country: country),
     }.values;
-    String order(TripArea a) => [
-      for (final (i, p) in picked.indexed)
-        if (p.name == a.name && p.country == country) '${i + 1}',
-    ].join(', ');
+    int times(TripArea a) => picked
+        .where((p) => p.name == a.name && p.country == country)
+        .length;
+    String label(TripArea a) => switch (times(a)) {
+      0 || 1 => a.name,
+      2 => '${a.name}, twice',
+      final n => '${a.name}, $n times',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -478,8 +504,9 @@ class CountryAreas extends ConsumerWidget {
                 Tooltip(
                   message: a.sub.isEmpty ? a.name : a.sub,
                   child: HueChip(
-                    [order(a), a.name].where((e) => e.isNotEmpty).join('  '),
-                    selected: order(a).isNotEmpty,
+                    label(a),
+                    tick: true,
+                    selected: times(a) > 0,
                     onTap: () => onTap(a),
                   ),
                 ),

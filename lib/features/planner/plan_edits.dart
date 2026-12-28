@@ -56,6 +56,8 @@ Future<void> editDates(
     sub: 'The rest of your ${plan.days.length} days follow from it.',
     first: DateTime(now.year, now.month, now.day),
     last: DateTime(now.year + 2, now.month, now.day),
+    earlier: DateTime(now.year - Answers.yearsBack, now.month, now.day),
+    earlierLabel: 'Already been? Pick an earlier date',
     value: DateTime.tryParse(plan.days.firstOrNull?.date ?? ''),
     span: plan.days.length,
   );

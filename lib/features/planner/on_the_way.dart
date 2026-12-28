@@ -73,7 +73,9 @@ class MorningArrivals extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '${a.time.isEmpty ? 'You arrive' : 'You arrive at ${a.time}'}: ${a.title}',
+                    a.airport.isEmpty
+                        ? '${a.time.isEmpty ? 'You arrive' : 'You arrive at ${a.time}'}: ${a.title}'
+                        : '${a.time.isEmpty ? 'You land' : 'You land at ${a.time}'}, ${a.airport}: ${a.title}',
                     style: Hue.body(14, color: Hue.ink2, height: 1.35),
                   ),
                 ),

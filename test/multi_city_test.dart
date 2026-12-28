@@ -21,6 +21,7 @@ import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
 import 'package:travelhues_mapp/features/planner/travel_booking.dart';
 import 'package:travelhues_mapp/features/planner/where_picker.dart';
+import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
 
 /// What travelhues-api answered for: overnight from Bengaluru, Seoul, Busan,
 /// Seoul again, overnight to Hong Kong, a day in Macao.
@@ -353,8 +354,8 @@ void main() {
     expect(find.text('Add a country'), findsOneWidget);
     await _tap(tester, find.text('Seoul'));
     await _tap(tester, find.text('Busan'));
-    await _tap(tester, find.text('1  Seoul'));
-    expect(find.text('1, 3  Seoul'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(HueChip, 'Seoul'));
+    expect(find.text('Seoul, twice'), findsOneWidget);
     await _tap(tester, find.text('Kowloon'));
     await _tap(tester, find.text('Macao Peninsula'));
     // One night, then none: a day trip.

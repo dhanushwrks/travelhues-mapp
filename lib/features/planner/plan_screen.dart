@@ -18,6 +18,7 @@ import '../places/place_for_trip.dart';
 import '../reels/places_waiting.dart';
 import '../reels/reel_screen.dart' show showAddToTrip;
 import '../trips/shared_booking.dart';
+import 'add_between.dart';
 import 'add_booking_sheet.dart';
 import 'add_home.dart';
 import 'airport_ride.dart';
@@ -203,6 +204,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   void _open(PlanView plan) {
     if (_opened) return;
     _opened = true;
+    // Nothing left to prepare for a trip that is over.
+    if (tab == 'Before you go' && plan.summary.isOver()) tab = 'Plan';
     final now = DateTime.now();
     final today =
         '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
@@ -357,6 +360,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   ? null
                   : () => showShareTrip(context, widget.id),
               onMenu: () => _menu(plan),
+              onName: plan.canEdit && !plan.building
+                  ? () => nameTrip(context, ref, plan.summary)
+                  : null,
             ),
             const SizedBox(height: 10),
             if (tab == 'Plan' &&
@@ -444,6 +450,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     onPeople: () => showShareTrip(context, widget.id),
     onRoute: () => _editRoute(plan),
     onDates: () => _setDates(plan),
+    onName: () => nameTrip(context, ref, plan.summary),
     onDelete: _delete,
     onPublish: () => _publish(plan),
   );
@@ -733,6 +740,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           child: _daySection(plan, d, first: firsts[d.n] != null),
         ),
       ],
+      if (plan.canEdit && !plan.building && plan.days.last.last)
+        _addDay(plan),
       const SizedBox(height: 14),
       WeatherCredits(_weather(plan)),
     ];
@@ -786,7 +795,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   /// [first] is right under the name of its stop, so it does not say it again.
   Widget _daySection(PlanView plan, PlanDay d, {bool first = false}) {
-    final title = dayTitle(d);
+    final title = dayTitle(d, over: plan.summary.isOver());
     final where = first && d.where == d.place ? '' : d.where;
     final weather = _weather(plan);
     final pins = pinNumbers(d);
@@ -805,7 +814,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 over: [
                   'Day ${d.n} of ${plan.days.length}',
                   if (d.date.isNotEmpty) d.label,
-                  if (d.last) 'last day' else where,
+                  if (d.last) 'last day' else if (!d.homeward) where,
                 ].where((e) => e.isNotEmpty).join(', '),
                 title: first && title == d.place
                     ? 'Arriving in ${d.place}'
@@ -815,10 +824,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     : DayWeatherLine(plan: plan, weather: weather, day: d.n),
               ),
             ),
-            if (plan.canEdit && (plan.building || d.title.isNotEmpty))
+            if (plan.canEdit)
               IconButton(
                 tooltip: 'Name day ${d.n}',
-                icon: Icon(Icons.edit_outlined, size: 20, color: Hue.link),
+                icon: Icon(Icons.edit_outlined, size: 18, color: Hue.muted),
                 onPressed: () => nameDay(context, ref, widget.id, d),
               ),
             if (plan.canEdit)
@@ -846,7 +855,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 onWay: () => _wayFrom(plan, d),
                 onCheckOut: plan.canEdit ? () => _checkOut(d) : null,
               ),
-              if (d.items.isEmpty && d.home)
+              if (d.items.isEmpty && d.homeward)
+                _homeDay(plan, d)
+              else if (d.items.isEmpty && d.home)
                 const SizedBox(height: 12)
               else if (d.items.isEmpty)
                 _emptyDay(plan, d)
@@ -859,13 +870,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                       hop: hop,
                       onWay: () => _ways(d, hop, i, canAdd: false),
                     ),
-                  ?_ride(item),
+                  ..._before(d, item, i),
                   _row(
                     plan,
                     item,
                     pins,
                     divider: i > 0 && hops[item.id] == null,
                   ),
+                  ?airportAfter(d, item, onTap: () => _details(item.id)),
                 ]
               else
                 for (final (i, item) in d.items.indexed) ...[
@@ -875,12 +887,15 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                     BetweenItems(
                       after: d.items[i - 1].title,
                       hop: hops[item.id],
-                      onWay: hops[item.id] == null
+                      label: _toAirport(item),
+                      onWay: hops[item.id] != null
+                          ? () => _ways(d, hops[item.id]!, i, canAdd: true)
+                          : _toAirport(item).isEmpty
                           ? null
-                          : () => _ways(d, hops[item.id]!, i, canAdd: true),
-                      onAdd: () => _addSheet(d, 'Note', i),
+                          : () => _airport(item),
+                      onAdd: () => _addBetween(plan, d, i),
                     ),
-                  ?_ride(item),
+                  ..._before(d, item, i),
                   _swipe(
                     item,
                     DragRow(
@@ -890,6 +905,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                       child: _row(plan, item, pins, divider: false),
                     ),
                   ),
+                  ?airportAfter(d, item, onTap: () => _details(item.id)),
                 ],
               if (plan.canEdit)
                 DropLine(drag: _drag, day: d.n, at: d.items.length),
@@ -901,8 +917,20 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   sub: wayWords(end),
                   action: plan.canEdit ? 'Add' : '',
                   onTap: plan.canEdit
-                      ? () => _addBack(d, end)
+                      ? () => _addBack(d, end.title)
                       : () => _details(end.itemId),
+                )
+              else if (plan.canEdit &&
+                  d.last &&
+                  !d.endsAway &&
+                  d.canGoBackAt(d.items.length) &&
+                  !d.items.any((i) => i.back))
+                StayRow(
+                  icon: Icons.keyboard_return_rounded,
+                  title: 'Back to ${d.stayAt(d.items.length)}',
+                  sub: 'Pick up your bags before you leave',
+                  action: 'Add',
+                  onTap: () => _addBack(d, d.stayAt(d.items.length)),
                 ),
               if (plan.canEdit && d.items.isNotEmpty) _dayFooter(d),
               if (noStay != null && plan.canEdit)
@@ -925,13 +953,150 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     );
   }
 
-  /// Before a flight: the way to its airport.
-  Widget? _ride(PlanItem item) => item.ride == null
-      ? null
-      : AirportRideRow(
-          ride: item.ride!,
-          onTap: () => showAirportRide(context, ref, widget.id, item),
-        );
+  void _airport(PlanItem flight) =>
+      showAirportRide(context, ref, widget.id, flight);
+
+  /// The way to the airport of [item], where there is no ride on the day yet.
+  String _toAirport(PlanItem item) =>
+      item.ride == null ||
+          item.ride!.itemId.isNotEmpty ||
+          (item.leaves?.through ?? false)
+      ? ''
+      : rideWords(item.ride!);
+
+  /// Above an item: home, when that is where they set out, and the airport.
+  List<Widget> _before(PlanDay d, PlanItem item, int at) {
+    final home = leavesHomeBefore(d, item);
+    final way = _toAirport(item);
+    return [
+      if (home) const StayRow(icon: Icons.home_rounded, title: 'Leave home'),
+      // Between two items the way is on the line with the +.
+      if (way.isNotEmpty && at == 0)
+        BetweenItems(
+          after: home ? 'home' : 'the start',
+          label: way,
+          onWay: () => _airport(item),
+        ),
+      ?airportBefore(item, onTap: () => _airport(item)),
+    ];
+  }
+
+  /// The + between two items: what goes there first, then its own page.
+  Future<void> _addBetween(PlanView plan, PlanDay d, int at) async {
+    final what = await askWhatToAdd(context, d, at);
+    if (what == null || !mounted) return;
+    final hop = d.hops
+        .where((h) => h.to == d.items.elementAtOrNull(at)?.id)
+        .firstOrNull;
+    switch (what) {
+      case AddHere.place:
+        await _addSheet(d, 'Search', at);
+      case AddHere.way when hop != null:
+        await _ways(d, hop, at, canAdd: true);
+      case AddHere.way when _toAirport(d.items[at]).isNotEmpty:
+        _airport(d.items[at]);
+      case AddHere.way:
+        await _addSheet(d, 'Get around', at);
+      case AddHere.note:
+        await _addSheet(d, 'Note', at);
+      case AddHere.back:
+        await _addBack(d, d.stayAt(at), at: at);
+      case AddHere.more:
+        await _addSheet(d, '', at);
+    }
+  }
+
+  /// After the last day: one more, there or on the way home.
+  Widget _addDay(PlanView plan) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: HueCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+      child: StayRow(
+        icon: Icons.add_rounded,
+        title: 'Add a day',
+        sub: 'Stay longer, or travel home overnight',
+        onTap: () => _longer(plan),
+      ),
+    ),
+  );
+
+  Future<void> _longer(PlanView plan) async {
+    final stop = plan.stops.lastWhere(
+      (s) => s.nights > 0,
+      orElse: () => plan.stops.last,
+    );
+    final more = await askMoreDays(
+      context,
+      place: stop.place,
+      last: plan.days.last,
+      canStay: stop.nights < 30 && plan.lastDay < Answers.maxDays,
+    );
+    if (more == null || !mounted) return;
+    await _run(
+      () => more == MoreDays.stay
+          ? _plan.setNights(stop.id, stop.nights + 1)
+          : _plan.setHomeNight(true),
+      more == MoreDays.stay
+          ? 'One more day in ${stop.place}'
+          : 'Day ${plan.lastDay + 1} is for getting home',
+    );
+  }
+
+  /// The day they only get home, with nothing on it.
+  Widget _homeDay(PlanView plan, PlanDay d) {
+    final way = plan.days[d.n - 2].items
+        .where((i) => i.landsAfter > 0)
+        .lastOrNull;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            d.arrivals.isEmpty
+                ? 'You travel overnight and get home today.'
+                : 'Welcome back.',
+            style: Hue.body(14, color: Hue.ink2, height: 1.4),
+          ),
+          if (plan.canEdit)
+            Wrap(
+              spacing: 16,
+              children: [
+                TextButton(
+                  onPressed: () => _addSheet(d),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  child: Text(
+                    'Add something',
+                    style: Hue.body(
+                      13,
+                      weight: FontWeight.w600,
+                      color: Hue.link,
+                    ),
+                  ),
+                ),
+                // A ticket says when they land, so only a plan can change it.
+                if (way != null && !way.done)
+                  TextButton(
+                    onPressed: () => _run(
+                      () => _plan.setHomeNight(false),
+                      'You are home the same day',
+                    ),
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    child: Text(
+                      'Remove this day',
+                      style: Hue.body(
+                        13,
+                        weight: FontWeight.w600,
+                        color: Hue.link,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 
   /// Checking out later in the day, before the item at [at].
   Widget? _leaving(PlanView plan, PlanDay d, int at) =>
@@ -952,9 +1117,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     out: true,
   );
 
-  Future<void> _addBack(PlanDay d, DayEnd end) => _run(
-    () => _plan.addItem(backBody(d.n, end.title)),
-    'Day ${d.n} ends at ${end.title}',
+  /// [at] is the middle of a day; without it the day ends there.
+  Future<void> _addBack(PlanDay d, String stay, {int? at}) => _run(
+    () => _plan.addItem({...backBody(d.n, stay), 'at': ?at}),
+    at != null || d.last ? 'Back to $stay added' : 'Day ${d.n} ends at $stay',
   );
 
   /// The ways from the stay to the first place; the picked one goes before it.
@@ -979,7 +1145,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   Widget _dayFooter(PlanDay d) {
     Widget add(String label, IconData icon, String tab) => Expanded(
       child: TextButton.icon(
-        onPressed: () => _addSheet(d, tab),
+        // Below the way back to the stay they go out again.
+        onPressed: () => _addSheet(
+          d,
+          tab,
+          d.items.last.back ? d.items.length : null,
+        ),
         style: TextButton.styleFrom(
           foregroundColor: Hue.link,
           minimumSize: const Size(0, 44),
@@ -1006,12 +1177,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   /// The ways to the item at [at]; the picked one goes right before it.
   Future<void> _ways(PlanDay d, Hop hop, int at, {required bool canAdd}) async {
-    String name(String id) =>
-        d.items.where((i) => i.id == id).firstOrNull?.title ?? '';
     final way = await showWays(
       context,
-      from: name(hop.from),
-      to: name(hop.to),
+      from: d.fromOf(hop),
+      to: d.items.where((i) => i.id == hop.to).firstOrNull?.title ?? '',
       hop: hop,
       canAdd: canAdd,
     );
@@ -1031,7 +1200,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     item: item,
     pin: pins[item.id] ?? 0,
     divider: divider,
-    onBook: plan.canEdit && !plan.building ? () => _bookSheet(item) : null,
+    onBook: plan.canEdit &&
+            !plan.building &&
+            (item.done || !plan.summary.isOver())
+        ? () => _bookSheet(item)
+        : null,
     onTap: () => _details(item.id),
   );
 
@@ -1048,15 +1221,17 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   onPressed: () => _addSheet(d, 'Search'),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: HueButton(
-                  'Get ideas',
-                  icon: Icons.auto_awesome_rounded,
-                  secondary: true,
-                  onPressed: () => _addSheet(d, 'Ideas'),
+              if (!plan.summary.isOver()) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: HueButton(
+                    'Get ideas',
+                    icon: Icons.auto_awesome_rounded,
+                    secondary: true,
+                    onPressed: () => _addSheet(d, 'Ideas'),
+                  ),
                 ),
-              ),
+              ],
             ],
           )
         : Text('Nothing planned yet', style: Hue.body(13, color: Hue.muted)),
@@ -1160,8 +1335,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     await _drop(item, (day: day, at: 0), byTime: true);
   }
 
-  Future<void> _addOffer(PlanDay d, Offer o) => _run(
-    () => _plan.addItem({
+  Future<void> _addOffer(
+    PlanDay d,
+    Offer o,
+    Map<String, dynamic> Function(Map<String, dynamic>) here,
+  ) => _run(
+    () => _plan.addItem(here({
       'day': d.n,
       'kind': plannerItemKinds.contains(o.kind) ? o.kind : 'Activity',
       'title': o.title,
@@ -1169,7 +1348,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
       // It has a partner to book with, so it waits in Bookings.
       if (o.bookAt.isNotEmpty) 'booking': 'to_book',
       'source': 'partner',
-    }),
+    })),
     'Added to day ${d.n}',
   );
 
@@ -1184,9 +1363,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     if (plan == null) return;
     var d = first;
     String country() => plan.countryOn(d);
-    Map<String, dynamic> here(Map<String, dynamic> item) => {
+    // They write down what they did: nothing to sell or suggest any more.
+    final over = plan.summary.isOver();
+    Map<String, dynamic> here(Map<String, dynamic> item, [int i = 0]) => {
       ...item,
-      if (at != null && d.n == first.n) 'at': at,
+      if (at != null && d.n == first.n) 'at': at + i,
     };
     var tab = start;
     await showHueSheet<void>(
@@ -1227,12 +1408,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                                 action: 'Add to day ${d.n}',
                                 onAction: () async {
                                   Navigator.of(sheetContext).pop();
-                                  await _addOffer(d, row);
+                                  await _addOffer(d, row, here);
                                 },
                               ),
                         onAdd: () async {
                           Navigator.of(sheetContext).pop();
-                          await _addOffer(d, row);
+                          await _addOffer(d, row, here);
                         },
                       ),
                     if (t == 'Activities')
@@ -1257,7 +1438,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                         onAdd: (p) async {
                           Navigator.of(sheetContext).pop();
                           await _run(
-                            () => _plan.addItem(nearbyItemBody(d.n, p)),
+                            () => _plan.addItem(here(nearbyItemBody(d.n, p))),
                             'Added to day ${d.n}',
                           );
                         },
@@ -1289,7 +1470,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 },
                 onBack: (end) async {
                   Navigator.of(sheetContext).pop();
-                  await _addBack(d, end);
+                  await _addBack(d, end.title);
                 },
                 onBooking: () {
                   Navigator.of(sheetContext).pop();
@@ -1335,7 +1516,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 destination: country(),
                 onAdd: (items) async {
                   await _run(() async {
-                    final left = await _plan.addItems(items);
+                    final left = await _plan.addItems([
+                      for (final (i, item) in items.indexed) here(item, i),
+                    ]);
                     if (!mounted) return;
                     hueToast(
                       context,
@@ -1347,15 +1530,49 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                 },
               ),
-            if (tab == 'Activities' || tab == 'Food') ...[
-              BestHere(
+            if (tab == 'Activities' || tab == 'Food')
+              PlaceSearchPanel(
+                key: ValueKey('$tab ${d.n}'),
                 planId: widget.id,
                 day: d.n,
-                stop: plan.stops.where((s) => s.place == d.place).firstOrNull,
-                food: tab == 'Food',
+                place: d.place,
+                destination: country(),
+                date: DateTime.tryParse(d.date),
+                want: tab == 'Food' ? 'eat' : 'do',
+                ownSub: over ? 'As something you did' : 'Book it later, from your day',
+                onPick: (p) => _plan.addItem(here(placeItemBody(d.n, p))),
+                onOwn: tab == 'Food'
+                    ? null
+                    : (words) async {
+                        Navigator.of(sheetContext).pop();
+                        await _run(
+                          () => _plan.addItem(
+                            here({
+                              'day': d.n,
+                              'kind': 'Activity',
+                              'title': words,
+                              'booking': over ? 'none' : 'to_book',
+                              'source': 'search',
+                            }),
+                          ),
+                          'Added to day ${d.n}',
+                        );
+                      },
+                idle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BestHere(
+                      planId: widget.id,
+                      day: d.n,
+                      stop: plan.stops
+                          .where((s) => s.place == d.place)
+                          .firstOrNull,
+                      food: tab == 'Food',
+                    ),
+                    if (!over) offerList(tab),
+                  ],
+                ),
               ),
-              offerList(tab),
-            ],
             if (tab == 'Reel')
               CreatorReelForm(
                 onAdd: (link) async {
@@ -1483,6 +1700,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final done = items.where((i) => i.done).toList();
     final b = plan.summary.bookings;
     final bed = plan.todo.where((t) => t.kind == 'Stay').firstOrNull;
+    final over = plan.summary.isOver();
     // The count includes flights and nights with nothing added yet.
     final total = b.total;
     // A journey with both ends known reads best as a ticket.
@@ -1519,7 +1737,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     return [
       if (plan.canEdit && FoundBookingsCard.shows(ref, planId: widget.id))
         FoundBookingsCard(planId: widget.id),
-      if (plan.canEdit)
+      if (plan.canEdit && !over)
         HueCard(
           color: Hue.mint,
           onTap: () => showAddBooking(context, ref, plan, day: _onDay),
@@ -1549,14 +1767,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             ],
           ),
         )
-      else
+      else if (!plan.canEdit)
         Text(
           'Codes, notes and tickets are only shown to people who can edit this trip.',
           style: Hue.body(13, color: Hue.muted, height: 1.4),
         ),
-      if (plan.canEdit && (ref.watch(foundInboxProvider).value?.on ?? false))
+      if (plan.canEdit &&
+          !over &&
+          (ref.watch(foundInboxProvider).value?.on ?? false))
         const ForwardCard(),
-      if (total > 0)
+      if (total > 0 && !over)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1623,7 +1843,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           ],
         ),
       if (items.isEmpty && plan.todo.isEmpty)
-        Text('Nothing booked yet.', style: Hue.body(13, color: Hue.muted)),
+        Text(over ? 'No bookings kept.' : 'Nothing booked yet.', style: Hue.body(13, color: Hue.muted)),
       if (bed != null)
         NearbyRail(
           ask: NearbyAsk.of(
@@ -1771,9 +1991,13 @@ class _TopBar extends StatelessWidget {
     required this.onBack,
     required this.onShare,
     required this.onMenu,
+    this.onName,
   });
   final PlanView plan;
   final VoidCallback onBack;
+
+  /// Null: it cannot be renamed from here.
+  final VoidCallback? onName;
 
   /// Null: nobody else is on it.
   final VoidCallback? onShare;
@@ -1796,11 +2020,33 @@ class _TopBar extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  s.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Hue.display(21),
+                Semantics(
+                  button: onName != null,
+                  hint: onName == null ? null : 'Rename trip',
+                  child: InkWell(
+                    onTap: onName,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            s.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Hue.display(21),
+                          ),
+                        ),
+                        if (onName != null) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 15,
+                            color: Hue.muted,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
                 Text(
                   s.dateRange,

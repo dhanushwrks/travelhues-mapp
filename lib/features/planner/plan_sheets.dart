@@ -523,7 +523,7 @@ class _RouteEditorState extends ConsumerState<_RouteEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final before = widget.plan.days.length;
+    final before = widget.plan.lastDay;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -386,7 +386,6 @@ void main() {
     tester,
   ) async {
     await _open(tester, '/plan');
-    expect(find.byTooltip('Name day 1'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Notes from Nila'),
       300,

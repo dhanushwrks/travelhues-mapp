@@ -11,8 +11,9 @@ import 'stop_photo.dart';
 /// The parts a day is made of, the same wherever a trip is read or changed.
 
 /// A day in a few words: its first two things to do, or where it is.
-String dayTitle(PlanDay d) {
+String dayTitle(PlanDay d, {bool over = false}) {
   if (d.title.isNotEmpty) return d.title;
+  if (d.homeward) return 'Back home';
   if (d.home) return 'Overnight to ${d.overnight}';
   final names = [
     for (final i in d.items)
@@ -23,7 +24,8 @@ String dayTitle(PlanDay d) {
             ? 'Day ${d.n}'
             : d.items.isEmpty && d.trips.isNotEmpty
             ? 'Day trip to ${joinNames([for (final t in d.trips) t.place])}'
-            : d.items.isEmpty
+            // Nothing is free any more on a trip they made.
+            : d.items.isEmpty && !over
             ? 'Free day in ${d.place}'
             : d.place)
       : names.join(' and ');

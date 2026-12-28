@@ -565,6 +565,9 @@ void main() {
       ('Georgia', 'georgia', 'Georgian'),
       ('Armenia', 'armenia', 'Armenian'),
       ('Azerbaijan', 'azerbaijan', 'Azerbaijani'),
+      ('Sri Lanka', 'srilanka', 'Sinhala'),
+      // The north and east speak Tamil.
+      ('Sri Lanka', 'srilanka', 'Tamil'),
     ]) {
       expect(StockArt.forPlace(place), art);
       expect(File('assets/stock/$art.svg').existsSync(), isTrue);

@@ -49,10 +49,23 @@ const _changes = <PlayfulLine>[
   (text: 'Practising a surprised face', scene: .holidayFace),
 ];
 
+/// For a trip they have been on already.
+const _backHome = <PlayfulLine>[
+  (text: 'Shaking the sand out of your shoes', scene: .beach),
+  (text: 'Finding the other sock, at last', scene: .sock),
+  (text: 'Unpacking the good parts first', scene: .suitcase),
+  (text: 'Still thinking about that dessert', scene: .iceCream),
+  (text: 'Still thinking about those noodles too', scene: .noodles),
+  (text: 'Putting your days back in order', scene: .days),
+  (text: 'Keeping the holiday face on', scene: .holidayFace),
+];
+
 /// The lines for this wait: about how they travel, or about the change.
 List<PlayfulLine> playfulLines(Answers a, {bool changing = false}) => [
   if (changing)
     ..._changes
+  else if (a.isPast)
+    ..._backHome
   else ...[
     ...switch (a.getting.mode) {
       'Drive' || 'Taxi' || 'Bus' => _byRoad,
@@ -107,12 +120,17 @@ class _WritingPageState extends State<WritingPage> {
   @override
   Widget build(BuildContext context) {
     final changing = widget.change.isNotEmpty;
+    final been = widget.answers.isPast;
     final steps = [
       changing
           ? 'Reading what you want to change'
+          : been
+          ? 'Reading what you told us'
           : 'Reading what you want from the trip',
       'Putting the places in order',
-      'Choosing things to do each day',
+      been
+          ? 'Putting what you did on each day'
+          : 'Choosing things to do each day',
       'Still going. It can take up to a minute',
     ];
     final line = _lines[_at % _lines.length];
@@ -149,6 +167,8 @@ class _WritingPageState extends State<WritingPage> {
                   Text(
                     changing
                         ? 'Changing your plan'
+                        : been
+                        ? 'Your trip to ${widget.answers.where}'
                         : 'Planning ${widget.answers.where}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

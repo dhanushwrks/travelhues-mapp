@@ -64,13 +64,21 @@ final myPlansProvider = FutureProvider.autoDispose<List<PlanSummary>>((
   final plans = await ref.watch(plannerRepositoryProvider).myPlans();
   await outbox.ready;
   final waiting = outbox.waiting;
-  return [
+  return _pastLast([
     for (final p in plans)
       p.raw.isEmpty
           ? p
           : PlanSummary.fromJson(withWaiting(p.raw, p.id, waiting)),
-  ];
+  ]);
 });
+
+/// Trips to come in the order they came, then the past ones, latest first. So
+/// the first trip of the list is never one that is over while another is not.
+List<PlanSummary> _pastLast(List<PlanSummary> plans) => [
+  ...plans.where((p) => !p.isPast()),
+  ...plans.where((p) => p.isPast()).toList()
+    ..sort((a, b) => b.startDate.compareTo(a.startDate)),
+];
 
 final dayOffersProvider = FutureProvider.autoDispose
     .family<DayOffers, ({String planId, int day})>(
@@ -253,6 +261,19 @@ class PlanController extends AsyncNotifier<PlanView> {
 
   Future<void> setInvite({bool? on, String? role, bool fresh = false}) =>
       _apply(() => _repo.setInvite(id, on: on, role: role, fresh: fresh));
+  Future<List<EmailInvite>> inviteByEmail(
+    List<String> emails,
+    String role,
+  ) async {
+    var results = const <EmailInvite>[];
+    await _apply(() async {
+      final done = await _repo.inviteByEmail(id, emails, role);
+      results = done.results;
+      return done.plan;
+    });
+    return results;
+  }
+
   Future<void> setPerson(String userId, String role) =>
       _apply(() => _repo.setPerson(id, userId, role));
   Future<void> removePerson(String userId) =>
@@ -320,6 +341,13 @@ class PlanController extends AsyncNotifier<PlanView> {
   /// An empty [title] goes back to the usual one.
   Future<void> nameDay(int day, String title) =>
       _apply(() => _repo.nameDay(id, day, title));
+
+  /// An empty [title] calls the trip after its countries again.
+  Future<void> rename(String title) => _apply(() => _repo.rename(id, title));
+
+  /// Whether the way home takes the night, with a day to get home on.
+  Future<void> setHomeNight(bool on) =>
+      _apply(() => _repo.setHomeNight(id, on));
   Future<void> patchItem(String itemId, Map<String, dynamic> body) =>
       _apply(() => _repo.patchItem(id, itemId, body));
 
@@ -1011,6 +1039,27 @@ class PlannerRepository {
     ),
   );
 
+  Future<({PlanView plan, List<EmailInvite> results})> inviteByEmail(
+    String id,
+    List<String> emails,
+    String role,
+  ) async {
+    final m = _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/invite/email',
+        data: {'emails': emails, 'role': role},
+        options: _slow,
+      ),
+    );
+    return (
+      plan: PlanView.fromJson((m['plan'] as Map).cast<String, dynamic>()),
+      results: [
+        for (final r in (m['results'] as List? ?? const []).whereType<Map>())
+          EmailInvite(_s(r['email']), _s(r['state']), _s(r['message'])),
+      ],
+    );
+  }
+
   Future<PlanView> setPerson(String id, String userId, String role) async =>
       PlanView.fromJson(
         _map(
@@ -1260,6 +1309,14 @@ class PlannerRepository {
         ),
       );
 
+  Future<PlanView> rename(String id, String title) async => PlanView.fromJson(
+    _map(await _dio.put<dynamic>('/plans/$id/title', data: {'title': title})),
+  );
+
+  Future<PlanView> setHomeNight(String id, bool on) async => PlanView.fromJson(
+    _map(await _dio.put<dynamic>('/plans/$id/home-night', data: {'on': on})),
+  );
+
   Future<PlanView> patchItem(
     String id,
     String itemId,
@@ -1443,12 +1500,22 @@ class PlannerRepository {
         ),
       );
 
-  Future<PlaceSearchResult> searchPlaces(String id, int day, String q) async =>
+  /// [want]: `eat` for food only, `do` for things to do with who sells them.
+  Future<PlaceSearchResult> searchPlaces(
+    String id,
+    int day,
+    String q, {
+    String want = '',
+  }) async =>
       PlaceSearchResult.fromJson(
         _map(
           await _dio.get<dynamic>(
             '/plans/$id/places',
-            queryParameters: {'day': day, 'q': q},
+            queryParameters: {
+              'day': day,
+              'q': q,
+              if (want.isNotEmpty) 'want': want,
+            },
           ),
         ),
       );

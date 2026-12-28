@@ -303,7 +303,7 @@ class _Lifted extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            KindMark(item.kind, size: 36),
+            KindMark(item.mark, size: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

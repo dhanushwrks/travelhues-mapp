@@ -7,11 +7,70 @@ import 'attachments.dart' show openExternal;
 import 'book_with.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'stay_day.dart' show StayRow;
 
 /// "by 03:40", "by 22:15 the evening before", or nothing without a time.
 String airportBy(AirportRide ride) => ride.beThereBy.isEmpty
     ? ''
     : ' by ${ride.beThereBy}${ride.dayBefore ? ' the evening before' : ''}';
+
+/// The way to the airport in a few words.
+String rideWords(AirportRide ride) => ride.itemId.isNotEmpty
+    ? 'Your ride is on the plan'
+    : ride.options.isEmpty
+    ? 'Directions, or book a ride'
+    : '${ride.options.first.mode}, ${ride.options.first.sub.replaceFirst(' without traffic', '')}';
+
+/// Whether home comes right before [item]: it is the way to the first flight,
+/// or that flight itself.
+bool leavesHomeBefore(PlanDay d, PlanItem item) => d.items.any((f) {
+  final ride = f.ride;
+  if (ride == null || !ride.fromHome) return false;
+  final planned = d.items.any((i) => i.id == ride.itemId);
+  return item.id == (planned ? ride.itemId : f.id);
+});
+
+/// The airport a flight leaves from, as the stop before it. Null when nobody
+/// goes to it: they landed there a moment ago, or we do not know it.
+Widget? airportBefore(PlanItem flight, {VoidCallback? onTap}) {
+  final ride = flight.ride;
+  final at = flight.leaves;
+  if (at?.through ?? false) return null;
+  final name = at?.name ?? (ride == null ? '' : '${ride.name} airport');
+  if (name.isEmpty) return null;
+  return StayRow(
+    icon: Icons.flight_takeoff_rounded,
+    title: name,
+    sub: ride == null
+        ? ''
+        : ride.beThereBy.isEmpty
+        ? 'Be there ${ride.hoursBefore} hours before your flight'
+        : 'Be there${airportBy(ride)}',
+    onTap: ride == null ? null : onTap,
+  );
+}
+
+/// The airport a flight lands at, as the stop after it. A landing on the next
+/// day is on that day.
+Widget? airportAfter(PlanDay d, PlanItem flight, {VoidCallback? onTap}) {
+  final at = flight.lands;
+  if (at == null || flight.landsAfter > 0) return null;
+  final next = d.items
+      .skipWhile((i) => i.id != flight.id)
+      .skip(1)
+      .where((i) => i.kind != 'Note')
+      .firstOrNull;
+  final change = next?.leaves?.through ?? false;
+  return StayRow(
+    icon: Icons.flight_land_rounded,
+    title: at.name,
+    sub: [
+      at.time.isEmpty ? 'You land here' : 'You land at ${at.time}',
+      if (change) 'change planes here',
+    ].join(', '),
+    onTap: onTap,
+  );
+}
 
 /// Above a flight: when to be at the airport, and the way there.
 class AirportRideRow extends StatelessWidget {
@@ -43,9 +102,7 @@ class AirportRideRow extends StatelessWidget {
                   style: Hue.body(13.5, weight: FontWeight.w700, height: 1.3),
                 ),
                 Text(
-                  ride.itemId.isEmpty
-                      ? 'Directions, or book a ride'
-                      : 'Your ride is on the plan',
+                  rideWords(ride),
                   style: Hue.body(12.5, color: Hue.muted),
                 ),
               ],
@@ -172,11 +229,19 @@ class _AirportRideState extends ConsumerState<_AirportRide> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'How long it takes',
+                      ride.fromHome
+                          ? 'From home'
+                          : ride.startTitle.isEmpty
+                          ? 'How long it takes'
+                          : 'From ${ride.startTitle}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: Hue.body(16, weight: FontWeight.w700),
                     ),
                     Text(
-                      'Google Maps, by car, train or bus',
+                      ride.options.isEmpty
+                          ? 'See how long it takes on Google Maps'
+                          : '${ride.options.first.mode}, ${ride.options.first.sub}',
                       style: Hue.body(13, color: Hue.muted),
                     ),
                   ],

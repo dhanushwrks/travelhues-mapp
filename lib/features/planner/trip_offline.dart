@@ -145,7 +145,10 @@ class TripChangeLater {
     final closed = _day;
     day['closedAt'] = body['at'];
     day['line'] = closed['line'] ?? '';
-    if (day['last'] == true) progress['endedAt'] = body['at'];
+    // One that was over before anybody started it has nothing to finish.
+    if (day['last'] == true && '${progress['startedAt'] ?? ''}'.isNotEmpty) {
+      progress['endedAt'] = body['at'];
+    }
     final items = day['items'] = [...day['items'] as List? ?? const []];
     for (final i in items) {
       if (i is! Map) continue;

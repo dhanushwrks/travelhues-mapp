@@ -145,8 +145,9 @@ List<Reminder> remindersFor(PlanView plan, DateTime now) {
   final today = '/trips/plan/${trip.id}/today';
   for (final day in plan.days) {
     if (day.closed || DateTime.tryParse(day.date) == null) continue;
-    // The first day begins where they live, and so on their own time.
-    final country = day.home ? '' : plan.countryOn(day);
+    // The first day begins where they live, and a night home ends there: on
+    // their own time.
+    final country = day.home || day.homeward ? '' : plan.countryOn(day);
     DateTime at(int minutes, {String? of}) =>
         momentOf(day.date, minutes, of ?? country);
     final open = [
@@ -207,6 +208,7 @@ List<Reminder> remindersFor(PlanView plan, DateTime now) {
       );
     }
 
+    if (day.homeward) continue;
     final lastTime = open.map((i) => minutesOf(i.time)).nonNulls.lastOrNull;
     all.add(
       Reminder(

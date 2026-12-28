@@ -687,6 +687,9 @@ int _between(DateTime a, DateTime b) => DateTime.utc(
 ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
 /// The first and the last day, on one calendar. Null when closed.
+///
+/// With [earlier], a quiet [earlierLabel] opens the days before [first] too,
+/// back to that date. With [openEarlier] they are there from the start.
 Future<DateTimeRange?> showHueDates(
   BuildContext context, {
   required String title,
@@ -696,6 +699,9 @@ Future<DateTimeRange?> showHueDates(
   DateTimeRange? value,
   String startLabel = 'First day',
   String endLabel = 'Last day',
+  DateTime? earlier,
+  String earlierLabel = '',
+  bool openEarlier = false,
 }) => showHueSheet<DateTimeRange>(
   context,
   title: title,
@@ -708,6 +714,9 @@ Future<DateTimeRange?> showHueDates(
     range: true,
     startLabel: startLabel,
     endLabel: endLabel,
+    earlier: earlier == null ? null : _day(earlier),
+    earlierLabel: earlierLabel,
+    openEarlier: openEarlier,
   ),
 );
 
@@ -721,6 +730,8 @@ Future<DateTime?> showHueDate(
   required DateTime last,
   DateTime? value,
   int span = 1,
+  DateTime? earlier,
+  String earlierLabel = '',
 }) async => (await showHueSheet<DateTimeRange>(
   context,
   title: title,
@@ -732,6 +743,8 @@ Future<DateTime?> showHueDate(
     end: null,
     range: false,
     span: span,
+    earlier: earlier == null ? null : _day(earlier),
+    earlierLabel: earlierLabel,
   ),
 ))?.start;
 
@@ -745,7 +758,13 @@ class _Calendar extends StatefulWidget {
     this.span = 1,
     this.startLabel = '',
     this.endLabel = '',
+    this.earlier,
+    this.earlierLabel = '',
+    this.openEarlier = false,
   });
+  final DateTime? earlier;
+  final String earlierLabel;
+  final bool openEarlier;
   final DateTime first;
   final DateTime last;
   final DateTime? start;
@@ -763,39 +782,79 @@ class _CalendarState extends State<_Calendar> {
   static const _cell = 46.0;
   static const _head = 44.0;
 
+  /// The days before `first` are open too.
+  late bool _past =
+      widget.earlier != null &&
+      (widget.openEarlier || (widget.start?.isBefore(widget.first) ?? false));
+  DateTime get _first => _past ? widget.earlier! : widget.first;
+
   late DateTime? _start = _inside(widget.start);
   late DateTime? _end = widget.range && _start != null
       ? _inside(widget.end)
       : null;
-  late final int _count =
-      (widget.last.year - widget.first.year) * 12 +
-      widget.last.month -
-      widget.first.month +
-      1;
-  late final _scroll = ScrollController(initialScrollOffset: _offset());
+  int get _count => _indexOf(widget.last) + 1;
+  late var _scroll = _controller();
+
+  /// The year on screen, for the chips.
+  late int _year = (_start ?? DateTime.now()).year;
 
   DateTime? _inside(DateTime? d) =>
-      d == null || d.isBefore(widget.first) || d.isAfter(widget.last)
+      d == null || d.isBefore(_first) || d.isAfter(widget.last)
       ? null
       : d;
 
-  DateTime _month(int i) => DateTime(widget.first.year, widget.first.month + i);
+  DateTime _month(int i) => DateTime(_first.year, _first.month + i);
+  int _indexOf(DateTime d) =>
+      (d.year - _first.year) * 12 + d.month - _first.month;
   int _blanks(DateTime month) => month.weekday - 1;
   int _length(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
   double _height(int i) =>
       _head + ((_blanks(_month(i)) + _length(_month(i))) / 7).ceil() * _cell;
 
-  /// Opens on the month that is chosen.
-  double _offset() {
-    final at = _start;
-    if (at == null) return 0;
-    final month =
-        (at.year - widget.first.year) * 12 + at.month - widget.first.month;
+  double _offsetOf(int month) {
     var sum = 0.0;
     for (var i = 0; i < month; i++) {
       sum += _height(i);
     }
     return sum;
+  }
+
+  /// Opens on the month that is chosen, or on this one.
+  ScrollController _controller() {
+    final at = _start ?? (_past ? widget.first : null);
+    return ScrollController(
+      initialScrollOffset: at == null ? 0 : _offsetOf(_indexOf(at)),
+    )..addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_past) return;
+    var left = _scroll.offset + _cell;
+    var i = 0;
+    while (i < _count - 1 && left > _height(i)) {
+      left -= _height(i++);
+    }
+    final year = _month(i).year;
+    if (year != _year) setState(() => _year = year);
+  }
+
+  /// Opens the days before `first`, with this month still on screen.
+  void _openEarlier() {
+    HapticFeedback.selectionClick();
+    final old = _scroll;
+    setState(() {
+      _past = true;
+      _year = (_start ?? widget.first).year;
+      _scroll = _controller();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  void _toYear(int year) {
+    final from = math.max(0, _indexOf(DateTime(year)));
+    _scroll.jumpTo(
+      math.min(_offsetOf(from), _scroll.position.maxScrollExtent),
+    );
   }
 
   /// The last marked day.
@@ -862,6 +921,10 @@ class _CalendarState extends State<_Calendar> {
           ),
           const SizedBox(height: 14),
         ],
+        if (widget.earlier != null) ...[
+          _past ? _years() : _earlierButton(),
+          const SizedBox(height: 10),
+        ],
         ExcludeSemantics(
           child: Row(
             children: [
@@ -881,6 +944,7 @@ class _CalendarState extends State<_Calendar> {
         SizedBox(
           height: math.min(360, MediaQuery.sizeOf(context).height * 0.42),
           child: ListView.builder(
+            key: ValueKey(_past),
             controller: _scroll,
             itemCount: _count,
             itemExtentBuilder: (i, _) => i < _count ? _height(i) : null,
@@ -896,10 +960,10 @@ class _CalendarState extends State<_Calendar> {
               : days > 1
               ? widget.range
                     ? 'Done, $days days'
-                    : '${_short(start)} to ${_short(until!)}'
+                    : '${_short(start)} to ${_withYear(until!)}'
               : widget.range
               ? 'Done, 1 day'
-              : _short(start),
+              : _withYear(start),
           onPressed: ready
               ? () =>
                     Navigator.of(context)
@@ -909,6 +973,44 @@ class _CalendarState extends State<_Calendar> {
       ],
     );
   }
+
+  /// Looking back, the year is part of the date.
+  String _withYear(DateTime d) => '${_short(d)}${_past ? ' ${d.year}' : ''}';
+
+  Widget _earlierButton() => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton.icon(
+      onPressed: _openEarlier,
+      style: TextButton.styleFrom(
+        foregroundColor: Hue.link,
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      icon: const Icon(Icons.history_rounded, size: 18),
+      label: Text(
+        widget.earlierLabel,
+        style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
+      ),
+    ),
+  );
+
+  /// This year and the ones before: a tap jumps there.
+  Widget _years() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (var y = widget.first.year; y >= widget.earlier!.year; y--)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: HueChip(
+              '$y',
+              selected: _year == y,
+              onTap: () => _toYear(y),
+            ),
+          ),
+      ],
+    ),
+  );
 
   Widget _side(String label, DateTime? d, bool next) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -925,7 +1027,9 @@ class _CalendarState extends State<_Calendar> {
       children: [
         Text(label, style: Hue.body(12, color: Hue.muted)),
         Text(
-          d == null ? 'Pick a day' : _short(d),
+          d == null
+              ? 'Pick a day'
+              : _withYear(d),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Hue.body(
@@ -975,7 +1079,7 @@ class _CalendarState extends State<_Calendar> {
   }
 
   Widget _dayCell(DateTime d) {
-    final off = d.isBefore(widget.first) || d.isAfter(widget.last);
+    final off = d.isBefore(_first) || d.isAfter(widget.last);
     final until = _until;
     final isStart = d == _start;
     final isEnd = d == until;

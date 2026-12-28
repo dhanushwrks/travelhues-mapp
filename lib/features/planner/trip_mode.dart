@@ -63,7 +63,7 @@ bool isNow(PlanItem item, PlanDay day, DateTime now) {
 /// The latest day before today that nobody closed. Only one is asked about.
 PlanDay? forgottenDay(PlanView plan, DateTime now) {
   final last = plan.days
-      .where((d) => d.date.compareTo(ymd(now)) < 0)
+      .where((d) => !d.homeward && d.date.compareTo(ymd(now)) < 0)
       .lastOrNull;
   return last == null || last.closed ? null : last;
 }

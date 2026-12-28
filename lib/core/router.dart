@@ -542,6 +542,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           from: DateTime.tryParse(state.uri.queryParameters['from'] ?? ''),
           until: DateTime.tryParse(state.uri.queryParameters['until'] ?? ''),
           found: state.uri.queryParameters['found'] ?? '',
+          past: state.uri.queryParameters['past'] == '1',
         ),
         routes: [
           GoRoute(path: 'browse', parentNavigatorKey: _rootKey, builder: (_, _) => const BrowseTripsScreen()),
