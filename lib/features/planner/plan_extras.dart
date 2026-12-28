@@ -70,6 +70,7 @@ class PlaceSearchPanel extends ConsumerStatefulWidget {
     this.want = '',
     this.idle,
     this.onOwn,
+    this.ownSub = '',
     required this.onPick,
   });
 
@@ -82,6 +83,7 @@ class PlaceSearchPanel extends ConsumerStatefulWidget {
 
   /// Puts what they typed on the day as it is.
   final Future<void> Function(String words)? onOwn;
+  final String ownSub;
 
   /// They tapped a search field to get here, so the keyboard opens.
   final bool focus;
@@ -271,19 +273,19 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
               compact: true,
               after: 'Add it to your day below, then keep the ticket with it.',
             ),
-            if (widget.onOwn case final own?) ...[
-              const SizedBox(height: 4),
-              HueCard(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: StayRow(
-                  icon: Icons.local_activity_outlined,
-                  title: 'Put “$_query” on day ${widget.day}',
-                  sub: 'Book it later, from your day',
-                  action: 'Add',
-                  onTap: () => own(_query),
-                ),
+          ],
+          if (widget.onOwn case final own?) ...[
+            const SizedBox(height: 4),
+            HueCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: StayRow(
+                icon: Icons.local_activity_outlined,
+                title: 'Put “$_query” on day ${widget.day}',
+                sub: widget.ownSub,
+                action: 'Add',
+                onTap: () => own(_query),
               ),
-            ],
+            ),
             const SizedBox(height: 18),
             if (result.results.isNotEmpty)
               Text('PLACES IN ${widget.place.toUpperCase()}', style: Hue.label()),

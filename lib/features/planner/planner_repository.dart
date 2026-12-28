@@ -64,13 +64,21 @@ final myPlansProvider = FutureProvider.autoDispose<List<PlanSummary>>((
   final plans = await ref.watch(plannerRepositoryProvider).myPlans();
   await outbox.ready;
   final waiting = outbox.waiting;
-  return [
+  return _pastLast([
     for (final p in plans)
       p.raw.isEmpty
           ? p
           : PlanSummary.fromJson(withWaiting(p.raw, p.id, waiting)),
-  ];
+  ]);
 });
+
+/// Trips to come in the order they came, then the past ones, latest first. So
+/// the first trip of the list is never one that is over while another is not.
+List<PlanSummary> _pastLast(List<PlanSummary> plans) => [
+  ...plans.where((p) => !p.isPast()),
+  ...plans.where((p) => p.isPast()).toList()
+    ..sort((a, b) => b.startDate.compareTo(a.startDate)),
+];
 
 final dayOffersProvider = FutureProvider.autoDispose
     .family<DayOffers, ({String planId, int day})>(

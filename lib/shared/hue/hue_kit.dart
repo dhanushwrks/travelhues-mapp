@@ -500,7 +500,7 @@ class HueButton extends StatelessWidget {
         Size(expand ? double.infinity : 0, secondary ? 44 : 50),
       ),
       padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 18),
+        EdgeInsets.symmetric(horizontal: 18, vertical: 6),
       ),
       shape: WidgetStatePropertyAll(
         StadiumBorder(
@@ -537,7 +537,15 @@ class HueButton extends StatelessWidget {
                 Icon(icon, size: 18),
                 const SizedBox(width: 6),
               ],
-              Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+              // Two lines when the phone's text is large.
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           );
     final enabled = !busy && onPressed != null;
@@ -564,11 +572,15 @@ class HueChip extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onTap,
+    this.tick = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Shows a tick in front once chosen, where several can be.
+  final bool tick;
 
   @override
   Widget build(BuildContext context) {
@@ -598,13 +610,29 @@ class HueChip extends StatelessWidget {
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(
-                  label,
-                  style: Hue.body(
-                    13,
-                    weight: FontWeight.w600,
-                    color: Color.lerp(Hue.ink, Colors.white, on)!,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (tick && selected)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 6),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: Hue.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: Color.lerp(Hue.ink, Colors.white, on)!,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

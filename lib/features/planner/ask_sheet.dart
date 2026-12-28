@@ -218,6 +218,13 @@ class _AskTripState extends ConsumerState<_AskTrip> {
               d.items.every((i) => i.kind == 'Stay' || i.kind == 'Flight'),
         )
         .firstOrNull;
+    if (plan.summary.isOver(ref.read(clockProvider)())) {
+      return [
+        if (empty != null) 'Add what we did on day ${empty.n}',
+        if (d != null && d.items.length > 1) 'Change the order of day ${d.n}',
+        'Which places did we see?',
+      ];
+    }
     return [
       if (empty != null) 'Fill day ${empty.n} in ${empty.place}',
       if (d != null && d.items.length > 3) 'Make day ${d.n} more relaxed',

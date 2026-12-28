@@ -107,7 +107,11 @@ class AddHome extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        _tilesOf(plan.building ? _creatorTiles : _tiles),
+        _tilesOf([
+          for (final t in plan.building ? _creatorTiles : _tiles)
+            // Nobody but them knows what they did.
+            if (t.$1 != 'Ideas' || !plan.summary.isOver()) t,
+        ]),
         if (plan.building) ...[
           const SizedBox(height: 20),
           Text('EXTRAS, IF YOU LIKE', style: Hue.label()),

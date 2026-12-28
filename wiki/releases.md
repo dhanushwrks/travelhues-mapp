@@ -30,6 +30,8 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v34-test | 28 Dec | not merged | Test build of main with the `one-account` and `four-countries` branches. The new countries came from a server on the Mac | 28 Dec: the four country pages, Beijing and Tbilisi, the visa rules of China, Georgia and Azerbaijan; not planning a trip there or switching between traveller and creator |
 | v35 | 28 Dec | [56](https://github.com/dhanushwrks/travelhues-mapp/pull/56) | New creator storefront, and the button of a message stays beside its words. v34-test is a build of other work, not merged then | 28 Dec: a creator's page, swiping trips and the full list; not the countries or interests |
 | v36 | 28 Dec | [57](https://github.com/dhanushwrks/travelhues-mapp/pull/57) | China, Georgia, Armenia and Azerbaijan. Also as a small file for 64-bit phones | 28 Dec: Home, the pages of China and Armenia, Armenia's visa rules |
+| v37 | 28 Dec | [54](https://github.com/dhanushwrks/travelhues-mapp/pull/54) | One account for travelling and creating | Not recorded here |
+| v38 | 28 Dec | the pull request of branch `day-page` | Sri Lanka, trips already made, email invites, three passport tags, ticks on places; on the day page airports, back to the stay, a night home, names, what goes at a +, searches for things to do and food | Not yet |
 
 ## Never seen on a phone
 
@@ -43,6 +45,6 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 
 ## Server it needs
 
-The live server has everything up to v31, deployed on 27 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
+The live server has everything up to v38, deployed on 28 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
 
 Add a row for every build, and move a line out of the list above once it was seen.

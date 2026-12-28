@@ -204,6 +204,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
   void _open(PlanView plan) {
     if (_opened) return;
     _opened = true;
+    // Nothing left to prepare for a trip that is over.
+    if (tab == 'Before you go' && plan.summary.isOver()) tab = 'Plan';
     final now = DateTime.now();
     final today =
         '${now.year}-${'${now.month}'.padLeft(2, '0')}-${'${now.day}'.padLeft(2, '0')}';
@@ -1198,7 +1200,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     item: item,
     pin: pins[item.id] ?? 0,
     divider: divider,
-    onBook: plan.canEdit && !plan.building ? () => _bookSheet(item) : null,
+    onBook: plan.canEdit &&
+            !plan.building &&
+            (item.done || !plan.summary.isOver())
+        ? () => _bookSheet(item)
+        : null,
     onTap: () => _details(item.id),
   );
 
@@ -1355,6 +1361,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     if (plan == null) return;
     var d = first;
     String country() => plan.countryOn(d);
+    // They write down what they did: nothing to sell or suggest any more.
+    final over = plan.summary.isOver();
     Map<String, dynamic> here(Map<String, dynamic> item, [int i = 0]) => {
       ...item,
       if (at != null && d.n == first.n) 'at': at + i,
@@ -1529,6 +1537,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 destination: country(),
                 date: DateTime.tryParse(d.date),
                 want: tab == 'Food' ? 'eat' : 'do',
+                ownSub: over ? 'As something you did' : 'Book it later, from your day',
                 onPick: (p) => _plan.addItem(here(placeItemBody(d.n, p))),
                 onOwn: tab == 'Food'
                     ? null
@@ -1540,7 +1549,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                               'day': d.n,
                               'kind': 'Activity',
                               'title': words,
-                              'booking': 'to_book',
+                              'booking': over ? 'none' : 'to_book',
                               'source': 'search',
                             }),
                           ),
@@ -1558,7 +1567,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                           .firstOrNull,
                       food: tab == 'Food',
                     ),
-                    offerList(tab),
+                    if (!over) offerList(tab),
                   ],
                 ),
               ),
@@ -1689,6 +1698,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final done = items.where((i) => i.done).toList();
     final b = plan.summary.bookings;
     final bed = plan.todo.where((t) => t.kind == 'Stay').firstOrNull;
+    final over = plan.summary.isOver();
     // The count includes flights and nights with nothing added yet.
     final total = b.total;
     // A journey with both ends known reads best as a ticket.
@@ -1725,7 +1735,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     return [
       if (plan.canEdit && FoundBookingsCard.shows(ref, planId: widget.id))
         FoundBookingsCard(planId: widget.id),
-      if (plan.canEdit)
+      if (plan.canEdit && !over)
         HueCard(
           color: Hue.mint,
           onTap: () => showAddBooking(context, ref, plan, day: _onDay),
@@ -1755,14 +1765,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             ],
           ),
         )
-      else
+      else if (!plan.canEdit)
         Text(
           'Codes, notes and tickets are only shown to people who can edit this trip.',
           style: Hue.body(13, color: Hue.muted, height: 1.4),
         ),
-      if (plan.canEdit && (ref.watch(foundInboxProvider).value?.on ?? false))
+      if (plan.canEdit &&
+          !over &&
+          (ref.watch(foundInboxProvider).value?.on ?? false))
         const ForwardCard(),
-      if (total > 0)
+      if (total > 0 && !over)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1829,7 +1841,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
           ],
         ),
       if (items.isEmpty && plan.todo.isEmpty)
-        Text('Nothing booked yet.', style: Hue.body(13, color: Hue.muted)),
+        Text(over ? 'No bookings kept.' : 'Nothing booked yet.', style: Hue.body(13, color: Hue.muted)),
       if (bed != null)
         NearbyRail(
           ask: NearbyAsk.of(

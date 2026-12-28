@@ -15,6 +15,7 @@ import 'package:travelhues_mapp/features/onboarding/traveler_welcome_screen.dart
 import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart'
     show allCountriesProvider;
 import 'package:travelhues_mapp/features/trips/share_intent.dart';
+import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
 import 'package:travelhues_mapp/shared/models/person.dart';
 import 'package:travelhues_mapp/shared/people_repository.dart';
 import 'package:travelhues_mapp/shared/towns.dart';
@@ -321,10 +322,15 @@ void main() {
         find.text('Hi Asha, which passport do you hold?'),
         findsOneWidget,
       );
-      // Any passport, not only the ones on the page.
-      await tap(tester, find.text('Another passport'));
+      // Any passport, not only the three on the page.
+      List<HueChip> tags() => tester.widgetList<HueChip>(find.byType(HueChip)).toList();
+      expect([for (final t in tags()) t.label], ['🇮🇳  India', '🇳🇵  Nepal', '🇺🇸  United States']);
+      expect([for (final t in tags()) t.selected], [true, false, false]);
+      await tap(tester, find.text('Search your country'));
       await tap(tester, find.textContaining('Peru'));
       expect(find.text('Peru'), findsOneWidget);
+      expect(find.text('Search your country'), findsNothing);
+      expect([for (final t in tags()) t.selected], [false, false, false]);
       await tap(tester, find.text('Continue'));
 
       expect(find.text('Where do you live?'), findsOneWidget);
@@ -360,6 +366,16 @@ void main() {
       expect(find.textContaining('Join a friend'), findsOneWidget);
       await tap(tester, find.text('Plan a trip with Niya'));
       expect(find.text('new trip'), findsOneWidget);
+    });
+
+    testWidgets('one of the three passports is one tap', (tester) async {
+      final people = await pumpSetup(tester);
+      await tap(tester, find.textContaining('Nepal'));
+      await tap(tester, find.text('Continue'));
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, find.text('Skip for now'));
+      }
+      expect(people.saved, {'country': 'NP'});
     });
 
     testWidgets('without location the city is typed', (tester) async {
