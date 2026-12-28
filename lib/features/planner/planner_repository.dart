@@ -253,6 +253,19 @@ class PlanController extends AsyncNotifier<PlanView> {
 
   Future<void> setInvite({bool? on, String? role, bool fresh = false}) =>
       _apply(() => _repo.setInvite(id, on: on, role: role, fresh: fresh));
+  Future<List<EmailInvite>> inviteByEmail(
+    List<String> emails,
+    String role,
+  ) async {
+    var results = const <EmailInvite>[];
+    await _apply(() async {
+      final done = await _repo.inviteByEmail(id, emails, role);
+      results = done.results;
+      return done.plan;
+    });
+    return results;
+  }
+
   Future<void> setPerson(String userId, String role) =>
       _apply(() => _repo.setPerson(id, userId, role));
   Future<void> removePerson(String userId) =>
@@ -1010,6 +1023,27 @@ class PlannerRepository {
       ),
     ),
   );
+
+  Future<({PlanView plan, List<EmailInvite> results})> inviteByEmail(
+    String id,
+    List<String> emails,
+    String role,
+  ) async {
+    final m = _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/invite/email',
+        data: {'emails': emails, 'role': role},
+        options: _slow,
+      ),
+    );
+    return (
+      plan: PlanView.fromJson((m['plan'] as Map).cast<String, dynamic>()),
+      results: [
+        for (final r in (m['results'] as List? ?? const []).whereType<Map>())
+          EmailInvite(_s(r['email']), _s(r['state']), _s(r['message'])),
+      ],
+    );
+  }
 
   Future<PlanView> setPerson(String id, String userId, String role) async =>
       PlanView.fromJson(

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/env.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
+import 'invite_by_email.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'travel_booking.dart' show tripInput;
@@ -132,8 +133,14 @@ class _ShareTripState extends ConsumerState<_ShareTrip> {
             style: Hue.body(12, color: Hue.muted, height: 1.4),
           ),
           const SizedBox(height: 14),
+          InviteByEmail(
+            planId: widget.planId,
+            role: role == 'viewer' ? 'viewer' : 'editor',
+          ),
+          const SizedBox(height: 12),
           HueButton(
-            'Send an invite',
+            'Share the link',
+            secondary: true,
             icon: Icons.ios_share_rounded,
             busy: _busy,
             onPressed: () => _send(plan, role),

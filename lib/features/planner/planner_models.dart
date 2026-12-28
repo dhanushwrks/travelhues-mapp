@@ -3358,6 +3358,19 @@ class TripShare {
   }
 }
 
+/// How emailing the invite to one address went.
+class EmailInvite {
+  const EmailInvite(this.email, this.state, this.message);
+  final String email;
+
+  /// `sent`, `member`, `recent`, `limit` or `failed`.
+  final String state;
+  final String message;
+
+  /// Nothing left to do about it.
+  bool get settled => state != 'failed' && state != 'limit';
+}
+
 /// What an invite code is for, before joining.
 class TripInvite {
   const TripInvite({
