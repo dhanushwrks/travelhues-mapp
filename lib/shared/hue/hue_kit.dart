@@ -1426,6 +1426,8 @@ void hueToast(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       duration: Duration(seconds: action == null ? 3 : 6),
       persist: false,
+      // The button stays beside the words unless it is really wide.
+      actionOverflowThreshold: 0.4,
       action: action == null
           ? null
           : SnackBarAction(
