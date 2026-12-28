@@ -2081,6 +2081,8 @@ class PlanItem {
     this.bookAt = const [],
     this.guide,
     this.ride,
+    this.leaves,
+    this.lands,
     this.leg = '',
     this.mode = '',
     this.ways = const [],
@@ -2113,7 +2115,10 @@ class PlanItem {
   /// Stays: when they leave, HH:MM. [time] is the check-in.
   final String checkOut;
 
-  /// The ride back to the stay at the end of a day.
+  /// What its mark shows: the way back to the stay is about the stay.
+  String get mark => back ? 'Stay' : kind;
+
+  /// A ride back to the stay, at the end of a day or in the middle of it.
   final bool back;
 
   /// Journeys: airport or town, who runs it, its number and when it gets in.
@@ -2141,6 +2146,10 @@ class PlanItem {
 
   /// Flights: how to get to the airport. Null for people who only look.
   final AirportRide? ride;
+
+  /// Flights: both airports, when we know them.
+  final AirportStop? leaves;
+  final AirportStop? lands;
 
   /// Partners to book it with. Empty once booked, and for things nobody books.
   final List<BookingLink> bookAt;
@@ -2207,6 +2216,8 @@ class PlanItem {
     ride: m['ride'] is Map<String, dynamic>
         ? AirportRide.fromJson(m['ride'] as Map<String, dynamic>)
         : null,
+    leaves: AirportStop.maybe(m['leaves']),
+    lands: AirportStop.maybe(m['lands']),
     leg: _s((m['details'] as Map?)?['leg']),
     from: _s((m['details'] as Map?)?['from']),
     to: _s((m['details'] as Map?)?['to']),
@@ -2239,9 +2250,21 @@ class AirportRide {
     this.url = '',
     this.itemId = '',
     this.bookAt = const [],
+    this.startKind = '',
+    this.startTitle = '',
+    this.options = const [],
   });
   final String code;
   final String name;
+
+  /// Where they set out from: `home`, `stay`, `place`, or empty when they are
+  /// on the way already. Home has no name: that stays private.
+  final String startKind;
+  final String startTitle;
+  bool get fromHome => startKind == 'home';
+
+  /// The ways from there. Empty: Google Maps has to say how long it takes.
+  final List<CommuteOption> options;
 
   /// False: the airport is our guess, so the ticket has the last word.
   final bool sure;
@@ -2272,8 +2295,40 @@ class AirportRide {
       url: _s(m['url']),
       itemId: _s(m['itemId']),
       bookAt: BookingLink.list(m['bookAt']),
+      startKind: _s((m['start'] as Map?)?['kind']),
+      startTitle: _s((m['start'] as Map?)?['title']),
+      options: CommuteOption.list(m['options']),
     );
   }
+}
+
+/// An airport as a stop of the day.
+class AirportStop {
+  const AirportStop({
+    required this.code,
+    required this.name,
+    this.time = '',
+    this.through = false,
+  });
+  final String code;
+
+  /// "Bengaluru airport".
+  final String name;
+
+  /// When they land, HH:MM. Empty: not known.
+  final String time;
+
+  /// They landed here a moment ago and fly on.
+  final bool through;
+
+  static AirportStop? maybe(Object? m) => m is Map && _s(m['name']).isNotEmpty
+      ? AirportStop(
+          code: _s(m['code']),
+          name: _s(m['name']),
+          time: _s(m['time']),
+          through: _b(m['through']),
+        )
+      : null;
 }
 
 /// A Google place pinned to a plan item.
@@ -2407,7 +2462,11 @@ class PlaceSearchResult {
     required this.place,
     required this.fromGoogle,
     required this.results,
+    this.bookAt = const [],
   });
+
+  /// Things to do: the same words on the pages of our partners.
+  final List<BookingLink> bookAt;
   final String place;
   final bool fromGoogle;
   final List<PlaceResult> results;
@@ -2417,6 +2476,7 @@ class PlaceSearchResult {
         place: _s(m['place']),
         fromGoogle: _s(m['source']) == 'google',
         results: _maps(m['results']).map(PlaceResult.fromJson).toList(),
+        bookAt: BookingLink.list(m['bookAt']),
       );
 }
 
@@ -2497,7 +2557,55 @@ class PlanDay {
     this.end,
     this.checkOut,
     this.title = '',
+    this.homeward = false,
+    this.woke = '',
+    this.sleeps = '',
   });
+
+  /// They only get home: the trip itself ended the evening before.
+  final bool homeward;
+
+  /// The names of the stay they wake up in and the one they sleep in.
+  final String woke;
+  final String sleeps;
+
+  /// Where a ride back at [at] goes. On a day that changes stays that is the
+  /// old one until they check in at the new one.
+  String stayAt(int at) {
+    if (woke.isEmpty || sleeps.isEmpty) return woke.isEmpty ? sleeps : woke;
+    final checkIn = items.indexWhere((i) => i.kind == 'Stay');
+    return checkIn >= at && woke != sleeps ? woke : sleeps;
+  }
+
+  /// Whether they can go back to their stay between two items.
+  bool canGoBackAt(int at) {
+    if (stayAt(at).isEmpty) return false;
+    PlanItem? stop(Iterable<PlanItem> rows) =>
+        rows.where((i) => i.kind != 'Note').firstOrNull;
+    final before = stop(items.take(at).toList().reversed);
+    final after = stop(items.skip(at));
+    return before != null &&
+        !before.back &&
+        before.kind != 'Stay' &&
+        before.kind != 'Flight' &&
+        !(after?.back ?? false);
+  }
+
+  /// Whether the day ends with a journey away: a flight, or a ride to it.
+  bool get endsAway =>
+      items.any((i) => i.leg == 'home' || (last && i.kind == 'Flight'));
+
+  /// What [hop] starts from, in words: a place, the stay, or an airport.
+  String fromOf(Hop hop) {
+    final i = items.where((i) => i.id == hop.from).firstOrNull;
+    if (i == null) return '';
+    if (i.back) return i.title.replaceFirst('Back to ', '');
+    return i.kind == 'Flight' ? (i.lands?.name ?? i.title) : i.title;
+  }
+
+  /// The flight that landed this morning, when the day starts at its airport.
+  bool get startsAtAirport =>
+      start != null && arrivals.any((a) => a.itemId == start!.itemId);
 
   /// The name somebody gave the day. Empty: called after what is on it.
   final String title;
@@ -2511,10 +2619,14 @@ class PlanDay {
   final CheckOut? checkOut;
 
   /// Where the check-out goes among the items: after what has an earlier time,
-  /// else first.
+  /// else after the last time they go back to it, else first.
   int get checkOutAt {
     final time = checkOut?.time ?? '';
-    if (time.isEmpty) return 0;
+    if (time.isEmpty) {
+      final checkIn = items.indexWhere((i) => i.kind == 'Stay');
+      final before = checkIn < 0 ? items : items.sublist(0, checkIn);
+      return before.lastIndexWhere((i) => i.back) + 1;
+    }
     return items.lastIndexWhere(
           (i) => i.time.isNotEmpty && i.time.compareTo(time) <= 0,
         ) +
@@ -2537,7 +2649,10 @@ class PlanDay {
   final List<DayTrip> trips;
 
   /// What arrives that morning, after a night on the way.
-  final List<({String itemId, String kind, String title, String time})>
+  /// [airport] is empty unless it is a flight whose airport we know.
+  final List<
+    ({String itemId, String kind, String title, String time, String airport})
+  >
   arrivals;
 
   /// "Home", or "Kowloon, day trip to Taipa".
@@ -2571,6 +2686,9 @@ class PlanDay {
     end: end,
     checkOut: checkOut,
     title: title,
+    homeward: homeward,
+    woke: woke,
+    sleeps: sleeps,
   );
   final int n;
   final String date;
@@ -2621,6 +2739,9 @@ class PlanDay {
     end: DayEnd.maybe(m['end']),
     checkOut: CheckOut.maybe(m['checkOut']),
     title: _s(m['title']),
+    homeward: _b(m['homeward']),
+    woke: _s(((m['stays'] as Map?)?['woke'] as Map?)?['title']),
+    sleeps: _s(((m['stays'] as Map?)?['sleeps'] as Map?)?['title']),
     arrivals: [
       for (final a in _maps(m['arrivals']))
         (
@@ -2628,6 +2749,7 @@ class PlanDay {
           kind: _s(a['kind']),
           title: _s(a['title']),
           time: _s(a['time']),
+          airport: _s(a['airport']),
         ),
     ],
   );
@@ -3179,6 +3301,10 @@ class PlanView {
   final EntryInfo? entry;
 
   bool get canEdit => summary.share.role != 'viewer';
+
+  /// The last day of the trip itself. A day after it is only for getting home.
+  int get lastDay =>
+      days.where((d) => d.last).firstOrNull?.n ?? days.length;
 
   /// A creator is making it for others: nothing to book, pack or date.
   bool get building => summary.buildsTrip.isNotEmpty;

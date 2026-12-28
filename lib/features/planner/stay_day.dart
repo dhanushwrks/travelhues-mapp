@@ -104,8 +104,8 @@ class StayRow extends StatelessWidget {
   );
 }
 
-/// How a day starts: the stay they wake up in, or check out of, and the way to
-/// the first place. Empty without a stay.
+/// How a day starts: the stay they wake up in, or check out of, or the airport
+/// after a night in the air, and the way to the first place.
 List<Widget> dayStart(
   PlanDay d, {
   required ValueChanged<String> onStay,
@@ -119,6 +119,12 @@ List<Widget> dayStart(
   return [
     if (out)
       checkOutRow(d, onStay: onStay, onCheckOut: onCheckOut)
+    else if (d.startsAtAirport)
+      StayRow(
+        icon: Icons.flight_land_rounded,
+        title: start!.title,
+        onTap: () => onStay(start.itemId),
+      )
     else if (start != null)
       StayRow(
         icon: Icons.hotel_rounded,

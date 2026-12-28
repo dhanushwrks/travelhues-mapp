@@ -244,6 +244,7 @@ void main() {
                       onPeople: () {},
                       onRoute: () {},
                       onDates: () {},
+                      onName: () {},
                       onDelete: () {},
                     ),
                     child: const Text('open'),

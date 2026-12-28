@@ -491,7 +491,7 @@ Future<void> journeyBooked(
       ref,
       plan,
       kind: mode,
-      day: leg == 'home' ? plan.days.length : 1,
+      day: leg == 'home' ? plan.lastDay : 1,
     );
   }
   try {

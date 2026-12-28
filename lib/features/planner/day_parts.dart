@@ -13,6 +13,7 @@ import 'stop_photo.dart';
 /// A day in a few words: its first two things to do, or where it is.
 String dayTitle(PlanDay d) {
   if (d.title.isNotEmpty) return d.title;
+  if (d.homeward) return 'Back home';
   if (d.home) return 'Overnight to ${d.overnight}';
   final names = [
     for (final i in d.items)

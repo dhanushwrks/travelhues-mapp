@@ -17,6 +17,7 @@ Future<void> showTripMenu(
   required VoidCallback onPeople,
   required VoidCallback onRoute,
   required VoidCallback onDates,
+  required VoidCallback onName,
   required VoidCallback onDelete,
   VoidCallback? onPublish,
 }) => showHueSheet<void>(
@@ -107,6 +108,11 @@ Future<void> showTripMenu(
           title: 'This trip',
           children: [
             if (plan.canEdit) ...[
+              HueRow(
+                icon: Icons.edit_outlined,
+                title: 'Rename trip',
+                onTap: () => then(onName),
+              ),
               HueRow(
                 icon: Icons.route_outlined,
                 title: 'Places and nights',

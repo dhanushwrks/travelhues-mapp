@@ -216,6 +216,18 @@ class AddHome extends ConsumerWidget {
           action: 'Add',
           onTap: () => onBack(end),
         )
+      else if (back == null &&
+          d.items.any((i) => i.isPlace) &&
+          d.stayAt(d.items.length).isNotEmpty)
+        // The day they leave: back for the bags, then on.
+        StayRow(
+          icon: Icons.keyboard_return_rounded,
+          title: 'Back to ${d.stayAt(d.items.length)}',
+          sub: 'Pick up your bags before you leave',
+          action: 'Add',
+          onTap: () =>
+              onBack(DayEnd(title: d.stayAt(d.items.length), itemId: '')),
+        )
       else if (back != null)
         StayRow(
           icon: Icons.keyboard_return_rounded,

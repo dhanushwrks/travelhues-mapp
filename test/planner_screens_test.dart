@@ -264,6 +264,198 @@ Map<String, dynamic> _stayPlanJson() {
   return m;
 }
 
+/// Four days: a flight in, back to the hotel in the middle of a day, the last
+/// day before a night flight home, and the day they get home.
+Map<String, dynamic> _wholeDaysJson() {
+  Map<String, dynamic> way(String mode, String to, String sub) => {
+    'mode': mode,
+    'kind': 'Commute',
+    'title': '$mode to $to',
+    'sub': sub,
+    'url': 'https://www.google.com/maps/dir/',
+  };
+  Map<String, dynamic> item(
+    int day,
+    String id,
+    String kind,
+    String title, [
+    Map<String, dynamic> more = const {},
+  ]) => {
+    'id': id,
+    'day': day,
+    'kind': kind,
+    'title': title,
+    'time': '',
+    'booking': 'none',
+    'source': 'plan',
+    ...more,
+  };
+  Map<String, dynamic> day(
+    int n,
+    List<Map<String, dynamic>> items, [
+    Map<String, dynamic> more = const {},
+  ]) => {
+    'n': n,
+    'date': '2027-03-0${n + 5}',
+    'dow': ['Sat', 'Sun', 'Mon', 'Tue'][n - 1],
+    'num': '${n + 5}',
+    'label': '${['Sat', 'Sun', 'Mon', 'Tue'][n - 1]} ${n + 5} Mar',
+    'place': 'Hanoi',
+    'stay': n < 3 ? 'Riverside' : '',
+    'last': false,
+    'items': items,
+    ...more,
+  };
+  const stay = {'itemId': 's', 'title': 'Riverside'};
+  final m = <String, dynamic>{..._planJson()};
+  m['stops'] = [
+    {'id': 's1', 'position': 0, 'place': 'Hanoi', 'nights': 2, 'day': 1},
+  ];
+  m['days'] = [
+    day(1, [
+      item(1, 'f', 'Flight', 'BLR to HAN', {
+        'time': '09:00',
+        'booking': 'attached',
+        'leaves': {'code': 'BLR', 'name': 'Bengaluru airport'},
+        'lands': {'code': 'HAN', 'name': 'Hanoi airport', 'time': '14:20'},
+        'ride': {
+          'airport': {'code': 'BLR', 'name': 'Bengaluru'},
+          'sure': true,
+          'hoursBefore': 3,
+          'beThereBy': '06:00',
+          'start': {'kind': 'home', 'title': ''},
+          'options': <dynamic>[],
+          'url': 'https://www.google.com/maps/dir/?api=1',
+          'bookAt': <dynamic>[],
+        },
+      }),
+      item(1, 's', 'Stay', 'Riverside', {
+        'details': {'nights': 2},
+      }),
+    ], {
+      'hops': [
+        {
+          'from': 'f',
+          'to': 's',
+          'options': [way('Taxi', 'Riverside', '27 km, about 45 min')],
+        },
+      ],
+      'stays': {'woke': null, 'sleeps': stay},
+    }),
+    day(2, [
+      item(2, 'a', 'Sight', 'Temple of Literature'),
+      item(2, 'b', 'Commute', 'Back to Riverside', {
+        'details': {'back': true},
+        'sub': 'Walk, 900 m, about 12 min',
+      }),
+      item(2, 'c', 'Food', 'Bun cha dinner'),
+    ], {
+      'hops': [
+        {
+          'from': 'b',
+          'to': 'c',
+          'options': [way('Walk', 'Bun cha dinner', '1.1 km, about 15 min')],
+        },
+      ],
+      'stays': {'woke': stay, 'sleeps': stay},
+      'end': {...stay, 'placeId': 'c', 'options': [way('Walk', 'Riverside', '1.1 km, about 15 min')]},
+    }),
+    day(3, [
+      item(3, 'd', 'Food', 'Egg coffee'),
+      item(3, 'e', 'Sight', 'Long Bien bridge'),
+    ], {
+      'last': true,
+      'stays': {'woke': stay, 'sleeps': null},
+      'checkOut': {...stay, 'time': '', 'booked': true},
+    }),
+  ];
+  return m;
+}
+
+/// The same, with the night home on it.
+class _NightPlanner extends _FixedPlanner {
+  _NightPlanner(super.json);
+  final said = <String>[];
+
+  @override
+  Future<PlanView> setHomeNight(String id, bool on) async {
+    said.add('night $on');
+    final days = [...this.json['days'] as List];
+    if (on) {
+      days.add({
+        ...days.last as Map<String, dynamic>,
+        'n': 4,
+        'date': '2027-03-09',
+        'dow': 'Tue',
+        'num': '9',
+        'label': 'Tue 9 Mar',
+        'place': 'Home',
+        'last': false,
+        'homeward': true,
+        'items': <dynamic>[],
+        'checkOut': null,
+        'stays': null,
+      });
+    }
+    return PlanView.fromJson({...this.json, 'days': days});
+  }
+
+  @override
+  Future<PlanView> setStop(
+    String id,
+    String stopId,
+    Map<String, dynamic> body,
+  ) async {
+    said.add('$stopId ${body['nights']}');
+    return plan(id);
+  }
+
+  @override
+  Future<PlanView> rename(String id, String title) async {
+    said.add('name $title');
+    return PlanView.fromJson({...this.json, 'title': title});
+  }
+
+  @override
+  Future<PlanView> nameDay(String id, int day, String title) async {
+    said.add('$day $title');
+    return plan(id);
+  }
+
+  @override
+  Future<PlaceSearchResult> searchPlaces(
+    String id,
+    int day,
+    String q, {
+    String want = '',
+  }) async {
+    said.add('$want $q');
+    return PlaceSearchResult.fromJson({
+      'place': 'Hanoi',
+      'source': 'google',
+      'results': [
+        {
+          'placeId': 'g1',
+          'name': want == 'eat' ? 'Pho Thin' : 'Hanoi Cooking Centre',
+          'address': 'Lo Duc, Hanoi',
+          'rating': 4.4,
+          'kind': want == 'eat' ? 'Food' : 'Activity',
+        },
+      ],
+      'bookAt': [
+        if (want == 'do')
+          for (final p in ['GetYourGuide', 'Klook', 'Viator'])
+            {
+              'partner': p,
+              'note': 'Tours and tickets',
+              'affiliate': true,
+              'go': {'partner': p.toLowerCase(), 'vertical': 'activity'},
+            },
+      ],
+    });
+  }
+}
+
 class _FixedPlanner extends _FakePlanner {
   _FixedPlanner(this.json);
   final Map<String, dynamic> json;
@@ -1774,7 +1966,13 @@ void main() {
     expect(repo.added.single, containsPair('kind', 'Commute'));
     expect(repo.added.single, containsPair('at', 1));
 
+    // The + asks what goes there first.
     await tester.tap(find.bySemanticsLabel('Add after BLR to HAN'));
+    await _settle(tester);
+    for (final t in ['A place', 'A way to get there', 'A note', 'Something else']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    await tester.tap(find.text('A note'));
     await _settle(tester);
     expect(find.text('After BLR to HAN'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Buy a SIM card');
@@ -1804,6 +2002,213 @@ void main() {
     await _settle(tester);
     expect(repo.added.last, containsPair('day', 2));
     expect(repo.added.last.containsKey('at'), isFalse);
+  });
+
+  testWidgets('a flight day runs from home to the airport and on', (
+    tester,
+  ) async {
+    _phone(tester);
+    final repo = _NightPlanner(_wholeDaysJson());
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: repo),
+    );
+    await _settle(tester);
+    // In this order down the page.
+    final rows = [
+      'Leave home',
+      'Directions, or book a ride',
+      'Bengaluru airport',
+      'BLR to HAN',
+      'Hanoi airport',
+      'Taxi, 27 km, about 45 min',
+    ].map((t) => tester.getCenter(find.text(t)).dy).toList();
+    expect(rows, [...rows]..sort());
+    expect(find.text('Be there by 06:00'), findsOneWidget);
+    expect(find.text('You land at 14:20'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hanoi airport'));
+    await _settle(tester);
+    await tester.tap(find.text('Taxi, 27 km, about 45 min'));
+    await _settle(tester);
+    expect(find.text('Hanoi airport to Riverside'), findsOneWidget);
+  });
+
+  testWidgets('out again from the stay, and back to it from the +', (
+    tester,
+  ) async {
+    _phone(tester);
+    final repo = _NightPlanner(_wholeDaysJson());
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 2), planner: repo),
+    );
+    await _settle(tester);
+    // Dinner is reached from the stay, not from the temple.
+    final way = find.text('Walk, 1.1 km, about 15 min').first;
+    await tester.ensureVisible(way);
+    await _settle(tester);
+    await tester.tap(way);
+    await _settle(tester);
+    expect(find.text('Riverside to Bun cha dinner'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Riverside to Bun cha dinner'))).pop();
+    await _settle(tester);
+
+    // Next to the way back there is no second one.
+    final early = find.bySemanticsLabel('Add after Temple of Literature');
+    await Scrollable.ensureVisible(tester.element(early), alignment: .5);
+    await _settle(tester);
+    await tester.tap(early);
+    await _settle(tester);
+    expect(find.text('A place'), findsOneWidget);
+    expect(find.text('Freshen up, then go out again'), findsNothing);
+    Navigator.of(tester.element(find.text('A place'))).pop();
+    await _settle(tester);
+
+    // Day 3 leaves for good: back for the bags first, and out again.
+    await Scrollable.ensureVisible(
+      tester.element(find.bySemanticsLabel('Add after Egg coffee')),
+      alignment: .5,
+    );
+    await _settle(tester);
+    await tester.tap(find.bySemanticsLabel('Add after Egg coffee'));
+    await _settle(tester);
+    await tester.tap(find.text('Freshen up, then go out again'));
+    await _settle(tester);
+    expect(repo.added.single, {
+      'day': 3,
+      'kind': 'Commute',
+      'title': 'Back to Riverside',
+      'source': 'search',
+      'details': {'back': true},
+      'at': 1,
+    });
+    final bags = find.text('Pick up your bags before you leave');
+    await tester.ensureVisible(bags);
+    await _settle(tester);
+    await tester.tap(bags);
+    await _settle(tester);
+    expect(repo.added.last.containsKey('at'), isFalse);
+  });
+
+  test('checking out waits until they were back for the last time', () {
+    final json = _wholeDaysJson();
+    final last = Map<String, dynamic>.from((json['days'] as List)[2] as Map);
+    final items = [...last['items'] as List];
+    PlanDay day(List<dynamic> items) =>
+        PlanDay.fromJson({...last, 'items': items});
+    expect(day(items).checkOutAt, 0);
+    final back = {
+      ...items.first as Map<String, dynamic>,
+      'id': 'x',
+      'kind': 'Commute',
+      'details': {'back': true},
+    };
+    expect(day([items.first, back, items.last]).checkOutAt, 2);
+    expect(day([items.first, back, items.last]).canGoBackAt(2), isFalse);
+    expect(day([items.first, back, items.last]).canGoBackAt(3), isTrue);
+  });
+
+  testWidgets('one more day at the end, there or on the way home', (
+    tester,
+  ) async {
+    _phone(tester);
+    final repo = _NightPlanner(_wholeDaysJson());
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 3), planner: repo),
+    );
+    await _settle(tester);
+    Future<void> open() async {
+      await tester.ensureVisible(find.text('Add a day'));
+      await _settle(tester);
+      await tester.tap(find.text('Add a day'));
+      await _settle(tester);
+    }
+
+    await open();
+    await tester.tap(find.text('One more day in Hanoi'));
+    await _settle(tester);
+    expect(repo.said, ['s1 3']);
+    await tester.pump(const Duration(seconds: 5));
+    await open();
+    await tester.tap(find.text('Travel home overnight'));
+    await _settle(tester);
+    expect(repo.said.last, 'night true');
+    expect(find.text('Back home'), findsOneWidget);
+    expect(find.text('You travel overnight and get home today.'), findsOneWidget);
+    expect(find.text('Add a day'), findsNothing);
+  });
+
+  testWidgets('a trip and its days take names', (tester) async {
+    _phone(tester);
+    final repo = _NightPlanner(_wholeDaysJson());
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: repo),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Vietnam').first);
+    await _settle(tester);
+    expect(find.text('Name your trip'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('day-name')), 'Mum’s 60th');
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    expect(repo.said, ['name Mum’s 60th']);
+    expect(find.text('Mum’s 60th'), findsOneWidget);
+    await tester.tap(find.byTooltip('Name day 1'));
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('day-name')), 'We land');
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    expect(repo.said.last, '1 We land');
+  });
+
+  testWidgets('things to do and food have a search of their own', (
+    tester,
+  ) async {
+    _phone(tester);
+    final repo = _NightPlanner(_wholeDaysJson());
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 2), planner: repo),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Add').last);
+    await _settle(tester);
+    await tester.tap(find.text('Things to do'));
+    await _settle(tester);
+    // Ideas first, and no search until they type.
+    expect(find.text('Hanoi street food by scooter'), findsOneWidget);
+    expect(repo.said, isEmpty);
+    await tester.enterText(find.byType(TextField).last, 'cooking class');
+    await tester.pump(const Duration(milliseconds: 400));
+    await _settle(tester);
+    expect(repo.said, ['do cooking class']);
+    for (final p in ['GetYourGuide', 'Klook', 'Viator', 'Hanoi Cooking Centre']) {
+      expect(find.text(p), findsOneWidget, reason: p);
+    }
+    expect(find.textContaining('may earn a commission'), findsOneWidget);
+    expect(find.text('Hanoi street food by scooter'), findsNothing);
+    await tester.ensureVisible(find.text('Put “cooking class” on day 2'));
+    await _settle(tester);
+    await tester.tap(find.text('Put “cooking class” on day 2'));
+    await _settle(tester);
+    expect(repo.added.single, {
+      'day': 2,
+      'kind': 'Activity',
+      'title': 'cooking class',
+      'booking': 'to_book',
+      'source': 'search',
+    });
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.text('Add').last);
+    await _settle(tester);
+    await tester.tap(find.text('Food'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'pho');
+    await tester.pump(const Duration(milliseconds: 400));
+    await _settle(tester);
+    expect(repo.said.last, 'eat pho');
+    expect(find.text('Klook'), findsNothing);
+    await tester.tap(find.byTooltip('Add Pho Thin'));
+    await _settle(tester);
+    expect(repo.added.last, containsPair('kind', 'Food'));
   });
 
   testWidgets('a day leaves from the stay, checks out of it and returns to it', (
@@ -2370,9 +2775,9 @@ void main() {
       _app(const PlanScreen(id: 'p1', day: 1), planner: planner),
     );
     await _settle(tester);
-    final row = find.text(
-      'Be at Bengaluru airport by 22:15 the evening before',
-    );
+    // The airport is the stop before the flight, with the way to it.
+    expect(find.text('Be there by 22:15 the evening before'), findsOneWidget);
+    final row = find.text('Bengaluru airport');
     await tester.ensureVisible(row);
     await _settle(tester);
     await tester.tap(row);

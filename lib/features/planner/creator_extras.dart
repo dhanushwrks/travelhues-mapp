@@ -154,7 +154,10 @@ Future<void> nameDay(
     context,
     title: 'Name day ${day.n}',
     sub: 'Without one, a day is called after what is on it.',
-    builder: (_, _) => _DayName(day.title),
+    builder: (_, _) => _NameField(
+      day.title,
+      hint: 'Island hopping and a slow lunch',
+    ),
   );
   if (title == null || title == day.title) return;
   try {
@@ -164,15 +167,48 @@ Future<void> nameDay(
   }
 }
 
-class _DayName extends StatefulWidget {
-  const _DayName(this.title);
-  final String title;
-
-  @override
-  State<_DayName> createState() => _DayNameState();
+/// Gives the trip a name of their own.
+Future<void> nameTrip(
+  BuildContext context,
+  WidgetRef ref,
+  PlanSummary trip,
+) async {
+  final title = await showHueSheet<String>(
+    context,
+    title: 'Name your trip',
+    sub: 'Everyone on it sees the name. Leave it empty to call it after its countries.',
+    builder: (_, _) => _NameField(
+      trip.title,
+      hint: 'Mum turns sixty',
+      off: 'Use the usual name',
+    ),
+  );
+  if (title == null || title == trip.title) return;
+  try {
+    await ref.read(planProvider(trip.id).notifier).rename(title);
+    ref.invalidate(myPlansProvider);
+  } catch (e) {
+    if (context.mounted) hueToast(context, hueError(e));
+  }
 }
 
-class _DayNameState extends State<_DayName> {
+class _NameField extends StatefulWidget {
+  const _NameField(
+    this.title, {
+    required this.hint,
+    this.off = 'Take the name off',
+  });
+
+  /// The button that goes back to the usual name.
+  final String off;
+  final String title;
+  final String hint;
+
+  @override
+  State<_NameField> createState() => _NameFieldState();
+}
+
+class _NameFieldState extends State<_NameField> {
   late final _name = TextEditingController(text: widget.title);
 
   @override
@@ -197,7 +233,7 @@ class _DayNameState extends State<_DayName> {
         onSubmitted: (_) => _done(),
         style: Hue.body(16, weight: FontWeight.w600),
         decoration: InputDecoration(
-          hintText: 'Island hopping and a slow lunch',
+          hintText: widget.hint,
           filled: true,
           fillColor: Hue.white,
           border: OutlineInputBorder(
@@ -211,7 +247,7 @@ class _DayNameState extends State<_DayName> {
       if (widget.title.isNotEmpty) ...[
         const SizedBox(height: 8),
         HueButton(
-          'Take the name off',
+          widget.off,
           secondary: true,
           onPressed: () => Navigator.of(context).pop(''),
         ),

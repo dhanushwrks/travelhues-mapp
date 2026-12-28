@@ -104,7 +104,7 @@ void main() {
     expect(theme(tester), Brightness.light);
   });
 
-  testWidgets('the icon on Me switches in one tap, and back to the phone', (
+  testWidgets('the icon on Me switches in one tap, without a message', (
     tester,
   ) async {
     final store = await open(tester);
@@ -115,7 +115,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Switch to light'));
     await tester.pumpAndSettle();
     expect(theme(tester), Brightness.light);
-    await tester.tap(find.text('Same as phone'));
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.tap(find.text('Auto'));
     await tester.pumpAndSettle();
     expect(find.text('Light or dark, as your phone is set'), findsOneWidget);
     expect(store.written, [Looks.dark, Looks.light, Looks.auto]);

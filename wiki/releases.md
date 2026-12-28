@@ -28,7 +28,7 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v32-test | 28 Dec | not merged | Test build of the `one-account` branch (switching between traveller and creator) with an earlier copy of v33's work | Not recorded here |
 | v33 | 28 Dec | [55](https://github.com/dhanushwrks/travelhues-mapp/pull/55) | Test build. Saved by country with itineraries, splash screen, asking before leaving, password reset, new top of Home, light and dark from Me | 28 Dec: splash, new Home, asking before leaving, theme icon, Saved with three reels; not password reset, saving an itinerary or adding saved places to a trip |
 | v34-test | 28 Dec | not merged | Test build of main with the `one-account` and `four-countries` branches. The new countries came from a server on the Mac | 28 Dec: the four country pages, Beijing and Tbilisi, the visa rules of China, Georgia and Azerbaijan; not planning a trip there or switching between traveller and creator |
-| v35 | 28 Dec | the pull request of branch `storefront` | New creator storefront, and the button of a message stays beside its words. v34-test is a build of other work, not merged then | Not yet tried on a phone |
+| v35 | 28 Dec | [56](https://github.com/dhanushwrks/travelhues-mapp/pull/56) | New creator storefront, and the button of a message stays beside its words. v34-test is a build of other work, not merged then | 28 Dec: a creator's page, swiping trips and the full list; not the countries or interests |
 | v36 | 28 Dec | [57](https://github.com/dhanushwrks/travelhues-mapp/pull/57) | China, Georgia, Armenia and Azerbaijan. Also as a small file for 64-bit phones | 28 Dec: Home, the pages of China and Armenia, Armenia's visa rules |
 
 ## Never seen on a phone

@@ -20,9 +20,13 @@ class BetweenItems extends StatelessWidget {
     super.key,
     required this.after,
     this.hop,
+    this.label = '',
     this.onWay,
     this.onAdd,
   });
+
+  /// Said instead of a [hop], such as the way to an airport.
+  final String label;
 
   /// The name of the item above, for screen readers.
   final String after;
@@ -35,6 +39,10 @@ class BetweenItems extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final way = hop?.options.first;
+    final text = way == null
+        ? label
+        // One line here; the sheet says the rest.
+        : '${way.mode}, ${way.sub.replaceFirst(' without traffic', '')}';
     return SizedBox(
       height: 36,
       child: Row(
@@ -75,7 +83,7 @@ class BetweenItems extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          if (way == null)
+          if (text.isEmpty)
             // The empty part adds too: nothing else is there to tap.
             Expanded(
               child: GestureDetector(
@@ -93,12 +101,15 @@ class BetweenItems extends StatelessWidget {
                   height: 36,
                   child: Row(
                     children: [
-                      Icon(wayIcon(way), size: 17, color: Hue.muted),
+                      Icon(
+                        way == null ? Icons.local_taxi_rounded : wayIcon(way),
+                        size: 17,
+                        color: Hue.muted,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          // One line here; the sheet says the rest.
-                          '${way.mode}, ${way.sub.replaceFirst(' without traffic', '')}',
+                          text,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Hue.body(12.5, color: Hue.muted),

@@ -58,7 +58,11 @@ class BookWith extends ConsumerStatefulWidget {
     this.after = '',
     this.tripId = '',
     this.itemId = '',
+    this.compact = false,
   });
+
+  /// A plain row each, where something else is on the page too.
+  final bool compact;
   final List<BookingLink> links;
 
   /// Which screen this is on, for the click count.
@@ -224,13 +228,15 @@ class _BookWithState extends ConsumerState<BookWith> {
 
   @override
   Widget build(BuildContext context) {
-    final first = widget.links.where((l) => l.affiliate).firstOrNull;
+    final first = widget.compact
+        ? null
+        : widget.links.where((l) => l.affiliate).firstOrNull;
     final rest = widget.links.where((l) => l != first).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final link in widget.links)
-          if (link.card.isNotEmpty)
+          if (link.card.isNotEmpty && !widget.compact)
             PriceCard(
               link: link,
               surface: widget.surface,

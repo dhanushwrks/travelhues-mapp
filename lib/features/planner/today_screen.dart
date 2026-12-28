@@ -296,6 +296,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
               child: Text(
                 day.closed
                     ? 'Day ${day.n} is closed. See you tomorrow.'
+                    : day.homeward
+                    ? 'You get home today. We hope it was a good one.'
                     : day.items.isEmpty
                     ? 'A free day in ${day.place}. Ask Niya for ideas.'
                     : 'Nothing more planned today. Enjoy ${day.place}.',
@@ -372,7 +374,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
             action: 'Journal',
             onAction: _journal,
           ),
-        if (canTick && !over)
+        if (canTick && !over && !day.homeward)
           _LineCard(
             key: const ValueKey('close'),
             title: day.closed
@@ -387,14 +389,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 : '$left ${left == 1 ? 'place' : 'places'} not ticked yet',
             onTap: () => _close(day.n),
           ),
-        if (!over)
+        if (!over && !day.homeward)
           SayIt(key: const ValueKey('say'), country: plan.countryOn(day)),
         if (started && plan.days.any((d) => d.date.compareTo(today) < 0))
           _PastDays(
             key: const ValueKey('past'),
             days: [
               for (final d in plan.days)
-                if (d.date.compareTo(today) < 0 || (trip.ended && d.closed)) d,
+                if (!d.homeward &&
+                    (d.date.compareTo(today) < 0 || (trip.ended && d.closed)))
+                  d,
             ],
             onTap: plan.canEdit ? _close : null,
           ),
@@ -410,7 +414,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
 /// The days [item] can still go to: after its own, and not in the past.
 List<PlanDay> laterDays(PlanView plan, int from, DateTime now) => [
   for (final d in plan.days)
-    if (d.n > from && d.date.compareTo(ymd(now)) >= 0) d,
+    if (d.n > from && !d.homeward && d.date.compareTo(ymd(now)) >= 0) d,
 ];
 
 /// Null: they changed their mind.
@@ -484,7 +488,7 @@ class _NextCard extends StatelessWidget {
                   style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
                 ),
               ),
-              KindMark(item.kind, size: 36),
+              KindMark(item.mark, size: 36),
             ],
           ),
           const SizedBox(height: 4),
@@ -630,7 +634,7 @@ class _TodayRow extends StatelessWidget {
               SizedBox(
                 width: 48,
                 height: 48,
-                child: Center(child: KindMark(item.kind, size: 34)),
+                child: Center(child: KindMark(item.mark, size: 34)),
               )
             else
               IconButton(

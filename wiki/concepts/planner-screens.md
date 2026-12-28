@@ -139,7 +139,15 @@ Apps for the country have a section of their own (`apps_to_download.dart`), only
 
 **The stay in a day** (`stay_day.dart`; `start`, `end` and `checkOut` come from the server): a day opens with "Start from <stay>" and the way to the first place, or with "Check out of <stay>" on the day they leave for good (after things with an earlier time). The stay itself says "Check-in" and its time. At the end, "Return to <stay>" with the way; Add puts a ride on the plan (`details.back`) whose words follow the hotel, so nobody edits it. The read view shows the same without the buttons.
 
-`between_items.dart` is the row between two stops: + adds a place or a note right there, the way opens "Getting there".
+`between_items.dart` is the row between two stops: the way opens "Getting there", and + asks first what goes there (`add_between.dart`): a place, a way to get there, a note, back to the stay, or something else. Each opens its own page and adds at that spot.
+
+**Things to do and Food** have a search of their own (`PlaceSearchPanel` with `want`). Ideas show until something is typed. Things to do: the words on GetYourGuide, Klook and Viator (`BookWith`, `compact`), "Put … on day n" to book later, then places from Google. Food: food places from Google only.
+
+**Out, back, out again.** Below a way back to the stay, "Add a place" adds at the end of the day, and the next way starts at the stay. On the last day they can go back for their bags; "Check out" then moves below that (`checkOutAt`).
+
+**One more day.** After the last day, "Add a day" offers one more day there (a night more) or "Travel home overnight" (`setHomeNight`), which adds a day with `homeward`: "Back home". That day has no stay and is never asked about or closed; `plan.lastDay` is the last day of the trip itself, so use it and not `days.length`.
+
+**Names.** A tap on the trip's title or "Rename trip" in its menu (`nameTrip`), and the pencil on every day (`nameDay`).
 
 ## Saved for later
 
@@ -294,7 +302,7 @@ Trip maps use `mapStyle` (`lib/shared/widgets/map_style.dart`), the same colours
 
 ## The ride to the airport
 
-`airport_ride.dart`. A flight with `ride` shows `AirportRideRow` above it (plan, itinerary, its own sheet): when to be at the airport. A tap opens `showAirportRide`: directions, partners to book a ride with, add it to the plan, or say it is booked. After a booking with a new flight is saved, the sheet opens on its own.
+`airport_ride.dart`. In the plan the airports are stops of the day: "Leave home" on the first one, the way, the airport with when to be there (`airportBefore`), the flight, and the airport it lands at (`airportAfter`) with the way on. Changing planes shows one airport, not two. The itinerary and the flight's own sheet show `AirportRideRow`: when to be at the airport. A tap opens `showAirportRide`: directions, partners to book a ride with, add it to the plan, or say it is booked. After a booking with a new flight is saved, the sheet opens on its own.
 
 ## Niya and speaking
 
@@ -383,7 +391,7 @@ The AI trip assistant is called **Niya** everywhere. Say that it is an AI where 
 
 ## Light and dark
 
-`shared/hue/hue_looks.dart` (the choice, and drawing again), `Hue` in `hue_kit.dart` (the colours), `core/theme.dart` (Flutter's own parts and the older screens). Me has a moon or a sun beside Settings (`LooksButton`): one tap switches, and the message after it offers "Same as phone". Settings, Appearance has all three: Auto (as the phone is set), Light or Dark. The choice stays on the phone, also after signing out.
+`shared/hue/hue_looks.dart` (the choice, and drawing again), `Hue` in `hue_kit.dart` (the colours), `core/theme.dart` (Flutter's own parts and the older screens). Me has a moon or a sun beside Settings (`LooksButton`): one tap switches, without a message. Settings, Appearance has all three: Auto (as the phone is set), Light or Dark. The choice stays on the phone, also after signing out.
 
 - `Hue.*` and `ThColors.*` change with the look, so they cannot be `const`. `HueLooks` draws every open page again; nothing is lost.
 - Words (`ink`, `muted`, `green`, `link` and so on) turn light in the dark. Never use them as a ground for white words: take `panel`, `leaf`, `brick`, `amber`, `earth`, `terracotta` or `slate`.

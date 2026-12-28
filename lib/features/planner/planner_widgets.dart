@@ -280,7 +280,7 @@ class PlanItemRow extends StatelessWidget {
               child: Center(
                 child: pin > 0
                     ? NumberDisc('$pin')
-                    : KindMark(item.kind, size: 38),
+                    : KindMark(item.mark, size: 38),
               ),
             ),
             const SizedBox(width: 12),

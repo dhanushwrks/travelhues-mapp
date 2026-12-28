@@ -18,6 +18,7 @@ import 'nearby_rail.dart';
 import 'place_about.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
+import 'stay_day.dart' show StayRow;
 import 'travel_booking.dart' show planDayOptions;
 
 export 'attachments.dart' show openExternal;
@@ -66,8 +67,21 @@ class PlaceSearchPanel extends ConsumerStatefulWidget {
     required this.destination,
     this.date,
     this.focus = false,
+    this.want = '',
+    this.idle,
+    this.onOwn,
     required this.onPick,
   });
+
+  /// Empty for any place, `eat` for food only, `do` for things to do, which
+  /// can also be found at our partners.
+  final String want;
+
+  /// Shown until they search for something. Null: our own list.
+  final Widget? idle;
+
+  /// Puts what they typed on the day as it is.
+  final Future<void> Function(String words)? onOwn;
 
   /// They tapped a search field to get here, so the keyboard opens.
   final bool focus;
@@ -99,7 +113,7 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
   @override
   void initState() {
     super.initState();
-    _search('');
+    if (widget.idle == null) _search('');
   }
 
   Future<void> _pick(PlaceResult p) async {
@@ -166,6 +180,13 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
 
   Future<void> _search(String q) async {
     final seq = ++_seq;
+    if (q.isEmpty && widget.idle != null) {
+      return setState(() {
+        _query = '';
+        _result = null;
+        _error = null;
+      });
+    }
     setState(() {
       _query = q;
       _loading = true;
@@ -174,7 +195,7 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
     try {
       final result = await ref
           .read(plannerRepositoryProvider)
-          .searchPlaces(widget.planId, widget.day, q);
+          .searchPlaces(widget.planId, widget.day, q, want: widget.want);
       if (!mounted || seq != _seq) return;
       setState(() {
         _result = result;
@@ -202,7 +223,11 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
           onSubmitted: (v) => _search(v.trim()),
           style: Hue.body(14),
           decoration: InputDecoration(
-            hintText: 'Search places, food, stays in ${widget.place}',
+            hintText: switch (widget.want) {
+              'eat' => 'Search food or a restaurant in ${widget.place}',
+              'do' => 'Search things to do in ${widget.place}',
+              _ => 'Search places, food, stays in ${widget.place}',
+            },
             prefixIcon: const Icon(Icons.search_rounded),
             filled: true,
             fillColor: Hue.white,
@@ -217,7 +242,9 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
           ),
         ),
         const SizedBox(height: 10),
-        if (_query.isEmpty)
+        if (_query.isEmpty && widget.idle != null)
+          widget.idle!
+        else if (_query.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
@@ -227,11 +254,40 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
           ),
         if (_pickError.isNotEmpty)
           Text(_pickError, style: Hue.body(12, color: Hue.warn)),
-        if (_loading)
+        if (_query.isEmpty && widget.idle != null)
+          const SizedBox.shrink()
+        else if (_loading)
           const HueLoading(height: 120)
         else if (_error != null)
           HueError(error: _error!, onRetry: () => _search(_query))
         else if (result != null) ...[
+          if (result.bookAt.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            BookWith(
+              links: result.bookAt,
+              title: 'Tours and tickets for “$_query”',
+              surface: 'search-to-do',
+              tripId: widget.planId,
+              compact: true,
+              after: 'Add it to your day below, then keep the ticket with it.',
+            ),
+            if (widget.onOwn case final own?) ...[
+              const SizedBox(height: 4),
+              HueCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: StayRow(
+                  icon: Icons.local_activity_outlined,
+                  title: 'Put “$_query” on day ${widget.day}',
+                  sub: 'Book it later, from your day',
+                  action: 'Add',
+                  onTap: () => own(_query),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            if (result.results.isNotEmpty)
+              Text('PLACES IN ${widget.place.toUpperCase()}', style: Hue.label()),
+          ],
           if (result.results.isEmpty)
             Padding(
               padding: const EdgeInsets.all(12),

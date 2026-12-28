@@ -439,9 +439,11 @@ class _DayLine extends StatelessWidget {
                   ],
                   const SizedBox(height: 2),
                   Text(
-                    planned.isEmpty
-                        ? 'Free so far. Tap to add something.'
-                        : planned,
+                    planned.isNotEmpty
+                        ? planned
+                        : day.homeward
+                        ? 'You get home today'
+                        : 'Free so far. Tap to add something.',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Hue.body(
