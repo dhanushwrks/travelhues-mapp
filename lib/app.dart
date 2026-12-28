@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/api_client.dart';
 import 'core/env.dart';
+import 'core/leave_app.dart';
 import 'core/router.dart';
 import 'core/session_controller.dart';
 import 'core/theme.dart';
@@ -30,6 +32,10 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
   StreamSubscription<AuthState>? _authSub;
   StreamSubscription<SharedIn>? _shareSub;
   StreamSubscription<String>? _tapSub;
+  late final _back = AskBeforeLeaving(
+    router: () => ref.read(routerProvider),
+    session: () => ref.read(sessionProvider).value,
+  );
 
   @override
   void initState() {
@@ -110,7 +116,16 @@ class _TravelhuesAppState extends ConsumerState<TravelhuesApp> {
             theme: buildTravelhuesTheme(),
             // All colours change at once, not only the ones in the theme.
             themeAnimationDuration: Duration.zero,
-            routerConfig: router,
+            routerDelegate: router.routerDelegate,
+            routeInformationParser: router.routeInformationParser,
+            routeInformationProvider: router.routeInformationProvider,
+            backButtonDispatcher: _back,
+            // Newer Androids close the app by themselves unless told that the
+            // app answers every Back.
+            onNavigationNotification: (_) {
+              SystemNavigator.setFrameworkHandlesBack(true);
+              return true;
+            },
           ),
         ),
       ),

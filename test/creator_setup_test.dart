@@ -6,14 +6,17 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/core/session.dart';
 import 'package:travelhues_mapp/core/session_controller.dart';
+import 'package:travelhues_mapp/features/auth/auth_repository.dart';
 import 'package:travelhues_mapp/features/creator_studio/service_forms.dart';
 import 'package:travelhues_mapp/features/creator_studio/setup_screen.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creators/creator_shelves.dart';
+import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart';
 import 'package:travelhues_mapp/features/orders/order_screen.dart';
 import 'package:travelhues_mapp/features/orders/orders_repository.dart';
 import 'package:travelhues_mapp/shared/content_repository.dart';
 import 'package:travelhues_mapp/shared/models/person.dart';
+import 'package:travelhues_mapp/shared/people_repository.dart';
 
 Json _service(String kind, {bool on = false, bool configured = false}) => {
   'kind': kind,
@@ -127,9 +130,26 @@ class _Orders extends OrdersRepository {
 }
 
 class _Content extends ContentRepository {
-  _Content() : super(Dio());
+  _Content([this.people]) : super(Dio());
+  final _People? people;
   @override
-  Future<Person?> loadMe() async => null;
+  Future<Person?> loadMe() async => people?.me;
+}
+
+class _NoAuth extends Fake implements AuthRepository {}
+
+class _People extends PeopleRepository {
+  _People() : super(Dio(), _NoAuth());
+  var me = Person.fromJson({'role': 'tcc', 'username': 'nila'});
+  @override
+  Future<Person> updateMe(Map<String, dynamic> patch) async =>
+      me = Person.fromJson({
+        'role': 'tcc',
+        'username': 'nila',
+        'hobbies': me.hobbies,
+        'countriesTraveled': me.countriesTraveled,
+        ...patch,
+      });
 }
 
 class _SignedIn extends SessionController {
@@ -148,6 +168,7 @@ Future<void> _pump(
   Widget child, {
   _Studio? studio,
   _Orders? orders,
+  _People? people,
 }) async {
   tester.view.physicalSize = const Size(360, 780);
   tester.view.devicePixelRatio = 1;
@@ -165,7 +186,12 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         sessionProvider.overrideWith(_SignedIn.new),
-        contentRepositoryProvider.overrideWithValue(_Content()),
+        contentRepositoryProvider.overrideWithValue(_Content(people)),
+        if (people != null)
+          peopleRepositoryProvider.overrideWithValue(people),
+        allCountriesProvider.overrideWith(
+          (ref) async => const [CountryItem(code: 'NP', name: 'Nepal')],
+        ),
         studioApiProvider.overrideWithValue(studio ?? _Studio()),
         ordersRepositoryProvider.overrideWithValue(orders ?? _Orders()),
       ],
@@ -274,6 +300,28 @@ void main() {
     await _tap(tester, 'Finish');
     expect(studio.puts, isEmpty);
     expect(studio.settings, {'onboardingStep': 'done'});
+  });
+
+  testWidgets('setup asks where they have been and how they explore', (
+    tester,
+  ) async {
+    final people = _People();
+    await _pump(tester, const CreatorSetupScreen(), people: people);
+    final bio = find.widgetWithText(TextField, 'About you');
+    await tester.ensureVisible(bio);
+    await tester.enterText(bio, 'Not saved yet');
+    await _tap(tester, 'How you explore');
+    await _tap(tester, 'Hiking');
+    await _tap(tester, 'Save');
+    expect(people.me.hobbies, ['Hiking']);
+    expect(find.text('Hiking'), findsOneWidget);
+    await _tap(tester, 'Countries you have been to');
+    await _tap(tester, 'Nepal');
+    await tester.tap(find.textContaining('Done'));
+    await _settle(tester);
+    expect(people.me.countriesTraveled, ['NP']);
+    // What was typed on the page is still there.
+    expect(find.text('Not saved yet'), findsOneWidget);
   });
 
   testWidgets('creator answers a Priority DM', (tester) async {

@@ -153,6 +153,50 @@ const Map<String, ({String sub, List<_Phrase> words})> phrasebook = {
       ('Где туалет?', 'gdye too-a-lyet'),
     ],
   ),
+  'Mandarin': (
+    sub: 'Tap a card. The tones matter, so show the card too.',
+    words: [
+      ('你好', 'nee how'),
+      ('谢谢', 'shyeh-shyeh'),
+      ('多少钱？', 'dwor-shao chyen'),
+      ('不要辣', 'boo yao laa'),
+      ('好吃', 'how chr'),
+      ('洗手间在哪里？', 'shee-show-jyen dzai naa-lee'),
+    ],
+  ),
+  'Georgian': (
+    sub: 'Tap a card. A gamarjoba opens every door.',
+    words: [
+      ('გამარჯობა', 'ga-mar-jo-ba'),
+      ('მადლობა', 'mad-lo-ba'),
+      ('რა ღირს?', 'ra ghirs'),
+      ('ცხარე არ მინდა', 'tskha-re ar min-da'),
+      ('გემრიელია', 'gem-ri-e-li-a'),
+      ('სად არის ტუალეტი?', 'sad a-ris too-a-le-ti'),
+    ],
+  ),
+  'Armenian': (
+    sub: 'Tap a card. Merci works for thank you as well.',
+    words: [
+      ('Բարև', 'ba-rev'),
+      ('Շնորհակալություն', 'shnor-ha-ka-loo-tyoon'),
+      ('Ի՞նչ արժե', 'inch ar-zheh'),
+      ('Կծու չլինի', 'ktsoo chlee-nee'),
+      ('Համեղ է', 'ha-megh eh'),
+      ('Որտե՞ղ է զուգարանը', 'vor-tegh eh zoo-ga-ra-nuh'),
+    ],
+  ),
+  'Azerbaijani': (
+    sub: 'Tap a card. Salam is hello, as in many places.',
+    words: [
+      ('Salam', 'sa-lam'),
+      ('Təşəkkür edirəm', 'ta-shak-kur e-dee-ram'),
+      ('Neçəyədir?', 'ne-cha-ya-dir'),
+      ('Acı olmasın', 'a-juh ol-ma-suhn'),
+      ('Dadlıdır', 'dad-luh-duhr'),
+      ('Tualet haradadır?', 'too-a-let ha-ra-da-duhr'),
+    ],
+  ),
   'Cantonese': (
     sub: 'Tap a card. M goi is thank you for a service, and please.',
     words: [
@@ -180,6 +224,10 @@ const voices = {
   'Malayalam': ['ml-IN'],
   'French': ['fr-FR'],
   'Russian': ['ru-RU'],
+  'Mandarin': ['zh-CN'],
+  'Georgian': ['ka-GE'],
+  'Armenian': ['hy-AM'],
+  'Azerbaijani': ['az-AZ'],
   'Cantonese': ['yue-HK', 'zh-HK'],
 };
 
@@ -201,6 +249,10 @@ const _spoken = {
   'Mauritius': 'French',
   'Kazakhstan': 'Russian',
   'Macao': 'Cantonese',
+  'China': 'Mandarin',
+  'Georgia': 'Georgian',
+  'Armenia': 'Armenian',
+  'Azerbaijan': 'Azerbaijani',
 };
 
 const _key = 'say_it';

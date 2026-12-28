@@ -184,6 +184,8 @@ class _Planner extends PlannerRepository {
   Map<String, dynamic>? mine;
 
   @override
+  Future<List<TripCard>> savedTrips() async => const [];
+  @override
   Future<List<PlanSummary>> myPlans() async => [PlanSummary.fromJson(_plan)];
   @override
   Future<PlanView> plan(String id) async => PlanView.fromJson(_plan);
@@ -382,21 +384,9 @@ void main() {
     expect(find.text('Added to day 1'), findsOneWidget);
   });
 
-  testWidgets('saved: reels, their places, and a pasted link', (tester) async {
-    final reels = _Reels([_reel()])..kept = {'a': 'g1'};
-    final went = await _open(tester, const SavedScreen(), reels: reels);
-    expect(find.text('Railay Beach'), findsOneWidget);
-    expect(find.text('Sights 1'), findsOneWidget);
-    await tester.tap(find.text('Reels (1)'));
-    await _settle(tester);
-    expect(find.text('Krabi'), findsOneWidget);
-    expect(find.textContaining('3 places to look at'), findsOneWidget);
-    await tester.tap(find.text('Itineraries'));
-    await _settle(tester);
-    expect(find.text('No saved itineraries yet'), findsOneWidget);
-
-    await tester.tap(find.text('Reels (1)'));
-    await _settle(tester);
+  testWidgets('saved: a pasted link', (tester) async {
+    final went = await _open(tester, const SavedScreen(), reels: _Reels([{}]));
+    expect(find.text('Nothing saved yet'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'nothing here');
     await tester.tap(find.byTooltip('Save this reel'));
     await _settle(tester);
@@ -405,14 +395,6 @@ void main() {
     await tester.tap(find.byTooltip('Save this reel'));
     await _settle(tester);
     expect(went.last, startsWith('/account/reels/add?url='));
-  });
-
-  testWidgets('saved starts empty and says how to fill it', (tester) async {
-    await _open(tester, const SavedScreen(), reels: _Reels([{}]));
-    expect(find.text('No places yet'), findsOneWidget);
-    await tester.tap(find.text('Reels'));
-    await _settle(tester);
-    expect(find.text('No reels yet'), findsOneWidget);
   });
 
   testWidgets('the language follows the trip, and can be changed', (

@@ -198,6 +198,9 @@ class StockArt extends StatelessWidget {
     'kazakhstan',
     'macao',
     'hongkong',
+    'china',
+    'armenia',
+    'azerbaijan',
     'sakura',
     'songkran',
     'rhododendron',
@@ -236,7 +239,11 @@ class StockArt extends StatelessWidget {
     if (p.contains(RegExp('kazakhstan|almaty'))) return 'kazakhstan';
     if (p.contains(RegExp('maca[ou]|taipa|cotai'))) return 'macao';
     if (p.contains(RegExp('hong ?kong|kowloon|lantau'))) return 'hongkong';
-    if (p.contains('georgia')) return 'georgia';
+    if (p.contains(RegExp('armenia|yerevan'))) return 'armenia';
+    if (p.contains(RegExp('azerbaijan|baku'))) return 'azerbaijan';
+    if (p.contains(RegExp('georgia|tbilisi|kazbegi'))) return 'georgia';
+    // Not Chinatown.
+    if (p.contains(RegExp(r'\bchina\b|beijing|shanghai'))) return 'china';
     if (p.contains('korea') || p.contains('seoul')) return 'korea';
     return null;
   }
@@ -1156,7 +1163,10 @@ class _HuePageState extends State<HuePage> {
           : widget.padding.copyWith(bottom: 24),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        if (widget.titleScrolls) ...[..._title, const SizedBox(height: 14)],
+        if (widget.titleScrolls && widget.title.isNotEmpty) ...[
+          ..._title,
+          const SizedBox(height: 14),
+        ],
         for (var i = 0; i < widget.children.length; i++) ...[
           if (i > 0) SizedBox(height: widget.gap),
           _part(i, segment),
@@ -1426,6 +1436,8 @@ void hueToast(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       duration: Duration(seconds: action == null ? 3 : 6),
       persist: false,
+      // The button stays beside the words unless it is really wide.
+      actionOverflowThreshold: 0.4,
       action: action == null
           ? null
           : SnackBarAction(

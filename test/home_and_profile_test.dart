@@ -97,6 +97,9 @@ class _Planner extends PlannerRepository {
   final bool hasTrip;
   List<TravelerProfile> people = const [];
   List<TripCard> bought = const [];
+  List<SeasonCard> reasons = const [];
+  @override
+  Future<List<SeasonCard>> seasons() async => reasons;
   @override
   Future<List<TravelerProfile>> travelers() async => people;
   @override
@@ -428,6 +431,94 @@ void main() {
     expect(went.last, '/trips/new?wish=Krabi in March');
   });
 
+  SeasonCard reason(String country, String title, String cover) =>
+      SeasonCard.fromJson({
+        'id': country,
+        'country': country,
+        'title': title,
+        'when': 'Usually late March to early April',
+        'cover': cover,
+        'start': '2027-03-27',
+        'end': '2027-04-03',
+        'days': 8,
+        'from': 58000,
+      });
+  final reasons = [
+    reason('Japan', 'Plan your trip to Japan to see the cherry blossoms', 'sakura'),
+    reason('Bhutan', 'Plan your trip to Bhutan for the masked dances of Paro', 'bhutan'),
+  ];
+
+  testWidgets('home without a trip: the line suggests what the picture shows', (
+    tester,
+  ) async {
+    Future<List<String>> open() => _open(
+      tester,
+      const PlannerHomeScreen(),
+      planner: _Planner(hasTrip: false)..reasons = reasons,
+    );
+    var went = await open();
+    expect(find.textContaining('Where to next'), findsOneWidget);
+    expect(find.text('Japan'), findsOneWidget);
+    expect(find.text('To see the cherry blossoms'), findsOneWidget);
+    expect(find.text('8 days in Japan'), findsOneWidget);
+    await tester.fling(find.text('Japan'), const Offset(-300, 0), 1200);
+    await _settle(tester);
+    expect(find.text('8 days in Bhutan'), findsOneWidget);
+    // Nothing typed: the arrow plans the trip in the picture.
+    await tester.tap(find.byTooltip('Plan this trip'));
+    await _settle(tester);
+    expect(went.last, startsWith('/trips/new?to=Bhutan&from=2027-03-27'));
+
+    // Typed words win over the picture.
+    await tester.pumpWidget(const SizedBox());
+    went = await open();
+    await tester.enterText(find.byType(TextField), 'Hanoi for a weekend');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await _settle(tester);
+    expect(went.last, '/trips/new?wish=Hanoi for a weekend');
+  });
+
+  testWidgets('home fits a small phone with large letters', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final hasTrip in [false, true]) {
+      await tester.pumpWidget(const SizedBox());
+      await _open(
+        tester,
+        const PlannerHomeScreen(),
+        planner: _Planner(hasTrip: hasTrip)..reasons = reasons,
+      );
+      tester.view.physicalSize = const Size(320, 640);
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Japan'), hasTrip ? findsNothing : findsOneWidget);
+    }
+  });
+
+  testWidgets('home: the four ways on, with and without a trip', (
+    tester,
+  ) async {
+    for (final (hasTrip, label, path) in [
+      (false, 'Ready-made', '/discover?tab=Trips'),
+      (false, 'Visa & entry', '/account/travelers'),
+      (false, 'Saved', '/account/saved'),
+      (false, 'Ask Niya', '/help'),
+      (true, 'Bookings', '/trips/plan/p1?tab=bookings'),
+      (true, 'Saved', '/account/saved'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      final went = await _open(
+        tester,
+        const PlannerHomeScreen(),
+        planner: _Planner(hasTrip: hasTrip),
+      );
+      await _scrollTo(tester, find.text(label));
+      await tester.tap(find.text(label));
+      await _settle(tester);
+      expect(went.last, path, reason: label);
+    }
+  });
+
   testWidgets('me: every row says what it holds and opens its own page', (
     tester,
   ) async {
@@ -555,9 +646,9 @@ void main() {
     expect(find.bySemanticsLabel('YouTube'), findsOneWidget);
     expect(find.text('Instagram'), findsNothing);
     await _scrollTo(tester, find.text('Been to 1 country'));
-    await tester.tap(find.text('Been to 1 country'));
+    await tester.tap(find.text('Nepal'));
     await _settle(tester);
-    expect(find.textContaining('Nepal'), findsOneWidget);
+    expect(find.textContaining('No trip from here yet'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await _settle(tester);
     await _scrollTo(tester, find.text('Slow Krabi'));

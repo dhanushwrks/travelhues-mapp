@@ -13,6 +13,7 @@ import '../planner/planner_models.dart';
 import '../planner/planner_repository.dart';
 import '../planner/saved_for_trip.dart';
 import '../planner/travel_booking.dart' show planDayOptions;
+import 'places_waiting.dart';
 import 'reels_repository.dart';
 import 'wishlist.dart';
 
@@ -207,7 +208,7 @@ class _ReelScreenState extends ConsumerState<ReelScreen> {
                     onPressed: () => showAddToTrip(context, [
                       for (final c in chosen)
                         (category: c.place.category, place: c.match),
-                    ]),
+                    ], country: reel.country),
                   ),
                 ),
               ],
@@ -559,11 +560,15 @@ Map<String, dynamic> reelItemBody(
 };
 
 /// Puts places on a day of one of the person's trips. [kept] opens on the trip
-/// and the day that go to its town, and asks for the nights of a stay.
+/// and the day that go to its town, and asks for the nights of a stay. With a
+/// [country] it offers the trips that go there, or a new one. [trip]: opens on
+/// this one.
 Future<void> showAddToTrip(
   BuildContext context,
   List<TripPlace> places, {
   KeptPlace? kept,
+  String country = '',
+  String trip = '',
 }) => showHueSheet<void>(
   context,
   title: places.length == 1
@@ -572,20 +577,35 @@ Future<void> showAddToTrip(
   sub: kept?.category == 'stay'
       ? 'Pick the trip, then the nights.'
       : 'Pick the trip and the day. You can move it later.',
-  builder: (_, _) => _AddToTrip(places: places, kept: kept),
+  builder: (_, _) => _AddToTrip(
+    places: places,
+    kept: kept,
+    country: country.isEmpty ? kept?.country ?? '' : country,
+    trip: trip,
+  ),
 );
 
 class _AddToTrip extends ConsumerStatefulWidget {
-  const _AddToTrip({required this.places, this.kept});
+  const _AddToTrip({
+    required this.places,
+    this.kept,
+    this.country = '',
+    this.trip = '',
+  });
   final List<TripPlace> places;
   final KeptPlace? kept;
+  final String country;
+  final String trip;
 
   @override
   ConsumerState<_AddToTrip> createState() => _AddToTripState();
 }
 
 class _AddToTripState extends ConsumerState<_AddToTrip> {
-  String _trip = '';
+  late String _trip = widget.trip;
+
+  /// Trips to other countries are shown too.
+  bool _others = false;
 
   /// 0: not picked, so the first day in the town of the place.
   int _picked = 0;
@@ -623,6 +643,32 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
     }
   }
 
+  /// The places wait, and are offered again once that trip is there.
+  void _newTrip() {
+    final country = widget.country;
+    ref
+        .read(placesWaitingProvider)
+        .keep(country: country, places: widget.places, kept: widget.kept);
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.push(
+      country.isEmpty
+          ? '/trips/new'
+          : '/trips/new?to=${Uri.encodeQueryComponent(country)}',
+    );
+  }
+
+  Widget _link(String text, VoidCallback onTap) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: TextButton(
+      onPressed: onTap,
+      child: Text(
+        text,
+        style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => ref
       .watch(myPlansProvider)
@@ -632,36 +678,64 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
         error: (e, _) =>
             HueError(error: e, onRetry: () => ref.invalidate(myPlansProvider)),
         data: (all) {
-          final trips = [
+          final country = widget.country;
+          final open = [
             for (final p in all)
-              if (p.share.role != 'viewer' && p.isCurrent()) p,
+              if (p.share.role != 'viewer' &&
+                  p.buildsTrip.isEmpty &&
+                  (p.isCurrent() || p.id == widget.trip))
+                p,
           ];
+          final there = [
+            for (final p in open)
+              if (country.isEmpty || p.goesTo(country) || p.id == widget.trip)
+                p,
+          ];
+          final trips = _others
+              ? [
+                  ...there,
+                  for (final p in open)
+                    if (!there.contains(p)) p,
+                ]
+              : there;
+          final more = open.length - trips.length;
+          final others = more > 0
+              ? _link(
+                  more == 1
+                      ? 'Show my other trip'
+                      : 'Show my $more other trips',
+                  () => setState(() => _others = true),
+                )
+              : null;
+          final fresh = country.isEmpty || widget.trip.isNotEmpty
+              ? null
+              : _link('New trip to $country instead', _newTrip);
           if (trips.isEmpty) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'You have no trip coming up. The places stay under Saved until you make one.',
+                  country.isEmpty
+                      ? 'You have no trip coming up. Plan one, and you can add ${widget.places.length == 1 ? 'it' : 'them'} right after.'
+                      : 'You have no trip to $country yet. Plan one, and you can add ${widget.places.length == 1 ? 'it' : 'them'} right after.',
                   style: Hue.body(14, color: Hue.muted, height: 1.4),
                 ),
                 const SizedBox(height: 14),
                 HueButton(
-                  'Plan a trip',
-                  onPressed: () {
-                    final router = GoRouter.of(context);
-                    Navigator.of(context).pop();
-                    router.go('/trips/new');
-                  },
+                  country.isEmpty ? 'Plan a trip' : 'Plan a trip to $country',
+                  icon: Icons.add_rounded,
+                  onPressed: _newTrip,
                 ),
+                ?others,
               ],
             );
           }
           final kept = widget.kept;
           final town = (kept?.city ?? '').toLowerCase();
-          bool there(String place) => place.toLowerCase() == town;
-          if (_trip.isEmpty) {
+          bool inTown(String place) => place.toLowerCase() == town;
+          if (!trips.any((p) => p.id == _trip)) {
             _trip =
-                (trips.where((p) => p.places.any(there)).firstOrNull ??
+                (trips.where((p) => p.places.any(inTown)).firstOrNull ??
                         trips.first)
                     .id;
           }
@@ -669,7 +743,7 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
           final days = plan.value?.days ?? const [];
           _day = _picked > 0
               ? _picked
-              : days.where((d) => there(d.place)).firstOrNull?.n ?? 1;
+              : days.where((d) => inTown(d.place)).firstOrNull?.n ?? 1;
           if (kept?.category == 'stay') {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -704,6 +778,8 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
                           onAdded: () => Navigator.of(context).pop(),
                         ),
                 ),
+                ?others,
+                ?fresh,
               ],
             );
           }
@@ -739,6 +815,8 @@ class _AddToTripState extends ConsumerState<_AddToTrip> {
                 busy: _busy,
                 onPressed: plan.hasValue ? _add : null,
               ),
+              ?others,
+              ?fresh,
             ],
           );
         },

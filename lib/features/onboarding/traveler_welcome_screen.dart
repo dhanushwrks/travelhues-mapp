@@ -59,21 +59,6 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   /// Set once we know what is missing.
   List<_Ask>? _asks;
 
-  static const _interests = <(String, IconData)>[
-    ('Food', Icons.ramen_dining_outlined),
-    ('Beaches', Icons.beach_access_outlined),
-    ('Temples', Icons.temple_buddhist_outlined),
-    ('Hiking', Icons.hiking_rounded),
-    ('Cafes', Icons.local_cafe_outlined),
-    ('Markets', Icons.storefront_outlined),
-    ('Photography', Icons.photo_camera_outlined),
-    ('Road trips', Icons.directions_car_outlined),
-    ('Heritage', Icons.account_balance_outlined),
-    ('Wildlife', Icons.pets_outlined),
-    ('Boats', Icons.sailing_outlined),
-    ('Walking', Icons.directions_walk_rounded),
-  ];
-
   static const _passports = [
     ('IN', 'India', '🇮🇳'),
     ('AE', 'United Arab Emirates', '🇦🇪'),
@@ -239,7 +224,7 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   Widget _interestGrid() => _Grid(
     columns: 3,
     children: [
-      for (final (name, icon) in _interests)
+      for (final (name, icon) in interests)
         _Choice(
           label: name,
           selected: _hobbies.contains(name),

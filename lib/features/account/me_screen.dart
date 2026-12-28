@@ -17,6 +17,7 @@ import '../planner/travelers.dart';
 import '../planner/pro.dart';
 import 'account_kit.dart';
 import 'account_screen.dart';
+import 'looks_card.dart';
 import 'switch_side.dart';
 
 /// Me (`/me`): who you are, what you kept, how you travel. The account itself
@@ -37,6 +38,8 @@ class MeScreen extends ConsumerWidget {
     return HuePage(
       title: 'Me',
       actions: [
+        const LooksButton(),
+        const SizedBox(width: 8),
         HueRoundButton(
           icon: Icons.settings_outlined,
           label: 'Settings',
@@ -153,7 +156,7 @@ class _YourThings extends ConsumerWidget {
         HueRow(
           icon: Icons.favorite_border_rounded,
           title: 'Saved',
-          sub: 'Stays, food, places and reels for later',
+          sub: 'Places, reels and itineraries, by country',
           onTap: () => context.push('/account/saved'),
         ),
         HueRow(

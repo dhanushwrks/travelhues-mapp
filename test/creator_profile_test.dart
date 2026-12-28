@@ -46,7 +46,13 @@ void main() {
       ],
     });
     final missing = creatorProfileChecklist(person).where((e) => !e.$2).map((e) => e.$1);
-    expect(missing, ['Cover picture', 'Headline', 'Introduction video']);
+    expect(missing, [
+      'Cover picture',
+      'Headline',
+      'Countries you have been to',
+      'How you explore',
+      'Introduction video',
+    ]);
   });
 
   group('pickStoryHighlight', () {

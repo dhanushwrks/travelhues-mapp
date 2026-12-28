@@ -282,7 +282,20 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
               label: 'Current password',
               textInputAction: TextInputAction.next,
             ),
-            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => context.push('/new-password?next=/account/settings'),
+                child: Text(
+                  'Forgot password?',
+                  style: Hue.body(
+                    14,
+                    weight: FontWeight.w700,
+                    color: Hue.link,
+                  ),
+                ),
+              ),
+            ),
           ],
           PasswordField(
             controller: _next,

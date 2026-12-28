@@ -19,6 +19,7 @@ import '../planner/planner_models.dart' show TravelerProfile;
 import '../planner/planner_repository.dart';
 import 'account_kit.dart';
 import 'looks_card.dart';
+import 'travel_picks.dart';
 
 final meProvider = FutureProvider<Person?>((ref) async {
   final session = ref.watch(sessionProvider).value;
@@ -273,23 +274,20 @@ class HowYouTravel extends ConsumerWidget {
             onTap: () => showHomeLocationSheet(context, person: person),
           ),
         ],
-        if (!creatorSide)
-          HueRow(
-            icon: Icons.public_rounded,
-            title: 'Countries visited',
-            value: person.countriesTraveled.isEmpty
-                ? 'Add'
-                : '${person.countriesTraveled.length}',
-            sub: person.isCreator
-                ? 'They show on your creator page'
-                : 'Only you see them',
-            onTap: () => _pickVisited(context, ref),
-          ),
+        HueRow(
+          icon: Icons.public_rounded,
+          title: 'Countries visited',
+          value: person.countriesTraveled.isEmpty
+              ? 'Add'
+              : '${person.countriesTraveled.length}',
+          sub: person.isCreator ? 'Shown on your page' : 'Only you see them',
+          onTap: () => pickVisited(context, ref, person),
+        ),
         HueRow(
           icon: Icons.favorite_border_rounded,
-          title: 'What you go for',
+          title: person.isCreator ? 'How you explore' : 'What you go for',
           value: person.hobbies.isEmpty ? 'Add' : person.hobbies.join(', '),
-          onTap: () => _pickHobbies(context, ref),
+          onTap: () => pickInterests(context, person),
         ),
       ],
     );
@@ -344,96 +342,6 @@ class HowYouTravel extends ConsumerWidget {
       if (context.mounted) hueToast(context, hueError(e));
     }
   }
-
-  Future<void> _pickVisited(BuildContext context, WidgetRef ref) async {
-    try {
-      final list = ref.read(allCountriesProvider);
-      if (list.hasError) ref.invalidate(allCountriesProvider);
-      final countries = await ref.read(allCountriesProvider.future);
-      if (!context.mounted) return;
-      final picked = await showCountrySheet(
-        context,
-        countries: countries,
-        selected: {
-          for (final code in person.countriesTraveled) code.toUpperCase(),
-        },
-        multi: true,
-      );
-      if (picked == null) return;
-      await ref.read(peopleRepositoryProvider).updateMe({
-        'countriesTraveled': picked,
-      });
-      ref.invalidate(meProvider);
-      if (context.mounted) hueToast(context, 'Countries saved');
-    } catch (e) {
-      if (context.mounted) hueToast(context, hueError(e));
-    }
-  }
-
-  Future<void> _pickHobbies(BuildContext context, WidgetRef ref) =>
-      showHueSheet<void>(
-        context,
-        title: 'What you go for',
-        sub: 'New trips lean towards these',
-        builder: (_, _) => _Hobbies(current: person.hobbies),
-      );
-}
-
-class _Hobbies extends ConsumerStatefulWidget {
-  const _Hobbies({required this.current});
-  final List<String> current;
-
-  @override
-  ConsumerState<_Hobbies> createState() => _HobbiesState();
-}
-
-class _HobbiesState extends ConsumerState<_Hobbies> {
-  late var _picked = [...widget.current];
-  bool _busy = false;
-  String _error = '';
-
-  bool _has(String hobby) =>
-      _picked.any((e) => e.toLowerCase() == hobby.toLowerCase());
-
-  Future<void> _save() async {
-    setState(() {
-      _busy = true;
-      _error = '';
-    });
-    final navigator = Navigator.of(context);
-    try {
-      await ref.read(peopleRepositoryProvider).updateMe({'hobbies': _picked});
-      ref.invalidate(meProvider);
-      navigator.pop();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = hueError(e);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      HueChipWrap(
-        options: hobbyChoices,
-        isSelected: _has,
-        onTap: (hobby) => setState(() {
-          _picked = _has(hobby)
-              ? _picked
-                    .where((e) => e.toLowerCase() != hobby.toLowerCase())
-                    .toList()
-              : [..._picked, hobby].take(12).toList();
-        }),
-      ),
-      const SizedBox(height: 18),
-      HueProblem(_error),
-      HueButton('Save', busy: _busy, onPressed: _busy ? null : _save),
-    ],
-  );
 }
 
 /// Your photo and name. A tap edits them.

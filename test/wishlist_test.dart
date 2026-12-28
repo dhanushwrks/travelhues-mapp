@@ -117,6 +117,8 @@ class _Planner extends PlannerRepository {
   };
 
   @override
+  Future<List<TripCard>> savedTrips() async => const [];
+  @override
   Future<List<PlanSummary>> myPlans() async => [PlanSummary.fromJson(_plan)];
   @override
   Future<PlanView> plan(String id) async => PlanView.fromJson(_now);
@@ -291,21 +293,24 @@ void main() {
     ),
   ];
 
-  testWidgets('Saved is by kind, by country and by town', (tester) async {
+  testWidgets('a country has its places by kind and by town', (tester) async {
     final reels = _Reels(mine);
-    await _open(tester, const SavedScreen(), reels: reels);
-    expect(find.text('Seoul, Korea'), findsOneWidget);
-    expect(find.text('Busan, Korea'), findsOneWidget);
+    await _open(
+      tester,
+      const SavedCountryScreen(country: 'Korea'),
+      reels: reels,
+    );
+    expect(find.text('Seoul'), findsOneWidget);
+    expect(find.text('Railay Beach'), findsNothing);
+    // Their trip there is one tap away.
+    expect(find.text('Seoul and Busan'), findsOneWidget);
+    expect(find.text('New trip to Korea'), findsOneWidget);
     await _tap(tester, find.text('Food 1'));
     expect(find.text('Gwangjang Market'), findsOneWidget);
     expect(find.text('Hotel Skypark'), findsNothing);
-    await _tap(tester, find.text('All 5'));
-    await _tap(tester, find.text('Thailand'));
-    expect(find.text('Railay Beach'), findsOneWidget);
-    expect(find.text('Gwangjang Market'), findsNothing);
     // The row goes, and the way back is still there.
-    await _tap(tester, find.byTooltip('Remove Railay Beach from Saved'));
-    expect(find.text('Railay Beach'), findsNothing);
+    await _tap(tester, find.byTooltip('Remove Gwangjang Market from Saved'));
+    expect(find.text('Gwangjang Market'), findsNothing);
     expect(find.text('Undo'), findsOneWidget);
   });
 
@@ -313,7 +318,7 @@ void main() {
     final planner = _Planner();
     await _open(
       tester,
-      const SavedScreen(),
+      const SavedCountryScreen(country: 'Korea'),
       reels: _Reels(mine),
       planner: planner,
     );
