@@ -28,7 +28,9 @@ import '../features/onboarding/waitlist_screen.dart';
 import '../features/creator_studio/promo_group_screen.dart';
 import '../features/creator_studio/publish_trip_screen.dart';
 import '../features/creator_studio/trip_notes.dart' show NoteFormScreen;
+import '../features/creator_studio/studio_earn.dart';
 import '../features/creator_studio/studio_home.dart';
+import '../features/creator_studio/studio_inbox.dart';
 import '../features/creator_studio/studio_shop.dart';
 import '../features/creator_studio/studio_trips.dart';
 import '../features/creator_studio/studio_videos.dart';
@@ -85,8 +87,11 @@ import '../features/creator_studio/services_screen.dart';
 import '../features/creator_studio/setup_screen.dart';
 import '../features/notifications/notifications.dart';
 import '../features/notifications/notifications_screen.dart';
+import '../features/orders/order_labels.dart' show needsMe;
+import '../features/orders/order_live.dart';
 import '../features/orders/order_screen.dart';
 import '../features/orders/ask_creator_screen.dart';
+import '../features/orders/orders_repository.dart';
 import '../features/orders/orders_screen.dart';
 import '../shared/widgets/motion.dart';
 import '../shared/hue/hue_kit.dart';
@@ -680,11 +685,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, state) => Seen(topic: 'template:${state.pathParameters['id']}', child: StudioTripScreen(id: state.pathParameters['id']!)),
       ),
-      GoRoute(
-        path: '/creator/inbox',
-        parentNavigatorKey: _rootKey,
-        builder: (_, state) => StudioInboxScreen(tab: state.uri.queryParameters['tab'] ?? 'DMs'),
-      ),
       GoRoute(path: '/help', parentNavigatorKey: _rootKey, builder: (_, state) => HelpScreen(tab: state.uri.queryParameters['tab'] ?? 'Niya')),
       GoRoute(
         path: '/admin',
@@ -749,11 +749,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(path: '/storefront', builder: (_, _) => const StudioHomeScreen()),
               GoRoute(path: '/creator-account', builder: (_, _) => const CreatorAccountScreen()),
+              GoRoute(path: '/creator/earn', builder: (_, _) => const StudioEarnScreen()),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/creator/trips', builder: (_, _) => const StudioTripsScreen()),
+              GoRoute(
+                path: '/creator/inbox',
+                builder: (_, state) => StudioInboxScreen(tab: state.uri.queryParameters['tab'] ?? ''),
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -761,6 +765,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(path: '/creator/create', builder: (_, _) => const StudioCreateScreen()),
               GoRoute(path: '/studio', builder: (_, _) => const StudioScreen()),
               GoRoute(path: '/storefront/new', builder: (_, _) => const CreateHubScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/creator/trips', builder: (_, _) => const StudioTripsScreen()),
             ],
           ),
           StatefulShellBranch(
@@ -773,11 +782,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
               GoRoute(path: '/storefront/profile', builder: (_, _) => const _OwnStorefront()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/creator/earn', builder: (_, _) => const StudioEarnScreen()),
             ],
           ),
         ],
@@ -867,11 +871,14 @@ class RoleNavShell extends ConsumerWidget {
       });
     }
 
-    const creatorItems = [
-      PillNavItem(label: 'Home', icon: NavGlyph.home),
-      PillNavItem(label: 'Trips', icon: NavGlyph.route),
-      PillNavItem(label: 'Shop', icon: NavGlyph.shop),
-      PillNavItem(label: 'Earn', icon: NavGlyph.earn),
+    // Who waits for this creator is always in sight, and always up to date.
+    if (isTcc) ref.watch(orderLiveProvider);
+    final waiting = isTcc ? (ref.watch(creatorOrdersProvider).value ?? const []).where(needsMe).length : 0;
+    final creatorItems = [
+      const PillNavItem(label: 'Home', icon: NavGlyph.home),
+      PillNavItem(label: 'Inbox', icon: NavGlyph.inbox, count: waiting),
+      const PillNavItem(label: 'Trips', icon: NavGlyph.route),
+      const PillNavItem(label: 'Shop', icon: NavGlyph.shop),
     ];
     const travelerItems = [
       PillNavItem(label: 'Home', icon: NavGlyph.home),
@@ -883,7 +890,7 @@ class RoleNavShell extends ConsumerWidget {
     // The creator's red button is their Create page, the third branch.
     const create = 2;
     final paths = isTcc
-        ? const ['/storefront', '/creator/trips', '/creator/create', '/creator/shop', '/creator/earn']
+        ? const ['/storefront', '/creator/inbox', '/creator/create', '/creator/trips', '/creator/shop']
         : const ['/', '/discover', '/trips', '/me'];
     final at = navigationShell.currentIndex;
 

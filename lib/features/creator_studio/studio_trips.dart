@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
+import '../account/account_kit.dart';
 import '../planner/past_trip.dart' show pickTripToSell;
 import 'studio_api.dart';
 import 'studio_videos.dart' show TripVideos;
@@ -64,31 +65,15 @@ class _StudioTripsScreenState extends ConsumerState<StudioTripsScreen> {
           onChanged: (v) => setState(() => tab = v),
         ),
         if (tab == 'Itineraries')
-          HueCard(
-            color: Hue.sand,
-            onTap: () => pickTripToSell(context, ref),
-            child: Row(
-              children: [
-                Icon(Icons.history_rounded, color: Hue.link),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Start from a trip you took',
-                        style: Hue.body(15, weight: FontWeight.w700),
-                      ),
-                      Text(
-                        'Its days, stays and notes are filled in already',
-                        style: Hue.body(13, color: Hue.ink2, height: 1.4),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: Hue.ink),
-              ],
-            ),
+          HueGroup(
+            children: [
+              HueRow(
+                icon: Icons.history_rounded,
+                title: 'Start from a trip you took',
+                sub: 'Its days, stays and notes are filled in already',
+                onTap: () => pickTripToSell(context, ref),
+              ),
+            ],
           ),
         if (tab == 'Itineraries')
           trips.when(
@@ -142,7 +127,17 @@ class _StudioTripsScreenState extends ConsumerState<StudioTripsScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '${_n(t.l('days').length, 'day')} · ${t.d('price') > 0 ? formatInr(t.d('price')) : 'Free'} · ${t.i('unlocks')} unlocks',
+                                      [
+                                        _n(t.l('days').length, 'day'),
+                                        t.d('price') > 0
+                                            ? formatInr(t.d('price'))
+                                            : 'Free',
+                                        if (t.s('status') == 'live') ...[
+                                          _n(t.i('views'), 'view'),
+                                          '${t.i('unlocks')} taken',
+                                        ] else
+                                          'Not on your page yet',
+                                      ].join(' · '),
                                       style: Hue.body(12, color: Hue.muted),
                                     ),
                                   ],

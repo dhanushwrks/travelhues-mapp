@@ -18,7 +18,7 @@ Built from the round 5 and 6 design mock. API contracts: `travelhues-api/wiki/co
 | Role | Tabs (path) |
 |------|-------------|
 | Traveler | Home `/`, Discover `/discover`, **Plan** (opens a sheet), Trips `/trips`, Me `/me`. Help is a page, `/help` |
-| Creator (`tcc`) | Home `/storefront`, Trips `/creator/trips`, Create `/creator/create`, Shop `/creator/shop`, Earn `/creator/earn` |
+| Creator (`tcc`) | Home `/storefront`, Inbox `/creator/inbox`, Create `/creator/create`, Trips `/creator/trips`, Shop `/creator/shop`. The old web app still has Earn as a tab and no Inbox; here `/creator/earn` opens from Home |
 
 **Everyone signs in first**, on one page for all: there is no guest mode. A creator account has two sides, travelling and creating. Sign-in always opens the traveller side; `SwitchSide` on Me and on the creator's Profile changes it (`SessionController.openSide`), and the phone remembers the side. `Session.role` is the side that is open, `Session.isCreator` says whether there is another. A link to a creator tab opens the creator side by itself. `openToAll` in `router.dart` lists the only pages that open without an account (`/intro`, `/login*`, `/signup`, `/join*`); any other address leads to `signInPage`, which picks the sign-in page (or the team's) and comes back to that address after. `main.dart` waits for the saved session (3 seconds at most) so Home never flashes first.
 
@@ -87,16 +87,16 @@ The bell on Home (signed in) and in the studio opens `/notifications`: what othe
 - `inboxProvider` looks again when the app comes back and every two minutes while it is open.
 - `Seen(topic: 'trip:<id>')` in `router.dart` reads what the inbox says about a page when that page opens. A shared trip or a reel that is open keeps doing it (`seen(…, live: true)`).
 - A line opens only pages listed in `_pages` (`notifications.dart`). Add a path there when the server starts to use it.
-- In the studio the bell is for notifications; the box beside it is the requests inbox (`/creator/inbox`).
+- In the studio the bell is for notifications; people who wait are counted on the Inbox tab.
 
 ## Creator screens (`lib/features/creator_studio/`)
 
 | Path | Screen |
 |------|--------|
 | `/creator/setup` | Guided setup, every step can be skipped and saves on its own: photo, bio, countries and interests, services, call hours (only with calls on), promo item, first trip, go live. `?step=` opens one step |
-| `/storefront` | Setup progress until finished, earnings card, stats, quick actions, "needs you" to-dos, links to services, hours and profile |
+| `/storefront` | "Needs you": up to three people who wait, the closest deadline on top. Then what was earned (opens `/creator/earn`), views, own drafts and group trips, and the page itself. The setup card is first only while the page is not live |
 | `/creator/services`, `/creator/hours` | Prices, reply times and the "Take bookings" switch; weekly hours and time off |
-| `/creator/inbox` | DMs / calls / custom plan orders (commerce `/me/creator/orders`); a row opens `/orders/:id` |
+| `/creator/inbox` | `studio_inbox.dart`: everyone who booked, in one list with All, DMs, Calls and Plans (`?tab=Requests` still opens Plans). `OrderSections` puts who needs an answer first. A row opens `/orders/:id` |
 | `/creator/trips`, `/creator/trips/:id` | Itineraries and group trips; trip detail with price, links, publish |
 | `/creator/build`, `/creator/build/ai` | The travellers' questions and Niya's draft (`NewTripScreen` and `AiPlanScreen` with `forCreator`): where, how long, who it is for, style. No dates, no way from home. Then the planner, `/trips/plan/:id` |
 | `/creator/trips/:id/publish` | `publish_trip_screen.dart`: cover from the trip's own pictures, name, price, free days, who it is for, mood, the trip's videos and notes |
@@ -105,7 +105,7 @@ The bell on Home (signed in) and in the studio opens `/notifications`: what othe
 | `/creator/group`, `/creator/groups/:id` | Group trip form; manage seats, money and people |
 | `/creator/videos` | `studio_videos.dart`: own trip videos with plays and trip opens, whether each is on Home and why not. Add one by uploading (shrunk on the phone to about 540 by 960 and its first minute, `VideoPrep`) or with a public YouTube or Instagram link. `?trip=` picks the trip, `?add=1` opens the form |
 | `/creator/shop` | Storefront section order, featured trip, reel links; promo items (add, edit, hide), sample brand offers. Boost shows only when payments are open |
-| `/creator/earn` | Earnings by source |
+| `/creator/earn` | `studio_earn.dart`: all time, what is on the way, ready and paid out for bookings, then sources with the biggest first and the ones without money apart |
 
 `PlanView.building` is true for a plan a creator builds to publish. The planner then leaves out everything about taking a trip (bookings, checklist, packing, dates, sharing, nudges, "Book now") and has Publish in the bottom bar, "Your reel" and "Things you use" under Add. A new part of the planner has to decide what it does here.
 
@@ -115,9 +115,16 @@ What creators add to a trip: on a place or a stay, `PlaceExtras` has their photo
 
 A call, a custom plan or a plan review waits for the creator's yes; both sides see how long there is to answer. Priority DMs start at once.
 
+### Live messages
+
+- `orderLiveProvider` (`order_live.dart`) holds one open connection (`GET /me/orders/live`) while a page with orders is open and the app is on screen; the creator side always watches it for the number on Inbox. Events are put into the providers that are there; nothing is asked again.
+- A lost line is opened again after 1, 2, 4 ... 30 seconds, and pages are asked again meanwhile. So an older server only means slower messages.
+- `orderOutboxProvider` shows a message at once, sends one after the other, and keeps the same id for a retry, so it never arrives twice. A failed one stays with "Not sent. Tap to try again."
+- "Seen" and "Writing..." come from `ReadsOrder` and `orderTypingProvider`. Text not sent yet stays while the app runs.
+
 `/orders` lists a traveler's calls and DMs. Its "Ask a creator" opens `/orders/ask`: creators who take a Priority DM (`GET /creators?ask=dm`), with price and answer time, and a button that opens the DM right there. A search also finds the others and says they take no questions; so does a creator's page without services.
 
-`/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). In a Priority DM the creator can **ask for files** (`order_files.dart`): what they need, in a sheet that says it is not the answer and that the deadline stays. The traveller then gets a card with "Choose files": 5 PDFs or pictures for each ask, 10 MB each, sent one by one as they are (`POST /orders/:id/files`, not base64) with a progress bar. Each file is a message; a tap opens it, and the traveller can remove it. When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
+A paid Priority DM is a chat (`chat.dart`, `_chat` in `order_screen.dart`): who it is with, a strip with the time left, the messages, and the field. Details, declining and help are behind the three dots. Everything else at `/orders/:id` is one page for both sides (question or time, thread, meeting link, deliver, decline and refund, mark done). Travelers book from the shelves on `/u/:username` (`CreatorShelves`). In a Priority DM the creator can **ask for files** (`order_files.dart`): what they need, in a sheet that says it is not the answer and that the deadline stays. The traveller then gets a card with "Choose files": 5 PDFs or pictures for each ask, 10 MB each, sent one by one as they are (`POST /orders/:id/files`, not base64) with a progress bar. Each file is a message; a tap opens it, and the traveller can remove it. When the API says `paymentsOpen: false` the pay button is off and reads "Booking opens soon"; when open it is a test payment.
 
 ## Before you go
 
@@ -203,7 +210,7 @@ Never show other hotels to someone who has booked one. The rail hides itself whe
 
 ## Tests
 
-`test/notifications_test.dart` covers the bell and the inbox. `test/storefront_test.dart` covers a creator's page. `test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/wishlist_test.dart` and `test/saved_test.dart` cover saving for later, `test/leaving_test.dart` the splash, the question before leaving and a forgotten password. `test/writing_page_test.dart` covers the page shown while Niya writes. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, a creator's build and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/promo_groups_test.dart` covers groups of promo items, `test/publish_trip_test.dart` the publish page. `test/month_guide_test.dart` covers the best places of the month and their guide. `test/place_pages_test.dart` covers the pages of places and countries. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/watch_test.dart` covers the viewer with its ads, creators' trips while planning, and Pro. `test/trip_save_test.dart` covers saving a trip and its tickets. `test/discover_test.dart` covers Discover. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
+`test/notifications_test.dart` covers the bell and the inbox. `test/orders_test.dart`, `test/live_line_test.dart` and `test/creator_home_test.dart` cover chats, the live line and the creator pages. `test/storefront_test.dart` covers a creator's page. `test/reels_reviews_test.dart` covers shared reels, Saved, reviews, languages and the creator card. `test/wishlist_test.dart` and `test/saved_test.dart` cover saving for later, `test/leaving_test.dart` the splash, the question before leaving and a forgotten password. `test/writing_page_test.dart` covers the page shown while Niya writes. `test/new_trip_test.dart` covers the questions, the AI plan and planning it yourself. `test/planner_screens_test.dart` renders the plan workspace, the Before you go checklist with steps and the item sheet with a ticket, template detail, studio home, a creator's build and shop with fake repositories. `test/before_you_go_test.dart` covers the list, attachments and travellers. `test/packing_test.dart` covers the packing list. `test/promo_groups_test.dart` covers groups of promo items, `test/publish_trip_test.dart` the publish page. `test/month_guide_test.dart` covers the best places of the month and their guide. `test/place_pages_test.dart` covers the pages of places and countries. `test/trip_videos_test.dart` covers season cards, the video row with a stand-in player, and the creator's videos. `test/home_and_profile_test.dart` covers Home and the profile pages. `test/watch_test.dart` covers the viewer with its ads, creators' trips while planning, and Pro. `test/trip_save_test.dart` covers saving a trip and its tickets. `test/discover_test.dart` covers Discover. `test/creator_setup_test.dart` covers setup, hours, answering a DM and the public shelves.
 
 ## Home follows the next trip
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/hue/hue_kit.dart';
+import '../account/account_kit.dart';
 import '../creators/promo_shelf.dart';
 import 'promo_group_card.dart';
 import 'studio_api.dart';
@@ -15,6 +16,72 @@ const _sectionNames = {
   'help': 'Services',
   'reels': 'Reels',
 };
+const _sectionIcons = {
+  'feat': Icons.star_outline_rounded,
+  'group': Icons.groups_2_outlined,
+  'trips': Icons.route_rounded,
+  'gear': Icons.shopping_bag_outlined,
+  'help': Icons.forum_outlined,
+  'reels': Icons.smart_display_outlined,
+};
+
+/// One part of the public page: hold the handle to move it, or switch it off.
+class _SectionRow extends StatelessWidget {
+  const _SectionRow({
+    super.key,
+    required this.index,
+    required this.icon,
+    required this.name,
+    required this.shown,
+    required this.onShown,
+  });
+  final int index;
+  final IconData icon;
+  final String name;
+  final bool shown;
+  final ValueChanged<bool> onShown;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Hue.white,
+    child: Row(
+      children: [
+        ReorderableDragStartListener(
+          index: index,
+          child: Tooltip(
+            message: 'Move $name',
+            child: SizedBox(
+              width: 48,
+              height: 52,
+              child: Icon(Icons.drag_indicator_rounded, color: Hue.faint),
+            ),
+          ),
+        ),
+        Icon(icon, size: 22, color: shown ? Hue.link : Hue.faint),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            name,
+            style: Hue.body(
+              15,
+              weight: FontWeight.w600,
+              color: shown ? Hue.ink : Hue.faint,
+            ),
+          ),
+        ),
+        Semantics(
+          label: 'Show $name',
+          child: Switch.adaptive(
+            value: shown,
+            activeTrackColor: Hue.brand,
+            onChanged: onShown,
+          ),
+        ),
+        const SizedBox(width: 10),
+      ],
+    ),
+  );
+}
 
 // ───────────────────────────── Create ─────────────────────────────
 
@@ -23,98 +90,129 @@ class StudioCreateScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = [
-      (
-        mark: 'TRIP',
-        title: 'Build a trip',
-        sub: 'Stops, stays, days. Sell it or give it away.',
-        go: '/creator/build',
-        bg: Hue.leaf,
-        fg: Colors.white,
-      ),
-      (
-        mark: 'GROUP',
-        title: 'Host a group trip',
-        sub: 'Run a live trip on fixed dates with seats.',
-        go: '/creator/group',
-        bg: Hue.blush,
-        fg: Hue.rust,
-      ),
-      (
-        mark: 'STORY',
-        title: 'Write a story',
-        sub: 'A place guide with finds, plans and blogs.',
-        go: '/studio/new',
-        bg: Hue.mint,
-        fg: Hue.green,
-      ),
-      (
-        mark: 'VIDEO',
-        title: 'Show a trip in a video',
-        sub: 'Plays on Home and Discover. A tap opens your trip.',
-        go: '/creator/videos',
-        bg: Hue.panel,
-        fg: Hue.peach,
-      ),
-      (
-        mark: 'SHORT',
-        title: 'Post a short video',
-        sub: 'A reel travellers can save to their plans.',
-        go: '/studio/short',
-        bg: Hue.hair,
-        fg: Hue.ink,
-      ),
-      (
-        mark: 'DESK',
-        title: 'Your stories',
-        sub: 'Edit stories you have started.',
-        go: '/studio',
-        bg: Hue.hair,
-        fg: Hue.ink,
-      ),
-    ];
+    void open(String go) => context.push(go);
     return HuePage(
       title: 'Create',
       sub: 'What do you want to make?',
+      gap: 22,
       children: [
-        for (final r in rows)
-          HueCard(
-            onTap: () => context.push(r.go),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: r.bg,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    r.mark,
-                    style: Hue.body(10, weight: FontWeight.w800, color: r.fg),
-                  ),
+        // The two things people pay for.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _MakeTile(
+                  icon: Icons.route_rounded,
+                  title: 'Build a trip',
+                  sub: 'Sell it or give it away',
+                  color: Hue.brick,
+                  onTap: () => open('/creator/build'),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        r.title,
-                        style: Hue.body(15, weight: FontWeight.w700),
-                      ),
-                      Text(r.sub, style: Hue.body(12, color: Hue.muted)),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MakeTile(
+                  icon: Icons.groups_2_rounded,
+                  title: 'Host a group trip',
+                  sub: 'Fixed dates, with seats',
+                  color: Hue.leaf,
+                  onTap: () => open('/creator/group'),
                 ),
-                Icon(Icons.chevron_right_rounded, color: Hue.muted),
-              ],
-            ),
+              ),
+            ],
           ),
+        ),
+        HueGroup(
+          title: 'Get seen',
+          children: [
+            HueRow(
+              icon: Icons.smart_display_outlined,
+              title: 'Show a trip in a video',
+              sub: 'Plays on Home and Discover. A tap opens your trip.',
+              onTap: () => open('/creator/videos'),
+            ),
+            HueRow(
+              icon: Icons.play_circle_outline_rounded,
+              title: 'Post a short video',
+              sub: 'Travellers can save it to their plans.',
+              onTap: () => open('/studio/short'),
+            ),
+          ],
+        ),
+        HueGroup(
+          title: 'Share what you know',
+          children: [
+            HueRow(
+              icon: Icons.edit_note_rounded,
+              title: 'Write a story',
+              sub: 'A place guide with finds, plans and blogs.',
+              onTap: () => open('/studio/new'),
+            ),
+            HueRow(
+              icon: Icons.auto_stories_outlined,
+              title: 'Your stories',
+              sub: 'Go on with one you have started.',
+              onTap: () => open('/studio'),
+            ),
+          ],
+        ),
+        HueGroup(
+          title: 'Things you use',
+          children: [
+            HueRow(
+              icon: Icons.shopping_bag_outlined,
+              title: 'Add promo items',
+              sub: 'A group of products with your own links.',
+              onTap: () => open('/creator/promo'),
+            ),
+          ],
+        ),
       ],
     );
   }
+}
+
+class _MakeTile extends StatelessWidget {
+  const _MakeTile({
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.color,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String sub;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    color: color,
+    onTap: onTap,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 120),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 30, color: Colors.white),
+          const SizedBox(height: 18),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Hue.display(19, color: Colors.white)),
+              const SizedBox(height: 4),
+              Text(
+                sub,
+                style: Hue.body(13, color: Colors.white, height: 1.35),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 // ───────────────────────────── Shop ─────────────────────────────
@@ -193,10 +291,9 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
     }
   }
 
-  void _move(int i, int by) => setState(() {
+  void _move(int from, int to) => setState(() {
     final list = sections!;
-    final item = list.removeAt(i);
-    list.insert(i + by, item);
+    list.insert(to, list.removeAt(from));
     dirty = true;
   });
 
@@ -260,79 +357,37 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('SECTION ORDER', style: Hue.label()),
-              const SizedBox(height: 8),
+              const HueSectionHeader('What is on it'),
+              Text(
+                'Hold and drag to change the order.',
+                style: Hue.body(13, color: Hue.muted),
+              ),
+              const SizedBox(height: 10),
               HueCard(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Column(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorderItem: _move,
                   children: [
-                    for (var i = 0; i < list.length; i++)
-                      Container(
-                        decoration: BoxDecoration(
-                          border: i == 0
-                              ? null
-                              : Border(top: BorderSide(color: Hue.hair)),
-                        ),
-                        child: Row(
-                          children: [
-                            const SizedBox(width: 6),
-                            Text(
-                              '${i + 1}',
-                              style: Hue.body(
-                                13,
-                                weight: FontWeight.w700,
-                                color: Hue.muted,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _sectionNames[list[i]] ?? list[i],
-                                style: Hue.body(
-                                  14,
-                                  weight: FontWeight.w600,
-                                  color: hidden.contains(list[i])
-                                      ? Hue.faint
-                                      : Hue.ink,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Move up',
-                              onPressed: i == 0 ? null : () => _move(i, -1),
-                              icon: const Icon(
-                                Icons.arrow_upward_rounded,
-                                size: 18,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Move down',
-                              onPressed: i == list.length - 1
-                                  ? null
-                                  : () => _move(i, 1),
-                              icon: const Icon(
-                                Icons.arrow_downward_rounded,
-                                size: 18,
-                              ),
-                            ),
-                            Switch.adaptive(
-                              value: !hidden.contains(list[i]),
-                              activeTrackColor: Hue.brand,
-                              onChanged: (v) => setState(() {
-                                v
-                                    ? hidden.remove(list[i])
-                                    : hidden.add(list[i]);
-                                dirty = true;
-                              }),
-                            ),
-                          ],
-                        ),
+                    for (final (i, key) in list.indexed)
+                      _SectionRow(
+                        key: ValueKey(key),
+                        index: i,
+                        icon: _sectionIcons[key] ?? Icons.widgets_outlined,
+                        name: _sectionNames[key] ?? key,
+                        shown: !hidden.contains(key),
+                        onShown: (v) => setState(() {
+                          v ? hidden.remove(key) : hidden.add(key);
+                          dirty = true;
+                        }),
                       ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
-              Text('FEATURED TRIP', style: Hue.label()),
+              const SizedBox(height: 26),
+              const HueSectionHeader('Featured trip'),
               const SizedBox(height: 8),
               if (live.isEmpty)
                 Text(
@@ -352,8 +407,8 @@ class _StudioShopScreenState extends ConsumerState<StudioShopScreen> {
                     dirty = true;
                   }),
                 ),
-              const SizedBox(height: 18),
-              Text('REELS THAT OPEN A TRIP', style: Hue.label()),
+              const SizedBox(height: 26),
+              const HueSectionHeader('Reels that open a trip'),
               const SizedBox(height: 8),
               HueCard(
                 child: Column(

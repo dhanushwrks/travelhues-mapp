@@ -22,6 +22,10 @@ final studioSummaryProvider = FutureProvider.autoDispose<Json>(
 final studioEarningsProvider = FutureProvider.autoDispose<Json>(
   (ref) => ref.watch(studioApiProvider).earnings(),
 );
+/// What bookings brought: on the way, ready and paid out.
+final creatorMoneyProvider = FutureProvider.autoDispose<Json>(
+  (ref) => ref.watch(studioApiProvider).money(),
+);
 final studioTripsProvider = FutureProvider.autoDispose<List<Json>>(
   (ref) => ref.watch(studioApiProvider).trips(),
 );
@@ -55,11 +59,6 @@ final studioHoursProvider = FutureProvider.autoDispose<Json>(
 final studioVideosProvider = FutureProvider.autoDispose<List<Json>>(
   (ref) => ref.watch(studioApiProvider).videos(),
 );
-final studioInboxProvider = FutureProvider.autoDispose
-    .family<List<Json>, String>(
-      (ref, kind) => ref.watch(studioApiProvider).orders(kind),
-    );
-
 /// After a trip was made, published or deleted: every page that lists them.
 void refreshStudioTrips(WidgetRef ref) {
   ref.invalidate(studioTripsProvider);
@@ -81,6 +80,8 @@ class StudioApi {
   Future<Json> summary() async => _m(await _dio.get<dynamic>('/me/studio'));
   Future<Json> earnings() async =>
       _m(await _dio.get<dynamic>('/me/studio/earnings'));
+  Future<Json> money() async =>
+      _m(await _dio.get<dynamic>('/me/creator/earnings'));
   Future<List<Json>> trips() async =>
       _l(await _dio.get<dynamic>('/me/studio/trips'));
   Future<Json> trip(String id) async =>
@@ -146,13 +147,6 @@ class StudioApi {
       _m(await _dio.get<dynamic>('/me/studio/storefront'));
   Future<Json> saveLayout(Json body) async =>
       _m(await _dio.put<dynamic>('/me/studio/storefront', data: body));
-
-  Future<List<Json>> orders(String kind) async => _l(
-    await _dio.get<dynamic>(
-      '/me/creator/orders',
-      queryParameters: {'kind': kind},
-    ),
-  );
 
   // Short videos that open a trip.
   Future<List<Json>> videos() async =>

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,10 +7,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
+import '../account/account_kit.dart';
 import '../creator_studio/service_forms.dart';
 import '../creator_studio/studio_api.dart';
+import 'chat.dart';
 import 'order_files.dart';
 import 'order_labels.dart';
+import 'order_live.dart';
 import 'orders_repository.dart';
 
 /// `/orders/:id`: one booking, seen by the traveler or the creator. The API
@@ -22,24 +27,18 @@ class OrderScreen extends ConsumerStatefulWidget {
 }
 
 class _OrderScreenState extends ConsumerState<OrderScreen> {
-  final _reply = TextEditingController();
   bool _busy = false;
 
   OrdersRepository get _repo => ref.read(ordersRepositoryProvider);
-
-  @override
-  void dispose() {
-    _reply.dispose();
-    super.dispose();
-  }
 
   void _refresh() {
     ref.invalidate(orderProvider(widget.id));
     ref.invalidate(orderMessagesProvider(widget.id));
     ref.invalidate(myOrdersProvider);
-    ref.invalidate(studioInboxProvider);
+    ref.invalidate(creatorOrdersProvider);
     ref.invalidate(studioSummaryProvider);
     ref.invalidate(studioEarningsProvider);
+    ref.invalidate(creatorMoneyProvider);
   }
 
   Future<bool> _do(Future<void> Function() work, [String done = '']) async {
@@ -57,16 +56,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     }
   }
 
-  Future<void> _send() async {
-    final text = _reply.text.trim();
-    if (text.isEmpty) return;
-    if (await _do(() => _repo.send(widget.id, text))) _reply.clear();
-  }
-
   @override
   Widget build(BuildContext context) {
+    // What the other one does shows up while this is open.
+    ref.watch(orderLiveProvider);
     final order = ref.watch(orderProvider(widget.id));
-    final o = order.asData?.value;
+    final o = order.value;
     if (o == null) {
       return HuePage(
         back: true,
@@ -79,37 +74,247 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       );
     }
     final creator = o.s('role') == 'creator';
-    final other = o.m(creator ? 'buyer' : 'creator');
     final status = o.s('status');
-    final canWrite = const {
-      'paid',
-      'in_progress',
-      'delivered',
-      'completed',
+    final paid = !const {
+      'pending_payment',
+      'cancelled',
+      'expired',
     }.contains(status);
-    return HuePage(
-      back: true,
-      title: other.s('displayName').isEmpty
-          ? (creator ? 'Traveller' : 'Creator')
-          : other.s('displayName'),
-      sub: '${serviceName(o.s('kind'))} · ${statusLabel(o)}',
-      onRefresh: () async => _refresh(),
-      footer: canWrite ? _composer(o, creator) : null,
-      children: [
-        if (isOpenOrder(o)) _next(o, creator),
-        if (!creator && filesAsked(o))
-          SendFilesCard(order: o, onSent: _refresh),
-        _summary(o, creator),
-        if (canAskForFiles(o))
-          AskFilesCard(order: o, onAsk: () => _askFiles(o)),
-        if (o.s('kind') == 'call') _call(o, creator),
-        // The yes or no comes before the talk.
-        if (isWaitingOrder(o)) ..._actions(o, creator),
-        if (canWrite) _messages(o),
-        if (!isWaitingOrder(o)) ..._actions(o, creator),
+    final canWrite = paid && status != 'refunded';
+    if (o.s('kind') == 'dm' && paid) {
+      return ReadsOrder(id: widget.id, child: _chat(o, creator, canWrite));
+    }
+    return ReadsOrder(
+      id: widget.id,
+      child: HuePage(
+        back: true,
+        title: _name(o),
+        sub: '${serviceName(o.s('kind'))} · ${statusLabel(o)}',
+        onRefresh: () async => _refresh(),
+        footer: canWrite
+            ? ChatComposer(orderId: widget.id, hint: 'Message')
+            : null,
+        children: [
+          if (isOpenOrder(o)) _next(o, creator),
+          _summary(o, creator),
+          if (o.s('kind') == 'call') _call(o, creator),
+          // The yes or no comes before the talk.
+          if (isWaitingOrder(o)) ..._actions(o, creator),
+          if (canWrite) _thread(o, scrolls: false),
+          if (!isWaitingOrder(o)) ..._actions(o, creator),
+        ],
+      ),
+    );
+  }
+
+  String _name(Json o) {
+    final creator = o.s('role') == 'creator';
+    final name = o.m(creator ? 'buyer' : 'creator').s('displayName');
+    return name.isNotEmpty
+        ? name
+        : creator
+        ? 'Traveller'
+        : 'Creator';
+  }
+
+  // ── A Priority DM is a conversation ──────────────────────────────────────
+
+  Widget _chat(Json o, bool creator, bool canWrite) => Scaffold(
+    backgroundColor: Hue.ground,
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          _ChatHead(order: o, name: _name(o), onMore: () => _more(o, creator)),
+          _strip(o, creator),
+          Expanded(child: _thread(o)),
+          if (canWrite)
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                creator && canAskForFiles(o) ? 8 : 16,
+                10,
+                14,
+                10 + MediaQuery.paddingOf(context).bottom,
+              ),
+              decoration: BoxDecoration(
+                color: Hue.ground,
+                border: Border(top: BorderSide(color: Hue.hair)),
+              ),
+              child: ChatComposer(
+                orderId: widget.id,
+                hint: creator && isOpenOrder(o)
+                    ? 'Write your answer'
+                    : 'Message',
+                onAsk: canAskForFiles(o) ? () => _askFiles(o) : null,
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  /// Under the name: what is waited for, by whom and how long.
+  Widget _strip(Json o, bool creator) {
+    final them = _name(o).split(' ').first;
+    final due = orderTime(o, 'dueAt');
+    if (isOpenOrder(o) && due != null) {
+      return creator
+          ? _Ticking(
+              builder: (now) {
+                final left = leftLabel(due, now);
+                return _Strip(
+                  icon: Icons.timer_outlined,
+                  strong: isSoon(due, now),
+                  title: left.isEmpty ? 'Time is up' : 'Answer in $left',
+                  text:
+                      'Your first message is your answer, and you get ${formatInr(o.d('youGetInr'))}. Too late, and $them is refunded.',
+                );
+              },
+            )
+          : _Strip(
+              icon: Icons.check_circle_outline_rounded,
+              title: '$them has your message',
+              text:
+                  'You get an answer by ${momentLabel(o.s('dueAt'))}, or all your money back.',
+            );
+    }
+    if (o.s('status') == 'refunded') {
+      return _Strip(
+        icon: Icons.undo_rounded,
+        strong: true,
+        title: 'Refunded in full',
+        text: _refundWhy(o, creator),
+      );
+    }
+    if (!creator && o.s('status') == 'delivered') {
+      return _Strip(
+        icon: Icons.mark_chat_read_outlined,
+        title: '$them answered',
+        text: 'Got what you needed?',
+        action: 'All good',
+        onAction: _busy
+            ? null
+            : () => _do(() => _repo.complete(widget.id), 'Thanks'),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _thread(Json o, {bool scrolls = true}) {
+    final messages = ref.watch(orderMessagesProvider(widget.id));
+    final list = messages.value;
+    if (list == null) {
+      return Padding(
+        padding: scrolls ? const EdgeInsets.all(16) : EdgeInsets.zero,
+        child: Align(
+          alignment: Alignment.topCenter,
+          heightFactor: scrolls ? null : 1,
+          child: messages.hasError
+              ? HueError(error: messages.error!, onRetry: _refresh)
+              : const HueLoading(height: 80),
+        ),
+      );
+    }
+    return ChatThread(
+      order: o,
+      messages: list,
+      withQuestion: scrolls,
+      scrolls: scrolls,
+      onRemoveFile: _busy ? null : _removeFile,
+      below: [
+        if (o.s('role') != 'creator' && filesAsked(o))
+          Padding(
+            key: const ValueKey('send-files'),
+            padding: const EdgeInsets.only(top: 14),
+            child: SendFilesCard(order: o, onSent: _refresh),
+          ),
       ],
     );
   }
+
+  /// Everything that is not talking: what it cost, and ways out.
+  Future<void> _more(Json o, bool creator) async {
+    final other = o.m(creator ? 'buyer' : 'creator');
+    final pick = await showHueSheet<String>(
+      context,
+      title: 'Priority DM',
+      sub: '${creator ? 'From' : 'To'} ${_name(o)}',
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (label, value) in [
+            ('Status', statusLabel(o)),
+            if (creator)
+              ('You get', formatInr(o.d('youGetInr')))
+            else
+              ('Price', formatInr(o.d('amountInr'))),
+            ('Sent', momentLabel(o.s('paidAt'))),
+            if (isOpenOrder(o)) ('Answer by', momentLabel(o.s('dueAt'))),
+            if (o.s('deliveredAt').isNotEmpty)
+              ('Answered', momentLabel(o.s('deliveredAt'))),
+          ])
+            if (value.isNotEmpty) _Line(label, value),
+          const SizedBox(height: 12),
+          HueGroup(
+            children: [
+              if (creator && canAskForFiles(o))
+                HueRow(
+                  icon: Icons.attach_file_rounded,
+                  title: 'Ask for files',
+                  sub: 'A booking, a map or a picture',
+                  onTap: () => Navigator.pop(context, 'files'),
+                ),
+              if (!creator && other.s('username').isNotEmpty)
+                HueRow(
+                  icon: Icons.person_outline_rounded,
+                  title: 'See ${_name(o).split(' ').first}\'s page',
+                  onTap: () => Navigator.pop(context, 'page'),
+                ),
+              if (!creator && o.s('status') == 'delivered')
+                HueRow(
+                  icon: Icons.done_all_rounded,
+                  title: 'All good, close this',
+                  onTap: () => Navigator.pop(context, 'close'),
+                ),
+              if (creator && isOpenOrder(o))
+                HueRow(
+                  icon: Icons.undo_rounded,
+                  title: 'Decline and refund',
+                  warn: true,
+                  onTap: () => Navigator.pop(context, 'decline'),
+                ),
+              HueRow(
+                icon: Icons.help_outline_rounded,
+                title: 'Get help',
+                onTap: () => Navigator.pop(context, 'help'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    switch (pick) {
+      case 'files':
+        await _askFiles(o);
+      case 'page':
+        await context.push('/u/${other.s('username')}');
+      case 'close':
+        await _do(() => _repo.complete(widget.id), 'Thanks');
+      case 'decline':
+        await _decline();
+      case 'help':
+        await context.push('/help');
+    }
+  }
+
+  static String _refundWhy(Json o, bool creator) =>
+      switch (o.s('refundReason')) {
+        'missed_deadline' => 'The deadline passed.',
+        'not_accepted' => 'It was not accepted in time.',
+        _ when creator => 'You declined it.',
+        _ => 'The creator could not take this.',
+      };
 
   /// What happens now, and by when.
   Widget _next(Json o, bool creator) {
@@ -206,33 +411,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
             SelectableText(asked, style: Hue.body(15, height: 1.45)),
             const SizedBox(height: 12),
           ],
-          for (final (l, v) in lines)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(l, style: Hue.body(13, color: Hue.muted)),
-                  ),
-                  Flexible(
-                    child: Text(
-                      v,
-                      textAlign: TextAlign.right,
-                      style: Hue.body(13, weight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          for (final (l, v) in lines) _Line(l, v),
           if (refunded) ...[
             const SizedBox(height: 8),
-            Text(switch (o.s('refundReason')) {
-              'missed_deadline' => 'Refunded in full: the deadline passed.',
-              'not_accepted' =>
-                'Refunded in full: it was not accepted in time.',
-              _ when creator => 'You declined, so it was refunded in full.',
-              _ => 'The creator could not take this. Refunded in full.',
-            }, style: Hue.body(13, color: Hue.rust)),
+            Text(
+              'Refunded in full. ${_refundWhy(o, creator)}',
+              style: Hue.body(13, color: Hue.rust),
+            ),
           ],
         ],
       ),
@@ -287,90 +472,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _messages(Json o) {
-    final messages = ref.watch(orderMessagesProvider(widget.id));
-    final me = o.m(o.s('role') == 'creator' ? 'creator' : 'buyer').s('id');
-    return messages.when(
-      loading: () => const HueLoading(height: 80),
-      error: (e, _) => HueError(error: e, onRetry: _refresh),
-      data: (list) => Column(
-        children: [
-          for (final m in list)
-            Align(
-              alignment: m.s('senderId') == me
-                  ? Alignment.centerRight
-                  : Alignment.centerLeft,
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                constraints: const BoxConstraints(maxWidth: 290),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: m.s('senderId') == me ? Hue.panel : Hue.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (m.s('body').isNotEmpty)
-                      Text(
-                        m.s('body'),
-                        style: Hue.body(
-                          14,
-                          height: 1.4,
-                          color: m.s('senderId') == me ? Colors.white : Hue.ink,
-                        ),
-                      ),
-                    for (final f in m.l('attachments'))
-                      if (f.s('id').isNotEmpty)
-                        OrderFileTile(
-                          orderId: widget.id,
-                          file: f,
-                          color: m.s('senderId') == me ? Colors.white : Hue.ink,
-                          onRemove: m.s('senderId') == me && !_busy
-                              ? () => _removeFile(f)
-                              : null,
-                        ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _composer(Json o, bool creator) {
-    final answers = creator && o.s('kind') == 'dm' && isOpenOrder(o);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: TextField(
-            key: const ValueKey('order-reply'),
-            controller: _reply,
-            minLines: 1,
-            maxLines: 5,
-            maxLength: 4000,
-            textCapitalization: TextCapitalization.sentences,
-            style: Hue.body(14),
-            decoration: hueInput(answers ? 'Write your answer' : 'Message'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        HueRoundButton(
-          icon: Icons.arrow_upward_rounded,
-          label: 'Send',
-          dark: true,
-          onTap: _busy ? () {} : _send,
-        ),
-      ],
     );
   }
 
@@ -533,6 +634,184 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       );
     }
   }
+}
+
+/// Who it is, and what they are doing right now.
+class _ChatHead extends ConsumerWidget {
+  const _ChatHead({
+    required this.order,
+    required this.name,
+    required this.onMore,
+  });
+  final Json order;
+  final String name;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final other = order.m(order.s('role') == 'creator' ? 'buyer' : 'creator');
+    final typing = ref.watch(orderTypingProvider(order.s('id')));
+    final sub = typing ? 'Writing...' : 'Priority DM · ${statusLabel(order)}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Row(
+        children: [
+          HueRoundButton(
+            icon: Icons.arrow_back_ios_new_rounded,
+            label: 'Back',
+            onTap: () => context.canPop() ? context.pop() : context.go('/'),
+          ),
+          const SizedBox(width: 12),
+          HueAvatar(name: name, image: other.s('avatarUrl'), size: 42),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Hue.body(17, weight: FontWeight.w700),
+                ),
+                HueSwap(
+                  id: sub,
+                  child: Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Hue.body(
+                      13,
+                      weight: typing ? FontWeight.w600 : FontWeight.w400,
+                      color: typing ? Hue.green : Hue.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          HueRoundButton(
+            icon: Icons.more_horiz_rounded,
+            label: 'Details and options',
+            onTap: onMore,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Strip extends StatelessWidget {
+  const _Strip({
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.strong = false,
+    this.action = '',
+    this.onAction,
+  });
+  final IconData icon;
+  final String title;
+  final String text;
+  final bool strong;
+  final String action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: strong ? Hue.blush : Hue.mint,
+    padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: strong ? Hue.rust : Hue.green),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Hue.body(
+                  14,
+                  weight: FontWeight.w700,
+                  color: strong ? Hue.rust : Hue.ink,
+                ),
+              ),
+              Text(text, style: Hue.body(12, height: 1.35)),
+            ],
+          ),
+        ),
+        if (action.isNotEmpty)
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(64, 44),
+              backgroundColor: Hue.white,
+              foregroundColor: Hue.ink,
+            ),
+            onPressed: onAction,
+            child: Text(
+              action,
+              style: Hue.body(13, weight: FontWeight.w700),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Drawn again every half minute, for times that run down.
+class _Ticking extends StatefulWidget {
+  const _Ticking({required this.builder});
+  final Widget Function(DateTime now) builder;
+
+  @override
+  State<_Ticking> createState() => _TickingState();
+}
+
+class _TickingState extends State<_Ticking> {
+  late final _timer = Timer.periodic(
+    const Duration(seconds: 30),
+    (_) => setState(() {}),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(DateTime.now());
+}
+
+class _Line extends StatelessWidget {
+  const _Line(this.label, this.value);
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: Hue.body(13, color: Hue.muted))),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: Hue.body(13, weight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _AskForm extends StatefulWidget {
