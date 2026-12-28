@@ -37,6 +37,7 @@ String flagOf(String country) => switch (country) {
   'Georgia' => '🇬🇪',
   'Armenia' => '🇦🇲',
   'Azerbaijan' => '🇦🇿',
+  'Sri Lanka' => '🇱🇰',
   _ => '',
 };
 
