@@ -275,7 +275,7 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
             ),
           ],
           if (widget.onOwn case final own?) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 12),
             HueCard(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: StayRow(

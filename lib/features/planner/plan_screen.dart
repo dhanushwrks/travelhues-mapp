@@ -795,7 +795,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   /// [first] is right under the name of its stop, so it does not say it again.
   Widget _daySection(PlanView plan, PlanDay d, {bool first = false}) {
-    final title = dayTitle(d);
+    final title = dayTitle(d, over: plan.summary.isOver());
     final where = first && d.where == d.place ? '' : d.where;
     final weather = _weather(plan);
     final pins = pinNumbers(d);
@@ -1221,15 +1221,17 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   onPressed: () => _addSheet(d, 'Search'),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: HueButton(
-                  'Get ideas',
-                  icon: Icons.auto_awesome_rounded,
-                  secondary: true,
-                  onPressed: () => _addSheet(d, 'Ideas'),
+              if (!plan.summary.isOver()) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: HueButton(
+                    'Get ideas',
+                    icon: Icons.auto_awesome_rounded,
+                    secondary: true,
+                    onPressed: () => _addSheet(d, 'Ideas'),
+                  ),
                 ),
-              ),
+              ],
             ],
           )
         : Text('Nothing planned yet', style: Hue.body(13, color: Hue.muted)),

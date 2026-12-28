@@ -283,12 +283,12 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
     for (final d in plan.days)
       DayRow(
         n: d.n,
-        title: dayTitle(d),
+        title: dayTitle(d, over: plan.summary.isOver()),
         sub: [
           if (d.date.isNotEmpty) d.label,
           d.where,
         ].where((e) => e.isNotEmpty).join(', '),
-        text: d.planned == dayTitle(d) ? '' : d.planned,
+        text: d.planned == dayTitle(d, over: plan.summary.isOver()) ? '' : d.planned,
         asks: _asks(plan, d),
         art: StockArt.forPlace('${d.place} ${plan.countryOn(d)}'),
         onTap: () => _go(d.n),
@@ -365,7 +365,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
           if (d.date.isNotEmpty) d.label,
           d.where,
         ].where((e) => e.isNotEmpty).join(', '),
-        title: dayTitle(d),
+        title: dayTitle(d, over: plan.summary.isOver()),
         weather: weather.days[d.n] == null
             ? null
             : DayWeatherLine(plan: plan, weather: weather, day: d.n),
@@ -473,7 +473,7 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
       ],
       const SizedBox(height: 20),
       if (next != null)
-        NextDay(n: next.n, title: dayTitle(next), onTap: () => _go(next.n))
+        NextDay(n: next.n, title: dayTitle(next, over: plan.summary.isOver()), onTap: () => _go(next.n))
       else
         HueButton(
           'Back to the overview',

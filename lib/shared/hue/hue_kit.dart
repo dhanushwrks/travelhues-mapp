@@ -606,7 +606,15 @@ class HueChip extends StatelessWidget {
             },
             child: Container(
               constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              // As wide with its tick as without: the others must not move
+              // under the finger.
+              padding: EdgeInsets.symmetric(
+                horizontal: !tick
+                    ? 14
+                    : selected
+                    ? 10
+                    : 20,
+              ),
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
@@ -615,7 +623,7 @@ class HueChip extends StatelessWidget {
                   children: [
                     if (tick && selected)
                       const Padding(
-                        padding: EdgeInsets.only(right: 6),
+                        padding: EdgeInsets.only(right: 4),
                         child: Icon(
                           Icons.check_rounded,
                           size: 16,

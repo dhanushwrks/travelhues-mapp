@@ -2088,6 +2088,30 @@ void main() {
     expect(repo.added.last.containsKey('at'), isFalse);
   });
 
+  test('the line on the map goes back to the stay and on from there', () {
+    final json = _wholeDaysJson();
+    Map<String, dynamic> at(Object? row, double lat) => {
+      ...row as Map<String, dynamic>,
+      'place': {'placeId': 'g$lat', 'lat': lat, 'lng': 105.8},
+    };
+    final days = json['days'] as List;
+    final first = days[0] as Map<String, dynamic>;
+    first['items'] = [
+      for (final i in first['items'] as List)
+        (i as Map)['kind'] == 'Stay' ? at(i, 21.03) : i,
+    ];
+    final second = days[1] as Map<String, dynamic>;
+    final [a, b, c, ...] = second['items'] as List;
+    second['items'] = [at(a, 21.02), b, at(c, 21.05), {...b as Map, 'id': 'd'}];
+    final points = planPoints(PlanView.fromJson(json), 2);
+    expect([for (final p in points) p.lat], [21.02, 21.03, 21.05, 21.03]);
+    expect([for (final p in points) p.number], [1, null, 2, null]);
+    // One dot for the hotel, whatever often they are back.
+    expect([for (final p in points) p.again], [false, false, false, true]);
+    expect(points[1].byRoad, isFalse);
+    expect(joined(points), isTrue);
+  });
+
   test('checking out waits until they were back for the last time', () {
     final json = _wholeDaysJson();
     final last = Map<String, dynamic>.from((json['days'] as List)[2] as Map);

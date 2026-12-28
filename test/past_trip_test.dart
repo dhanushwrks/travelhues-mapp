@@ -508,6 +508,8 @@ void main() {
     );
     expect(find.text('Sea View'), findsWidgets);
     expect(find.text('Book'), findsNothing);
+    expect(find.text('Get ideas'), findsNothing);
+    expect(find.textContaining('Free day'), findsNothing);
     await _tap(tester, find.text('More').first);
     expect(find.text('Things to do'), findsOneWidget);
     expect(find.text('Niya’s ideas'), findsNothing);

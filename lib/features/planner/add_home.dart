@@ -221,6 +221,10 @@ class AddHome extends ConsumerWidget {
           onTap: () => onBack(end),
         )
       else if (back == null &&
+          (d.last ||
+              d.endsAway ||
+              d.overnight.isNotEmpty ||
+              d.checkOut != null) &&
           d.items.any((i) => i.isPlace) &&
           d.stayAt(d.items.length).isNotEmpty)
         // The day they leave: back for the bags, then on.

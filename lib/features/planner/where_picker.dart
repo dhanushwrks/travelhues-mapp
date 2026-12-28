@@ -219,7 +219,11 @@ class _WherePickerState extends ConsumerState<WherePicker> {
         ),
         const SizedBox(height: 12),
         HueButton(
-          a.areas.isEmpty ? 'Not sure yet, suggest places' : 'Done',
+          a.areas.isNotEmpty
+              ? 'Done'
+              : widget.been
+              ? 'Add the places later'
+              : 'Not sure yet, suggest places',
           secondary: a.areas.isEmpty,
           onPressed: widget.onDone,
         ),
