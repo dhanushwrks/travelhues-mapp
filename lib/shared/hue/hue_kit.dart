@@ -562,11 +562,15 @@ class HueChip extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onTap,
+    this.tick = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Shows a tick in front once chosen, where several can be.
+  final bool tick;
 
   @override
   Widget build(BuildContext context) {
@@ -596,13 +600,29 @@ class HueChip extends StatelessWidget {
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(
-                  label,
-                  style: Hue.body(
-                    13,
-                    weight: FontWeight.w600,
-                    color: Color.lerp(Hue.ink, Colors.white, on)!,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (tick && selected)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 6),
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: Hue.body(
+                          13,
+                          weight: FontWeight.w600,
+                          color: Color.lerp(Hue.ink, Colors.white, on)!,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

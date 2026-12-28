@@ -30,7 +30,6 @@ class TripNav extends StatelessWidget {
   final VoidCallback onAsk;
   final VoidCallback onAdd;
 
-  static const _tabs = ['Plan', 'Bookings', 'Before you go'];
 
   @override
   Widget build(BuildContext context) {
@@ -52,15 +51,23 @@ class TripNav extends StatelessWidget {
       );
     }
     final b = plan.summary.bookings;
+    // Home again: nothing left to prepare, and only the bookings they kept.
+    final over = plan.summary.isOver();
+    final tabs = [
+      'Plan',
+      if (!over || b.total > 0) 'Bookings',
+      if (!over) 'Before you go',
+    ];
     final bar = PillNav(
       items: [
         const PillNavItem(label: 'Plan', icon: NavGlyph.plan),
-        PillNavItem(
-          label: 'Bookings',
-          icon: NavGlyph.ticket,
-          count: (b.total - b.done).clamp(0, 99),
-        ),
-        PillNavItem(
+        if (tabs.contains('Bookings'))
+          PillNavItem(
+            label: 'Bookings',
+            icon: NavGlyph.ticket,
+            count: over ? 0 : (b.total - b.done).clamp(0, 99),
+          ),
+        if (!over) PillNavItem(
           label: 'Checklist',
           icon: NavGlyph.checklist,
           count: plan.checks.where((c) => !c.optional && !c.done).length,
@@ -68,8 +75,8 @@ class TripNav extends StatelessWidget {
         if (plan.canEdit)
           const PillNavItem(label: 'Ask Niya', icon: NavGlyph.sparkle),
       ],
-      index: _tabs.indexOf(tab),
-      onSelected: (i) => i < _tabs.length ? onTab(_tabs[i]) : onAsk(),
+      index: tabs.contains(tab) ? tabs.indexOf(tab) : 0,
+      onSelected: (i) => i < tabs.length ? onTab(tabs[i]) : onAsk(),
       action: plan.canEdit
           ? const PillNavItem(label: 'Add', icon: NavGlyph.plus)
           : null,

@@ -71,6 +71,7 @@ Future<void> showTripMenu(
       );
     }
     final people = s.share.faces.length;
+    final over = s.isOver();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,19 +92,30 @@ Future<void> showTripMenu(
                     : 'Invite people',
                 onTap: () => then(onPeople),
               ),
-              const SizedBox(width: 10),
-              _Tile(
-                icon: Icons.luggage_rounded,
-                label: 'Packing list',
-                onTap: () => open('packing'),
-              ),
+              if (!over) ...[
+                const SizedBox(width: 10),
+                _Tile(
+                  icon: Icons.luggage_rounded,
+                  label: 'Packing list',
+                  onTap: () => open('packing'),
+                ),
+              ] else if (plan.canEdit) ...[
+                const SizedBox(width: 10),
+                _Tile(
+                  icon: Icons.photo_album_outlined,
+                  label: 'Journal',
+                  onTap: () => open('journal'),
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        SaveTripCard(planId: s.id),
+        if (!over) ...[
+          const SizedBox(height: 14),
+          SaveTripCard(planId: s.id),
+        ],
         const SizedBox(height: 24),
-        HueGroup(
+        if (!over || plan.canEdit) HueGroup(
           title: 'This trip',
           children: [
             if (plan.canEdit) ...[
@@ -117,14 +129,14 @@ Future<void> showTripMenu(
                 title: s.flexible ? 'Set dates' : 'Change dates',
                 onTap: () => then(onDates),
               ),
-              if (s.hasBegun())
+              if (s.hasBegun() && !over)
                 HueRow(
                   icon: Icons.photo_album_outlined,
                   title: 'Journal',
                   onTap: () => open('journal'),
                 ),
             ],
-            Consumer(
+            if (!over) Consumer(
               builder: (_, ref, _) {
                 final key = expertsKey(s);
                 final some =
@@ -139,7 +151,7 @@ Future<void> showTripMenu(
                 );
               },
             ),
-            HueRow(
+            if (!over) HueRow(
               icon: Icons.sos_rounded,
               title: 'Help and emergency numbers',
               onTap: () => open('help'),

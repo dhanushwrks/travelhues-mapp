@@ -77,8 +77,18 @@ class TripsTabScreen extends ConsumerWidget {
                   art: 'krabi',
                 )
               : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final p in list) ...[
+                    for (final p in list.where((p) => !p.isPast())) ...[
+                      _TripRow(plan: p),
+                      const SizedBox(height: 14),
+                    ],
+                    if (list.any((p) => p.isPast())) ...[
+                      if (!list.first.isPast()) const SizedBox(height: 10),
+                      Text('PAST TRIPS', style: Hue.label()),
+                      const SizedBox(height: 10),
+                    ],
+                    for (final p in list.where((p) => p.isPast())) ...[
                       _TripRow(plan: p),
                       const SizedBox(height: 14),
                     ],
@@ -91,7 +101,18 @@ class TripsTabScreen extends ConsumerWidget {
           icon: Icons.add_rounded,
           onPressed: () => context.push('/trips/new'),
         ),
-        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: () => context.push('/trips/new?past=1'),
+          style: TextButton.styleFrom(
+            foregroundColor: Hue.link,
+            minimumSize: const Size(44, 44),
+          ),
+          icon: const Icon(Icons.history_rounded, size: 18),
+          label: Text(
+            'Add a past trip',
+            style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
+          ),
+        ),
         // What a creator makes there is public, so it is only on their own side.
         if (!(ref.watch(sessionProvider).value?.isCreator ?? false)) TextButton(
           onPressed: () => context.push('/plans'),
@@ -144,10 +165,12 @@ class _TripRow extends StatelessWidget {
               const SizedBox(height: 6),
               Text(plan.title, style: Hue.body(15, weight: FontWeight.w700)),
               Text(plan.dateRange, style: Hue.body(12, color: Hue.muted)),
-              const SizedBox(height: 8),
-              HueProgress(plan.bookings.pct / 100),
-              const SizedBox(height: 4),
-              Text(plan.bookings.text, style: Hue.body(11, color: Hue.muted)),
+              if (!plan.isOver()) ...[
+                const SizedBox(height: 8),
+                HueProgress(plan.bookings.pct / 100),
+                const SizedBox(height: 4),
+                Text(plan.bookings.text, style: Hue.body(11, color: Hue.muted)),
+              ],
             ],
           ),
         ),
@@ -177,7 +200,9 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
         ? (ref.watch(myPlansProvider).asData?.value ?? const <PlanSummary>[])
         : const <PlanSummary>[];
     final creators = ref.watch(homeCreatorsProvider);
-    final trips = plans.where((p) => p.share.role != 'viewer').toList();
+    final trips = plans
+        .where((p) => p.share.role != 'viewer' && !p.isPast())
+        .toList();
     void ask(String question) => trips.isEmpty
         ? context.push('/trips/new')
         : context.push(

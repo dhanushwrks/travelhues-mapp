@@ -27,7 +27,9 @@ class _Start extends ConsumerWidget {
     final plans = signedIn
         ? ref.watch(myPlansProvider).asData?.value ?? const <PlanSummary>[]
         : const <PlanSummary>[];
-    final trip = plans.where((p) => p.share.role != 'viewer').firstOrNull;
+    final trip = plans
+        .where((p) => p.share.role != 'viewer' && !p.isPast())
+        .firstOrNull;
     final options = [
       (
         icon: Icons.add_road_rounded,

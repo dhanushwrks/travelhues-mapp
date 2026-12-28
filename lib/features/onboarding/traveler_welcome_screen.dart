@@ -59,14 +59,11 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
   /// Set once we know what is missing.
   List<_Ask>? _asks;
 
+  /// One tap away. Every other country is in the search.
   static const _passports = [
     ('IN', 'India', '🇮🇳'),
-    ('AE', 'United Arab Emirates', '🇦🇪'),
-    ('GB', 'United Kingdom', '🇬🇧'),
+    ('NP', 'Nepal', '🇳🇵'),
     ('US', 'United States', '🇺🇸'),
-    ('SG', 'Singapore', '🇸🇬'),
-    ('AU', 'Australia', '🇦🇺'),
-    ('CA', 'Canada', '🇨🇦'),
   ];
 
   /// Where travellers from India go most. Everywhere else is in the search.
@@ -351,36 +348,49 @@ class _TravelerWelcomeScreenState extends ConsumerState<TravelerWelcomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (code, name, flag) in [
-          if (other != null) (_passport, other.name, other.flag),
-          ..._passports,
-        ])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _Choice(
-              label: name,
-              selected: _passport == code,
-              onTap: () => setState(() => _passport = code),
-              child: Row(
-                children: [
-                  Text(flag, style: const TextStyle(fontSize: 26)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      name,
-                      style: Hue.body(15, weight: FontWeight.w600),
+        // A country from the search stays here, so the tags stay three.
+        _Choice(
+          label: other == null
+              ? 'Search your country'
+              : '${other.name}. Search another country',
+          selected: other != null,
+          onTap: _findPassport,
+          child: Row(
+            children: [
+              if (other == null)
+                Icon(Icons.search_rounded, size: 22, color: Hue.link)
+              else
+                Text(other.flag, style: const TextStyle(fontSize: 22)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Text(
+                    other?.name ?? 'Search your country',
+                    style: Hue.body(
+                      15,
+                      weight: other == null ? FontWeight.w500 : FontWeight.w600,
+                      color: other == null ? Hue.muted : Hue.ink,
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        const SizedBox(height: 6),
-        HueButton(
-          'Another passport',
-          icon: Icons.search_rounded,
-          secondary: true,
-          onPressed: _findPassport,
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (code, name, flag) in _passports)
+              HueChip(
+                '$flag  $name',
+                tick: true,
+                selected: _passport == code,
+                onTap: () => setState(() => _passport = code),
+              ),
+          ],
         ),
       ],
     );

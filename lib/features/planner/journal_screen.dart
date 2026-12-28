@@ -123,7 +123,10 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     final empty =
         journal.photos.isEmpty &&
         days.every((d) => d.line.isEmpty && seenOn(d).isEmpty);
-    final canClose = plan.summary.startedAt.isNotEmpty;
+    // Lines are written on the way, or later on when the trip is over.
+    final canClose =
+        plan.summary.startedAt.isNotEmpty ||
+        (plan.canEdit && plan.summary.isOver(ref.watch(clockProvider)()));
     return HuePage(
       back: true,
       onBack: _back,
@@ -472,29 +475,48 @@ class _SharePageState extends ConsumerState<_SharePage> {
 }
 
 /// On the plan, once the trip has begun: the way to its journal.
-class JournalBar extends StatelessWidget {
+class JournalBar extends ConsumerWidget {
   const JournalBar({super.key, required this.planId});
   final String planId;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-    child: HueCard(
-      color: Hue.sand,
-      radius: 18,
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      onTap: () => context.push('/trips/plan/$planId/journal'),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Your journal of this trip',
-              style: Hue.body(15, weight: FontWeight.w700),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plan = ref.watch(planProvider(planId)).asData?.value;
+    // Once they are home it is the main thing to do here.
+    final over = plan?.summary.isOver(ref.watch(clockProvider)()) ?? false;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: HueCard(
+        color: Hue.sand,
+        radius: 18,
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        onTap: () => context.push('/trips/plan/$planId/journal'),
+        child: Row(
+          children: [
+            if (over) ...[
+              Icon(Icons.photo_album_outlined, color: Hue.link),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Your journal of this trip',
+                    style: Hue.body(15, weight: FontWeight.w700),
+                  ),
+                  if (over)
+                    Text(
+                      'Add photos and a line for each day',
+                      style: Hue.body(13, color: Hue.ink2, height: 1.4),
+                    ),
+                ],
+              ),
             ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: Hue.ink),
-        ],
+            Icon(Icons.chevron_right_rounded, color: Hue.ink),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

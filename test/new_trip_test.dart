@@ -14,6 +14,7 @@ import 'package:travelhues_mapp/features/planner/new_trip_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
 import 'package:travelhues_mapp/features/planner/writing_page.dart';
+import 'package:travelhues_mapp/shared/hue/hue_kit.dart';
 
 const _bangkok = TripArea(name: 'Bangkok', region: 'Centre', nights: 2);
 const _krabi = TripArea(name: 'Krabi', region: 'South', nights: 3);
@@ -271,8 +272,13 @@ void main() {
     await tester.tap(find.text('Krabi'));
     await tester.tap(find.text('Bangkok'));
     await _settle(tester);
-    expect(find.text('1  Krabi'), findsOneWidget);
-    expect(find.text('2  Bangkok'), findsOneWidget);
+    // The tags only say what is chosen. The order is in the route below.
+    HueChip tag(String name) =>
+        tester.widget(find.widgetWithText(HueChip, name));
+    expect(tag('Krabi').selected, isTrue);
+    expect(tag('Bangkok').selected, isTrue);
+    expect(find.textContaining(RegExp(r'^\d+(, \d+)*  ')), findsNothing);
+    expect(find.textContaining('You visit them in this order'), findsOneWidget);
 
     // Done moves on to the next open answer, and nothing is assumed there.
     await _tap(tester, find.text('Done'));

@@ -30,6 +30,12 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
   bool _filled = false;
   bool _busy = false;
 
+  /// The trip was over before anybody started it: nothing to close or finish,
+  /// only something to write down.
+  bool _lookingBack(PlanView plan) =>
+      plan.summary.startedAt.isEmpty &&
+      plan.summary.isOver(ref.read(clockProvider)());
+
   @override
   void dispose() {
     _line.dispose();
@@ -43,9 +49,12 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
     setState(() => _picked[i.id] = _of(i) == value ? '' : value);
   }
 
-  void _back() => context.canPop()
-      ? context.pop()
-      : context.go('/trips/plan/${widget.planId}/today');
+  void _back() {
+    if (context.canPop()) return context.pop();
+    final plan = ref.read(planProvider(widget.planId)).asData?.value;
+    final page = plan != null && _lookingBack(plan) ? 'journal' : 'today';
+    context.go('/trips/plan/${widget.planId}/$page');
+  }
 
   Future<void> _save(PlanView plan, PlanDay day) async {
     final places = day.items.where((i) => i.isPlace).toList();
@@ -75,7 +84,7 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
       HapticFeedback.mediumImpact();
       hueToast(
         context,
-        day.closed
+        day.closed || _lookingBack(plan)
             ? 'Saved'
             : day.last
             ? 'Trip finished. Your days are kept'
@@ -135,18 +144,19 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
     final now = ref.watch(clockProvider)();
     final places = day.items.where((i) => i.isPlace).toList();
     final later = laterDays(plan, day.n, now);
+    final kept = day.closed || _lookingBack(plan);
     final next = plan.days.where((d) => d.n == day.n + 1).firstOrNull;
     return HuePage(
       back: true,
       onBack: _back,
-      title: day.closed
+      title: kept
           ? 'Day ${day.n}'
           : day.last
           ? 'Finish the trip'
           : 'Close day ${day.n}',
       sub: [day.label, day.where].where((e) => e.isNotEmpty).join(', '),
       footer: HueButton(
-        day.closed
+        kept
             ? 'Save'
             : day.last
             ? 'Finish the trip'
@@ -208,7 +218,7 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
         if (plan.canEdit) DayPhotos(planId: widget.planId, day: day.n),
         if (next != null && !day.closed && next.date.compareTo(ymd(now)) > 0)
           _NextDayCard(day: next, now: now),
-        if (day.closed && plan.canEdit)
+        if (day.closed && plan.canEdit && !_lookingBack(plan))
           TextButton(
             onPressed: _busy ? null : () => _reopen(day.n),
             style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
@@ -299,7 +309,7 @@ class _CloseDayScreenState extends ConsumerState<CloseDayScreen> {
                       },
                     ),
                   HueChip(
-                    'Skip',
+                    _lookingBack(plan) ? 'Did not go' : 'Skip',
                     selected: chosen == 'skipped',
                     onTap: () => _pick(i, 'skipped'),
                   ),

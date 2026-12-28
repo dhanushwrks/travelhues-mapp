@@ -724,6 +724,9 @@ class Answers {
 
   /// The API plans trips of up to this many days.
   static const maxDays = 31;
+
+  /// How long ago a past trip can have been. The API says the same.
+  static const yearsBack = 10;
   static const maxPeople = 12;
 
   /// The first country.
@@ -804,6 +807,15 @@ class Answers {
 
   bool get specific => dateMode == 'specific';
 
+  /// The last day is over: a trip to keep, not one to plan.
+  bool get isPast {
+    final now = DateTime.now();
+    return specific &&
+        start != null &&
+        end != null &&
+        end!.isBefore(DateTime(now.year, now.month, now.day));
+  }
+
   /// Friends and family are counted; solo is one and a couple is two.
   bool get countsPeople => who == 'Friends' || who == 'Family';
 
@@ -874,7 +886,7 @@ class Answers {
   String get when => !datesReady
       ? ''
       : specific
-      ? '${start!.day} ${_monthNames[start!.month - 1]} to ${end!.day} ${_monthNames[end!.month - 1]}'
+      ? '${start!.day} ${_monthNames[start!.month - 1]} to ${end!.day} ${_monthNames[end!.month - 1]}${isPast ? ' ${end!.year}' : ''}'
       : '$month, $days days';
 
   String get people {
@@ -970,7 +982,8 @@ class Answers {
     'pace': pace,
     'interests': interests.toList(),
     'brief': brief,
-    'getting': getting.toJson(),
+    // Nobody has to get to a trip that is over.
+    if (!isPast) 'getting': getting.toJson(),
   };
 
   /// The answers behind a saved plan (`answers` in the plan view).
@@ -1661,6 +1674,13 @@ class PlanSummary {
 
   bool get ended => endedAt.isNotEmpty;
 
+  /// A completed trip: nothing to book or prepare, only to look back on.
+  bool isOver([DateTime? now]) {
+    if (buildsTrip.isNotEmpty) return false;
+    final at = dayAt(now ?? DateTime.now());
+    return ended || (at != null && at > nights + 1 && !isLive(now));
+  }
+
   /// Its first day has come: there is something to put in the journal.
   bool hasBegun([DateTime? now]) => (dayAt(now ?? DateTime.now()) ?? 0) >= 1;
 
@@ -1688,10 +1708,13 @@ class PlanSummary {
     return daysToGo >= 0 || isLive(now) || (at != null && at <= nights + 1);
   }
 
+  /// Belongs with the past trips in a list.
+  bool isPast([DateTime? now]) => buildsTrip.isEmpty && !isCurrent(now);
+
   String get countdown => buildsTrip.isNotEmpty
       // A trip a creator writes never starts or ends.
       ? month
-      : ended
+      : isOver()
       ? 'Finished'
       : daysToGo <= 0 && !flexible && isCurrent()
       ? switch (dayAt(DateTime.now()) ?? 1) {
@@ -3200,9 +3223,14 @@ class PlanView {
     ],
   );
 
-  List<PlanItem> get bookable => [
-    for (final d in days) ...d.items.where((i) => i.bookable),
-  ];
+  /// What has a booking, or needs one. A trip that is over needs none.
+  List<PlanItem> get bookable {
+    final over = summary.isOver();
+    return [
+      for (final d in days)
+        ...d.items.where((i) => i.bookable && (i.done || !over)),
+    ];
+  }
 
   factory PlanView.fromJson(Map<String, dynamic> m) => PlanView(
     raw: m,
@@ -3436,6 +3464,9 @@ class TripWish {
   DateTime? get start => DateTime.tryParse(_s(_m['startDate']));
   DateTime? get end => DateTime.tryParse(_s(_m['endDate']));
 
+  /// They have been already.
+  bool get past => _b(_m['past']);
+
   bool get empty =>
       destination.isEmpty &&
       start == null &&
@@ -3497,6 +3528,13 @@ class TripWish {
               start!.month,
               start!.day + (days > 1 ? days : a.days) - 1,
             ),
+      );
+    } else if (past) {
+      // They were there on certain days, so those are asked for.
+      next = next.copyWith(
+        dateMode: '',
+        month: '',
+        days: days > 1 ? days : null,
       );
     } else if (days > 0 || month.isNotEmpty) {
       next = next.copyWith(

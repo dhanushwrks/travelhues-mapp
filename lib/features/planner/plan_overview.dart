@@ -52,6 +52,8 @@ class TripOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = plan.summary;
     final b = s.bookings;
+    // Back home: only the days and what is kept of them.
+    final over = s.isOver();
     final needed = plan.checks.where((c) => !c.optional).toList();
     final ready = needed.where((c) => c.done).length;
     final next = needed.where((c) => !c.done).firstOrNull;
@@ -67,7 +69,7 @@ class TripOverview extends StatelessWidget {
           onPressed: onView,
         ),
         const SizedBox(height: 20),
-        if (plan.building) _publish() else ...[
+        if (plan.building) _publish() else if (!over) ...[
         ?nextStep,
         ?nudge,
         IntrinsicHeight(
@@ -107,7 +109,7 @@ class TripOverview extends StatelessWidget {
         const SizedBox(height: 12),
         PackingCard(planId: s.id),
         ],
-        const SizedBox(height: 32),
+        SizedBox(height: over ? 12 : 32),
         _head('Your route', action: onRoute == null ? null : 'Change'),
         const SizedBox(height: 12),
         HueCard(
@@ -132,6 +134,7 @@ class TripOverview extends StatelessWidget {
               for (final (i, d) in plan.days.indexed)
                 _DayLine(
                   day: d,
+                  over: over,
                   weather: weather.days[d.n],
                   divider: i > 0,
                   onTap: () => onDay(d.n),
@@ -144,13 +147,13 @@ class TripOverview extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: WeatherCredits(weather),
           ),
-        if (toBook != null) ...[
+        if (toBook != null && !over) ...[
           const SizedBox(height: 32),
           _head(plan.building ? 'Popular there' : 'Worth booking'),
           const SizedBox(height: 12),
           toBook!,
         ],
-        if (!plan.building) ExpertRail(countries: expertsKey(s), where: s.where),
+        if (!plan.building && !over) ExpertRail(countries: expertsKey(s), where: s.where),
       ],
     );
   }
@@ -384,11 +387,15 @@ class _Progress extends StatelessWidget {
 class _DayLine extends StatelessWidget {
   const _DayLine({
     required this.day,
+    required this.over,
     this.weather,
     required this.divider,
     required this.onTap,
   });
   final PlanDay day;
+
+  /// The trip has been: people write down what they did.
+  final bool over;
   final DayWeather? weather;
   final bool divider;
   final VoidCallback onTap;
@@ -440,7 +447,9 @@ class _DayLine extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     planned.isEmpty
-                        ? 'Free so far. Tap to add something.'
+                        ? over
+                              ? 'Nothing here yet. Tap to add what you did.'
+                              : 'Free so far. Tap to add something.'
                         : planned,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
