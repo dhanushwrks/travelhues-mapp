@@ -10,6 +10,7 @@ class ContentMark {
     required this.spotId,
     required this.title,
     required this.storyTitle,
+    this.homeCountry = '',
   });
 
   final String action; // like | save
@@ -19,6 +20,9 @@ class ContentMark {
   final String spotId;
   final String title;
   final String storyTitle;
+
+  /// What it is grouped by under Saved.
+  final String homeCountry;
 
   bool get isSpot => kind == 'spot';
 
@@ -30,6 +34,7 @@ class ContentMark {
         spotId: json['spotId'] as String? ?? '',
         title: json['title'] as String? ?? '',
         storyTitle: json['storyTitle'] as String? ?? '',
+        homeCountry: json['homeCountry'] as String? ?? '',
       );
 }
 

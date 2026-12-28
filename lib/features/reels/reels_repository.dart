@@ -118,6 +118,7 @@ class Reel {
     this.author = '',
     this.thumbnail = '',
     this.caption = '',
+    this.country = '',
     this.destination = '',
     this.summary = '',
     this.error = '',
@@ -137,6 +138,9 @@ class Reel {
   final String author;
   final String thumbnail;
   final String caption;
+
+  /// Our name for it: "Korea". Empty when the reel names none, or not yet.
+  final String country;
   final String destination;
   final String summary;
   final String error;
@@ -168,6 +172,7 @@ class Reel {
       author: _s(m['authorHandle']),
       thumbnail: _s(m['thumbnailUrl']),
       caption: _s(m['caption']),
+      country: _s(m['countryName']),
       destination: _s(m['destination']),
       summary: _s(m['summary']),
       error: _s(m['error']),

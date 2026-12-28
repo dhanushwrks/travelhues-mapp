@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/hue/hue_kit.dart';
@@ -38,6 +39,44 @@ class LooksCard extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Beside Settings on Me: a moon to go dark, a sun to go light, in one tap.
+/// Following the phone again is on the message after it, and in Settings.
+class LooksButton extends ConsumerWidget {
+  const LooksButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(looksProvider);
+    final dark = Hue.dark;
+    return AnimatedSwitcher(
+      duration: HueMotion.of(context),
+      transitionBuilder: (child, on) => FadeTransition(
+        opacity: on,
+        child: RotationTransition(
+          turns: Tween(begin: 0.75, end: 1.0).animate(on),
+          child: child,
+        ),
+      ),
+      child: HueRoundButton(
+        key: ValueKey(dark),
+        icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        label: dark ? 'Switch to light' : 'Switch to dark',
+        onTap: () {
+          HapticFeedback.selectionClick();
+          final looks = ref.read(looksProvider.notifier);
+          looks.choose(dark ? Looks.light : Looks.dark);
+          hueToast(
+            context,
+            dark ? 'Light from now on' : 'Dark from now on',
+            action: 'Same as phone',
+            onAction: () => looks.choose(Looks.auto),
+          );
+        },
+      ),
     );
   }
 }

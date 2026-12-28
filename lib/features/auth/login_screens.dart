@@ -21,7 +21,7 @@ class LoginChooserScreen extends StatelessWidget {
   String get _then => next == null ? '' : '?next=${Uri.encodeComponent(next!)}';
 
   @override
-  Widget build(BuildContext context) => _CenteredPage(
+  Widget build(BuildContext context) => CenteredPage(
     title: 'Welcome to Travelhues',
     sub: 'Sign in as a traveller or as a creator',
     // The first page there is: nothing to go back to.
@@ -60,7 +60,7 @@ class NotCreatorScreen extends StatelessWidget {
   final String email;
 
   @override
-  Widget build(BuildContext context) => _CenteredPage(
+  Widget build(BuildContext context) => CenteredPage(
     title: 'Not a creator account',
     sub: email.isEmpty
         ? 'The account you picked gave us no email, so we could not find you.'
@@ -94,8 +94,9 @@ class NotCreatorScreen extends StatelessWidget {
 
 /// The logo, title and what to fill in, in the middle of the screen. Scrolls
 /// when there is less room, as with the keyboard open.
-class _CenteredPage extends StatelessWidget {
-  const _CenteredPage({
+class CenteredPage extends StatelessWidget {
+  const CenteredPage({
+    super.key,
     required this.title,
     required this.sub,
     required this.onBack,
@@ -317,6 +318,18 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
     }
   }
 
+  /// What they typed goes along, so they do not type it twice.
+  void _forgot() => context.push(
+    Uri(
+      path: '/new-password',
+      queryParameters: {
+        if (_isCreator) 'as': 'creator',
+        'next': ?safeReturnPath(widget.next),
+      },
+    ).toString().replaceFirst(RegExp(r'\?$'), ''),
+    extra: _email.text.trim(),
+  );
+
   Future<void> _social(SocialAccount account) async {
     FocusScope.of(context).unfocus();
     if (_needsConsent && !_consent) {
@@ -354,7 +367,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                 ? 'Desk access for the Travelhues team.'
                 : 'Your trips and bookings are waiting.';
 
-    return _CenteredPage(
+    return CenteredPage(
       onBack: () => context.canPop() ? context.pop() : context.go('/login'),
       title: title,
       sub: lead,
@@ -393,6 +406,21 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                   newPassword: _isSignup,
                   onSubmitted: _submit,
                 ),
+                if (!_isSignup && !_isAdmin)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _pending ? null : _forgot,
+                      child: Text(
+                        'Forgot password?',
+                        style: Hue.body(
+                          14,
+                          weight: FontWeight.w700,
+                          color: Hue.link,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_needsConsent) ...[
                   const SizedBox(height: 12),
                   ConsentRow(

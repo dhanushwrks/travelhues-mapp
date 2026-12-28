@@ -276,7 +276,31 @@ class _SaveHeartState extends ConsumerState<SaveHeart> {
         .value
         ?.where(widget.wish.isThis)
         .firstOrNull;
-    final saved = kept != null;
+    return HeartButton(
+      saved: kept != null,
+      name: widget.wish.name,
+      onPhoto: widget.onPhoto,
+      onTap: () => _tap(kept),
+    );
+  }
+}
+
+/// The heart itself, for a place or a trip.
+class HeartButton extends StatelessWidget {
+  const HeartButton({
+    super.key,
+    required this.saved,
+    required this.name,
+    required this.onTap,
+    this.onPhoto = false,
+  });
+  final bool saved;
+  final String name;
+  final VoidCallback onTap;
+  final bool onPhoto;
+
+  @override
+  Widget build(BuildContext context) {
     final icon = AnimatedSwitcher(
       duration: HueMotion.of(context),
       transitionBuilder: (child, on) =>
@@ -284,19 +308,17 @@ class _SaveHeartState extends ConsumerState<SaveHeart> {
       child: Icon(
         saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
         key: ValueKey(saved),
-        size: widget.onPhoto ? 20 : 24,
+        size: onPhoto ? 20 : 24,
         color: saved ? Hue.brand : Hue.ink2,
       ),
     );
     return Semantics(
       selected: saved,
       child: IconButton(
-        tooltip: saved
-            ? 'Remove ${widget.wish.name} from Saved'
-            : 'Save ${widget.wish.name}',
-        onPressed: () => _tap(kept),
+        tooltip: saved ? 'Remove $name from Saved' : 'Save $name',
+        onPressed: onTap,
         padding: EdgeInsets.zero,
-        icon: widget.onPhoto
+        icon: onPhoto
             ? DecoratedBox(
                 decoration: BoxDecoration(
                   color: Hue.white,

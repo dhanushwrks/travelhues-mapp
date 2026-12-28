@@ -5,6 +5,7 @@ import '../../shared/hue/hue_kit.dart';
 import 'creator_extras.dart' show SmallPhotos;
 import 'day_parts.dart';
 import 'planner_models.dart';
+import 'saved_trips.dart';
 
 String priceText(double price) => price > 0 ? formatInr(price) : 'Free';
 
@@ -144,6 +145,11 @@ class TripListCard extends StatelessWidget {
                   right: 12,
                   top: 12,
                   child: HueBadge(priceText(trip.price)),
+                ),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: SaveTripHeart(trip, onPhoto: true),
                 ),
               ],
             ),

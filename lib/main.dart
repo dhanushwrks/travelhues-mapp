@@ -10,11 +10,16 @@ import 'core/private_box.dart';
 import 'core/session_controller.dart';
 import 'features/intro/intro_store.dart';
 import 'features/planner/trip_reminders.dart';
+import 'features/splash/splash.dart';
 import 'shared/hue/hue_looks.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(SplashGate(load: _start));
+}
 
+/// Everything the first page needs, while the splash is up.
+Future<Widget> _start() async {
   if (AppEnv.supabaseReady) {
     await Supabase.initialize(
       url: AppEnv.supabaseUrl,
@@ -50,7 +55,8 @@ Future<void> main() async {
     // The router waits for them instead.
   }
 
-  runApp(
-    UncontrolledProviderScope(container: app, child: const TravelhuesApp()),
+  return UncontrolledProviderScope(
+    container: app,
+    child: const TravelhuesApp(),
   );
 }
