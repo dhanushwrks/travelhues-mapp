@@ -116,6 +116,10 @@ const entryCountries = [
   'Kazakhstan',
   'Fiji',
   'Macao',
+  'China',
+  'Georgia',
+  'Armenia',
+  'Azerbaijan',
 ];
 
 /// How a passport stands with no trip in mind.

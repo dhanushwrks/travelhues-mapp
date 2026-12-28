@@ -1,14 +1,20 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:travelhues_mapp/features/places/place_page_models.dart'
+    show flagOf;
 import 'package:travelhues_mapp/features/planner/attachments.dart';
 import 'package:travelhues_mapp/features/planner/before_you_go.dart';
 import 'package:travelhues_mapp/features/planner/plan_extras.dart'
     show checkDates;
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
 import 'package:travelhues_mapp/features/planner/planner_repository.dart';
+import 'package:travelhues_mapp/features/planner/say_it.dart'
+    show phrasebook, voices;
 import 'package:travelhues_mapp/features/planner/travelers.dart';
 import 'package:travelhues_mapp/features/planner/visas.dart' show visaNote;
 import 'package:travelhues_mapp/features/account/account_screen.dart'
@@ -554,5 +560,19 @@ void main() {
     expect(StockArt.forPlace('Kuala Lumpur, Malaysia'), 'malaysia');
     expect(StockArt.forPlace('Indonesia'), 'bali');
     expect(StockArt.forPlace('Krabi, Thailand'), isNot('malaysia'));
+    for (final (place, art, language) in [
+      ('China', 'china', 'Mandarin'),
+      ('Georgia', 'georgia', 'Georgian'),
+      ('Armenia', 'armenia', 'Armenian'),
+      ('Azerbaijan', 'azerbaijan', 'Azerbaijani'),
+    ]) {
+      expect(StockArt.forPlace(place), art);
+      expect(File('assets/stock/$art.svg').existsSync(), isTrue);
+      expect(flagOf(place), isNotEmpty);
+      expect(entryCountries, contains(place));
+      expect(phrasebook[language]!.words, hasLength(6));
+      expect(voices[language], isNotEmpty);
+    }
+    expect(StockArt.guess('Chinatown'), isNull);
   });
 }

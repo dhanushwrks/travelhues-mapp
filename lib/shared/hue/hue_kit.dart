@@ -198,6 +198,9 @@ class StockArt extends StatelessWidget {
     'kazakhstan',
     'macao',
     'hongkong',
+    'china',
+    'armenia',
+    'azerbaijan',
     'sakura',
     'songkran',
     'rhododendron',
@@ -236,7 +239,11 @@ class StockArt extends StatelessWidget {
     if (p.contains(RegExp('kazakhstan|almaty'))) return 'kazakhstan';
     if (p.contains(RegExp('maca[ou]|taipa|cotai'))) return 'macao';
     if (p.contains(RegExp('hong ?kong|kowloon|lantau'))) return 'hongkong';
-    if (p.contains('georgia')) return 'georgia';
+    if (p.contains(RegExp('armenia|yerevan'))) return 'armenia';
+    if (p.contains(RegExp('azerbaijan|baku'))) return 'azerbaijan';
+    if (p.contains(RegExp('georgia|tbilisi|kazbegi'))) return 'georgia';
+    // Not Chinatown.
+    if (p.contains(RegExp(r'\bchina\b|beijing|shanghai'))) return 'china';
     if (p.contains('korea') || p.contains('seoul')) return 'korea';
     return null;
   }
