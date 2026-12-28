@@ -63,7 +63,13 @@ class TripCard {
     required this.saves,
     required this.status,
     this.reviews = 0,
-  });
+    String homeCountry = '',
+  }) : _home = homeCountry;
+
+  final String _home;
+
+  /// The country without regions: India for a trip to Kerala.
+  String get homeCountry => _home.isEmpty ? country : _home;
 
   final String id;
   final String slug;
@@ -100,6 +106,7 @@ class TripCard {
     saves: _i(m['saves']),
     status: _s(m['status']),
     reviews: _i(m['reviews']),
+    homeCountry: _s(m['homeCountry']),
   );
 }
 
@@ -1583,6 +1590,7 @@ class PlanSummary {
     this.month = '',
     this.share = const TripShare(),
     this.countries = const [],
+    this.homeCountries = const [],
     this.startedAt = '',
     this.endedAt = '',
     this.buildsTrip = '',
@@ -1601,6 +1609,20 @@ class PlanSummary {
 
   /// In the order they are visited.
   final List<String> countries;
+
+  /// The same without regions: India for a trip to Kerala.
+  final List<String> homeCountries;
+
+  /// Whether it goes to [country], or to a part of it.
+  bool goesTo(String country) {
+    final wanted = country.trim().toLowerCase();
+    return wanted.isNotEmpty &&
+        [
+          ...homeCountries,
+          ...countries,
+          destination,
+        ].any((c) => c.trim().toLowerCase() == wanted);
+  }
 
   /// "Korea, Hong Kong and Macao".
   String get where => countries.isEmpty ? destination : joinNames(countries);
@@ -1712,6 +1734,7 @@ class PlanSummary {
     month: _s(m['month']),
     share: TripShare.fromJson(m['share']),
     countries: _strings(m['countries']),
+    homeCountries: _strings(m['homeCountries']),
     startedAt: _s((m['progress'] as Map?)?['startedAt']),
     endedAt: _s((m['progress'] as Map?)?['endedAt']),
     buildsTrip: _s(m['buildsTripId']),

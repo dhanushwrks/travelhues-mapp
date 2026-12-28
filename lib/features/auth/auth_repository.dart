@@ -36,6 +36,25 @@ class AuthRepository {
     return persistAuthPayload(response.data);
   }
 
+  /// Emails a code when that address has an account. Nobody is told which.
+  Future<void> forgotPassword(String email) => _dio.post<dynamic>(
+    '/auth/password/forgot',
+    data: {'email': email},
+  );
+
+  /// Sets the new password and signs them in, traveller or creator.
+  Future<Session> newPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/auth/password/reset',
+      data: {'email': email, 'code': code, 'password': password},
+    );
+    return persistAuthPayload(response.data);
+  }
+
   Future<Session> signup({
     required String email,
     required String password,

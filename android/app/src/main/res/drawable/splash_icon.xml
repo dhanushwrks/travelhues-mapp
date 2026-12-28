@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same mark for Android 12 and up, which draws the picture 288dp wide
+     and cuts it to a circle: hence the empty space around it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="1117.09"
+    android:viewportHeight="1117.09">
+    <group
+        android:translateX="302.55"
+        android:translateY="302.55">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M198,85a39,39 0,0 1,39 39v189a39,39 0,0 1,-78 0v-189a39,39 0,0 1,39 -39z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M198,163h82a39,39 0,0 1,0 78h-82z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M159,398a29,29 0,1 1,58 0a29,29 0,1 1,-58 0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M227,398a29,29 0,1 1,58 0a29,29 0,1 1,-58 0z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M296,398a29,29 0,1 1,58 0a29,29 0,1 1,-58 0z" />
+    </group>
+</vector>

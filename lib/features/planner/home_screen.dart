@@ -7,10 +7,10 @@ import '../onboarding/finish_setup_card.dart';
 import '../../core/format.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
-import '../../shared/voice.dart';
 import '../account/account_screen.dart' show meProvider;
 import 'creator_card.dart';
 import 'home_destinations.dart';
+import 'home_start.dart';
 import '../india/india_models.dart';
 import '../india/india_parts.dart';
 import '../notifications/notifications.dart';
@@ -53,7 +53,10 @@ class PlannerHomeScreen extends ConsumerWidget {
         (next.isLive() || (!next.flexible && next.daysToGo <= 30));
     final trips = ref.watch(catalogProvider(_allTrips));
     // Extras: when one does not load, Home simply goes without it.
-    final seasons = ref.watch(seasonsProvider).asData?.value ?? const [];
+    final reasons = ref.watch(seasonsProvider);
+    final seasons = reasons.value ?? const <SeasonCard>[];
+    // Only the first time: after a failure the page goes on without them.
+    final waiting = !reasons.hasValue && !reasons.hasError;
     final month = ref.watch(monthGuidesProvider).asData?.value;
     final india = ref.watch(indiaStatesProvider).asData?.value ?? const [];
     final there = country.isEmpty
@@ -97,8 +100,11 @@ class PlannerHomeScreen extends ConsumerWidget {
     }
 
     return HuePage(
-      title: first.isEmpty ? 'Where to next?' : 'Hi $first',
-      sub: next == null ? 'Plan it, book it, keep it in one place' : null,
+      title: next != null && first.isNotEmpty
+          ? 'Hi $first'
+          : first.isEmpty
+          ? 'Where to next?'
+          : 'Where to next, $first?',
       titleScrolls: true,
       onRefresh: refresh,
       actions: [
@@ -108,12 +114,7 @@ class PlannerHomeScreen extends ConsumerWidget {
           onTap: () => context.go('/discover'),
         ),
         const SizedBox(width: 8),
-        if (session != null) ...[const NoticeBell(), const SizedBox(width: 8)],
-        HueRoundButton(
-          icon: Icons.person_outline_rounded,
-          label: 'Me',
-          onTap: () => context.go('/me'),
-        ),
+        if (session != null) const NoticeBell(),
       ],
       gap: 30,
       children: [
@@ -140,9 +141,16 @@ class PlannerHomeScreen extends ConsumerWidget {
                     ],
                   ],
                 )
-              : plans.isLoading
-              ? const HueLoading(height: 220)
-              : const _IdeaBox(),
+              : plans.isLoading || waiting
+              ? const HueLoading(height: 420)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    HomeStart(cards: seasons),
+                    const SizedBox(height: 12),
+                    const _LineNote(),
+                  ],
+                ),
         ),
         if (FinishSetupCard.shows(ref))
           const FinishSetupCard(key: ValueKey('setup')),
@@ -163,7 +171,8 @@ class PlannerHomeScreen extends ConsumerWidget {
           TripThings(key: const ValueKey('things'), trip: next),
         if (next != null) SayIt(key: const ValueKey('say'), country: country),
         if (next != null && byCreators.isNotEmpty) _take(context, byCreators),
-        if (seasons.isNotEmpty)
+        // Without a trip they are the pictures at the top.
+        if (next != null && seasons.isNotEmpty)
           SeasonDeck(key: const ValueKey('seasons'), cards: seasons),
         if (month != null && month.guides.isNotEmpty)
           MonthGuidesRail(key: const ValueKey('month'), month: month),
@@ -218,7 +227,7 @@ class PlannerHomeScreen extends ConsumerWidget {
               ),
             ],
           ),
-        if (next != null) const _IdeaBox(key: ValueKey('again'), again: true),
+        if (next != null) const _AnotherTrip(key: ValueKey('again')),
         if (next == null && byCreators.isNotEmpty) _take(context, byCreators),
         if (places.any((p) => p.budget != null))
           TripCosts(key: const ValueKey('costs'), places: places),
@@ -256,132 +265,31 @@ class PlannerHomeScreen extends ConsumerWidget {
   );
 }
 
-/// Say what you want; the start page reads it. The chips are starting points.
-class _IdeaBox extends StatefulWidget {
-  const _IdeaBox({super.key, this.again = false});
-
-  /// Shown further down, for someone who already has a trip.
-  final bool again;
+/// For someone who already has a trip.
+class _AnotherTrip extends StatelessWidget {
+  const _AnotherTrip({super.key});
 
   @override
-  State<_IdeaBox> createState() => _IdeaBoxState();
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      HueSectionHeader('Another trip in mind?'),
+      SizedBox(height: 12),
+      TripLine(),
+      SizedBox(height: 10),
+      _LineNote(),
+    ],
+  );
 }
 
-class _IdeaBoxState extends State<_IdeaBox> {
-  final _text = TextEditingController();
-  static const _ideas = [
-    'Krabi beaches, 5 days',
-    'Bangkok food weekend',
-    'Chiang Mai with parents',
-    'Phuket with kids, a week',
-  ];
+class _LineNote extends StatelessWidget {
+  const _LineNote();
 
   @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _go(String wish) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    context.push(
-      wish.trim().isEmpty
-          ? '/trips/new'
-          : '/trips/new?wish=${Uri.encodeQueryComponent(wish.trim())}',
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => HueCard(
-    color: Hue.panel,
-    padding: const EdgeInsets.all(18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          widget.again
-              ? 'Another trip in mind?'
-              : 'What trip are you thinking of?',
-          style: Hue.display(22, color: Colors.white),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Type it or say it. Niya turns it into days.',
-          style: Hue.body(14, color: Colors.white),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _text,
-          textInputAction: TextInputAction.go,
-          onSubmitted: _go,
-          maxLength: 300,
-          style: Hue.body(15),
-          decoration: InputDecoration(
-            hintText: '5 days in Krabi with friends',
-            hintStyle: Hue.body(15, color: Hue.muted),
-            counterText: '',
-            filled: true,
-            fillColor: Hue.white,
-            contentPadding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-            enabledBorder: _border,
-            focusedBorder: _border,
-            border: _border,
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                VoiceButton(controller: _text),
-                IconButton(
-                  tooltip: 'Plan this trip',
-                  onPressed: () => _go(_text.text),
-                  icon: Icon(
-                    Icons.arrow_circle_right_rounded,
-                    size: 32,
-                    color: Hue.link,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final idea in _ideas.take(widget.again ? 2 : 4))
-              // Not a Chip: the app theme gives those a white fill.
-              Material(
-                color: const Color(0x26FFFFFF),
-                shape: const StadiumBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _go(idea),
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Text(
-                        idea,
-                        style: Hue.body(
-                          14,
-                          weight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
-    ),
-  );
-
-  static final _border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(16),
-    borderSide: BorderSide.none,
+  Widget build(BuildContext context) => Text(
+    'Type or say any trip. Niya turns it into days.',
+    textAlign: TextAlign.center,
+    style: Hue.body(13, color: Hue.muted),
   );
 }
 
@@ -969,65 +877,82 @@ class _NextTripHero extends StatelessWidget {
   }
 }
 
+/// Four ways on, in one card. A new trip is not among them: that is the line
+/// above and the middle of the bar below.
 class _QuickActions extends StatelessWidget {
   const _QuickActions({super.key, required this.next});
   final PlanSummary? next;
 
   @override
   Widget build(BuildContext context) {
+    final trip = next == null ? '' : '/trips/plan/${next!.id}';
     final items = [
-      (
-        icon: Icons.add_road_rounded,
-        label: 'New trip',
-        go: () => context.push('/trips/new'),
-      ),
+      if (next != null)
+        (
+          icon: Icons.confirmation_number_outlined,
+          label: 'Bookings',
+          go: () => context.push('$trip?tab=bookings'),
+        )
+      else
+        (
+          icon: Icons.map_outlined,
+          label: 'Ready-made',
+          go: () => context.go('/discover?tab=Trips'),
+        ),
       (
         icon: Icons.badge_outlined,
         label: 'Visa & entry',
-        go: () => next != null
-            ? context.push('/trips/plan/${next!.id}?tab=checks')
-            : context.push('/account/travelers'),
+        go: () => context.push(
+          next != null ? '$trip?tab=checks' : '/account/travelers',
+        ),
       ),
       (
-        icon: Icons.confirmation_number_outlined,
-        label: 'Bookings',
-        go: () => next != null
-            ? context.push('/trips/plan/${next!.id}?tab=bookings')
-            : context.go('/trips'),
+        icon: Icons.favorite_border_rounded,
+        label: 'Saved',
+        go: () => context.push('/account/saved'),
       ),
       (
         icon: Icons.auto_awesome_rounded,
         label: 'Ask Niya',
-        go: () => next != null
-            ? context.push('/trips/plan/${next!.id}?ask=')
-            : context.push('/help'),
+        go: () => context.push(next != null ? '$trip?ask=' : '/help'),
       ),
     ];
-    return Row(
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: HueCard(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-              radius: 18,
-              onTap: items[i].go,
-              child: Column(
-                children: [
-                  Icon(items[i].icon, color: Hue.link, size: 22),
-                  const SizedBox(height: 6),
-                  Text(
-                    items[i].label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: Hue.body(12, weight: FontWeight.w600, height: 1.2),
+    return HueCard(
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final item in items)
+            Expanded(
+              child: InkWell(
+                onTap: item.go,
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 2,
                   ),
-                ],
+                  child: Column(
+                    children: [
+                      Icon(item.icon, color: Hue.link, size: 24),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        style: Hue.body(
+                          12,
+                          weight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
         ],
-      ],
+      ),
     );
   }
 }
