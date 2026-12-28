@@ -9,10 +9,12 @@ import '../../shared/models/person.dart';
 import '../../shared/models/story.dart';
 import '../../shared/people_repository.dart';
 import '../../shared/stock_covers.dart';
+import '../account/travel_picks.dart';
 import '../onboarding/waitlist_screen.dart';
 import '../orders/orders_repository.dart';
 import 'creator_marks.dart';
 import 'creator_shelves.dart';
+import 'creator_travels.dart';
 
 final profileProvider = FutureProvider.autoDispose.family<Person?, String>((
   ref,
@@ -44,7 +46,8 @@ class CreatorProfileScreen extends ConsumerWidget {
     return HuePage(
       back: !embedded,
       onBack: () => context.canPop() ? context.pop() : context.go('/'),
-      title: page.value?.displayName ?? '@$username',
+      // The card says the name, beside the face.
+      title: page.value == null ? '@$username' : '',
       titleScrolls: true,
       actions: [
         if (isOwn)
@@ -100,31 +103,23 @@ class CreatorProfileScreen extends ConsumerWidget {
   ) {
     final countries =
         ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
-    String countryName(String code) =>
-        countries
-            .where((c) => c.code.toUpperCase() == code.toUpperCase())
-            .firstOrNull
-            ?.name ??
-        code.toUpperCase();
+    String countryName(String code) {
+      final c = countries
+          .where((c) => c.code.toUpperCase() == code.toUpperCase())
+          .firstOrNull;
+      return c == null ? code.toUpperCase() : '${c.name} ${c.flag}'.trim();
+    }
+
     final links = person.socials.where((s) => s.url.isNotEmpty).toList();
     return [
       _Header(
         person: person,
         from: person.country.isEmpty ? '' : countryName(person.country),
         links: links,
-        been: [
-          for (final code in person.countriesTraveled)
-            (
-              name: countryName(code),
-              flag:
-                  countries
-                      .where((c) => c.code.toUpperCase() == code.toUpperCase())
-                      .firstOrNull
-                      ?.flag ??
-                  '',
-            ),
-        ],
+        isOwn: isOwn,
       ),
+      if (person.isCreator && (isOwn || person.countriesTraveled.isNotEmpty))
+        CreatorBeen(person: person, isOwn: isOwn),
       if (person.isCreator)
         CreatorShelves(
           username: person.username,
@@ -150,18 +145,19 @@ class _Header extends StatelessWidget {
     required this.person,
     required this.from,
     required this.links,
-    required this.been,
+    required this.isOwn,
   });
 
   final Person person;
   final String from;
   final List<SocialLink> links;
 
-  /// The countries they have travelled to.
-  final List<({String name, String flag})> been;
+  final bool isOwn;
 
   @override
   Widget build(BuildContext context) {
+    // More of them would not fit next to the face.
+    final beside = links.isNotEmpty && links.length <= 3;
     final seed = person.username.isEmpty ? person.displayName : person.username;
     return HueCard(
       padding: EdgeInsets.zero,
@@ -169,7 +165,7 @@ class _Header extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: 176,
+            height: 188,
             child: Stack(
               children: [
                 Positioned(
@@ -200,6 +196,15 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (beside)
+                  Positioned(
+                    right: 16,
+                    bottom: 0,
+                    child: SocialRow(
+                      links: links,
+                      onOpen: (l) => _open(context, l),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -208,12 +213,14 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(person.displayName, style: Hue.display(26)),
+                const SizedBox(height: 2),
                 Text(
                   [
                     '@${person.username}',
                     if (from.isNotEmpty) 'From $from',
                   ].join(' · '),
-                  style: Hue.body(13, color: Hue.muted),
+                  style: Hue.body(14, color: Hue.muted),
                 ),
                 if (person.headline.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -230,23 +237,30 @@ class _Header extends StatelessWidget {
                   ),
                 ],
                 if (person.hobbies.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final hobby in person.hobbies)
-                        HueBadge(hobby, bg: Hue.mint, fg: Hue.green),
-                    ],
+                  const SizedBox(height: 14),
+                  CreatorExplores(person: person),
+                ] else if (isOwn && person.isCreator) ...[
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: () => pickInterests(context, person),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Hue.link,
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 20),
+                    label: Text(
+                      'Add how you explore',
+                      style: Hue.body(
+                        14,
+                        weight: FontWeight.w700,
+                        color: Hue.link,
+                      ),
+                    ),
                   ),
                 ],
-                if (links.isNotEmpty) ...[
+                if (!beside && links.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   SocialRow(links: links, onOpen: (l) => _open(context, l)),
-                ],
-                if (been.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  TravelledFlags(countries: been),
                 ],
               ],
             ),

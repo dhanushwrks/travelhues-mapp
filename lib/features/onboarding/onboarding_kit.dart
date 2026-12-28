@@ -65,10 +65,33 @@ const socialPlatforms = <(String, String, String)>[
   ('website', 'Website', 'yoursite.com'),
 ];
 
-const hobbyChoices = [
-  'Food', 'Temples', 'Markets', 'Walking', 'Boats', 'Photography', 'Hiking', 'Cafes',
-  'Beaches', 'Road trips', 'Heritage', 'Wildlife',
+const interests = <(String, IconData)>[
+  ('Food', Icons.ramen_dining_outlined),
+  ('Cities', Icons.location_city_rounded),
+  ('Beaches', Icons.beach_access_outlined),
+  ('Hiking', Icons.hiking_rounded),
+  ('Mountains', Icons.landscape_outlined),
+  ('Temples', Icons.temple_buddhist_outlined),
+  ('Cafes', Icons.local_cafe_outlined),
+  ('Markets', Icons.storefront_outlined),
+  ('Nightlife', Icons.nightlife_rounded),
+  ('Photography', Icons.photo_camera_outlined),
+  ('Road trips', Icons.directions_car_outlined),
+  ('Heritage', Icons.account_balance_outlined),
+  ('Wildlife', Icons.pets_outlined),
+  ('Boats', Icons.sailing_outlined),
+  ('Walking', Icons.directions_walk_rounded),
 ];
+
+final hobbyChoices = [for (final (name, _) in interests) name];
+
+/// Someone may have written their own.
+IconData interestIcon(String name) =>
+    interests
+        .where((i) => i.$1.toLowerCase() == name.toLowerCase())
+        .firstOrNull
+        ?.$2 ??
+    Icons.explore_outlined;
 
 /// Indian home airports that currently have flight deals.
 const homeAirports = <(String, String)>[

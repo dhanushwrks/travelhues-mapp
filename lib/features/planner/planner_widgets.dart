@@ -108,8 +108,12 @@ class TripListCard extends StatelessWidget {
     required this.trip,
     required this.onTap,
     this.titleLines,
+    this.mark = '',
   });
   final TripCard trip;
+
+  /// In place of whose trip it is, where everybody knows.
+  final String mark;
 
   /// Set where cards sit side by side at one height.
   final int? titleLines;
@@ -133,7 +137,9 @@ class TripListCard extends StatelessWidget {
                 Positioned(
                   left: 12,
                   top: 12,
-                  child: c != null
+                  child: mark.isNotEmpty
+                      ? HueBadge(mark)
+                      : c != null
                       ? HueBadge('By ${c.first}', bg: Hue.blush, fg: Hue.rust)
                       : HueBadge(
                           'By TravelHues',

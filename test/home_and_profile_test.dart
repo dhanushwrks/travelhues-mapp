@@ -629,9 +629,9 @@ void main() {
     expect(find.bySemanticsLabel('YouTube'), findsOneWidget);
     expect(find.text('Instagram'), findsNothing);
     await _scrollTo(tester, find.text('Been to 1 country'));
-    await tester.tap(find.text('Been to 1 country'));
+    await tester.tap(find.text('Nepal'));
     await _settle(tester);
-    expect(find.textContaining('Nepal'), findsOneWidget);
+    expect(find.textContaining('No trip from here yet'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await _settle(tester);
     await _scrollTo(tester, find.text('Slow Krabi'));
