@@ -9,42 +9,107 @@ import 'planner_repository.dart';
 /// Nights spent travelling, what arrives in the morning, and what to do when
 /// the room is not ready yet.
 
+/// The end of a day they leave after midnight: when, and that no hotel is
+/// needed. A tap opens the ticket.
+class LeavesTonight extends StatelessWidget {
+  const LeavesTonight({
+    super.key,
+    required this.plan,
+    required this.day,
+    this.onTap,
+  });
+  final PlanView plan;
+  final PlanDay day;
+  final ValueChanged<String>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final leave = day.leaves!;
+    final over = plan.summary.isOver();
+    final what = leave.kind == 'Commute' ? 'bus' : leave.kind.toLowerCase();
+    final ride = plan.days
+        .expand((d) => d.items)
+        .where((i) => i.id == leave.itemId)
+        .firstOrNull
+        ?.ride;
+    return _Night(
+      title: 'Your $what ${over ? 'left' : 'leaves'} at ${leave.time}',
+      sub: [
+        if (!over && ride != null && ride.beThereBy.isNotEmpty)
+          'Be at ${ride.name} airport by ${ride.beThereBy}.',
+        // One they kept until then is on the day itself.
+        if (day.sleeps.isEmpty)
+          over ? 'You slept on the way.' : 'No hotel needed tonight.',
+      ].join(' '),
+      onTap: onTap == null ? null : () => onTap!(leave.itemId),
+    );
+  }
+}
+
 /// The end of a day whose night is spent on the way.
 class NightOnTheWay extends StatelessWidget {
   const NightOnTheWay({super.key, required this.to});
   final String to;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Hue.panel,
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.nights_stay_rounded, size: 20, color: Colors.white),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Overnight to $to',
-                style: Hue.body(
-                  14,
-                  weight: FontWeight.w700,
-                  color: Colors.white,
-                ),
+  Widget build(BuildContext context) => _Night(
+    title: 'Overnight to $to',
+    sub: 'You sleep on the way. No hotel needed.',
+  );
+}
+
+class _Night extends StatelessWidget {
+  const _Night({required this.title, required this.sub, this.onTap});
+  final String title;
+  final String sub;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Hue.panel,
+    borderRadius: BorderRadius.circular(14),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.nights_stay_rounded,
+              size: 20,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Hue.body(
+                      14,
+                      weight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (sub.isNotEmpty)
+                    Text(
+                      sub,
+                      style: Hue.body(13, color: Colors.white, height: 1.35),
+                    ),
+                ],
               ),
-              Text(
-                'You sleep on the way. No hotel needed.',
-                style: Hue.body(13, color: Colors.white, height: 1.35),
+            ),
+            if (onTap != null)
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: Colors.white,
               ),
-            ],
-          ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 }

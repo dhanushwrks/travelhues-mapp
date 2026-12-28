@@ -2616,6 +2616,10 @@ class EntryInfo {
   );
 }
 
+/// A flight, train or night bus they leave with after midnight. It is on the
+/// next day by its date, but it takes the place of a hotel this night.
+typedef NightLeave = ({String itemId, String kind, String title, String time});
+
 class PlanDay {
   const PlanDay({
     required this.n,
@@ -2642,7 +2646,24 @@ class PlanDay {
     this.homeward = false,
     this.woke = '',
     this.sleeps = '',
+    this.leaves,
   });
+
+  /// The last day, with nothing but a way home before 05:00 on it.
+  bool get onlyLeaves =>
+      last &&
+      items.any(
+        (i) =>
+            const {'Flight', 'Train', 'Ferry'}.contains(i.kind) &&
+            i.time.isNotEmpty &&
+            i.time.compareTo('05:00') < 0,
+      ) &&
+      !items.any(
+        (i) => const {'Sight', 'Activity', 'Food', 'Stay'}.contains(i.kind),
+      );
+
+  /// What they leave with in the night after this day.
+  final NightLeave? leaves;
 
   /// They only get home: the trip itself ended the evening before.
   final bool homeward;
@@ -2771,6 +2792,7 @@ class PlanDay {
     homeward: homeward,
     woke: woke,
     sleeps: sleeps,
+    leaves: leaves,
   );
   final int n;
   final String date;
@@ -2824,6 +2846,15 @@ class PlanDay {
     homeward: _b(m['homeward']),
     woke: _s(((m['stays'] as Map?)?['woke'] as Map?)?['title']),
     sleeps: _s(((m['stays'] as Map?)?['sleeps'] as Map?)?['title']),
+    leaves: switch (m['leaves']) {
+      final Map<dynamic, dynamic> l => (
+        itemId: _s(l['itemId']),
+        kind: _s(l['kind']),
+        title: _s(l['title']),
+        time: _s(l['time']),
+      ),
+      _ => null,
+    },
     arrivals: [
       for (final a in _maps(m['arrivals']))
         (
@@ -3792,7 +3823,12 @@ class FoundBooking {
     this.duplicate = false,
     this.existing,
     this.arriveDay = 0,
+    this.after = '',
   });
+
+  /// On the day after the trip: they leave in the `night`, or the trip gets a
+  /// `day` longer. Empty for any other day.
+  final String after;
 
   /// How many days later it arrives, from the ticket.
   final int arriveDay;
@@ -3844,6 +3880,7 @@ class FoundBooking {
     duplicate: m['duplicate'] == true,
     existing: OnTrip.maybe(m['existing']),
     arriveDay: _i(m['arriveDay']),
+    after: _s(m['after']),
   );
 
   Map<String, dynamic> toJson() => {

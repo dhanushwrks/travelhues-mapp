@@ -963,6 +963,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 12),
                   child: NightOnTheWay(to: d.overnight),
+                )
+              else if (d.leaves != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: LeavesTonight(plan: plan, day: d, onTap: _details),
                 ),
             ],
           ),

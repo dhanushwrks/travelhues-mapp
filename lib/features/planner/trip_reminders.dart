@@ -143,6 +143,10 @@ List<Reminder> remindersFor(PlanView plan, DateTime now) {
   if (trip.flexible || trip.startedAt.isEmpty || trip.ended) return const [];
   final all = <Reminder>[];
   final today = '/trips/plan/${trip.id}/today';
+  // A way home after midnight leaves from where the trip ended.
+  final leaving = {
+    for (final d in plan.days) d.leaves?.itemId: plan.countryOn(d),
+  };
   for (final day in plan.days) {
     if (day.closed || DateTime.tryParse(day.date) == null) continue;
     // The first day begins where they live, and a night home ends there: on
@@ -179,7 +183,7 @@ List<Reminder> remindersFor(PlanView plan, DateTime now) {
       final ride = i.ride;
       final starts = at(
         time,
-        of: i.kind == 'Flight' && day.n == 1 ? '' : country,
+        of: i.kind == 'Flight' && day.n == 1 ? '' : leaving[i.id] ?? country,
       );
       // Android may be up to an hour late, and that has to be early enough.
       final ahead = ride != null

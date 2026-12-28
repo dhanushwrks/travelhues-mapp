@@ -23,6 +23,52 @@ class BookingDraft {
   bool ownDay = false;
 }
 
+/// What can take them home on the day after the trip.
+bool _takesAway(FoundBooking b) =>
+    const {'Flight', 'Train', 'Ferry'}.contains(b.kind) || b.after.isNotEmpty;
+
+/// The days a booking can go on. A way home may be on the day after the last
+/// one, which is not on the trip until it is saved.
+List<PlanDay> daysFor(List<PlanDay> days, FoundBooking b) {
+  if (days.length < 2 || days.last.homeward || !_takesAway(b)) return days;
+  final last = days.last;
+  final date = DateTime.tryParse(last.date);
+  final next = date == null
+      ? null
+      : DateTime(date.year, date.month, date.day + 1);
+  return [
+    ...days,
+    PlanDay(
+      n: last.n + 1,
+      date: next == null ? '' : ymd(next),
+      dow: next == null ? 'Day' : shortDate(next).split(' ').first,
+      num: '${next?.day ?? last.n + 1}',
+      label: next == null ? 'Day ${last.n + 1}' : shortDate(next),
+      place: 'Home',
+      stay: '',
+      last: false,
+      items: const [],
+      homeward: true,
+    ),
+  ];
+}
+
+/// What saving it on the day after the trip does. Empty for any other day.
+String afterTripWords(List<PlanDay> days, FoundBooking b, int day) {
+  if (days.isEmpty || day != days.last.n + 1) return '';
+  if (b.time.isNotEmpty && b.time.compareTo('05:00') < 0) {
+    return 'You leave in the night, so you need no hotel on day ${days.last.n}.';
+  }
+  final left =
+      b.after == 'night' ||
+      days.last.items.any(
+        (i) => i.done && const {'Flight', 'Train', 'Ferry'}.contains(i.kind),
+      );
+  return left
+      ? 'This is on the day you get home.'
+      : 'Your trip gets one day longer, with a night more to book.';
+}
+
 class BookingCard extends StatelessWidget {
   const BookingCard({
     super.key,
@@ -51,9 +97,14 @@ class BookingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = row.booking;
-    final on = days.where((d) => d.n == day).firstOrNull;
+    final open = daysFor(days, b);
+    final on = open.where((d) => d.n == day).firstOrNull;
+    final after = afterTripWords(days, b, day);
+    // An old ticket says its year.
+    final now = DateTime.now();
+    final year = DateTime.tryParse(b.date)?.year ?? now.year;
     final when = day < 0
-        ? b.dateLabel
+        ? [b.dateLabel, if (b.dateLabel.isNotEmpty && year < now.year) '$year'].join(' ')
         : on == null
         ? (b.dateLabel.isEmpty
               ? 'Pick a day'
@@ -108,6 +159,11 @@ class BookingCard extends StatelessWidget {
                         'Code ${b.reference}',
                         style: Hue.body(13, color: Hue.link),
                       ),
+                    if (after.isNotEmpty)
+                      Text(
+                        after,
+                        style: Hue.body(13, color: Hue.green, height: 1.35),
+                      ),
                     if (note.isNotEmpty)
                       Text(
                         note,
@@ -156,7 +212,7 @@ class BookingCard extends StatelessWidget {
             // No trip picked yet: its days come later.
             if (days.isNotEmpty)
               HueDayPicker(
-                days: planDayOptions(days),
+                days: planDayOptions(open),
                 value: day,
                 hint: b.dateLabel.isEmpty
                     ? 'Pick the day'

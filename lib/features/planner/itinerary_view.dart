@@ -446,7 +446,8 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
         checkOutRow(d, onStay: _details),
       if (d.overnight.isNotEmpty)
         NightOnTheWay(to: d.overnight)
-      else if (!d.last && !d.homeward)
+      else if (!d.homeward &&
+          (d.leaves == null ? !d.last : d.sleeps.isNotEmpty))
         TonightCard(
           stay: d.stay,
           way: wayWords(d.end),
@@ -457,6 +458,10 @@ class _ItineraryViewState extends ConsumerState<ItineraryView> {
               ? null
               : () => _details(stay.id),
         ),
+      if (d.leaves != null) ...[
+        if (d.sleeps.isNotEmpty) const SizedBox(height: 10),
+        LeavesTonight(plan: plan, day: d, onTap: _details),
+      ],
       if (d.hops.isNotEmpty || sells) ...[
         const SizedBox(height: 14),
         Text(
