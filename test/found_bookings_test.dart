@@ -285,6 +285,32 @@ void main() {
     );
   });
 
+  testWidgets('an old ticket adds a trip that is over', (tester) async {
+    final repo = _Fake(
+      _mail(
+        planId: '',
+        trips: const [],
+        bookings: [
+          {..._hotel(day: 0), 'date': '2024-06-01', 'dateLabel': 'Sat 1 Jun'},
+        ],
+        newTrip: {
+          'destination': 'Vietnam',
+          'startDate': '2024-06-01',
+          'endDate': '2024-06-04',
+        },
+      ),
+    );
+    await _open(tester, repo, at: '/found/m1');
+    expect(find.textContaining('Sat 1 Jun 2024'), findsOneWidget);
+    await _tap(tester, 'Add your past Vietnam trip');
+    expect(
+      find.text(
+        'new to=Vietnam&from=2024-06-01&until=2024-06-04&past=1&found=m1',
+      ),
+      findsOneWidget,
+    );
+  });
+
   test('the email waits for its new trip only', () {
     final app = ProviderContainer();
     addTearDown(app.dispose);

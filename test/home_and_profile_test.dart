@@ -480,6 +480,66 @@ void main() {
     expect(went.last, '/trips/new?wish=Hanoi for a weekend');
   });
 
+  testWidgets('home without a trip: the pictures change by themselves', (
+    tester,
+  ) async {
+    Future<void> look() async {
+      await tester.pump(const Duration(seconds: 5));
+      await _settle(tester);
+    }
+
+    Future<void> open() => _open(
+      tester,
+      const PlannerHomeScreen(),
+      planner: _Planner(hasTrip: false)..reasons = reasons,
+    );
+    await open();
+    expect(find.text('8 days in Japan'), findsOneWidget);
+    await look();
+    expect(find.text('8 days in Bhutan'), findsOneWidget);
+    expect(find.text('Bhutan'), findsOneWidget);
+    // After the last comes the first again, the same way on.
+    await look();
+    expect(find.text('8 days in Japan'), findsOneWidget);
+
+    // Not from under a finger.
+    final finger = await tester.startGesture(tester.getCenter(find.text('Japan')));
+    await look();
+    await look();
+    expect(find.text('8 days in Japan'), findsOneWidget);
+    await finger.cancel();
+    await look();
+    expect(find.text('8 days in Bhutan'), findsOneWidget);
+
+    // Not while they type: the arrow would plan another trip.
+    await tester.tap(find.byType(TextField));
+    await look();
+    await look();
+    expect(find.text('8 days in Bhutan'), findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await look();
+    expect(find.text('8 days in Japan'), findsOneWidget);
+  });
+
+  testWidgets('home keeps its picture when the phone asks for less motion', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    await _open(
+      tester,
+      const PlannerHomeScreen(),
+      planner: _Planner(hasTrip: false)..reasons = reasons,
+    );
+    await tester.pump(const Duration(seconds: 12));
+    await _settle(tester);
+    expect(find.text('8 days in Japan'), findsOneWidget);
+  });
+
   testWidgets('home fits a small phone with large letters', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

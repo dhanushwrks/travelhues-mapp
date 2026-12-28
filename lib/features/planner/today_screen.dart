@@ -10,6 +10,7 @@ import '../../shared/hue/hue_pickers.dart';
 import 'airport_ride.dart';
 import 'ask_sheet.dart';
 import 'day_parts.dart';
+import 'on_the_way.dart';
 import 'plan_extras.dart' show showItemSheet;
 import 'planner_models.dart';
 import 'planner_repository.dart';
@@ -194,7 +195,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
       for (final i in day.items)
         if (i.id != next?.id) i,
     ];
-    final stay = day.last || day.overnight.isNotEmpty ? '' : day.stay;
+    final stay = day.leaves != null
+        ? day.sleeps
+        : day.last || day.overnight.isNotEmpty
+        ? ''
+        : day.stay;
     final stayItem = plan.days
         .expand((d) => d.items)
         .where((i) => i.kind == 'Stay' && i.title == day.stay)
@@ -342,6 +347,19 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
             key: const ValueKey('tonight'),
             stay: stay,
             onTap: stayItem == null ? null : () => _details(stayItem),
+          ),
+        if (!over && day.leaves != null)
+          LeavesTonight(
+            key: const ValueKey('leaves'),
+            plan: plan,
+            day: day,
+            onTap: (id) {
+              final item = plan.days
+                  .expand((d) => d.items)
+                  .where((i) => i.id == id)
+                  .firstOrNull;
+              if (item != null) _details(item);
+            },
           ),
         if (!over && plan.canEdit)
           Column(

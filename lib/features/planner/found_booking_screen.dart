@@ -269,6 +269,7 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
             'to': t.countries,
             'from': t.startDate,
             'until': t.endDate,
+            if (_been(_mail!)) 'past': '1',
           },
           'found': widget.id,
         },
@@ -342,6 +343,12 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
     child: Text(_note, style: Hue.body(14, color: Hue.warn, height: 1.4)),
   );
 
+  /// It is about a trip that is over, and not in the app yet.
+  bool _been(FoundMail mail) {
+    final end = mail.newTrip?.endDate ?? '';
+    return end.isNotEmpty && end.compareTo(ymd(DateTime.now())) < 0;
+  }
+
   /// Every booking in it is on a trip, just like this.
   bool get _onTrip =>
       _rows.isNotEmpty && _rows.every((r) => r.booking.duplicate);
@@ -356,7 +363,7 @@ class _FoundBookingScreenState extends ConsumerState<FoundBookingScreen> {
         if (_note.isNotEmpty) ...[_problem(), const SizedBox(height: 10)],
         if (fresh)
           HueButton(
-            'Start a ${joinNames(mail.newTrip!.countries)} trip',
+            '${_been(mail) ? 'Add your past' : 'Start a'} ${joinNames(mail.newTrip!.countries)} trip',
             icon: Icons.add_rounded,
             onPressed: _busy ? null : _newTrip,
           )

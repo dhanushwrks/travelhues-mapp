@@ -178,14 +178,16 @@ class _AirportRideState extends ConsumerState<_AirportRide> {
             .firstOrNull;
         final at =
             day?.items.indexWhere((i) => i.id == widget.flight.id) ?? -1;
+        // A flight after midnight: they go on the evening before.
+        final evening = ride.dayBefore && widget.flight.day > 1;
         await plan.addItem({
-          'day': widget.flight.day,
+          'day': widget.flight.day - (evening ? 1 : 0),
           'kind': 'Commute',
           'title': 'Ride to ${ride.name} airport',
           'sub': 'Be there ${ride.hoursBefore} hours before your flight',
           'booking': booked ? 'attached' : 'to_book',
           'details': {'to': ride.code},
-          if (at >= 0) 'at': at,
+          if (at >= 0 && !evening) 'at': at,
         });
       }
       navigator.pop(true);

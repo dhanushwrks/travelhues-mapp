@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +11,10 @@ import 'planner_models.dart';
 /// The top of Home for someone without a trip: a picture of a trip to take,
 /// and the line to say your own. They belong together: the line suggests what
 /// the picture shows, and its arrow plans that when nothing was typed.
+///
+/// The pictures change by themselves. Not while someone touches them or types,
+/// not when they are out of sight, and never when the phone asks for less
+/// motion or reads the screen aloud.
 class HomeStart extends StatefulWidget {
   const HomeStart({super.key, required this.cards});
 
@@ -20,65 +26,140 @@ class HomeStart extends StatefulWidget {
 }
 
 class _HomeStartState extends State<HomeStart> {
-  final _pages = PageController();
-  int _at = 0;
+  /// Long enough to read one.
+  static const _look = Duration(seconds: 5);
+
+  /// There is no end: after the last picture comes the first again. It opens
+  /// far enough along to be swiped back too.
+  late int _at = widget.cards.length < 2 ? 0 : widget.cards.length * 500;
+  late final _pages = PageController(initialPage: _at);
+  Timer? _next;
+  bool _touching = false;
+  bool _typing = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _wait();
+  }
+
+  @override
+  void didUpdateWidget(HomeStart old) {
+    super.didUpdateWidget(old);
+    if (old.cards.length != widget.cards.length) _wait();
+  }
 
   @override
   void dispose() {
+    _next?.cancel();
     _pages.dispose();
     super.dispose();
+  }
+
+  /// The next picture comes after a look at this one. Off while another tab or
+  /// page covers Home.
+  void _wait() {
+    _next?.cancel();
+    if (widget.cards.length < 2 ||
+        HueMotion.still(context) ||
+        MediaQuery.accessibleNavigationOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    _next = Timer(_look, _turn);
+  }
+
+  void _turn() {
+    if (!mounted) return;
+    if (_touching || _typing || !_pages.hasClients || !_inSight) {
+      return _wait();
+    }
+    // Arriving there starts the next wait.
+    _pages.nextPage(
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  /// Is the middle of the picture on the screen?
+  bool get _inSight {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final middle = box.localToGlobal(Offset(0, box.size.height / 2)).dy;
+    return middle > 0 && middle < MediaQuery.sizeOf(context).height;
+  }
+
+  void _touch(bool on) {
+    _touching = on;
+    if (!on) _wait();
   }
 
   @override
   Widget build(BuildContext context) {
     final cards = widget.cards;
     if (cards.isEmpty) return const TripLine();
-    if (_at >= cards.length) _at = 0;
-    final now = cards[_at];
-    return Stack(
-      children: [
-        Padding(
-          // The line lies half over the lower edge.
-          padding: const EdgeInsets.only(bottom: TripLine.height / 2),
-          child: SizedBox(
-            // Room for larger letters.
-            height: 268 + MediaQuery.textScalerOf(context).scale(96),
-            child: Material(
-              color: Hue.panel,
-              borderRadius: BorderRadius.circular(28),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  PageView.builder(
-                    controller: _pages,
-                    itemCount: cards.length,
-                    onPageChanged: (i) => setState(() => _at = i),
-                    itemBuilder: (_, i) => _Scene(cards[i]),
-                  ),
-                  if (cards.length > 1)
-                    Positioned(
-                      right: 14,
-                      top: 14,
-                      child: IgnorePointer(
-                        child: _Marks(count: cards.length, at: _at),
-                      ),
+    final at = _at % cards.length;
+    final now = cards[at];
+    return Listener(
+      onPointerDown: (_) => _touch(true),
+      onPointerUp: (_) => _touch(false),
+      onPointerCancel: (_) => _touch(false),
+      child: Stack(
+        children: [
+          Padding(
+            // The line lies half over the lower edge.
+            padding: const EdgeInsets.only(bottom: TripLine.height / 2),
+            child: SizedBox(
+              // Room for larger letters.
+              height: 268 + MediaQuery.textScalerOf(context).scale(96),
+              child: Material(
+                color: Hue.panel,
+                borderRadius: BorderRadius.circular(28),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PageView.builder(
+                      controller: _pages,
+                      itemCount: cards.length < 2 ? cards.length : null,
+                      onPageChanged: (i) {
+                        setState(() => _at = i);
+                        _wait();
+                      },
+                      itemBuilder: (_, i) => _Scene(cards[i % cards.length]),
                     ),
-                ],
+                    if (cards.length > 1)
+                      Positioned(
+                        right: 14,
+                        top: 14,
+                        child: IgnorePointer(
+                          child: _Marks(count: cards.length, at: at),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 0,
-          child: TripLine(
-            hint: '${now.days} days in ${now.country}',
-            suggested: now.start,
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 0,
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onFocusChange: (on) {
+                _typing = on;
+                if (!on) _wait();
+              },
+              child: TripLine(
+                hint: '${now.days} days in ${now.country}',
+                suggested: now.start,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
