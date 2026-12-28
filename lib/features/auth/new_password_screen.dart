@@ -20,13 +20,10 @@ import 'login_screens.dart' show CenteredPage;
 class NewPasswordScreen extends ConsumerStatefulWidget {
   const NewPasswordScreen({
     super.key,
-    this.creator = false,
     this.email = '',
     this.next,
   });
 
-  /// They came from the creator sign-in. Only for the way back.
-  final bool creator;
 
   /// What they typed there.
   final String email;
@@ -129,6 +126,7 @@ class _NewPasswordState extends ConsumerState<NewPasswordScreen> {
       final destination = landingAfterLogin(
         session.role,
         safeReturnPath(widget.next),
+        creator: session.isCreator,
       );
       context.go(
         introRouteAfterLogin(
@@ -152,7 +150,7 @@ class _NewPasswordState extends ConsumerState<NewPasswordScreen> {
     } else if (ref.read(sessionProvider).value != null) {
       context.go('/account/settings');
     } else {
-      context.go(widget.creator ? '/login/tcc' : '/login/user');
+      context.go('/login');
     }
   }
 

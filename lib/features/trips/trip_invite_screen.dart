@@ -109,14 +109,14 @@ class _TripInviteScreenState extends ConsumerState<TripInviteScreen> {
                   const Text('This trip is already full.')
                 else if (session == null) ...[
                   Text(
-                    'Create a traveller account to join. You will come straight back to this invite.',
+                    'Create an account to join. You will come straight back to this invite.',
                     style: TextStyle(color: ThColors.muted, height: 1.4),
                   ),
                   const SizedBox(height: 16),
                   PendingButton(label: 'Create account', pending: false, onPressed: () => _account('/signup')),
                   const SizedBox(height: 8),
                   OutlinedButton(
-                    onPressed: () => _account('/login/user'),
+                    onPressed: () => _account('/login'),
                     child: const Text('I already have an account'),
                   ),
                 ] else

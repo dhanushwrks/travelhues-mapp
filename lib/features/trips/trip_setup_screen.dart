@@ -544,7 +544,7 @@ class _TripSetupScreenState extends ConsumerState<TripSetupScreen> {
         body: ThEmptyState(
           icon: Icons.luggage_outlined,
           title: 'Sign in to plan a trip',
-          action: FilledButton(onPressed: () => context.push('/login/user'), child: const Text('Sign in')),
+          action: FilledButton(onPressed: () => context.push('/login'), child: const Text('Sign in')),
         ),
       );
     }

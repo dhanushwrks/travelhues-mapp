@@ -410,6 +410,6 @@ void main() {
   testWidgets('signed out, the heart goes to the sign-in', (tester) async {
     final went = await _open(tester, card, signedIn: false);
     await _tap(tester, find.byTooltip('Save Tea hills'));
-    expect(went.last, startsWith('/login/user'));
+    expect(went.last, startsWith('/login?'));
   });
 }

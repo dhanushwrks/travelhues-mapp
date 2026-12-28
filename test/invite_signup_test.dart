@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:travelhues_mapp/core/session.dart';
+import 'package:travelhues_mapp/core/session_controller.dart';
 import 'package:travelhues_mapp/features/onboarding/invite_screen.dart';
 import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart';
 import 'package:travelhues_mapp/features/onboarding/onboarding_kit.dart';
@@ -114,4 +115,61 @@ void main() {
     await tap('Set up my page');
     expect(find.text('SETUP'), findsOneWidget);
   });
+
+  testWidgets('someone signed in keeps their account, and types no password', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final people = _People();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_Traveller.new),
+          peopleRepositoryProvider.overrideWithValue(people),
+          allCountriesProvider.overrideWith(
+            (ref) async => const [CountryItem(code: 'IN', name: 'India')],
+          ),
+        ],
+        child: const MaterialApp(home: InviteScreen(token: 'x')),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> tap(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.pump();
+      await tester.tap(find.text(text));
+      await settle();
+    }
+
+    await settle();
+    expect(find.text('Use the account you have'), findsOneWidget);
+    expect(find.byType(EditableText), findsNothing);
+    tester.widget<ConsentRow>(find.byType(ConsentRow)).onChanged(true);
+    await settle();
+    for (var i = 0; i < 3; i++) {
+      await tap('Continue');
+    }
+    await tap('Open my creator side');
+    expect(people.sent!.containsKey('email'), isFalse);
+    expect(people.sent!.containsKey('password'), isFalse);
+    expect(people.sent!['handle'], 'nila');
+    await tester.pump(const Duration(seconds: 3));
+  });
+}
+
+class _Traveller extends SessionController {
+  @override
+  Future<Session?> build() async => const Session(
+    token: 't',
+    role: SessionRole.traveler,
+    username: 'nila-r',
+    displayName: 'Nila Rao',
+  );
 }

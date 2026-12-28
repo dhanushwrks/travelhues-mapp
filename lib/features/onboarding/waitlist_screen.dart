@@ -74,7 +74,7 @@ class _WaitlistScreenState extends ConsumerState<WaitlistScreen> {
   void _back() {
     setState(() => _error = '');
     if (_step == 0) {
-      context.canPop() ? context.pop() : context.go('/login/tcc');
+      context.canPop() ? context.pop() : context.go('/login');
       return;
     }
     setState(() => _step -= 1);
@@ -328,8 +328,8 @@ class RequestReceivedScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               TextButton(
-                                onPressed: () => context.go('/login/tcc'),
-                                child: const Text('Creator sign in'),
+                                onPressed: () => context.go('/login'),
+                                child: const Text('Sign in'),
                               ),
                             ],
                           ),

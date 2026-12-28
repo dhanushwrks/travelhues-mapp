@@ -6,91 +6,11 @@ import '../../core/api_client.dart';
 import '../../core/env.dart';
 import '../../core/session.dart';
 import '../../shared/hue/hue_kit.dart';
-import '../account/account_kit.dart';
+import '../account/account_kit.dart' show HueFormTheme, HueProblem;
 import '../intro/intro_store.dart';
 import '../onboarding/onboarding_kit.dart';
 import 'auth_repository.dart';
 import 'social_sign_in.dart';
-
-class LoginChooserScreen extends StatelessWidget {
-  const LoginChooserScreen({super.key, this.next});
-
-  /// The page they were on their way to.
-  final String? next;
-
-  String get _then => next == null ? '' : '?next=${Uri.encodeComponent(next!)}';
-
-  @override
-  Widget build(BuildContext context) => CenteredPage(
-    title: 'Welcome to Travelhues',
-    sub: 'Sign in as a traveller or as a creator',
-    // The first page there is: nothing to go back to.
-    onBack: context.canPop() ? () => context.pop() : null,
-    children: [
-      _RoleCard(
-        icon: Icons.luggage_outlined,
-        title: 'I am travelling',
-        body: 'Plan trips and keep every booking in one place',
-        onTap: () => context.push('/login/user$_then'),
-      ),
-      _RoleCard(
-        icon: Icons.storefront_outlined,
-        title: 'I am a creator',
-        body: 'Your trips, calls, shop and earnings',
-        onTap: () => context.push('/login/tcc$_then'),
-      ),
-      Center(
-        child: TextButton(
-          onPressed: () => context.push('/signup$_then'),
-          child: Text(
-            'New here? Create an account',
-            style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// Google or Facebook worked, but no creator account uses that email.
-class NotCreatorScreen extends StatelessWidget {
-  const NotCreatorScreen({super.key, this.email = ''});
-
-  /// The one they picked. Empty when the account gave none.
-  final String email;
-
-  @override
-  Widget build(BuildContext context) => CenteredPage(
-    title: 'Not a creator account',
-    sub: email.isEmpty
-        ? 'The account you picked gave us no email, so we could not find you.'
-        : 'No creator account uses $email.',
-    onBack: () => context.go('/login'),
-    children: [
-      HueButton(
-        'Try another account',
-        onPressed: () => context.go('/login/tcc'),
-      ),
-      Text(
-        'Pick the one with the email you joined with.',
-        textAlign: TextAlign.center,
-        style: Hue.body(14, color: Hue.muted, height: 1.4),
-      ),
-      _RoleCard(
-        icon: Icons.person_add_alt_outlined,
-        title: 'Ask to join as a creator',
-        body: 'We read every request',
-        onTap: () => context.push('/join'),
-      ),
-      _RoleCard(
-        icon: Icons.luggage_outlined,
-        title: 'I am travelling',
-        body: 'Sign in to plan trips instead',
-        onTap: () => context.go('/login/user'),
-      ),
-    ],
-  );
-}
 
 /// The logo, title and what to fill in, in the middle of the screen. Scrolls
 /// when there is less room, as with the keyboard open.
@@ -174,64 +94,20 @@ class CenteredPage extends StatelessWidget {
   );
 }
 
-class _RoleCard extends StatelessWidget {
-  const _RoleCard({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => HueCard(
-    onTap: onTap,
-    child: Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: Hue.brandSoft,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Icon(icon, color: Hue.link),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Hue.body(16, weight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(
-                body,
-                style: Hue.body(13, color: Hue.muted, height: 1.4),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Icon(Icons.chevron_right_rounded, color: Hue.muted),
-      ],
-    ),
-  );
-}
-
+/// The one way in, for travellers and creators alike. The admin desk has its
+/// own page, which nothing links to.
 class AuthFormScreen extends ConsumerStatefulWidget {
   const AuthFormScreen({
     super.key,
-    required this.mode,
-    required this.intent,
+    this.signup = false,
+    this.admin = false,
     this.next,
   });
 
-  final String mode; // login | signup
-  final String intent; // traveler | tcc | admin
+  final bool signup;
+  final bool admin;
+
+  /// The page they were on their way to.
   final String? next;
 
   @override
@@ -255,10 +131,9 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
     super.dispose();
   }
 
-  bool get _isSignup => widget.mode == 'signup';
-  bool get _isCreator => widget.intent == 'tcc';
-  bool get _isAdmin => widget.intent == 'admin';
-  bool get _needsConsent => _isSignup || (!_isCreator && !_isAdmin);
+  bool get _isSignup => widget.signup;
+  bool get _isAdmin => widget.admin;
+  bool get _needsConsent => !_isAdmin;
   bool get _offersSocial => !_isAdmin && AppEnv.supabaseReady;
 
   Future<void> _submit() async {
@@ -297,11 +172,14 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
         session = await auth.login(
           email: email,
           password: _password.text,
-          intent: _isAdmin ? 'traveler' : widget.intent,
         );
       }
       if (!mounted) return;
-      final destination = landingAfterLogin(session.role, safeReturnPath(widget.next));
+      final destination = landingAfterLogin(
+        session.role,
+        safeReturnPath(widget.next),
+        creator: session.isCreator,
+      );
       // The walkthrough comes first, then on to where they were going.
       context.go(
         introRouteAfterLogin(
@@ -323,7 +201,6 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
     Uri(
       path: '/new-password',
       queryParameters: {
-        if (_isCreator) 'as': 'creator',
         'next': ?safeReturnPath(widget.next),
       },
     ).toString().replaceFirst(RegExp(r'\?$'), ''),
@@ -341,7 +218,7 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
       _error = '';
     });
     try {
-      await ref.read(authRepositoryProvider).signInWith(account, creator: _isCreator);
+      await ref.read(authRepositoryProvider).signInWith(account);
     } catch (e) {
       final name = account == SocialAccount.google ? 'Google' : 'Facebook';
       if (mounted) setState(() => _error = apiErrorMessage(e, 'Could not open $name. Try again, or use your email.'));
@@ -354,21 +231,22 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
   Widget build(BuildContext context) {
     final title = _isSignup
         ? 'Create an account'
-        : _isCreator
-            ? 'Creator sign in'
-            : _isAdmin
-                ? 'Admin sign in'
-                : 'Sign in';
-    final lead = _isCreator
-        ? 'Use the email you joined with as a creator.'
-        : _isSignup
-            ? 'Plan trips, keep every booking together, and share them.'
-            : _isAdmin
-                ? 'Desk access for the Travelhues team.'
-                : 'Your trips and bookings are waiting.';
+        : _isAdmin
+            ? 'Admin sign in'
+            : 'Welcome to Travelhues';
+    final lead = _isSignup
+        ? 'Plan trips, keep every booking together, and share them.'
+        : _isAdmin
+            ? 'Desk access for the Travelhues team.'
+            : 'Sign in to plan trips and keep every booking together.';
 
     return CenteredPage(
-      onBack: () => context.canPop() ? context.pop() : context.go('/login'),
+      onBack: context.canPop()
+          ? () => context.pop()
+          : _isSignup || _isAdmin
+              ? () => context.go('/login')
+              // The first page there is: nothing to go back to.
+              : null,
       title: title,
       sub: lead,
       children: [
@@ -442,24 +320,12 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
             ),
           ),
         ),
-        if (_isCreator)
-          HueGroup(
-            title: 'Not a creator yet?',
-            children: [
-              HueRow(
-                icon: Icons.person_add_alt_outlined,
-                title: 'Ask to join',
-                sub: 'We read every request',
-                onTap: () => context.push('/join'),
-              ),
-            ],
-          )
-        else if (!_isAdmin)
+        if (!_isAdmin)
           Center(
             child: TextButton(
               onPressed: () {
                 final back = safeReturnPath(widget.next);
-                final target = _isSignup ? '/login/user' : '/signup';
+                final target = _isSignup ? '/login' : '/signup';
                 context.pushReplacement(
                   back == null
                       ? target
@@ -471,6 +337,16 @@ class _AuthFormScreenState extends ConsumerState<AuthFormScreen> {
                     ? 'Already have an account? Sign in'
                     : 'New here? Create an account',
                 style: Hue.body(14, weight: FontWeight.w700, color: Hue.link),
+              ),
+            ),
+          ),
+        if (!_isAdmin && !_isSignup)
+          Center(
+            child: TextButton(
+              onPressed: () => context.push('/join'),
+              child: Text(
+                'Want to join as a creator? Ask us',
+                style: Hue.body(14, color: Hue.muted),
               ),
             ),
           ),

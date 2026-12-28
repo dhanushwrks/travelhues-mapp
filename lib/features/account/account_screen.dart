@@ -28,8 +28,7 @@ final meProvider = FutureProvider<Person?>((ref) async {
 });
 
 /// The sign-in page, coming back to [path] after.
-String signInFor(String path, {bool creator = false}) =>
-    '/login/${creator ? 'tcc' : 'user'}?next=${Uri.encodeComponent(path)}';
+String signInFor(String path) => '/login?next=${Uri.encodeComponent(path)}';
 
 /// Settings (`/account`): email, password, the small print and signing out.
 /// Travelers have the rest on Me, creators on Profile.
@@ -60,10 +59,7 @@ class AccountScreen extends ConsumerWidget {
         ],
         data: (person) => person == null
             ? [
-                SignInAgain(
-                  next: '/account',
-                  creator: session.role == SessionRole.tcc,
-                ),
+                const SignInAgain(next: '/account'),
                 _signOut(context, ref),
               ]
             : _body(context, ref, session, person),
@@ -214,9 +210,8 @@ String maskedEmail(String email) => email.replaceFirstMapped(
 
 /// The sign-in ran out while the app still knows the person.
 class SignInAgain extends StatelessWidget {
-  const SignInAgain({super.key, required this.next, this.creator = false});
+  const SignInAgain({super.key, required this.next});
   final String next;
-  final bool creator;
 
   @override
   Widget build(BuildContext context) => HueCard(
@@ -227,7 +222,7 @@ class SignInAgain extends StatelessWidget {
         const SizedBox(height: 14),
         HueButton(
           'Sign in',
-          onPressed: () => context.push(signInFor(next, creator: creator)),
+          onPressed: () => context.push(signInFor(next)),
         ),
       ],
     ),
@@ -247,6 +242,9 @@ class HowYouTravel extends ConsumerWidget {
         .where((c) => c.code.toUpperCase() == person.country.toUpperCase())
         .firstOrNull;
     final airport = person.homeAirport.trim().toUpperCase();
+    // Their creator page is about them; how they travel is on the other side.
+    final creatorSide =
+        ref.watch(sessionProvider).value?.role == SessionRole.tcc;
     final people = ref.watch(travelersProvider).asData?.value.length ?? 0;
     return HueGroup(
       title: 'How you travel',
@@ -260,7 +258,7 @@ class HowYouTravel extends ConsumerWidget {
           sub: 'Decides the visa rules on your trips',
           onTap: () => _pickPassport(context, ref),
         ),
-        if (!person.isCreator) ...[
+        if (!creatorSide) ...[
           HueRow(
             icon: Icons.group_outlined,
             title: 'Travellers',

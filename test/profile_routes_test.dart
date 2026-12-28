@@ -48,8 +48,8 @@ void main() {
     String to(String path) => signInPage(Uri.parse(path));
     expect(to('/'), '/login');
     expect(to('/t/a1?day=2'), '/login?next=%2Ft%2Fa1%3Fday%3D2');
-    expect(to('/trips/join/AB12'), '/login/user?next=%2Ftrips%2Fjoin%2FAB12');
-    expect(to('/creator/shop'), '/login/tcc?next=%2Fcreator%2Fshop');
+    expect(to('/trips/join/AB12'), '/login?next=%2Ftrips%2Fjoin%2FAB12');
+    expect(to('/creator/shop'), '/login?next=%2Fcreator%2Fshop');
     expect(to('/creators'), '/login?next=%2Fcreators');
     for (final open in ['/intro', '/login', '/login/user', '/signup', '/join/received']) {
       expect(openToAll(open), isTrue, reason: open);
@@ -71,15 +71,17 @@ void main() {
     (SessionRole.tcc, '/account', AccountScreen),
     (SessionRole.tcc, '/u/maya', CreatorProfileScreen),
     // Nothing opens without an account.
-    (null, '/', LoginChooserScreen),
-    (null, '/discover', LoginChooserScreen),
-    (null, '/u/maya', LoginChooserScreen),
-    (null, '/state/kerala', LoginChooserScreen),
+    (null, '/', AuthFormScreen),
+    (null, '/discover', AuthFormScreen),
+    (null, '/u/maya', AuthFormScreen),
+    (null, '/state/kerala', AuthFormScreen),
     (null, '/trips/new', AuthFormScreen),
     (null, '/trips/join/AB12', AuthFormScreen),
     (null, '/account', AuthFormScreen),
     (null, '/creator/shop', AuthFormScreen),
     (null, '/signup', AuthFormScreen),
+    (null, '/login/user', AuthFormScreen),
+    (null, '/login/tcc?next=%2Fcreator%2Fshop', AuthFormScreen),
   ]) {
     testWidgets('${role?.name ?? 'signed out'} at $path', (tester) async {
       FlutterSecureStorage.setMockInitialValues({'th_intro_seen': '1'});
@@ -130,4 +132,75 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
   }
+
+  testWidgets('a link to a creator tab opens the creator side, and the switch leaves it', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({'th_intro_seen': '1'});
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late GoRouter router;
+    late WidgetRef app;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          sessionProvider.overrideWith(_Both.new),
+          dioProvider.overrideWithValue(Dio()..interceptors.add(_Offline())),
+          meProvider.overrideWith(
+            (ref) async => Person.fromJson({
+              'role': 'tcc',
+              'username': 'maya',
+              'displayName': 'Maya',
+            }),
+          ),
+        ],
+        child: Consumer(
+          builder: (_, ref, _) {
+            app = ref;
+            router = ref.watch(routerProvider);
+            return MaterialApp.router(routerConfig: router);
+          },
+        ),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    String at() => router.routerDelegate.currentConfiguration.uri.path;
+    SessionRole side() => app.read(sessionProvider).value!.role;
+    await settle();
+    expect((at(), side()), ('/', SessionRole.traveler));
+    router.go('/creator/earn');
+    await settle();
+    expect((at(), side()), ('/creator/earn', SessionRole.tcc));
+    router.go('/creator-account');
+    await settle();
+    await tester.tap(find.text('Switch to travelling'));
+    await settle();
+    expect((at(), side()), ('/', SessionRole.traveler));
+    router.go('/me');
+    await settle();
+    await tester.tap(find.text('Switch to creator'));
+    await settle();
+    expect((at(), side()), ('/storefront', SessionRole.tcc));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+}
+
+class _Both extends SessionController {
+  @override
+  Future<Session?> build() async => const Session(
+    token: 't',
+    refreshToken: 'r',
+    role: SessionRole.traveler,
+    creator: true,
+    username: 'maya',
+    displayName: 'Maya',
+  );
 }

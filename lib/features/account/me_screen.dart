@@ -18,6 +18,7 @@ import '../planner/pro.dart';
 import 'account_kit.dart';
 import 'account_screen.dart';
 import 'looks_card.dart';
+import 'switch_side.dart';
 
 /// Me (`/me`): who you are, what you kept, how you travel. The account itself
 /// (email, password, sign out) is one step away in Settings.
@@ -31,6 +32,8 @@ class MeScreen extends ConsumerWidget {
     if (session == null) return const SizedBox.shrink();
     final me = ref.watch(meProvider);
     final person = me.value;
+    // They may have joined on the website, which this phone does not know yet.
+    final creator = session.isCreator || (person?.isCreator ?? false);
     final step = person == null ? null : _nextStep(context, ref, person);
     return HuePage(
       title: 'Me',
@@ -60,6 +63,7 @@ class MeScreen extends ConsumerWidget {
           HueError(error: me.error!, onRetry: () => ref.invalidate(meProvider))
         else
           const SignInAgain(next: '/me'),
+        if (creator) const SwitchSide(to: SessionRole.tcc),
         ?step,
         const _YourThings(),
         if (person != null) HowYouTravel(person: person),
@@ -80,7 +84,8 @@ class MeScreen extends ConsumerWidget {
           ],
         ),
         const ReferCard(),
-        if (session.role == SessionRole.traveler) const _BecomeCreator(),
+        if (session.role == SessionRole.traveler && !creator)
+          const _BecomeCreator(),
       ],
     );
   }

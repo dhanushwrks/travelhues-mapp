@@ -38,7 +38,7 @@ void main() {
     test('never interrupts deep links and sign-in', () {
       for (final path in [
         '/join/abc123',
-        '/login/user',
+        '/login',
         '/signup',
         '/u/aanya',
         '/stories/a/b',
@@ -113,6 +113,12 @@ void main() {
     }
     expect(landingAfterLogin(SessionRole.tcc, '/orders'), '/orders');
     expect(landingAfterLogin(SessionRole.tcc, null), '/storefront');
+    // A creator lands on Home like everyone, without the first questions.
+    expect(landingAfterLogin(SessionRole.traveler, null, creator: true), '/');
+    expect(
+      landingAfterLogin(SessionRole.traveler, '/creator/shop', creator: true),
+      '/creator/shop',
+    );
   });
 
   group('IntroScreen', () {
@@ -149,7 +155,7 @@ void main() {
             builder: (_, _) => const Scaffold(body: Text('signup')),
           ),
           GoRoute(
-            path: '/login/user',
+            path: '/login',
             builder: (_, _) => const Scaffold(body: Text('login')),
           ),
         ],

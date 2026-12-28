@@ -241,7 +241,7 @@ class _SaveHeartState extends ConsumerState<SaveHeart> {
     if (ref.read(sessionProvider).value == null) {
       list.afterSignIn(widget.wish);
       final here = router?.routerDelegate.currentConfiguration.uri.toString();
-      router?.push('/login/user?next=${Uri.encodeComponent(here ?? '/')}');
+      router?.push('/login?next=${Uri.encodeComponent(here ?? '/')}');
       return;
     }
     try {

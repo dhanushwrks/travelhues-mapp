@@ -73,7 +73,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
   Future<void> _unlock(TemplateDetail t) async {
     if (ref.read(sessionProvider).value == null) {
       context.push(
-        '/login/user?next=${Uri.encodeComponent('/t/${widget.id}')}',
+        '/login?next=${Uri.encodeComponent('/t/${widget.id}')}',
       );
       return;
     }

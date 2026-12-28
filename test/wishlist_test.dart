@@ -271,7 +271,7 @@ void main() {
       signedIn: false,
     );
     await _tap(tester, find.byTooltip('Save Gwangjang Market'));
-    expect(find.text('went /login/user?next=%2F'), findsOneWidget);
+    expect(find.text('went /login?next=%2F'), findsOneWidget);
     expect(reels.wished, isEmpty);
     (container.read(sessionProvider.notifier) as _Session).come();
     await _settle(tester);

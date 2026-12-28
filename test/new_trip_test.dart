@@ -186,7 +186,7 @@ Future<void> _pump(
         builder: (_, _) => const AiPlanScreen(forCreator: true),
       ),
       GoRoute(
-        path: '/login/user',
+        path: '/login',
         builder: (context, s) => Consumer(
           builder: (_, ref, _) => TextButton(
             onPressed: () {

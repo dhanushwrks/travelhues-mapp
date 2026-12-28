@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/env.dart';
+import '../../core/session.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import '../account/account_kit.dart';
 import '../account/account_screen.dart';
+import '../account/switch_side.dart';
 
 /// What a profile is still missing before the public page looks finished.
 List<(String, bool)> creatorProfileChecklist(Person person) => [
@@ -62,7 +64,8 @@ class CreatorAccountScreen extends ConsumerWidget {
         else if (me.hasError)
           HueError(error: me.error!, onRetry: () => ref.invalidate(meProvider))
         else
-          const SignInAgain(next: '/creator-account', creator: true),
+          const SignInAgain(next: '/creator-account'),
+        const SwitchSide(to: SessionRole.traveler),
         if (person != null) ?_note(context, person),
         HueGroup(
           title: 'Your page',
