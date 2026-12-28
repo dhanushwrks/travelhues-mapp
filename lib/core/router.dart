@@ -11,6 +11,7 @@ import '../features/account/saved_screen.dart';
 import '../features/reels/reel_screen.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/auth/login_screens.dart';
+import '../features/auth/new_password_screen.dart';
 import '../features/creator/creator_account_screen.dart';
 import '../features/creator/creator_screens.dart';
 import '../features/creators/creator_profile_screen.dart';
@@ -101,6 +102,7 @@ bool openToAll(String path) =>
     path == '/login' ||
     path.startsWith('/login/') ||
     path == '/signup' ||
+    path == '/new-password' ||
     path == '/join' ||
     path.startsWith('/join/');
 
@@ -224,6 +226,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/new-password',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => NewPasswordScreen(
+          creator: state.uri.queryParameters['as'] == 'creator',
+          email: state.extra is String ? state.extra! as String : '',
+          next: state.uri.queryParameters['next'],
+        ),
       ),
       GoRoute(
         path: '/signup',
@@ -442,6 +453,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/account/saved',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const SavedScreen(),
+        routes: [
+          GoRoute(
+            path: 'in',
+            parentNavigatorKey: _rootKey,
+            builder: (_, state) => SavedCountryScreen(country: state.uri.queryParameters['country'] ?? ''),
+          ),
+        ],
       ),
       // A reel shared from another app: keeps it, then shows its places.
       GoRoute(

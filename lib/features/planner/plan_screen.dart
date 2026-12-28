@@ -15,6 +15,8 @@ import '../creator_studio/studio_api.dart' show refreshStudioTrips;
 import '../../shared/hue/hue_pickers.dart';
 import '../notifications/notifications.dart';
 import '../places/place_for_trip.dart';
+import '../reels/places_waiting.dart';
+import '../reels/reel_screen.dart' show showAddToTrip;
 import '../trips/shared_booking.dart';
 import 'add_booking_sheet.dart';
 import 'add_home.dart';
@@ -140,6 +142,20 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_followScroll);
+    // The trip was made for places they had saved: now they can go on it.
+    final waiting = ref.read(placesWaitingProvider).takeFor(widget.id);
+    if (waiting != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showAddToTrip(
+          context,
+          waiting.places,
+          kept: waiting.kept,
+          country: waiting.country,
+          trip: widget.id,
+        );
+      });
+    }
     // A partner's changes show up by themselves.
     _refresh = Timer.periodic(const Duration(seconds: 30), (_) {
       final share = ref

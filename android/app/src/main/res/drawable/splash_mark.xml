@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo's mark without its red square, as wide as Splash.markSize in
+     lib/features/splash/splash.dart -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="132dp"
+    android:height="132dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M198,85a39,39 0,0 1,39 39v189a39,39 0,0 1,-78 0v-189a39,39 0,0 1,39 -39z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M198,163h82a39,39 0,0 1,0 78h-82z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M159,398a29,29 0,1 1,58 0a29,29 0,1 1,-58 0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M227,398a29,29 0,1 1,58 0a29,29 0,1 1,-58 0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M296,398a29,29 0,1 1,58 0a29,29 0,1 1,-58 0z" />
+</vector>

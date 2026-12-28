@@ -1162,6 +1162,17 @@ class PlannerRepository {
           .map(TripCard.fromJson)
           .toList();
 
+  /// Trips kept for later, newest first.
+  Future<List<TripCard>> savedTrips() async =>
+      _list(await _dio.get<dynamic>('/me/saved/trips'))
+          .map(TripCard.fromJson)
+          .toList();
+
+  Future<void> saveTrip(String id) =>
+      _dio.put<dynamic>('/planner/templates/$id/saved');
+  Future<void> unsaveTrip(String id) =>
+      _dio.delete<dynamic>('/planner/templates/$id/saved');
+
   Future<List<PlanSummary>> myPlans() async =>
       ((await _kept(_plansPath)) as List)
           .whereType<Map>()

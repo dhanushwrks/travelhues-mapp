@@ -46,6 +46,7 @@ void main() {
               body: Column(
                 children: [
                   LooksCard(),
+                  LooksButton(),
                   TextField(),
                   SizedBox(height: 20, width: 20, child: _Fixed()),
                 ],
@@ -101,6 +102,23 @@ void main() {
     phone.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
     expect(theme(tester), Brightness.light);
+  });
+
+  testWidgets('the icon on Me switches in one tap, and back to the phone', (
+    tester,
+  ) async {
+    final store = await open(tester);
+    await tester.tap(find.bySemanticsLabel('Switch to dark'));
+    await tester.pumpAndSettle();
+    expect(theme(tester), Brightness.dark);
+    expect(find.text('Always dark'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Switch to light'));
+    await tester.pumpAndSettle();
+    expect(theme(tester), Brightness.light);
+    await tester.tap(find.text('Same as phone'));
+    await tester.pumpAndSettle();
+    expect(find.text('Light or dark, as your phone is set'), findsOneWidget);
+    expect(store.written, [Looks.dark, Looks.light, Looks.auto]);
   });
 
   testWidgets('A saved choice is there from the first frame', (tester) async {

@@ -10,6 +10,7 @@ import '../../shared/hue/hue_pickers.dart';
 import 'creator_picks.dart';
 import 'found_bookings.dart';
 import 'getting_there.dart';
+import '../reels/places_waiting.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
@@ -78,6 +79,7 @@ Future<String?> createPlan(
     final id = plan.summary.id;
     ref.read(newTripProvider.notifier).clear();
     ref.read(foundWaitingProvider.notifier).made(id);
+    if (!forCreator) ref.read(placesWaitingProvider).made(plan.summary);
     var failed = 0;
     for (final b in bookings) {
       final itemId = plan.created['${b.body['key']}'];

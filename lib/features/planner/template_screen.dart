@@ -15,6 +15,7 @@ import 'nearby_rail.dart';
 import 'planner_models.dart';
 import 'planner_repository.dart';
 import 'planner_widgets.dart';
+import 'saved_trips.dart';
 import 'stop_photo.dart';
 import 'travel_booking.dart' show signInFirst;
 import 'trip_reviews.dart';
@@ -175,6 +176,7 @@ class _TemplateScreenState extends ConsumerState<TemplateScreen> {
           back: true,
           title: t.card.title,
           sub: tripMeta(t.card),
+          actions: [SaveTripHeart(t.card)],
           footer: open
               ? HueButton('Use this trip', busy: busy, onPressed: () => _use(t))
               : Row(
