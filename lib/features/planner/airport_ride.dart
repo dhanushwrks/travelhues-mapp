@@ -241,7 +241,11 @@ class _AirportRideState extends ConsumerState<_AirportRide> {
                     Text(
                       ride.options.isEmpty
                           ? 'See how long it takes on Google Maps'
-                          : '${ride.options.first.mode}, ${ride.options.first.sub}',
+                          : [
+                              '${ride.options.first.mode}, ${ride.options.first.sub}',
+                              if (ride.options.first.cost.isNotEmpty)
+                                'about ${ride.options.first.cost}',
+                            ].join(', '),
                       style: Hue.body(13, color: Hue.muted),
                     ),
                   ],

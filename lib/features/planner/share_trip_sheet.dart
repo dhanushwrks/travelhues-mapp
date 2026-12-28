@@ -15,11 +15,17 @@ import 'travel_booking.dart' show tripInput;
 String tripLink(String code) => '${AppEnv.apiBaseUrl}/trip/$code';
 
 /// Who is on the trip, and the link that brings the others in.
-Future<void> showShareTrip(BuildContext context, String planId) async {
+Future<void> showShareTrip(
+  BuildContext context,
+  String planId, {
+  bool past = false,
+}) async {
   final left = await showHueSheet<bool>(
     context,
-    title: 'Plan it together',
-    sub: 'One trip, always up to date for everyone.',
+    title: past ? 'Share this trip' : 'Plan it together',
+    sub: past
+        ? 'For someone who wants to go there too.'
+        : 'One trip, always up to date for everyone.',
     builder: (_, _) => _ShareTrip(planId: planId),
   );
   if (left == true && context.mounted) context.go('/trips');
@@ -73,8 +79,11 @@ class _ShareTripState extends ConsumerState<_ShareTrip> {
     final now = ref.read(planProvider(widget.planId)).asData?.value;
     final code = now?.summary.share.code ?? '';
     if (code.isEmpty) return;
+    final s = now!.summary;
     await Share.share(
-      'Plan ${now!.summary.title} with me (${now.summary.dateRange}): ${tripLink(code)}\nOr join with the code $code in the TravelHues app.',
+      s.isOver()
+          ? 'My trip: ${s.title} (${s.dateRange}). Open it and use it for yours: ${tripLink(code)}\nOr use the code $code in the TravelHues app.'
+          : 'Plan ${s.title} with me (${s.dateRange}): ${tripLink(code)}\nOr join with the code $code in the TravelHues app.',
     );
   }
 
@@ -106,7 +115,13 @@ class _ShareTripState extends ConsumerState<_ShareTrip> {
     if (plan == null) return const HueLoading(height: 160);
     final share = plan.summary.share;
     final owner = share.role == 'owner';
-    final role = _role.isEmpty ? share.codeRole : _role;
+    final over = plan.summary.isOver();
+    // Back home it is something to look at, unless they say otherwise.
+    final role = _role.isNotEmpty
+        ? _role
+        : over && share.code.isEmpty
+        ? 'viewer'
+        : share.codeRole;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -128,7 +143,9 @@ class _ShareTripState extends ConsumerState<_ShareTrip> {
           const SizedBox(height: 6),
           Text(
             role == 'viewer'
-                ? 'They see the days. Booking codes, notes and tickets stay hidden.'
+                ? over
+                      ? 'They see your days, stays and the notes between them, and can use it all for a trip of their own. Codes, tickets and your journal stay hidden.'
+                      : 'They see the days. Booking codes and tickets stay hidden.'
                 : 'They can add places and bookings, and see codes and tickets.',
             style: Hue.body(12, color: Hue.muted, height: 1.4),
           ),

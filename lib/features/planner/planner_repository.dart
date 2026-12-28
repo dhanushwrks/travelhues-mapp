@@ -1259,6 +1259,44 @@ class PlannerRepository {
     return PlanView.fromJson(plan);
   }
 
+  /// The days of a trip as a new one of their own, from [start] or undated.
+  Future<PlanView> copyPlan(String id, {DateTime? start}) async {
+    final plan = _map(
+      await _dio.post<dynamic>(
+        '/plans/$id/copy',
+        data: {if (start != null) 'startDate': ymd(start)},
+      ),
+    );
+    keepCopy(_s(plan['id']), plan);
+    return PlanView.fromJson(plan);
+  }
+
+  /// A trip they took as a draft on the creator's side.
+  Future<PlanView> sellTrip(
+    String id, {
+    bool story = true,
+    List<String> photos = const [],
+  }) async => PlanView.fromJson(
+    _map(
+      await _dio.post<dynamic>(
+        '/me/studio/trips/from-plan',
+        data: {'planId': id, 'story': story, 'photos': photos},
+      ),
+    ),
+  );
+
+  /// Words for the days without any. Nothing is saved by this.
+  Future<JournalDraft> writeJournal(String id, {String memories = ''}) async =>
+      JournalDraft.fromJson(
+        _map(
+          await _dio.post<dynamic>(
+            '/plans/$id/journal/write',
+            data: {'memories': memories},
+            options: _slow,
+          ),
+        ),
+      );
+
   Future<PlanView> plan(String id) async => PlanView.fromJson(
     ((await _kept('/plans/$id')) as Map).cast<String, dynamic>(),
   );

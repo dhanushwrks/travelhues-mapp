@@ -1381,6 +1381,30 @@ class FlightSearch {
 }
 
 /// Something the trip still needs.
+/// Lines for the journal, to read and change before they are kept.
+class JournalDraft {
+  const JournalDraft({
+    required this.source,
+    this.days = const [],
+    this.empty = const [],
+  });
+
+  /// `ai`, `builtin` when Niya is away, or `none`.
+  final String source;
+  final List<({int n, String line})> days;
+
+  /// Days with nothing on them to write about.
+  final List<int> empty;
+
+  factory JournalDraft.fromJson(Map<String, dynamic> m) => JournalDraft(
+    source: _s(m['source']),
+    days: [
+      for (final d in _maps(m['days'])) (n: _i(d['n']), line: _s(d['line'])),
+    ],
+    empty: [for (final n in m['empty'] as List? ?? const []) _i(n)],
+  );
+}
+
 class PlanTodo {
   const PlanTodo({
     required this.kind,
@@ -1459,12 +1483,24 @@ class CommuteOption {
     required this.title,
     required this.sub,
     required this.url,
+    this.cost = '',
+    this.costFrom = '',
+    this.tip = '',
   });
   final String mode;
   final String kind;
   final String title;
   final String sub;
   final String url;
+
+  /// "₹65 to ₹80" for the whole car. Empty: nobody sets that fare.
+  final String cost;
+
+  /// "the official fares in Goa": what [cost] is worked out from.
+  final String costFrom;
+
+  /// What to do about the price without a [cost], or whose car it is.
+  final String tip;
 
   static List<CommuteOption> list(dynamic value) => [
     for (final o in _maps(value))
@@ -1474,6 +1510,9 @@ class CommuteOption {
         title: _s(o['title']),
         sub: _s(o['sub']),
         url: _s(o['url']),
+        cost: _s(o['cost']),
+        costFrom: _s(o['costFrom']),
+        tip: _s(o['tip']),
       ),
   ];
 }
@@ -2152,7 +2191,14 @@ class PlanItem {
   final String checkOut;
 
   /// What its mark shows: the way back to the stay is about the stay.
-  String get mark => back ? 'Stay' : kind;
+  String get mark => back
+      ? 'Stay'
+      : kind == 'Commute'
+      ? (_ways.firstMatch(title)?.group(1) ?? kind)
+      : kind;
+
+  /// The ways of "Getting there" say how in their title.
+  static final _ways = RegExp(r'^(Taxi|Tuk tuk|Walk|Metro|Train|Bus)\b.* to ');
 
   /// A ride back to the stay, at the end of a day or in the middle of it.
   final bool back;
@@ -3280,6 +3326,7 @@ class PlanView {
     required this.answers,
     this.homeAirport = '',
     this.todo = const [],
+    this.missing = const [],
     this.created = const {},
     this.entry,
     this.entries = const [],
@@ -3321,10 +3368,17 @@ class PlanView {
   final String homeAirport;
   final List<PlanTodo> todo;
 
+  /// Of a trip that is over: flights, stays and moves nobody wrote down.
+  /// Asked about, never sold.
+  final List<PlanTodo> missing;
+
+  /// What is not on the trip, before it or after.
+  List<PlanTodo> get gaps => summary.isOver() ? missing : todo;
+
   /// The nights still without a bed around [day], or else the first ones, so a
   /// stay added from any day starts where it is needed.
   ({int day, int nights}) bedFor(int day) {
-    final open = todo.where((t) => t.kind == 'Stay' && t.nights > 0);
+    final open = gaps.where((t) => t.kind == 'Stay' && t.nights > 0);
     final t =
         open.where((t) => day >= t.day && day < t.day + t.nights).firstOrNull ??
         open.firstOrNull;
@@ -3353,6 +3407,7 @@ class PlanView {
     answers: answers,
     homeAirport: homeAirport,
     todo: todo,
+    missing: missing,
     entry: entry,
     entries: entries,
     nudges: nudges,
@@ -3362,12 +3417,18 @@ class PlanView {
     ],
   );
 
-  /// What has a booking, or needs one. A trip that is over needs none.
+  /// What has a booking, or needs one. Of a trip that is over: how they got
+  /// around and where they stayed, booked with us or not, and every ticket.
   List<PlanItem> get bookable {
     final over = summary.isOver();
     return [
       for (final d in days)
-        ...d.items.where((i) => i.bookable && (i.done || !over)),
+        ...d.items.where(
+          (i) => over
+              ? i.done ||
+                    const {'Flight', 'Stay', 'Train', 'Ferry'}.contains(i.kind)
+              : i.bookable,
+        ),
     ];
   }
 
@@ -3384,6 +3445,7 @@ class PlanView {
     answers: Answers.fromPlan(m),
     homeAirport: _s(m['homeAirport']),
     todo: _maps(m['todo']).map(PlanTodo.fromJson).toList(),
+    missing: _maps(m['missing']).map(PlanTodo.fromJson).toList(),
     created: {
       for (final e in (m['created'] as Map? ?? const {}).entries)
         '${e.key}': '${e.value}',

@@ -272,8 +272,10 @@ Future<TripBooking?> showBookedStaySheet(
   int? nights,
 }) => showHueSheet<TripBooking>(
   context,
-  title: 'Add your stay',
-  sub: 'Find it, then add the nights and your reservation.',
+  title: answers.isPast ? 'Where did you stay?' : 'Add your stay',
+  sub: answers.isPast
+      ? 'Find it, then set the nights.'
+      : 'Find it, then add the nights and your reservation.',
   builder: (_, _) =>
       _BookedStayForm(answers: answers, route: route, day: day, nights: nights),
 );

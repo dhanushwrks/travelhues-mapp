@@ -33,6 +33,7 @@ import 'day_parts.dart';
 import 'day_strip.dart';
 import 'getting_there.dart';
 import 'nearby_rail.dart';
+import 'past_trip.dart';
 import 'on_the_way.dart';
 import 'plan_edits.dart';
 import 'plan_extras.dart';
@@ -358,7 +359,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               onBack: back,
               onShare: plan.building
                   ? null
-                  : () => showShareTrip(context, widget.id),
+                  : () => showShareTrip(
+                      context,
+                      widget.id,
+                      past: plan.summary.isOver(),
+                    ),
               onMenu: () => _menu(plan),
               onName: plan.canEdit && !plan.building
                   ? () => nameTrip(context, ref, plan.summary)
@@ -447,11 +452,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     context,
     plan: plan,
     onView: _view,
-    onPeople: () => showShareTrip(context, widget.id),
+    onPeople: () => showShareTrip(
+      context,
+      widget.id,
+      past: plan.summary.isOver(),
+    ),
     onRoute: () => _editRoute(plan),
     onDates: () => _setDates(plan),
     onName: () => nameTrip(context, ref, plan.summary),
     onDelete: _delete,
+    onAgain: () => planAgain(context, ref, plan),
     onPublish: () => _publish(plan),
   );
 
@@ -548,6 +558,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   /// Booked: add it. Not booked: look at options.
   Future<void> _sort(PlanView plan, PlanTodo t, {required bool booked}) async {
+    if (plan.summary.isOver()) {
+      return t.kind == 'Stay'
+          ? _addStay(plan, t, booked: true)
+          : askHowItWas(context, ref, plan, t);
+    }
     switch (t.kind) {
       case 'Flight' when t.byLand:
         booked && t.mode.isNotEmpty
@@ -613,7 +628,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               plan: plan,
               onSort: (t, {required booked}) => _sort(plan, t, booked: booked),
               onDates: () => _setDates(plan),
-              onInvite: () => showShareTrip(context, widget.id),
+              onInvite: () => showShareTrip(
+                context,
+                widget.id,
+                past: plan.summary.isOver(),
+              ),
               onChecks: () => setState(() => tab = 'Before you go'),
             ),
       map: PlanMapCard(
@@ -800,7 +819,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     final weather = _weather(plan);
     final pins = pinNumbers(d);
     final hops = {for (final h in d.hops) h.to: h};
-    final noStay = plan.todo
+    final noStay = plan.gaps
         .where((t) => t.kind == 'Stay' && d.n == t.day)
         .firstOrNull;
     return Column(
@@ -936,6 +955,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
               if (noStay != null && plan.canEdit)
                 _StayGap(
                   todo: noStay,
+                  over: plan.summary.isOver(),
                   divider: d.items.isNotEmpty,
                   onTap: () => _sort(plan, noStay, booked: false),
                 ),
@@ -1696,8 +1716,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
 
   List<Widget> _bookingsTab(PlanView plan) {
     final items = plan.bookable;
-    final open = items.where((i) => !i.done).toList();
-    final done = items.where((i) => i.done).toList();
+    // Nothing is to be booked any more, only written down.
+    final after = plan.summary.isOver();
+    final open = items.where((i) => !i.done && !after).toList();
+    final done = items.where((i) => i.done || after).toList();
     final b = plan.summary.bookings;
     final bed = plan.todo.where((t) => t.kind == 'Stay').firstOrNull;
     final over = plan.summary.isOver();
@@ -1726,7 +1748,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   trailing: item.done
                       ? _BookedActions(planId: widget.id, item: item)
                       : null,
-                  onBook: plan.canEdit ? () => _bookSheet(item) : null,
+                  onBook: plan.canEdit && (item.done || !over)
+                      ? () => _bookSheet(item)
+                      : null,
                   onTap: () => _details(item.id),
                 ),
             ],
@@ -1737,7 +1761,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
     return [
       if (plan.canEdit && FoundBookingsCard.shows(ref, planId: widget.id))
         FoundBookingsCard(planId: widget.id),
-      if (plan.canEdit && !over)
+      if (plan.canEdit)
         HueCard(
           color: Hue.mint,
           onTap: () => showAddBooking(context, ref, plan, day: _onDay),
@@ -1750,7 +1774,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Add a booking',
+                      over ? 'Add a flight, stay or ticket' : 'Add a booking',
                       style: Hue.body(
                         16,
                         weight: FontWeight.w700,
@@ -1758,7 +1782,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
                       ),
                     ),
                     Text(
-                      'Upload the ticket or type it in. We put it on the right day.',
+                      over
+                          ? 'As it was, for you and for whoever plans from it.'
+                          : 'Upload the ticket or type it in. We put it on the right day.',
                       style: Hue.body(13, color: Hue.green, height: 1.35),
                     ),
                   ],
@@ -1769,7 +1795,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         )
       else if (!plan.canEdit)
         Text(
-          'Codes, notes and tickets are only shown to people who can edit this trip.',
+          'Codes and tickets are only shown to people who can edit this trip.',
           style: Hue.body(13, color: Hue.muted, height: 1.4),
         ),
       if (plan.canEdit &&
@@ -1803,7 +1829,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('YOUR TICKETS', style: Hue.label()),
+            Text(over ? 'HOW YOU TRAVELLED' : 'YOUR TICKETS', style: Hue.label()),
             const SizedBox(height: 8),
             for (final (i, item) in passes.indexed) ...[
               if (i > 0) const SizedBox(height: 12),
@@ -1816,21 +1842,22 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             ],
           ],
         ),
-      if (others.isNotEmpty) group('BOOKED', others),
+      if (others.isNotEmpty) group(over ? 'STAYS AND MORE' : 'BOOKED', others),
       if (open.isNotEmpty) group('TO BOOK', open),
-      if (plan.todo.isNotEmpty)
+      if (plan.gaps.isNotEmpty && (plan.canEdit || !over))
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('STILL TO SORT', style: Hue.label()),
+            Text(over ? 'NOT WRITTEN DOWN YET' : 'STILL TO SORT', style: Hue.label()),
             const SizedBox(height: 8),
             HueCard(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
               child: Column(
                 children: [
-                  for (final (i, t) in plan.todo.indexed)
+                  for (final (i, t) in plan.gaps.indexed)
                     _TodoRow(
                       todo: t,
+                      question: over ? missingTitle(t, plan) : '',
                       label: plan.answers.dayLabel(t.day),
                       divider: i > 0,
                       onTap: plan.canEdit
@@ -1842,8 +1869,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen>
             ),
           ],
         ),
-      if (items.isEmpty && plan.todo.isEmpty)
-        Text(over ? 'No bookings kept.' : 'Nothing booked yet.', style: Hue.body(13, color: Hue.muted)),
+      if (items.isEmpty && plan.gaps.isEmpty)
+        Text(over ? 'No flights or stays written down.' : 'Nothing booked yet.', style: Hue.body(13, color: Hue.muted)),
       if (bed != null)
         NearbyRail(
           ask: NearbyAsk.of(
@@ -2092,10 +2119,14 @@ class _TopBar extends StatelessWidget {
 class _StayGap extends StatelessWidget {
   const _StayGap({
     required this.todo,
+    required this.over,
     required this.divider,
     required this.onTap,
   });
   final PlanTodo todo;
+
+  /// They are back: where was it, not where will it be.
+  final bool over;
   final bool divider;
   final VoidCallback onTap;
 
@@ -2113,7 +2144,7 @@ class _StayGap extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'No stay yet for ${todo.nights} ${todo.nights == 1 ? 'night' : 'nights'}${todo.nightBefore ? ', from before you land' : ''}',
+              '${over ? 'Where did you stay? ' : 'No stay yet for '}${todo.nights} ${todo.nights == 1 ? 'night' : 'nights'}${todo.nightBefore ? ', from before you land' : ''}',
               style: Hue.body(14, color: Hue.ink2),
             ),
           ),
@@ -2199,11 +2230,15 @@ class _BookedActions extends ConsumerWidget {
 class _TodoRow extends StatelessWidget {
   const _TodoRow({
     required this.todo,
+    this.question = '',
     required this.label,
     required this.divider,
     required this.onTap,
   });
   final PlanTodo todo;
+
+  /// Asked instead, about a trip they made.
+  final String question;
   final String label;
   final bool divider;
   final VoidCallback? onTap;
@@ -2213,6 +2248,8 @@ class _TodoRow extends StatelessWidget {
     final t = todo;
     final nights = '${t.nights} ${t.nights == 1 ? 'night' : 'nights'}';
     final (title, sub) = switch (t.kind) {
+      'Stay' when question.isNotEmpty => (question, '$nights from $label'),
+      _ when question.isNotEmpty => (question, label),
       'Flight' when t.byLand => (
         '${t.mode.isEmpty ? 'Getting' : t.mode} ${t.leg == 'home' ? 'home' : 'to ${t.place}'}',
         t.mode.isEmpty ? 'Pick a way, $label' : 'Not booked yet, $label',

@@ -305,7 +305,10 @@ class _GettingAroundState extends ConsumerState<GettingAround> {
                   ],
                   if (groups.isNotEmpty) ...[
                     Text(
-                      'Times are typical. Check the live ones on Google Maps.',
+                      [
+                        'Times are typical. Check the live ones on Google Maps.',
+                        costWords([for (final g in groups) ...g.options]),
+                      ].where((t) => t.isNotEmpty).join(' '),
                       style: Hue.body(11, color: Hue.muted),
                     ),
                     const SizedBox(height: 14),

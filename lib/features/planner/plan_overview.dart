@@ -4,6 +4,7 @@ import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import 'experts.dart';
 import 'packing.dart';
+import 'past_trip.dart';
 import 'planner_models.dart';
 import 'trip_weather.dart';
 
@@ -108,8 +109,9 @@ class TripOverview extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         PackingCard(planId: s.id),
-        ],
-        SizedBox(height: over ? 12 : 32),
+        ] else
+          _Kept(plan: plan, onTap: () => onTab('Bookings')),
+        const SizedBox(height: 32),
         _head('Your route', action: onRoute == null ? null : 'Change'),
         const SizedBox(height: 12),
         HueCard(
@@ -152,6 +154,10 @@ class TripOverview extends StatelessWidget {
           _head(plan.building ? 'Popular there' : 'Worth booking'),
           const SizedBox(height: 12),
           toBook!,
+        ],
+        if (over) ...[
+          const SizedBox(height: 32),
+          MoreFromTrip(plan: plan),
         ],
         if (!plan.building && !over) ExpertRail(countries: expertsKey(s), where: s.where),
       ],
@@ -483,6 +489,60 @@ class _DayLine extends StatelessWidget {
             Icon(Icons.chevron_right_rounded, color: Hue.muted),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// How they travelled and where they slept, for a trip that is over.
+class _Kept extends StatelessWidget {
+  const _Kept({required this.plan, required this.onTap});
+  final PlanView plan;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final kept = plan.bookable;
+    final stays = kept.where((i) => i.kind == 'Stay').length;
+    final rides = kept
+        .where((i) => const {'Flight', 'Train', 'Ferry'}.contains(i.kind))
+        .length;
+    final more = kept.length - stays - rides;
+    final words = [
+      if (stays > 0) TripOverview._count(stays, 'stay'),
+      if (rides > 0) TripOverview._count(rides, 'journey'),
+      if (more > 0) TripOverview._count(more, 'ticket'),
+    ].join(', ');
+    final open = plan.canEdit ? plan.gaps.length : 0;
+    return HueCard(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(Icons.hotel_outlined, color: Hue.link),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Flights and stays',
+                  style: Hue.body(15, weight: FontWeight.w700),
+                ),
+                Text(
+                  [
+                    if (words.isNotEmpty) words,
+                    if (open > 0)
+                      '$open not written down'
+                    else if (words.isEmpty)
+                      'None written down',
+                  ].join(' · '),
+                  style: Hue.body(13, color: Hue.ink2, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: Hue.ink),
+        ],
       ),
     );
   }

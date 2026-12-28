@@ -51,22 +51,21 @@ class TripNav extends StatelessWidget {
       );
     }
     final b = plan.summary.bookings;
-    // Home again: nothing left to prepare, and only the bookings they kept.
+    // Home again: nothing left to prepare.
     final over = plan.summary.isOver();
     final tabs = [
       'Plan',
-      if (!over || b.total > 0) 'Bookings',
+      'Bookings',
       if (!over) 'Before you go',
     ];
     final bar = PillNav(
       items: [
         const PillNavItem(label: 'Plan', icon: NavGlyph.plan),
-        if (tabs.contains('Bookings'))
-          PillNavItem(
-            label: 'Bookings',
-            icon: NavGlyph.ticket,
-            count: over ? 0 : (b.total - b.done).clamp(0, 99),
-          ),
+        PillNavItem(
+          label: 'Bookings',
+          icon: NavGlyph.ticket,
+          count: over ? 0 : (b.total - b.done).clamp(0, 99),
+        ),
         if (!over) PillNavItem(
           label: 'Checklist',
           icon: NavGlyph.checklist,
@@ -92,7 +91,9 @@ class TripNav extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
           child: Text(
-            'You can look at this trip.${owner == null ? '' : ' Ask ${owner.name.split(' ').first} to let you edit it.'}',
+            over
+                ? 'You can look at this trip and use it for your own.'
+                : 'You can look at this trip.${owner == null ? '' : ' Ask ${owner.name.split(' ').first} to let you edit it.'}',
             textAlign: TextAlign.center,
             style: Hue.body(13, color: Hue.ink2),
           ),

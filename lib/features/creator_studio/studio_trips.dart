@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
+import '../planner/past_trip.dart' show pickTripToSell;
 import 'studio_api.dart';
 import 'studio_videos.dart' show TripVideos;
 import 'trip_notes.dart';
@@ -62,6 +63,33 @@ class _StudioTripsScreenState extends ConsumerState<StudioTripsScreen> {
           value: tab,
           onChanged: (v) => setState(() => tab = v),
         ),
+        if (tab == 'Itineraries')
+          HueCard(
+            color: Hue.sand,
+            onTap: () => pickTripToSell(context, ref),
+            child: Row(
+              children: [
+                Icon(Icons.history_rounded, color: Hue.link),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Start from a trip you took',
+                        style: Hue.body(15, weight: FontWeight.w700),
+                      ),
+                      Text(
+                        'Its days, stays and notes are filled in already',
+                        style: Hue.body(13, color: Hue.ink2, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: Hue.ink),
+              ],
+            ),
+          ),
         if (tab == 'Itineraries')
           trips.when(
             loading: () => const HueLoading(height: 200),

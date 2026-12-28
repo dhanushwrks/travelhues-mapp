@@ -141,7 +141,9 @@ class AddHome extends ConsumerWidget {
             onTap: onBooking,
             child: StayRow(
               icon: Icons.confirmation_number_outlined,
-              title: 'I have a booking',
+              title: plan.summary.isOver()
+                  ? 'A flight, stay or ticket'
+                  : 'I have a booking',
               sub: 'Upload the ticket or type it in',
               action: 'Add',
               onTap: onBooking,
@@ -179,7 +181,8 @@ class AddHome extends ConsumerWidget {
     PlanView plan,
     PlanDay d,
   ) {
-    final open = plan.todo
+    final over = plan.summary.isOver();
+    final open = plan.gaps
         .where(
           (t) => t.kind == 'Stay' && t.day <= d.n && d.n < t.day + t.nights,
         )
@@ -206,10 +209,10 @@ class AddHome extends ConsumerWidget {
       if (open != null)
         StayRow(
           icon: Icons.hotel_rounded,
-          title: 'Add your stay',
+          title: over ? 'Where did you stay?' : 'Add your stay',
           sub:
-              'No stay yet for ${open.nights} ${open.nights == 1 ? 'night' : 'nights'}',
-          action: 'Find',
+              '${over ? 'Not written down for' : 'No stay yet for'} ${open.nights} ${open.nights == 1 ? 'night' : 'nights'}',
+          action: over ? 'Add' : 'Find',
           onTap: () => onStay(open),
         ),
       if (d.end case final end?)

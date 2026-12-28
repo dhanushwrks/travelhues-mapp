@@ -139,7 +139,7 @@ Apps for the country have a section of their own (`apps_to_download.dart`), only
 
 **The stay in a day** (`stay_day.dart`; `start`, `end` and `checkOut` come from the server): a day opens with "Start from <stay>" and the way to the first place, or with "Check out of <stay>" on the day they leave for good (after things with an earlier time). The stay itself says "Check-in" and its time. At the end, "Return to <stay>" with the way; Add puts a ride on the plan (`details.back`) whose words follow the hotel, so nobody edits it. The read view shows the same without the buttons.
 
-`between_items.dart` is the row between two stops: the way opens "Getting there", and + asks first what goes there (`add_between.dart`): a place, a way to get there, a note, back to the stay, or something else. Each opens its own page and adds at that spot.
+`between_items.dart` is the row between two stops: the way opens "Getting there" (taxi, tuk tuk, drive, train, bus, walk, as the server sends them; under a taxi or tuk tuk "About ₹60 to ₹75", or what to do where there is no fare, and once below whose fares they are). A ride added to a day keeps its cost in the line under it, and its icon says how they go (`PlanItem.mark`). The + asks first what goes there (`add_between.dart`): a place, a way to get there, a note, back to the stay, or something else. Each opens its own page and adds at that spot.
 
 **Things to do and Food** have a search of their own (`PlaceSearchPanel` with `want`). Ideas show until something is typed. Things to do: the words on GetYourGuide, Klook and Viator (`BookWith`, `compact`), "Put … on day n" to book later, then places from Google. Food: food places from Google only.
 
@@ -354,9 +354,10 @@ A trip whose last day is over (`PlanSummary.isOver`, `Answers.isPast` before it 
 
 - **Adding one:** "Add a past trip" on Trips, "Already been? Add a past trip" in the calendar, or a sentence like "we went to Krabi last March" (`TripWish.past`). `/trips/new` then asks only Where, When and Who: no flexible dates, way there, style or creators' trips. The dates decide: pick days to come and it is a trip to plan again. "Which date is Day 1?" of a saved trip goes back too.
 - **With Niya:** she writes down what they said. The page asks "Is this how it went?", offers no changes of its own, and says to take out what they did not do. Without her the days are empty.
-- **In the trip:** the overview has the days, route and map; `TripNav` has no checklist, and Bookings only when some were kept. `JournalBar` leads to the journal, where every day takes photos and a line without the trip being started. `CloseDayScreen` then only saves: nothing is closed or moved to another day.
+- **In the trip:** the overview has the days, route and map; `TripNav` has no checklist. Bookings is always there: how they travelled, where they stayed, tickets, and "Not written down yet" from `PlanView.missing`, asked as questions (`missingTitle`). An answer goes to the form for something booked, or `askHowItWas` for a bus, taxi or car. No partners, prices or progress. The packing list is in the menu. `JournalBar` leads to the journal, where every day takes photos and a line without the trip being started. `CloseDayScreen` then only saves: nothing is closed or moved to another day.
 - **Elsewhere:** never the next trip on Home, never the trip that Help and the Plan sheet talk about, no reminders.
-- `PlanView.bookable` leaves out what was never booked, so the Bookings tab has no "To book".
+- `PlanView.bookable` has every flight, train, ferry and stay of a trip that is over, booked or not, and other things only with a booking. `PlanView.gaps` is `missing` for a trip that is over and `todo` for one to come: use it wherever a night without a stay matters.
+- **Used again** (`past_trip.dart`, `MoreFromTrip` on the overview): plan it again, or use it for your own trip when you only look (`planAgain`, also in the menu); let someone plan from it (the share sheet, looking only by default); and for creators, sell it (`showSellTrip`: story on or off, up to 5 of their own photos). It opens the draft in the planner. Creators also start there from Your trips, "Start from a trip you took".
 
 Tests: `test/past_trip_test.dart`.
 
@@ -368,6 +369,7 @@ Tests: `test/past_trip_test.dart`.
 |---|---|
 | Today, Close the day | `DayPhotos`: add from the phone or the camera, and the photos of that day |
 | `/trips/plan/:id/journal` | Cover, then each day so far: line, photo wall, visited places. From Today, the finished card, the plan's menu and `JournalBar` on a trip that has begun, also one that was never started |
+| `/trips/plan/:id/journal/write` | `journal_writer_screen.dart`, once the trip is over and a day has no words: what they remember, by typing or talking; then Niya's line for each day to change or leave out. Only what they keep is saved |
 | `/trips/plan/:id/recap` | Pictures to share: cover, up to 8 days, what they saw. Story (1080 x 1920) or post (1080 x 1350), made on the phone |
 
 - Photos go up one by one in `photoQueueProvider`, also when people leave the page. What fails is kept with "Try again".
