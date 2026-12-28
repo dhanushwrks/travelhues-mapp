@@ -9,7 +9,9 @@ import '../../shared/content_repository.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
+import '../account/account_kit.dart';
 import '../account/account_screen.dart';
+import '../account/travel_picks.dart';
 import '../creators/creator_profile_screen.dart';
 import '../creators/promo_shelf.dart';
 import '../onboarding/onboarding_kit.dart';
@@ -337,6 +339,17 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
     );
   }
 
+  /// What a sheet saved by itself. The words typed here stay.
+  Future<void> _told(Future<bool> saved) async {
+    if (!await saved || !mounted) return;
+    try {
+      final me = await ref.read(contentRepositoryProvider).loadMe();
+      if (mounted && me != null) setState(() => _me = me);
+    } catch (_) {
+      // Saved all the same; the row says so next time.
+    }
+  }
+
   List<Widget> _page() => [
     PhotoPickerTile(
       label: 'Your photo',
@@ -367,6 +380,26 @@ class _CreatorSetupScreenState extends ConsumerState<CreatorSetupScreen> {
         label: 'About you',
       ),
     ),
+    if (_me case final me?)
+      HueGroup(
+        title: 'On your page',
+        children: [
+          HueRow(
+            icon: Icons.flag_outlined,
+            title: 'Countries you have been to',
+            value: me.countriesTraveled.isEmpty
+                ? 'Add'
+                : '${me.countriesTraveled.length}',
+            onTap: () => _told(pickVisited(context, ref, me)),
+          ),
+          HueRow(
+            icon: Icons.favorite_border_rounded,
+            title: 'How you explore',
+            value: me.hobbies.isEmpty ? 'Add' : me.hobbies.join(', '),
+            onTap: () => _told(pickInterests(context, me)),
+          ),
+        ],
+      ),
     Text(
       'Cover picture, intro video and more links are in Edit profile.',
       style: Hue.body(12, color: Hue.muted),

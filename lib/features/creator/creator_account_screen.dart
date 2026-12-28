@@ -16,6 +16,8 @@ List<(String, bool)> creatorProfileChecklist(Person person) => [
   ('Cover picture', person.coverUrl.isNotEmpty),
   ('Headline', person.headline.trim().isNotEmpty),
   ('About you', person.bio.trim().length >= 20),
+  ('Countries you have been to', person.countriesTraveled.isNotEmpty),
+  ('How you explore', person.hobbies.isNotEmpty),
   ('Introduction video', person.introVideoUrl.isNotEmpty),
   ('A link to your channel or site', person.socials.isNotEmpty),
 ];

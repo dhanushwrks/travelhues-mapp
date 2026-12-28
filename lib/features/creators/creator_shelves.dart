@@ -9,6 +9,10 @@ import '../creator_studio/studio_api.dart';
 import '../orders/book_sheets.dart';
 import '../orders/order_labels.dart';
 import '../orders/orders_repository.dart';
+import '../planner/planner_models.dart';
+import '../planner/planner_widgets.dart';
+import '../planner/saved_trips.dart';
+import 'creator_travels.dart';
 import 'promo_shelf.dart';
 
 /// Services, trips, group trips and promo items on a creator's page, in the
@@ -42,14 +46,13 @@ class CreatorShelves extends ConsumerWidget {
           'help' => _services(context, ref, page),
           'feat' when showFeatured && featured.isNotEmpty => [
             const HueSectionHeader('Start here'),
-            _tripCard(context, featured, big: true),
+            _Featured(TripCard.fromJson(featured)),
           ],
-          'trips' when trips.isNotEmpty => _trips(
-            context,
-            trips
-                .where((t) => !showFeatured || t.s('id') != featured.s('id'))
-                .toList(),
-          ),
+          'trips' when trips.isNotEmpty => _trips(context, [
+            for (final t in trips)
+              if (!showFeatured || t.s('id') != featured.s('id'))
+                TripCard.fromJson(t),
+          ]),
           'group' => _groups(page.l('groups')),
           'gear' when page.l('gear').isNotEmpty => [
             PromoShelf(name: name, items: page.l('gear')),
@@ -158,58 +161,49 @@ class CreatorShelves extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _trips(BuildContext context, List<Json> trips) => trips.isEmpty
-      ? const []
-      : [
-          const HueSectionHeader('Trips'),
-          for (final t in trips) _tripCard(context, t),
-        ];
-
-  Widget _tripCard(BuildContext context, Json t, {bool big = false}) {
-    final price = t.d('price');
-    final side = big ? 96.0 : 68.0;
-    return HueCard(
-      padding: const EdgeInsets.all(12),
-      onTap: () => context.push('/t/${t.s('id')}'),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: side,
-              height: side,
-              child: StockArt(t.s('cover')),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.s('title'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Hue.body(big ? 17 : 15, weight: FontWeight.w700),
+  /// Side by side, so a long list does not push the rest of the page away.
+  List<Widget> _trips(BuildContext context, List<TripCard> trips) {
+    if (trips.isEmpty) return const [];
+    void open(TripCard t) => context.push('/t/${t.id}');
+    return [
+      HueSectionHeader(
+        'Trips by ${name.split(' ').first}',
+        action: trips.length > 3 ? 'See all ${trips.length}' : null,
+        onAction: () => showHueSheet<void>(
+          context,
+          title: 'Trips by ${name.split(' ').first}',
+          builder: (sheet, _) => Column(
+            children: [
+              for (final t in trips) ...[
+                TripRow(
+                  trip: t,
+                  onTap: () {
+                    Navigator.of(sheet).pop();
+                    open(t);
+                  },
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${t.i('days')} days · ${t.strs('places').take(3).join(', ')}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Hue.body(12, color: Hue.muted),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  price == 0 ? 'Free' : formatInr(price),
-                  style: Hue.body(13, weight: FontWeight.w700, color: Hue.link),
-                ),
+                const SizedBox(height: 10),
               ],
-            ),
+            ],
           ),
+        ),
+      ),
+      HueRail(
+        height: 200 + MediaQuery.textScalerOf(context).scale(62),
+        children: [
+          for (final t in trips)
+            SizedBox(
+              width: 260,
+              child: TripListCard(
+                trip: t,
+                titleLines: 2,
+                mark: t.homeCountry,
+                onTap: () => open(t),
+              ),
+            ),
         ],
       ),
-    );
+    ];
   }
 
   List<Widget> _groups(List<Json> groups) => groups.isEmpty
@@ -269,4 +263,64 @@ class CreatorShelves extends ConsumerWidget {
               ),
           ];
   }
+}
+
+/// The trip the creator puts first, as one large picture.
+class _Featured extends StatelessWidget {
+  const _Featured(this.trip);
+  final TripCard trip;
+
+  @override
+  Widget build(BuildContext context) => HueCard(
+    padding: EdgeInsets.zero,
+    onTap: () => context.push('/t/${trip.id}'),
+    child: SizedBox(
+      height: 170 + MediaQuery.textScalerOf(context).scale(70),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          StockArt(trip.cover),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.35, 1],
+                colors: [Color(0x0012232A), Color(0xE612232A)],
+              ),
+            ),
+          ),
+          Positioned(left: 14, top: 14, child: HueBadge(trip.homeCountry)),
+          Positioned(
+            right: 8,
+            top: 8,
+            child: SaveTripHeart(trip, onPhoto: true),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 14,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  trip.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Hue.display(22, color: Colors.white),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${tripMeta(trip)} · ${priceText(trip.price)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Hue.body(13, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
