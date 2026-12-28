@@ -538,7 +538,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
           ),
           if (_creator) ...[
             _titled(
-              'What you go for',
+              'How you explore',
               HueChipWrap(
                 options: hobbyChoices,
                 isSelected: _likes,

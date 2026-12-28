@@ -1156,7 +1156,10 @@ class _HuePageState extends State<HuePage> {
           : widget.padding.copyWith(bottom: 24),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        if (widget.titleScrolls) ...[..._title, const SizedBox(height: 14)],
+        if (widget.titleScrolls && widget.title.isNotEmpty) ...[
+          ..._title,
+          const SizedBox(height: 14),
+        ],
         for (var i = 0; i < widget.children.length; i++) ...[
           if (i > 0) SizedBox(height: widget.gap),
           _part(i, segment),
