@@ -48,7 +48,7 @@ class AddSharedScreen extends ConsumerWidget {
           HueButton(
             'Sign in to add it',
             onPressed: () => context.push(
-              '/login/user?next=${Uri.encodeComponent('/trips/add')}',
+              '/login?next=${Uri.encodeComponent('/trips/add')}',
             ),
           )
         else

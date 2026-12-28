@@ -415,7 +415,7 @@ class _JoinTripScreenState extends ConsumerState<JoinTripScreen> {
     }
     if (ref.read(sessionProvider).value == null) {
       context.push(
-        '/login/user?next=${Uri.encodeComponent('/trips/join/${widget.code}')}',
+        '/login?next=${Uri.encodeComponent('/trips/join/${widget.code}')}',
       );
       return;
     }

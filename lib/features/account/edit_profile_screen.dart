@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/env.dart';
 import '../../core/api_client.dart';
+import '../../core/session.dart';
 import '../../core/session_controller.dart';
 import '../../shared/hue/hue_kit.dart';
 import '../../shared/hue/hue_pickers.dart';
@@ -48,7 +49,7 @@ class EditProfileScreen extends ConsumerWidget {
           HueButton(
             'Sign in',
             onPressed: () => context.push(
-              '/login/user?next=${Uri.encodeComponent('/account/edit')}',
+              '/login?next=${Uri.encodeComponent('/account/edit')}',
             ),
           ),
         ],
@@ -314,7 +315,11 @@ class _EditFormState extends ConsumerState<_EditForm> {
 
   void _back() => context.canPop()
       ? context.pop()
-      : context.go(_creator ? '/creator-account' : '/me');
+      : context.go(
+          ref.read(sessionProvider).value?.role == SessionRole.tcc
+              ? '/creator-account'
+              : '/me',
+        );
 
   Future<void> _leave() async {
     if (_pending) return;

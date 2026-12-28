@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
 import '../../core/session.dart';
+import '../../core/session_controller.dart';
 import '../../shared/models/people.dart';
 import '../../shared/models/person.dart';
 import '../../shared/people_repository.dart';
@@ -112,10 +113,13 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
     super.dispose();
   }
 
+  /// They travel with us already: the creator side opens on that account.
+  bool get _joined => ref.read(sessionProvider).value != null;
+
   String _problem() {
     switch (_step) {
       case 0:
-        if (!_email.text.contains('@') || _password.text.length < 6) {
+        if (!_joined && (!_email.text.contains('@') || _password.text.length < 6)) {
           return 'Add an email and a password of at least 6 characters';
         }
         if (!_consent) return consentMessage;
@@ -134,7 +138,7 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
   void _back() {
     setState(() => _error = '');
     if (_step == 0) {
-      context.go('/login/tcc');
+      context.canPop() ? context.pop() : context.go(_joined ? '/' : '/login');
       return;
     }
     setState(() => _step -= 1);
@@ -173,8 +177,10 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
     final bio = widget.prefill?.bio.trim() ?? '';
     try {
       final session = await ref.read(peopleRepositoryProvider).redeemInvite(widget.token, {
-        'email': _email.text.trim(),
-        'password': _password.text,
+        if (!_joined) ...{
+          'email': _email.text.trim(),
+          'password': _password.text,
+        },
         'name': _name.text.trim(),
         'country': _country,
         'dateOfBirth': _dob,
@@ -210,15 +216,19 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
     final created = _created;
     if (created != null) return CreatorWelcome(session: created);
 
+    final mine = ref.watch(sessionProvider).value;
     final countries = ref.watch(allCountriesProvider).value ?? const <CountryItem>[];
     final last = _step == _inviteSteps - 1;
 
     final screens = <({String title, String lead, Widget body})>[
       (
-        title: 'Your sign in',
-        lead: 'This email and password open the creator account. The invite works once.',
+        title: mine == null ? 'Your sign in' : 'Use the account you have',
+        lead: mine == null
+            ? 'Have a Travelhues account? Use the same email and password, and it becomes your creator account too.'
+            : 'You are signed in as ${mine.displayName}. Your trips and bookings stay as they are, and you can switch between travelling and creating.',
         body: Column(
           children: [
+            if (mine == null) ...[
             StepField(
               controller: _email,
               label: 'Email',
@@ -231,6 +241,11 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
               newPassword: true,
               onSubmitted: _advance,
             ),
+            ] else
+              Text(
+                'Your country, what you go for and the countries you visited will show on your creator page.',
+                style: Hue.body(14, color: Hue.muted, height: 1.45),
+              ),
             const SizedBox(height: 14),
             ConsentRow(
               value: _consent,
@@ -309,7 +324,10 @@ class _InviteStepperState extends ConsumerState<_InviteStepper> {
       lead: screen.lead,
       onBack: _back,
       onContinue: _advance,
-      continueLabel: last ? 'Create account' : 'Continue',
+      continueLabel: last
+          ? mine == null
+                ? 'Create account'
+                : 'Open my creator side' : 'Continue',
       pendingLabel: 'Creating account',
       pending: _pending,
       error: _error,

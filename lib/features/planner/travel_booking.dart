@@ -708,5 +708,5 @@ class FindStays extends ConsumerWidget {
 /// Opens sign-in and returns to this screen.
 void signInFirst(BuildContext context) {
   final here = GoRouterState.of(context).uri.toString();
-  context.push('/login/user?next=${Uri.encodeComponent(here)}');
+  context.push('/login?next=${Uri.encodeComponent(here)}');
 }

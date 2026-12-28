@@ -39,7 +39,7 @@ class AccountSettingsScreen extends ConsumerWidget {
             HueButton(
               'Sign in',
               onPressed: () => context.push(
-                '/login/user?next=${Uri.encodeComponent('/account/settings')}',
+                '/login?next=${Uri.encodeComponent('/account/settings')}',
               ),
             ),
           ] else

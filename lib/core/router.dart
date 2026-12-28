@@ -105,18 +105,12 @@ bool openToAll(String path) =>
     path.startsWith('/join/');
 
 /// Where someone who is not signed in goes instead of [uri], which opens as
-/// soon as they are in. A creator's page asks for a creator; an invite or a
-/// shared booking is for a traveller; anything else asks which they are.
+/// soon as they are in.
 String signInPage(Uri uri) {
   final path = uri.path;
   if (path == '/' || path.isEmpty) return '/login';
   final next = '?next=${Uri.encodeComponent(uri.toString())}';
-  if (_isCreatorPath(path)) return '/login/tcc$next';
-  if (path.startsWith('/admin')) return '/login/admin$next';
-  const traveller = ['/trips', '/trip-invite', '/plans', '/found', '/account'];
-  return traveller.any((p) => path == p || path.startsWith('$p/'))
-      ? '/login/user$next'
-      : '/login$next';
+  return path.startsWith('/admin') ? '/login/admin$next' : '/login$next';
 }
 
 bool _isCreatorPath(String path) =>
@@ -160,7 +154,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (session == null) return openToAll(path) ? null : signInPage(state.uri);
       if (loggingIn) {
-        final destination = landingAfterLogin(session.role, safeReturnPath(state.uri.queryParameters['next']));
+        final destination = landingAfterLogin(
+          session.role,
+          safeReturnPath(state.uri.queryParameters['next']),
+          creator: session.isCreator,
+        );
         return introRouteAfterLogin(
               seen: ref.read(introSeenProvider).asData?.value,
               role: session.role,
@@ -172,7 +170,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         return homeForRole(session.role);
       }
       if (_isCreatorPath(path) && session.role == SessionRole.traveler) {
-        return '/';
+        // Their creator side opens when its tabs are on screen, see RoleNavShell.
+        if (!session.isCreator) return '/';
       }
       if (session.role == SessionRole.tcc && path == '/') {
         return '/storefront';
@@ -192,34 +191,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/login',
-        builder: (_, state) => LoginChooserScreen(next: safeReturnPath(state.uri.queryParameters['next'])),
+        builder: (_, state) => AuthFormScreen(next: state.uri.queryParameters['next']),
         routes: [
-          GoRoute(
-            path: 'user',
-            builder: (_, state) => AuthFormScreen(
-              mode: 'login',
-              intent: 'traveler',
-              next: state.uri.queryParameters['next'],
-            ),
-          ),
-          GoRoute(
-            path: 'tcc',
-            builder: (_, state) => AuthFormScreen(
-              mode: 'login',
-              intent: 'tcc',
-              next: state.uri.queryParameters['next'],
-            ),
-          ),
-          GoRoute(
-            path: 'not-creator',
-            // The email stays out of the address.
-            builder: (_, state) => NotCreatorScreen(email: state.extra is String ? state.extra! as String : ''),
-          ),
+          // Two earlier pages, one for each kind of account.
+          for (final old in ['user', 'tcc'])
+            GoRoute(path: old, redirect: (_, state) => state.uri.replace(path: '/login').toString()),
           GoRoute(
             path: 'admin',
             builder: (_, state) => AuthFormScreen(
-              mode: 'login',
-              intent: 'admin',
+              admin: true,
               next: state.uri.queryParameters['next'],
             ),
           ),
@@ -228,8 +208,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/signup',
         builder: (_, state) => AuthFormScreen(
-          mode: 'signup',
-          intent: 'traveler',
+          signup: true,
           next: state.uri.queryParameters['next'],
         ),
       ),
@@ -859,6 +838,14 @@ class RoleNavShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(sessionProvider).value?.role ?? SessionRole.traveler;
     final isTcc = creator || role == SessionRole.tcc;
+    if (creator && role == SessionRole.traveler) {
+      // A notice or a link led to a creator's tab while on the traveller side.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final at = GoRouter.of(context).routerDelegate.currentConfiguration.uri.path;
+        if (_isCreatorPath(at)) ref.read(sessionProvider.notifier).openSide(SessionRole.tcc).ignore();
+      });
+    }
 
     const creatorItems = [
       PillNavItem(label: 'Home', icon: NavGlyph.home),

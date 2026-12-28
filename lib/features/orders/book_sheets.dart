@@ -21,7 +21,7 @@ Future<void> showBookSheet(
   required bool paymentsOpen,
 }) async {
   if (ref.read(sessionProvider).value == null) {
-    context.push('/login/user?next=${Uri.encodeComponent('/u/$username')}');
+    context.push('/login?next=${Uri.encodeComponent('/u/$username')}');
     return;
   }
   final kind = service.s('kind');

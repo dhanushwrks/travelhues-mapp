@@ -23,14 +23,12 @@ class AuthRepository {
   Future<Session> login({
     required String email,
     required String password,
-    required String intent,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/auth/login',
       data: {
         'email': email,
         'password': password,
-        'intent': intent,
       },
     );
     return persistAuthPayload(response.data);
@@ -64,22 +62,10 @@ class AuthRepository {
     return persistAuthPayload(response.data);
   }
 
-  /// They left for Google or Facebook from the creator page.
-  var _asCreator = false;
-
-  /// Whether to stop here: they asked for their creator account, and this
-  /// address has none. Checked before our server makes a traveller of them.
-  bool notTheCreator(Map<String, dynamic> appMetadata) {
-    final wanted = _asCreator;
-    _asCreator = false;
-    return wanted && appMetadata['role'] != 'tcc';
-  }
-
-  Future<void> signInWith(SocialAccount account, {bool creator = false}) async {
+  Future<void> signInWith(SocialAccount account) async {
     if (!AppEnv.supabaseReady) {
       throw StateError('Supabase is not configured');
     }
-    _asCreator = creator;
     // Supabase only allows the website as a return address, so the browser lands
     // there with the token in the hash. The site hands that straight back to
     // the app. Implicit flow is required: the phone holds no PKCE verifier
@@ -90,8 +76,8 @@ class AuthRepository {
         SocialAccount.facebook => OAuthProvider.facebook,
       },
       redirectTo: AppEnv.webBaseUrl,
-      // Creators often have two Google accounts: always let them choose.
-      queryParams: creator && account == SocialAccount.google ? const {'prompt': 'select_account'} : null,
+      // Many people have two Google accounts: always let them choose.
+      queryParams: account == SocialAccount.google ? const {'prompt': 'select_account'} : null,
       authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
@@ -112,7 +98,10 @@ class AuthRepository {
     if (accessToken == null || user == null) {
       throw StateError('Could not sign in');
     }
-    final role = sessionRoleFromString(user['role'] as String?);
+    // Everyone starts on the traveller side; creators switch from there.
+    final account = sessionRoleFromString(user['role'] as String?);
+    final creator = account == SessionRole.tcc;
+    final role = creator ? SessionRole.traveler : account;
     final username = user['username'] as String? ?? '';
     final displayName = user['displayName'] as String? ?? '';
     final refreshToken = data['refreshToken'] as String? ?? '';
@@ -122,6 +111,7 @@ class AuthRepository {
       role: role,
       username: username,
       displayName: displayName,
+      creator: creator,
     );
     return Session(
       token: accessToken,
@@ -129,6 +119,7 @@ class AuthRepository {
       role: role,
       username: username,
       displayName: displayName,
+      creator: creator,
     );
   }
 }

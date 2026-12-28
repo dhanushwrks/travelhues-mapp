@@ -43,8 +43,10 @@ class IntroSeenController extends AsyncNotifier<bool> {
 ///
 /// Someone who came for a friend's trip or to keep a booking gets that first.
 /// The card on Home asks them later.
-String landingAfterLogin(SessionRole role, String? back) {
+/// A creator has told us who they are already, and lands on Home too.
+String landingAfterLogin(SessionRole role, String? back, {bool creator = false}) {
   if (role != SessionRole.traveler) return back ?? homeForRole(role);
+  if (creator) return back ?? '/';
   if (back == null || back == '/') return '/welcome?new=1';
   const first = ['/trips/join', '/trip-invite', '/trips/add', '/welcome'];
   if (first.any(back.startsWith)) return back;

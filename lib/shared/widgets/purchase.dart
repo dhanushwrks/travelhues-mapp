@@ -24,13 +24,13 @@ Future<bool> showPurchaseSheet(
 }) async {
   final session = ref.read(sessionProvider).value;
   if (session == null) {
-    context.push('/login/user');
+    context.push('/login');
     return false;
   }
-  if (session.role != SessionRole.traveler) {
+  if (session.role == SessionRole.admin) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Travelers unlock paid content')));
+      ..showSnackBar(const SnackBar(content: Text('The admin desk cannot buy')));
     return false;
   }
   final done = await showModalBottomSheet<bool>(

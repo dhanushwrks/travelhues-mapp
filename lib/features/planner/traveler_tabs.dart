@@ -92,7 +92,8 @@ class TripsTabScreen extends ConsumerWidget {
           onPressed: () => context.push('/trips/new'),
         ),
         const SizedBox(height: 8),
-        TextButton(
+        // What a creator makes there is public, so it is only on their own side.
+        if (!(ref.watch(sessionProvider).value?.isCreator ?? false)) TextButton(
           onPressed: () => context.push('/plans'),
           child: Text(
             'Older trip notebooks',

@@ -51,13 +51,22 @@ class Session {
     required this.username,
     required this.displayName,
     this.refreshToken = '',
+    this.creator = false,
   });
 
   final String token;
   final String refreshToken;
+
+  /// The side of the app that is open. A creator can be on either.
   final SessionRole role;
+
+  /// Set for a creator who is on the traveller side. Ask [isCreator].
+  final bool creator;
   final String username;
   final String displayName;
+
+  /// The account has a creator side, whichever side is open now.
+  bool get isCreator => creator || role == SessionRole.tcc;
 
   String get firstName {
     final parts = displayName.trim().split(RegExp(r'\s+'));
@@ -71,6 +80,7 @@ class Session {
     SessionRole? role,
     String? username,
     String? displayName,
+    bool? creator,
   }) {
     return Session(
       token: token ?? this.token,
@@ -78,6 +88,7 @@ class Session {
       role: role ?? this.role,
       username: username ?? this.username,
       displayName: displayName ?? this.displayName,
+      creator: creator ?? isCreator,
     );
   }
 }

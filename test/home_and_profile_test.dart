@@ -167,11 +167,9 @@ class _NoAuth extends Fake implements AuthRepository {}
 
 class _Auth extends Fake implements AuthRepository {
   final opened = <SocialAccount>[];
-  bool? asCreator;
   @override
-  Future<void> signInWith(SocialAccount account, {bool creator = false}) async {
+  Future<void> signInWith(SocialAccount account) async {
     opened.add(account);
-    asCreator = creator;
   }
 }
 
@@ -216,8 +214,9 @@ const _asha = Person(
 );
 
 class _SignedIn extends SessionController {
-  _SignedIn(this.role);
+  _SignedIn(this.role, this.creator);
   final SessionRole role;
+  final bool creator;
   @override
   Future<Session?> build() async => Session(
     token: 't',
@@ -225,6 +224,23 @@ class _SignedIn extends SessionController {
     role: role,
     username: 'asha',
     displayName: 'Asha Rao',
+    creator: creator,
+  );
+}
+
+extension on Person {
+  Person get asCreator => const Person(
+    username: 'asha',
+    displayName: 'Asha Rao',
+    headline: 'Slow trips',
+    bio: '',
+    avatarUrl: '',
+    coverUrl: '',
+    role: 'tcc',
+    email: 'asha@example.test',
+    country: 'IN',
+    homeAirport: 'BLR',
+    hobbies: ['Food'],
   );
 }
 
@@ -235,6 +251,7 @@ Future<List<String>> _open(
   _People? people,
   Person me = _asha,
   SessionRole role = SessionRole.traveler,
+  bool creator = false,
   AuthRepository? auth,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
@@ -251,7 +268,7 @@ Future<List<String>> _open(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(() => _SignedIn(role)),
+        sessionProvider.overrideWith(() => _SignedIn(role, creator)),
         plannerRepositoryProvider.overrideWithValue(planner ?? _Planner()),
         peopleRepositoryProvider.overrideWithValue(people ?? _People()),
         authRepositoryProvider.overrideWithValue(auth ?? _NoAuth()),
@@ -549,22 +566,62 @@ void main() {
     expect(from.last, '/t/t9');
   });
 
-  testWidgets('the sign-in pages: two choices, in the middle', (tester) async {
-    await _open(tester, const LoginChooserScreen());
-    expect(find.text('I am travelling'), findsOneWidget);
-    expect(find.text('I am a creator'), findsOneWidget);
-    expect(find.text('Admin'), findsNothing);
-    expect(find.text('Look around first'), findsNothing);
-    final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    final top = tester.getTopLeft(find.byType(HueLogo)).dy;
-    final bottom = tester.getBottomLeft(find.byType(HueCard).last).dy;
-    expect((top + bottom) / 2, closeTo(height / 2, 40));
+  testWidgets('one sign-in page for everyone, in the middle', (tester) async {
+    final went = await _open(tester, const AuthFormScreen());
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('I am a creator'), findsNothing);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    await _scrollTo(tester, find.textContaining('Ask us'));
+    await tester.tap(find.textContaining('Ask us'));
+    await _settle(tester);
+    expect(went.last, '/join');
+  });
+
+  testWidgets('a creator goes to the other side and back', (tester) async {
+    final went = await _open(
+      tester,
+      const MeScreen(),
+      me: _asha.asCreator,
+      creator: true,
+    );
+    final app = ProviderScope.containerOf(tester.element(find.byType(MeScreen)));
+    await tester.tap(find.text('Switch to creator'));
+    await _settle(tester);
+    expect(went.last, '/storefront');
+    expect(app.read(sessionProvider).value!.role, SessionRole.tcc);
+
+    await tester.pumpWidget(const SizedBox());
+    final back = await _open(
+      tester,
+      const CreatorAccountScreen(),
+      me: _asha.asCreator,
+      role: SessionRole.tcc,
+    );
+    final other = ProviderScope.containerOf(
+      tester.element(find.byType(CreatorAccountScreen)),
+    );
+    await tester.tap(find.text('Switch to travelling'));
+    await _settle(tester);
+    expect(back, isNot(contains('/storefront')));
+    expect(other.read(sessionProvider).value!.role, SessionRole.traveler);
+    expect(other.read(sessionProvider).value!.isCreator, isTrue);
+
+    // Their own travel answers are on the traveller side.
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, const MeScreen(), me: _asha.asCreator, creator: true);
+    await _scrollTo(tester, find.text('Home city'));
+    expect(find.text('Become a creator'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, const MeScreen());
+    expect(find.text('Switch to creator'), findsNothing);
   });
 
   testWidgets('sign in says what is missing before it sends', (tester) async {
     await _open(
       tester,
-      const AuthFormScreen(mode: 'login', intent: 'traveler'),
+      const AuthFormScreen(),
     );
     await tester.tap(find.text('Sign in').last);
     await _settle(tester);
@@ -577,7 +634,7 @@ void main() {
     final auth = _Auth();
     await _open(
       tester,
-      const AuthFormScreen(mode: 'login', intent: 'traveler'),
+      const AuthFormScreen(),
       auth: auth,
     );
     expect(find.textContaining('On Instagram?'), findsOneWidget);
@@ -591,38 +648,6 @@ void main() {
     await tester.tap(find.text('Continue with Google'));
     await _settle(tester);
     expect(auth.opened.last, SocialAccount.google);
-  });
-
-  testWidgets('creators sign in with one tap too, and need no invite link', (
-    tester,
-  ) async {
-    final auth = _Auth();
-    await _open(
-      tester,
-      const AuthFormScreen(mode: 'login', intent: 'tcc'),
-      auth: auth,
-    );
-    expect(find.text('Continue with Facebook'), findsOneWidget);
-    expect(find.text('Ask to join'), findsOneWidget);
-    expect(find.textContaining('invite link'), findsNothing);
-    await tester.tap(find.text('Continue with Google'));
-    await _settle(tester);
-    expect(auth.opened, [SocialAccount.google]);
-    expect(auth.asCreator, isTrue);
-  });
-
-  testWidgets('not a creator account: says which email, and what to do', (
-    tester,
-  ) async {
-    await _open(tester, const NotCreatorScreen(email: 'asha@example.test'));
-    expect(find.text('No creator account uses asha@example.test.'), findsOneWidget);
-    expect(find.text('Ask to join as a creator'), findsOneWidget);
-    expect(find.text('I am travelling'), findsOneWidget);
-    final went = await _open(tester, const NotCreatorScreen());
-    expect(find.textContaining('gave us no email'), findsOneWidget);
-    await tester.tap(find.text('Try another account'));
-    await _settle(tester);
-    expect(went.last, '/login/tcc');
   });
 
   testWidgets('how it works leads to a new trip', (tester) async {
