@@ -120,6 +120,7 @@ const entryCountries = [
   'Georgia',
   'Armenia',
   'Azerbaijan',
+  'Sri Lanka',
 ];
 
 /// How a passport stands with no trip in mind.

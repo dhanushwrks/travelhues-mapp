@@ -197,6 +197,28 @@ const Map<String, ({String sub, List<_Phrase> words})> phrasebook = {
       ('Tualet haradadır?', 'too-a-let ha-ra-da-duhr'),
     ],
   ),
+  'Sinhala': (
+    sub: 'Tap a card. In Jaffna and on the east coast, pick Tamil instead.',
+    words: [
+      ('ආයුබෝවන්', 'aa-yu-bo-wan'),
+      ('ස්තූතියි', 'sthoo-thee-yi'),
+      ('කීයද?', 'kee-ya-da'),
+      ('සැර නැතුව', 'sa-ra na-thu-wa'),
+      ('රසයි', 'ra-sa-yi'),
+      ('වැසිකිළිය කොහෙද?', 'wa-si-ki-li-ya ko-he-da'),
+    ],
+  ),
+  'Tamil': (
+    sub: 'Tap a card. Spoken in the north and east of Sri Lanka too.',
+    words: [
+      ('வணக்கம்', 'va-nak-kam'),
+      ('நன்றி', 'nan-dri'),
+      ('எவ்வளவு?', 'ev-va-la-vu'),
+      ('காரம் வேண்டாம்', 'kaa-ram ven-daam'),
+      ('சுவையாக இருக்கு', 'su-vai-yaa-ga i-ruk-ku'),
+      ('கழிப்பறை எங்கே?', 'ka-zhip-pa-rai en-ge'),
+    ],
+  ),
   'Cantonese': (
     sub: 'Tap a card. M goi is thank you for a service, and please.',
     words: [
@@ -228,6 +250,8 @@ const voices = {
   'Georgian': ['ka-GE'],
   'Armenian': ['hy-AM'],
   'Azerbaijani': ['az-AZ'],
+  'Sinhala': ['si-LK'],
+  'Tamil': ['ta-LK', 'ta-IN'],
   'Cantonese': ['yue-HK', 'zh-HK'],
 };
 
@@ -253,6 +277,7 @@ const _spoken = {
   'Georgia': 'Georgian',
   'Armenia': 'Armenian',
   'Azerbaijan': 'Azerbaijani',
+  'Sri Lanka': 'Sinhala',
 };
 
 const _key = 'say_it';
