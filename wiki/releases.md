@@ -34,6 +34,7 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v38 | 28 Dec | [58](https://github.com/dhanushwrks/travelhues-mapp/pull/58) | Sri Lanka, trips already made, email invites, three passport tags, ticks on places; on the day page airports, back to the stay, a night home, names, what goes at a +, searches for things to do and food. Also as a small file for 64-bit phones | 28 Dec: a Sri Lanka trip from start to end, a renamed trip, a flight with its airports, a hotel, back to it and out again, the night home, both searches, what goes at a +, the invite sheet and a past trip; not an invite email really sent, nor the three passport tags |
 | v39 | 28 Dec | [59](https://github.com/dhanushwrks/travelhues-mapp/pull/59) | Past trips keep bookings and notes, Niya writes the journal, plan it again or let others, creators sell a trip they took; "Getting there" with tuk tuk, drive, trains and what rides cost. Needs [API pull request 62](https://github.com/dhanushwrks/travelhues-api/pull/62) | 28 Dec: a past trip with places added, "Getting there" in Krabi (tips) and Mangaluru (costs), a tuk tuk kept with its cost, Niya's lines read and saved, the sheet of "Plan it again"; not a copy really made, a trip somebody else shared, nor selling one (needs a creator) |
 | v40 | 28 Dec | [60](https://github.com/dhanushwrks/travelhues-mapp/pull/60) | Priority DM is a live chat for both sides; new Home, Inbox, Create, Trips, Shop and Earnings for creators. Needs [API pull request 63](https://github.com/dhanushwrks/travelhues-api/pull/63). Also as a small file for 64-bit phones | 28 Dec: Calls and DMs, an answered DM with a file, its options, and the live line staying open; not a message arriving live, nor any creator page |
+| v41 | 28 Dec | [61](https://github.com/dhanushwrks/travelhues-mapp/pull/61) | A flight home after midnight needs no hotel and fits on the day after the trip; tickets of past trips; the pictures under "Where to next?" change by themselves. Needs [API pull request 64](https://github.com/dhanushwrks/travelhues-api/pull/64). Also as a small file for 64-bit phones | 28 Dec: the pictures changing; on a trip of 10 to 15 January a shared ticket for 02:00 on the 16th read and saved, five nights to book, the ride on the 15th, the last evening and "Back home"; not a forwarded email, a past trip from a ticket, nor a flight later that day |
 
 ## Never seen on a phone
 
@@ -45,9 +46,10 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 - Selling a past trip, and planning again from one
 - Reminders of a started trip, and everything on an iPhone
 - A message arriving live, and the creator pages of v40
+- A trip that is over started from a forwarded ticket
 
 ## Server it needs
 
-The live server has everything up to v40, deployed on 28 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
+The live server has everything up to v41, deployed on 28 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
 
 Add a row for every build, and move a line out of the list above once it was seen.
