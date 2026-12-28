@@ -32,6 +32,7 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 | v36 | 28 Dec | [57](https://github.com/dhanushwrks/travelhues-mapp/pull/57) | China, Georgia, Armenia and Azerbaijan. Also as a small file for 64-bit phones | 28 Dec: Home, the pages of China and Armenia, Armenia's visa rules |
 | v37 | 28 Dec | [54](https://github.com/dhanushwrks/travelhues-mapp/pull/54) | One account for travelling and creating | Not recorded here |
 | v38 | 28 Dec | [58](https://github.com/dhanushwrks/travelhues-mapp/pull/58) | Sri Lanka, trips already made, email invites, three passport tags, ticks on places; on the day page airports, back to the stay, a night home, names, what goes at a +, searches for things to do and food. Also as a small file for 64-bit phones | 28 Dec: a Sri Lanka trip from start to end, a renamed trip, a flight with its airports, a hotel, back to it and out again, the night home, both searches, what goes at a +, the invite sheet and a past trip; not an invite email really sent, nor the three passport tags |
+| v39 | 28 Dec | [59](https://github.com/dhanushwrks/travelhues-mapp/pull/59) | Past trips keep bookings and notes, Niya writes the journal, plan it again or let others, creators sell a trip they took; "Getting there" with tuk tuk, drive, trains and what rides cost. Needs [API pull request 62](https://github.com/dhanushwrks/travelhues-api/pull/62) | 28 Dec: a past trip with places added, "Getting there" in Krabi (tips) and Mangaluru (costs), a tuk tuk kept with its cost, Niya's lines read and saved, the sheet of "Plan it again"; not a copy really made, a trip somebody else shared, nor selling one (needs a creator) |
 
 ## Never seen on a phone
 
@@ -40,11 +41,12 @@ Android only, sent as an APK; not in a store. `pubspec.yaml` stays at 1.0.0+1, s
 - What creators add to a trip, as a traveller sees it
 - Publishing a trip, saving a promo group with photos, Niya's draft for a creator
 - A question from Niya, and "Inspired by" (needs Pro)
+- Selling a past trip, and planning again from one
 - Reminders of a started trip, and everything on an iPhone
 - A Priority DM really sent and answered, with files
 
 ## Server it needs
 
-The live server has everything up to v38, deployed on 28 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
+The live server has everything up to v39, deployed on 28 December; v29 needs `dm` on `GET /creators` ([API pull request 45](https://github.com/dhanushwrks/travelhues-api/pull/45)), v30 the files of an order ([API pull request 47](https://github.com/dhanushwrks/travelhues-api/pull/47)). Since 27 December it has `MOCK_PAYMENTS=on`: everybody can send and buy without paying, and creators see earnings that are not real. Take the line out of the server's `.env` and restart before real users come.
 
 Add a row for every build, and move a line out of the list above once it was seen.

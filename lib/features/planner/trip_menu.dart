@@ -19,6 +19,7 @@ Future<void> showTripMenu(
   required VoidCallback onDates,
   required VoidCallback onName,
   required VoidCallback onDelete,
+  required VoidCallback onAgain,
   VoidCallback? onPublish,
 }) => showHueSheet<void>(
   context,
@@ -116,6 +117,21 @@ Future<void> showTripMenu(
           SaveTripCard(planId: s.id),
         ],
         const SizedBox(height: 24),
+        if (over || !plan.canEdit) ...[
+          HueGroup(
+            children: [
+              HueRow(
+                icon: Icons.replay_rounded,
+                title: plan.canEdit
+                    ? 'Plan it again'
+                    : 'Use it for your own trip',
+                sub: 'The same days and stays, on new dates',
+                onTap: () => then(onAgain),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
         if (!over || plan.canEdit) HueGroup(
           title: 'This trip',
           children: [
@@ -135,6 +151,12 @@ Future<void> showTripMenu(
                 title: s.flexible ? 'Set dates' : 'Change dates',
                 onTap: () => then(onDates),
               ),
+              if (over)
+                HueRow(
+                  icon: Icons.luggage_rounded,
+                  title: 'Packing list',
+                  onTap: () => open('packing'),
+                ),
               if (s.hasBegun() && !over)
                 HueRow(
                   icon: Icons.photo_album_outlined,

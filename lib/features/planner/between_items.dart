@@ -6,6 +6,10 @@ import 'plan_extras.dart' show openExternal, plannerItemKinds;
 
 IconData wayIcon(CommuteOption way) => switch (way.mode.toLowerCase()) {
   'walk' => Icons.directions_walk_rounded,
+  'drive' => Icons.directions_car_rounded,
+  'tuk tuk' => Icons.electric_rickshaw_rounded,
+  'train' => Icons.train_rounded,
+  'metro or train' => Icons.subway_rounded,
   final m when m.contains('taxi') || m.contains('car') =>
     Icons.local_taxi_rounded,
   final m when m.contains('public') || m.contains('bus') =>
@@ -160,6 +164,13 @@ class WayCard extends StatelessWidget {
               children: [
                 Text(way.mode, style: Hue.body(14, weight: FontWeight.w700)),
                 Text(way.sub, style: Hue.body(12, color: Hue.muted)),
+                if (way.cost.isNotEmpty)
+                  Text(
+                    'About ${way.cost}',
+                    style: Hue.body(12.5, weight: FontWeight.w700),
+                  )
+                else if (way.tip.isNotEmpty)
+                  Text(way.tip, style: Hue.body(12, color: Hue.muted)),
               ],
             ),
           ),
@@ -171,10 +182,7 @@ class WayCard extends StatelessWidget {
           if (onAdd != null)
             IconButton(
               tooltip: 'Add ${way.title}',
-              icon: Icon(
-                Icons.add_circle_outline_rounded,
-                color: Hue.link,
-              ),
+              icon: Icon(Icons.add_circle_outline_rounded, color: Hue.link),
               onPressed: onAdd,
             ),
         ],
@@ -188,9 +196,20 @@ Map<String, dynamic> wayBody(int day, CommuteOption way) => {
   'day': day,
   'kind': plannerItemKinds.contains(way.kind) ? way.kind : 'Commute',
   'title': way.title,
-  'sub': way.sub,
+  'sub': way.cost.isEmpty ? way.sub : '${way.sub}, about ${way.cost}',
   'source': 'search',
 };
+
+/// Where the costs come from, said once under the ways. Empty: there are none.
+String costWords(Iterable<CommuteOption> ways) {
+  final from = {
+    for (final way in ways)
+      if (way.costFrom.isNotEmpty) way.costFrom,
+  };
+  if (from.isEmpty) return '';
+  return 'Costs are estimates for the whole car, from ${from.join(' and ')}. '
+      'Nights, tolls and ride apps can cost more.';
+}
 
 /// Every way from one item to the next. Returns the one to add, or null.
 Future<CommuteOption?> showWays(
@@ -212,6 +231,14 @@ Future<CommuteOption?> showWays(
           onAdd: canAdd ? () => Navigator.of(sheet).pop(way) : null,
         ),
       const SizedBox(height: 4),
+      if (costWords(hop.options) case final words when words.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            words,
+            style: Hue.body(12, color: Hue.muted, height: 1.4),
+          ),
+        ),
       Text(
         canAdd
             ? 'Tap + to put it in your day. Times are typical: check the live ones on Google Maps.'

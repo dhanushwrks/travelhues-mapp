@@ -127,6 +127,10 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     final canClose =
         plan.summary.startedAt.isNotEmpty ||
         (plan.canEdit && plan.summary.isOver(ref.watch(clockProvider)()));
+    // Niya can put the first words down, once they are home.
+    final open = plan.canEdit && plan.summary.isOver(ref.watch(clockProvider)())
+        ? days.where((d) => d.line.isEmpty).length
+        : 0;
     return HuePage(
       back: true,
       onBack: _back,
@@ -151,6 +155,17 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
             Text(
               'Add a few photos to any day. They stay between the people on this trip until you share them.',
               style: Hue.body(15, color: Hue.ink2, height: 1.45),
+            ),
+          if (open > 0)
+            _Choice(
+              icon: Icons.auto_awesome_rounded,
+              title: 'Let Niya write it',
+              sub: open == days.length
+                  ? 'A few lines for each day. You read them first'
+                  : 'Lines for the $open ${open == 1 ? 'day' : 'days'} without words. You read them first',
+              onTap: () => context.push(
+                '/trips/plan/${widget.planId}/journal/write',
+              ),
             ),
           for (final d in days)
             _Day(

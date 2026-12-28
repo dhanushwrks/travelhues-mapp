@@ -69,6 +69,8 @@ class _DayStripState extends State<DayStrip> {
   void _show({bool glide = true}) {
     if (!mounted || !_scroll.hasClients) return;
     final at = _scroll.position;
+    // Under another page, as when a link opened the journal: not laid out yet.
+    if (!at.hasContentDimensions) return;
     final to = widget.selected == 0
         ? 0.0
         : (20 +

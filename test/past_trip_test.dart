@@ -10,6 +10,7 @@ import 'package:travelhues_mapp/features/account/account_screen.dart';
 import 'package:travelhues_mapp/features/planner/ai_plan_screen.dart';
 import 'package:travelhues_mapp/features/planner/close_day_screen.dart';
 import 'package:travelhues_mapp/features/planner/journal_screen.dart';
+import 'package:travelhues_mapp/features/planner/journal_writer_screen.dart';
 import 'package:travelhues_mapp/features/planner/new_trip_screen.dart';
 import 'package:travelhues_mapp/features/planner/plan_screen.dart';
 import 'package:travelhues_mapp/features/planner/planner_models.dart';
@@ -29,6 +30,8 @@ Map<String, dynamic> _tripJson(
   String title = 'Thailand',
   Map<String, dynamic> progress = const {'startedAt': '', 'endedAt': ''},
   int booked = 0,
+  String role = 'owner',
+  Map<int, String> lines = const {},
 }) => {
   'id': id,
   'title': title,
@@ -50,12 +53,19 @@ Map<String, dynamic> _tripJson(
     'pct': 100,
     'text': 'No bookings kept',
   },
-  'share': {'role': 'owner', 'people': <Object>[]},
+  'share': {'role': role, 'people': <Object>[]},
   'progress': progress,
   'stops': [
     {'id': 's1', 'place': 'Krabi', 'country': 'Thailand', 'nights': 4, 'day': 1},
   ],
   'todo': <Object>[],
+  'missing': [
+    if (ago > 4 && role != 'viewer') ...[
+      {'kind': 'Flight', 'place': 'Krabi', 'from': '', 'day': 1, 'nights': 0, 'leg': 'there', 'modes': ['Flight']},
+      {'kind': 'Stay', 'place': 'Krabi', 'from': '', 'day': 1, 'nights': 1},
+      {'kind': 'Move', 'place': 'Phuket', 'from': 'Krabi', 'day': 3, 'nights': 0},
+    ],
+  ],
   'checks': <Object>[],
   'answers': {'dateMode': 'specific', 'days': 5, 'who': 'Couple'},
   'days': [
@@ -67,7 +77,7 @@ Map<String, dynamic> _tripJson(
         'place': 'Krabi',
         'last': n == 5,
         'closedAt': '',
-        'line': '',
+        'line': lines[n] ?? '',
         'items': [
           if (n == 1)
             {'id': 'i1', 'day': 1, 'time': '09:00', 'kind': 'Sight', 'title': 'Railay Beach', 'booking': 'none', 'visit': ''},
@@ -86,6 +96,44 @@ class _Repo extends PlannerRepository {
   List<RouteStop>? route;
   Answers? asked;
   final closed = <(int, Map<String, dynamic>)>[];
+  final added = <Map<String, dynamic>>[];
+  final copied = <(String, DateTime?)>[];
+  final sold = <(String, bool, List<String>)>[];
+  String memories = '';
+  JournalDraft written = const JournalDraft(
+    source: 'ai',
+    days: [(n: 1, line: 'A slow morning at Railay.'), (n: 2, line: 'Rain.')],
+    empty: [3, 4, 5],
+  );
+  List<TripPhoto> photos = const [];
+
+  @override
+  Future<PlanView> addItem(String id, Map<String, dynamic> body) {
+    added.add(body);
+    return plan(id);
+  }
+
+  @override
+  Future<PlanView> copyPlan(String id, {DateTime? start}) async {
+    copied.add((id, start));
+    return PlanView.fromJson(_tripJson('new', -30, title: 'Thailand again'));
+  }
+
+  @override
+  Future<PlanView> sellTrip(
+    String id, {
+    bool story = true,
+    List<String> photos = const [],
+  }) async {
+    sold.add((id, story, photos));
+    return PlanView.fromJson(_tripJson('new', -30, title: 'Draft to sell'));
+  }
+
+  @override
+  Future<JournalDraft> writeJournal(String id, {String memories = ''}) async {
+    this.memories = memories;
+    return written;
+  }
 
   @override
   Future<List<PlanSummary>> myPlans() async => [
@@ -96,7 +144,7 @@ class _Repo extends PlannerRepository {
       PlanView.fromJson(trips.firstWhere((t) => t['id'] == id));
   @override
   Future<Journal> journal(String id) async =>
-      const Journal(photos: [], canShare: true, code: '', shared: false);
+      Journal(photos: photos, canShare: true);
   @override
   Future<PlanView> closeDay(String id, int day, Map<String, dynamic> body) {
     closed.add((day, body));
@@ -155,8 +203,11 @@ class _Repo extends PlannerRepository {
 }
 
 class _SignedIn extends SessionController {
+  _SignedIn([this.creator = false]);
+  final bool creator;
   @override
-  Future<Session?> build() async => const Session(
+  Future<Session?> build() async => Session(
+    creator: creator,
     token: 't',
     refreshToken: 'r',
     role: SessionRole.traveler,
@@ -178,7 +229,12 @@ Future<void> _tap(WidgetTester tester, Finder at) async {
   await _settle(tester);
 }
 
-Future<GoRouter> _open(WidgetTester tester, String at, _Repo repo) async {
+Future<GoRouter> _open(
+  WidgetTester tester,
+  String at,
+  _Repo repo, {
+  bool creator = false,
+}) async {
   tester.view.physicalSize = const Size(400, 1500);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -208,6 +264,11 @@ Future<GoRouter> _open(WidgetTester tester, String at, _Repo repo) async {
             ),
             routes: [
               GoRoute(
+                path: 'journal/write',
+                builder: (_, s) =>
+                    JournalWriterScreen(planId: s.pathParameters['id']!),
+              ),
+              GoRoute(
                 path: 'journal',
                 builder: (_, s) => JournalScreen(planId: s.pathParameters['id']!),
               ),
@@ -227,7 +288,7 @@ Future<GoRouter> _open(WidgetTester tester, String at, _Repo repo) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sessionProvider.overrideWith(_SignedIn.new),
+        sessionProvider.overrideWith(() => _SignedIn(creator)),
         meProvider.overrideWith((ref) async => null),
         plannerRepositoryProvider.overrideWithValue(repo),
       ],
@@ -462,7 +523,6 @@ void main() {
     expect(find.text('Finished'), findsOneWidget);
     for (final gone in [
       'Checklist',
-      'Bookings',
       'Before you go',
       'Packing list',
       'Worth booking',
@@ -485,17 +545,98 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('bookings they kept stay one tap away', (tester) async {
-    await _open(
-      tester,
-      '/trips/plan/p1',
-      _Repo(trips: [_tripJson('p1', 400, booked: 1)]),
-    );
-    expect(find.text('Bookings'), findsOneWidget);
-    await _tap(tester, find.text('Bookings'));
-    // A stay nobody booked is not a thing to do any more.
+  testWidgets('a past trip keeps its flights and stays, and asks for the rest', (
+    tester,
+  ) async {
+    final repo = _Repo(trips: [_tripJson('p1', 400)]);
+    await _open(tester, '/trips/plan/p1', repo);
+    expect(find.text('1 stay · 3 not written down'), findsOneWidget);
+    await _tap(tester, find.text('Flights and stays'));
+    // Kept, though nobody marked it as booked.
+    expect(find.text('Sea View'), findsWidgets);
     expect(find.text('TO BOOK'), findsNothing);
-    expect(find.text('Add a booking'), findsNothing);
+    expect(find.text('Book'), findsNothing);
+    expect(find.text('Add a flight, stay or ticket'), findsOneWidget);
+    expect(find.text('How did you get to Krabi?'), findsOneWidget);
+
+    await _tap(tester, find.text('Where did you stay in Krabi?'));
+    expect(find.text('Where did you stay?'), findsOneWidget);
+    expect(find.textContaining('Find one on'), findsNothing);
+    await tester.tapAt(const Offset(200, 10));
+    await _settle(tester);
+
+    await _tap(tester, find.text('How did you get from Krabi to Phuket?'));
+    await _tap(tester, find.text('Bus'));
+    expect(repo.added.single, {
+      'day': 3,
+      'kind': 'Commute',
+      'title': 'Bus from Krabi to Phuket',
+      'source': 'search',
+    });
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('a past trip becomes a new one, for people who may look too', (
+    tester,
+  ) async {
+    final repo = _Repo(trips: [
+      _tripJson('p1', 400, role: 'viewer'),
+      _tripJson('new', -30, title: 'Thailand again'),
+    ]);
+    await _open(tester, '/trips/plan/p1', repo);
+    expect(find.textContaining('not written down'), findsNothing);
+    expect(find.text('Let someone plan from it'), findsNothing);
+    await _tap(tester, find.text('Use it for your own trip'));
+    expect(find.textContaining('codes and tickets stay behind'), findsOneWidget);
+    await _tap(tester, find.text('Without dates for now'));
+    expect(repo.copied, [('p1', null)]);
+    expect(find.text('Thailand again'), findsWidgets);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('Niya writes the days without words, and they decide', (
+    tester,
+  ) async {
+    final repo = _Repo(trips: [_tripJson('p1', 400)]);
+    await _open(tester, '/trips/plan/p1/journal', repo);
+    await _tap(tester, find.text('Let Niya write it'));
+    await tester.enterText(find.byType(TextField), 'We missed the ferry');
+    await _tap(tester, find.text('Write my days'));
+    expect(repo.memories, 'We missed the ferry');
+    expect(repo.closed, isEmpty);
+    expect(find.text('Save 2 days'), findsOneWidget);
+    expect(find.textContaining('Days 3, 4, 5 are left out'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Railay, just us.');
+    await tester.pump();
+    await _tap(tester, find.text('Leave out').last);
+    await _tap(tester, find.text('Save 1 day'));
+    expect(repo.closed.single.$1, 1);
+    expect(repo.closed.single.$2['line'], 'Railay, just us.');
+    expect(find.byType(JournalScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('only a creator can sell a trip they took', (tester) async {
+    await _open(tester, '/trips/plan/p1', _Repo(trips: [_tripJson('p1', 400)]));
+    expect(find.text('Plan it again'), findsOneWidget);
+    expect(find.text('Sell it as an itinerary'), findsNothing);
+  });
+
+  testWidgets('a creator makes a draft with their story', (tester) async {
+    final repo = _Repo(trips: [
+      _tripJson('p1', 400, lines: {1: 'We loved it.'}),
+      _tripJson('new', -30, title: 'Draft to sell'),
+    ]);
+    await _open(tester, '/trips/plan/p1', repo, creator: true);
+    await _tap(tester, find.text('Sell it as an itinerary'));
+    expect(find.text('Add your story'), findsOneWidget);
+    expect(find.textContaining('Nobody sees it until you publish'), findsOneWidget);
+    await _tap(tester, find.text('Make the draft'));
+    expect(repo.sold.single.$1, 'p1');
+    expect(repo.sold.single.$2, isTrue);
+    expect(repo.sold.single.$3, isEmpty);
+    expect(find.text('Draft to sell'), findsWidgets);
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('nothing on the days of a past trip asks to be booked', (

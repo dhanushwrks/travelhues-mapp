@@ -24,7 +24,7 @@ Future<void> showAddBooking(
 }) async {
   final done = await showHueSheet<_Done>(
     context,
-    title: 'Add a booking',
+    title: plan.summary.isOver() ? 'Add a flight, stay or ticket' : 'Add a booking',
     sub: 'Flights, stays, trains, tours. We put each on the right day.',
     builder: (_, _) =>
         _AddBooking(plan: plan, text: text, file: file, kind: kind, day: day),

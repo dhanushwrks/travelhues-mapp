@@ -1925,6 +1925,80 @@ void main() {
     );
   });
 
+  testWidgets('getting there: what a ride costs about, and whose fares', (
+    tester,
+  ) async {
+    _phone(tester);
+    final json = _planJson();
+    final first = (json['days'] as List).first as Map<String, dynamic>;
+    Map<String, dynamic> way(String mode, [Map<String, String> more = const {}]) => {
+      'mode': mode,
+      'kind': 'Commute',
+      'title': '$mode to Kadri Temple',
+      'sub': '2.4 km, about 7 min without traffic',
+      'url': 'https://www.google.com/maps/dir/',
+      ...more,
+    };
+    first['hops'] = [
+      {
+        'from': 'i1',
+        'to': 'i2',
+        'options': [
+          way('Taxi', {
+            'cost': '₹100 to ₹145',
+            'costFrom': 'the official fares in Karnataka',
+          }),
+          way('Tuk tuk', {
+            'cost': '₹60 to ₹75',
+            'costFrom': 'the official fares in Dakshina Kannada',
+          }),
+          way('Drive', {'tip': 'Your own car or a hired one'}),
+          way('Train'),
+          way('Walk'),
+        ],
+      },
+    ];
+    final repo = _FixedPlanner(json);
+    await tester.pumpWidget(
+      _app(const PlanScreen(id: 'p1', day: 1), planner: repo),
+    );
+    await _settle(tester);
+    final line = find.text('Taxi, 2.4 km, about 7 min');
+    await tester.ensureVisible(line);
+    await _settle(tester);
+    await tester.tap(line);
+    await _settle(tester);
+    expect(find.text('About ₹60 to ₹75'), findsOneWidget);
+    expect(find.text('Your own car or a hired one'), findsOneWidget);
+    expect(find.byIcon(Icons.electric_rickshaw_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.train_rounded), findsOneWidget);
+    expect(
+      find.textContaining(
+        'from the official fares in Karnataka and the official fares in Dakshina Kannada.',
+      ),
+      findsOneWidget,
+    );
+    // SNAP
+    // The day keeps the cost with the ride.
+    await tester.tap(find.byTooltip('Add Tuk tuk to Kadri Temple'));
+    await _settle(tester);
+    expect(
+      repo.added.single['sub'],
+      '2.4 km, about 7 min without traffic, about ₹60 to ₹75',
+    );
+  });
+
+  test('a ride on a day shows how they go', () {
+    String mark(String title, [String kind = 'Commute']) =>
+        PlanItem.fromJson({'id': 'x', 'kind': kind, 'title': title}).mark;
+    expect(mark('Tuk tuk to Kadri Temple'), 'Tuk tuk');
+    expect(mark('Metro or train to Wat Pho'), 'Metro');
+    expect(mark('Taxi or tuk-tuk to Wat Pho'), 'Taxi');
+    expect(mark('Drive to Udupi'), 'Commute');
+    expect(mark('Train to Busan', 'Sight'), 'Sight');
+    expect(mark('Walk to the pier', 'Note'), 'Note');
+  });
+
   testWidgets('between two stops: how to get there, and a note', (
     tester,
   ) async {
