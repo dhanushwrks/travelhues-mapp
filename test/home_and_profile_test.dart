@@ -305,10 +305,12 @@ Future<List<String>> _open(
           },
         ),
         myOrdersProvider.overrideWith(
-          (ref) async => [
-            {'id': 'o1', 'kind': 'dm', 'status': 'paid', 'role': 'buyer'},
-            {'id': 'o2', 'kind': 'dm', 'status': 'completed', 'role': 'buyer'},
-          ],
+          () => OrderList(
+            (_) async => [
+              {'id': 'o1', 'kind': 'dm', 'status': 'paid', 'role': 'buyer'},
+              {'id': 'o2', 'kind': 'dm', 'status': 'completed', 'role': 'buyer'},
+            ],
+          ),
         ),
       ],
       child: MaterialApp.router(routerConfig: router),

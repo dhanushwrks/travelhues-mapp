@@ -68,3 +68,52 @@ String orderPreview(Json o) {
     d.s('note'),
   ].firstWhere((v) => v.isNotEmpty, orElse: () => '');
 }
+
+/// How long is left, in the biggest words that are still true: "3 days",
+/// "4 h 12 min", "8 min". Empty when it is over.
+String leftLabel(DateTime until, DateTime now) {
+  final left = until.difference(now);
+  if (left <= Duration.zero) return '';
+  if (left.inHours >= 48) return '${left.inDays} days';
+  if (left.inMinutes < 1) return 'less than a minute';
+  final h = left.inHours, m = left.inMinutes % 60;
+  return [if (h > 0) '$h h', if (m > 0 && h < 24) '$m min'].join(' ');
+}
+
+/// Little enough left to say it in a stronger colour.
+bool isSoon(DateTime until, DateTime now) =>
+    until.difference(now) < const Duration(hours: 6);
+
+DateTime? orderTime(Json o, String key) =>
+    DateTime.tryParse(o.s(key))?.toLocal();
+
+/// Over a group of messages: "Today", "Yesterday", "Mon 28 Dec".
+String chatDay(DateTime d, DateTime now) {
+  final days = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime(d.year, d.month, d.day)).inHours;
+  return switch ((days / 24).round()) {
+    0 => 'Today',
+    1 => 'Yesterday',
+    _ => dayLabel(d),
+  };
+}
+
+/// In a list: the time today, else the day.
+String shortMoment(DateTime d, DateTime now) =>
+    chatDay(d, now) == 'Today' ? timeLabel(d) : chatDay(d, now);
+
+/// Someone has to do something now: a yes, an answer, a plan, or read what
+/// came in.
+bool needsMe(Json o) => o.s('role') == 'creator'
+    ? o.i('unread') > 0 ||
+          isWaitingOrder(o) ||
+          (isOpenOrder(o) &&
+              (o.s('kind') != 'call' || o.m('call').s('meetingUrl').isEmpty))
+    : o.i('unread') > 0 ||
+          o.s('status') == 'pending_payment' ||
+          (isOpenOrder(o) &&
+              o.m('fileAsk')['open'] == true &&
+              o.m('fileAsk').i('sent') == 0);

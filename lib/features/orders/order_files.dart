@@ -59,47 +59,6 @@ class _Head extends StatelessWidget {
   );
 }
 
-/// The creator's side: ask, and see what came.
-class AskFilesCard extends StatelessWidget {
-  const AskFilesCard({super.key, required this.order, required this.onAsk});
-  final Json order;
-  final VoidCallback onAsk;
-
-  @override
-  Widget build(BuildContext context) {
-    final ask = order.m('fileAsk');
-    final asked = ask.isNotEmpty;
-    final sent = ask.i('sent');
-    final note = ask.s('note');
-    return HueCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Head(
-            icon: Icons.attach_file_rounded,
-            title: !asked
-                ? 'Need a file to answer?'
-                : sent == 0
-                ? 'You asked for files'
-                : 'They sent ${_files(sent)}',
-            text: !asked
-                ? 'Ask for a booking, a map or a picture. They can send PDFs and pictures.'
-                : note.isEmpty
-                ? 'They come as messages below.'
-                : note,
-          ),
-          const SizedBox(height: 12),
-          HueButton(
-            asked ? 'Ask again' : 'Ask for files',
-            secondary: true,
-            onPressed: onAsk,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The traveller's side: what the creator needs, and a button to send it.
 class SendFilesCard extends ConsumerStatefulWidget {
   const SendFilesCard({super.key, required this.order, required this.onSent});

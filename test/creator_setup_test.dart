@@ -12,6 +12,7 @@ import 'package:travelhues_mapp/features/creator_studio/setup_screen.dart';
 import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creators/creator_shelves.dart';
 import 'package:travelhues_mapp/features/onboarding/waitlist_screen.dart';
+import 'package:travelhues_mapp/features/orders/live_events.dart';
 import 'package:travelhues_mapp/features/orders/order_screen.dart';
 import 'package:travelhues_mapp/features/orders/orders_repository.dart';
 import 'package:travelhues_mapp/shared/content_repository.dart';
@@ -126,7 +127,17 @@ class _Orders extends OrdersRepository {
     for (final m in sent) {'senderId': 'c', 'body': m},
   ];
   @override
-  Future<void> send(String id, String body) async => sent.add(body);
+  Future<Json> send(String id, String body, {required String messageId}) async {
+    sent.add(body);
+    return {'id': messageId, 'orderId': id, 'senderId': 'c', 'body': body, 'createdAt': '2026-12-28T10:00:00.000Z'};
+  }
+
+  @override
+  Stream<LiveEvent> live() => const Stream.empty();
+  @override
+  Future<void> seen(String id) async {}
+  @override
+  Future<void> typing(String id) async {}
 }
 
 class _Content extends ContentRepository {
@@ -329,13 +340,21 @@ void main() {
     await _pump(tester, const OrderScreen(id: 'o1'), orders: orders);
     expect(find.text('Is Koh Lanta calm in July?'), findsOneWidget);
     expect(find.text('Priority DM · New'), findsOneWidget);
+    expect(find.textContaining('Answer in'), findsOneWidget);
+    // The way out is there, and not in the way.
+    await tester.tap(find.bySemanticsLabel('Details and options'));
+    await _settle(tester);
     expect(find.text('Decline and refund'), findsOneWidget);
+    await tester.tapAt(const Offset(180, 20));
+    await _settle(tester);
     await tester.enterText(find.byKey(const ValueKey('order-reply')), 'Yes');
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Send'));
     await _settle(tester);
     expect(orders.sent, ['Yes']);
+    expect(find.text('Yes'), findsOneWidget);
     expect(find.text('Priority DM · Answered'), findsOneWidget);
-    expect(find.text('Decline and refund'), findsNothing);
+    expect(find.textContaining('Answer in'), findsNothing);
   });
 
   testWidgets('page shows shelves, and booking waits for payments', (

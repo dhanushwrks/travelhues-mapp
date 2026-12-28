@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,7 +14,9 @@ import 'package:travelhues_mapp/features/creator_studio/studio_api.dart';
 import 'package:travelhues_mapp/features/creators/creator_shelves.dart';
 import 'package:travelhues_mapp/features/orders/ask_creator_screen.dart';
 import 'package:travelhues_mapp/features/orders/book_sheets.dart';
+import 'package:travelhues_mapp/features/orders/live_events.dart';
 import 'package:travelhues_mapp/features/orders/order_files.dart';
+import 'package:travelhues_mapp/features/orders/order_labels.dart';
 import 'package:travelhues_mapp/features/orders/order_screen.dart';
 import 'package:travelhues_mapp/features/orders/orders_repository.dart';
 import 'package:travelhues_mapp/features/orders/orders_screen.dart';
@@ -34,6 +37,8 @@ class _Orders extends OrdersRepository {
   Json? ask;
   final thread = <Json>[];
   bool offline = false;
+  int unread = 0;
+  String? seenAt;
 
   Json get order => {
     'id': 'o1',
@@ -51,7 +56,10 @@ class _Orders extends OrdersRepository {
     'fileAsk': ?ask,
     'amountInr': 999,
     'youGetInr': 849.15,
-    'dueAt': '2027-01-05T12:30:00.000Z',
+    'dueAt': '2099-01-05T12:30:00.000Z',
+    'paidAt': '2026-12-28T08:00:00.000Z',
+    'unread': unread,
+    'seenAt': ?seenAt,
     if (status == 'refunded') 'refundReason': 'not_accepted',
     if (kind == 'call')
       'call': {
@@ -81,6 +89,32 @@ class _Orders extends OrdersRepository {
   Future<List<Json>> mine() async => [order];
   @override
   Future<List<Json>> messages(String id) async => [...thread];
+  final events = StreamController<LiveEvent>.broadcast();
+  bool sendFails = false;
+  int lines = 0;
+
+  @override
+  Stream<LiveEvent> live() {
+    lines++;
+    return events.stream;
+  }
+
+  @override
+  Future<void> seen(String id) async => done.add('seen');
+  @override
+  Future<void> typing(String id) async => done.add('typing');
+  @override
+  Future<List<Json>> forCreator() async => [order];
+  @override
+  Future<Json> send(String id, String body, {required String messageId}) async {
+    done.add('say $messageId');
+    if (sendFails) throw DioException.connectionError(requestOptions: RequestOptions(), reason: 'off');
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final row = {'id': messageId, 'orderId': id, 'senderId': role == 'creator' ? 'c' : 'b', 'body': body, 'createdAt': DateTime.now().toUtc().toIso8601String()};
+    thread.add(row);
+    return row;
+  }
+
   @override
   Future<void> askForFiles(String id, String note) async {
     done.add('ask: $note');
@@ -262,7 +296,7 @@ void main() {
     await tester.ensureVisible(find.text('Accept'));
     await tester.tap(find.text('Accept'));
     await _settle(tester);
-    expect(orders.done, ['accept']);
+    expect(orders.done, contains('accept'));
     expect(find.text('1:1 video call · Booked'), findsOneWidget);
     expect(find.text('Accept'), findsNothing);
     expect(find.text('Add meeting link'), findsOneWidget);
@@ -288,7 +322,7 @@ void main() {
     );
     expect(find.text('Priority DM · New'), findsOneWidget);
     expect(find.text('Accept'), findsNothing);
-    expect(find.textContaining('Answer by'), findsOneWidget);
+    expect(find.textContaining('Answer in'), findsOneWidget);
   });
 
   testWidgets('a creator asks for files and still has to answer', (
@@ -296,17 +330,16 @@ void main() {
   ) async {
     final orders = _Orders('dm', 'in_progress');
     await _pump(tester, const OrderScreen(id: 'o1'), orders);
-    await tester.ensureVisible(find.text('Ask for files'));
-    await tester.tap(find.text('Ask for files'));
+    await tester.tap(find.byTooltip('Ask for files'));
     await _settle(tester);
     expect(find.textContaining('This is not your answer yet'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Your hotel booking');
     await tester.tap(find.text('Ask'));
     await _settle(tester);
-    expect(orders.done, ['ask: Your hotel booking']);
+    expect(orders.done, contains('ask: Your hotel booking'));
     expect(find.text('You asked for files'), findsOneWidget);
     expect(find.text('Priority DM · Waiting for files'), findsOneWidget);
-    expect(find.textContaining('Answer by'), findsOneWidget);
+    expect(find.textContaining('Answer in'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
   });
 
@@ -314,7 +347,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, const OrderScreen(id: 'o1'), _Orders('call', 'in_progress'));
-    expect(find.text('Ask for files'), findsNothing);
+    expect(find.byTooltip('Ask for files'), findsNothing);
     await _pump(tester, const SizedBox.shrink(), _Orders('dm', 'in_progress'));
     await _pump(tester, const OrderScreen(id: 'o1'), _Orders('dm', 'in_progress', role: 'buyer'));
     expect(find.text('Choose files'), findsNothing);
@@ -339,11 +372,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Sending hotel.pdf'), findsOneWidget);
     await _settle(tester);
-    expect(orders.done, ['sent hotel.pdf', 'sent map.pdf']);
+    expect(orders.done.where((d) => d != 'seen'), ['sent hotel.pdf', 'sent map.pdf']);
     expect(find.text('You sent 2 files'), findsOneWidget);
     expect(find.textContaining('1 file left out'), findsOneWidget);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
-    await _settle(tester);
     expect(find.text('2.3 MB'), findsNWidgets(2));
     await tester.ensureVisible(find.byTooltip('Remove map.pdf'));
     await tester.tap(find.byTooltip('Remove map.pdf'));
@@ -369,6 +400,156 @@ void main() {
     await _settle(tester);
     expect(find.textContaining('No connection'), findsOneWidget);
     expect(find.text('Choose files'), findsOneWidget);
+  });
+
+  Json message(String id, String from, String body) => {
+    'id': id,
+    'orderId': 'o1',
+    'senderId': from,
+    'body': body,
+    'createdAt': DateTime.now().toUtc().toIso8601String(),
+  };
+
+  testWidgets('messages arrive by themselves, with who is writing', (
+    tester,
+  ) async {
+    final orders = _Orders('dm', 'in_progress', role: 'buyer');
+    await _pump(tester, const OrderScreen(id: 'o1'), orders);
+    expect(orders.lines, 1);
+    expect(orders.done, ['seen']);
+    orders.events.add(const LiveEvent('typing', {'orderId': 'o1'}));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Writing...'), findsOneWidget);
+    orders
+      ..status = 'delivered'
+      ..unread = 1;
+    orders.events.add(
+      LiveEvent('message', {
+        'order': orders.order,
+        'message': message('m1', 'c', 'Mornings are calm'),
+      }),
+    );
+    await _settle(tester);
+    expect(find.text('Mornings are calm'), findsOneWidget);
+    expect(find.text('Writing...'), findsNothing);
+    expect(find.text('Nila answered'), findsOneWidget);
+    // They are looking at it, so it is read.
+    expect(orders.done, ['seen', 'seen']);
+    // The same one again is still one.
+    orders.events.add(
+      LiveEvent('message', {
+        'order': orders.order,
+        'message': message('m1', 'c', 'Mornings are calm'),
+      }),
+    );
+    await _settle(tester);
+    expect(find.text('Mornings are calm'), findsOneWidget);
+    // Something about another booking changes nothing here.
+    orders.events.add(
+      LiveEvent('message', {
+        'order': {...orders.order, 'id': 'o2'},
+        'message': {...message('m9', 'c', 'Not here'), 'orderId': 'o2'},
+      }),
+    );
+    await _settle(tester);
+    expect(find.text('Not here'), findsNothing);
+  });
+
+  testWidgets('what they write is there at once, then sent, then seen', (
+    tester,
+  ) async {
+    final orders = _Orders('dm', 'in_progress');
+    await _pump(tester, const OrderScreen(id: 'o1'), orders);
+    await tester.enterText(
+      find.byKey(const ValueKey('order-reply')),
+      'Yes, it is',
+    );
+    await tester.pump();
+    expect(orders.done, contains('typing'));
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('Yes, it is'), findsOneWidget);
+    expect(find.textContaining('Sending'), findsOneWidget);
+    await _settle(tester);
+    expect(find.text('Yes, it is'), findsOneWidget);
+    expect(find.textContaining('· Sent'), findsOneWidget);
+    orders.seenAt = DateTime.now()
+        .add(const Duration(minutes: 1))
+        .toUtc()
+        .toIso8601String();
+    orders.events.add(LiveEvent('order', {'order': orders.order}));
+    await _settle(tester);
+    expect(find.textContaining('· Seen'), findsOneWidget);
+  });
+
+  testWidgets('a message that did not go keeps its words and its number', (
+    tester,
+  ) async {
+    final orders = _Orders('dm', 'in_progress')..sendFails = true;
+    await _pump(tester, const OrderScreen(id: 'o1'), orders);
+    await tester.enterText(find.byKey(const ValueKey('order-reply')), 'Hello');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await _settle(tester);
+    expect(find.text('Hello'), findsOneWidget);
+    orders.sendFails = false;
+    await tester.tap(find.text('Not sent. Tap to try again.'));
+    await _settle(tester);
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('Not sent. Tap to try again.'), findsNothing);
+    final tries = orders.done.where((d) => d.startsWith('say ')).toList();
+    expect(tries, hasLength(2));
+    expect(tries.toSet(), hasLength(1));
+  });
+
+  testWidgets('a lost line is opened again, and asks for what it missed', (
+    tester,
+  ) async {
+    final orders = _Orders('dm', 'in_progress', role: 'buyer');
+    await _pump(tester, const OrderScreen(id: 'o1'), orders);
+    orders.thread.add(message('m1', 'c', 'You missed me'));
+    orders.events.addError('gone');
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(orders.lines, 2);
+    orders.events.add(const LiveEvent('hello'));
+    await _settle(tester);
+    expect(find.text('You missed me'), findsOneWidget);
+  });
+
+  test('events are read, in pieces too, and broken ones are left out', () async {
+    final bytes = utf8.encode(
+      'event: hello\nid: 1\ndata: {}\n\n: note\n\nevent: message\ndata: {"a":"é"}\n\ndata: {oops\n\nevent: ping\ndata: {}\n\n',
+    );
+    final got = await readEvents(
+      Stream.fromIterable([
+        for (var i = 0; i < bytes.length; i += 7)
+          bytes.sublist(i, i + 7 > bytes.length ? bytes.length : i + 7),
+      ]),
+    ).toList();
+    expect(got.map((e) => e.type), ['hello', 'message', 'ping']);
+    expect(got[1].data, {'a': 'é'});
+  });
+
+  test('who comes first, and how long is left', () {
+    Json dm(String id, String due, {int unread = 0, String status = 'in_progress'}) => {
+      'id': id, 'kind': 'dm', 'role': 'creator', 'status': status, 'dueAt': due, 'unread': unread, 'paidAt': '2026-12-01T00:00:00.000Z',
+    };
+    final (now, rest) = splitOrders([
+      dm('late', '2027-01-09T00:00:00.000Z'),
+      dm('thanks', '2026-12-02T00:00:00.000Z', unread: 1, status: 'completed'),
+      dm('soon', '2027-01-02T00:00:00.000Z'),
+      dm('over', '2026-12-02T00:00:00.000Z', status: 'completed'),
+    ]);
+    expect(now.map((o) => o['id']), ['soon', 'late', 'thanks']);
+    expect(rest.map((o) => o['id']), ['over']);
+    final t = DateTime(2027);
+    expect(leftLabel(t.add(const Duration(days: 3)), t), '3 days');
+    expect(leftLabel(t.add(const Duration(hours: 30)), t), '30 h');
+    expect(leftLabel(t.add(const Duration(hours: 4, minutes: 12)), t), '4 h 12 min');
+    expect(leftLabel(t.add(const Duration(seconds: 20)), t), 'less than a minute');
+    expect(leftLabel(t, t), '');
+    expect(chatDay(t.subtract(const Duration(minutes: 1)), t), 'Yesterday');
   });
 
   test('a file goes as it is, with its name beside it', () async {
@@ -401,7 +582,7 @@ void main() {
       const OrdersScreen(),
       _Orders('custom_plan', 'in_progress', role: 'buyer'),
     );
-    expect(find.text('Accepted'), findsOneWidget);
+    expect(find.textContaining('Accepted'), findsOneWidget);
   });
 
   testWidgets('a request nobody accepted says why it was refunded', (
@@ -470,7 +651,7 @@ void main() {
     await tester.ensureVisible(find.text('Pay ₹199'));
     await tester.tap(find.text('Pay ₹199'));
     await _settle(tester);
-    expect(orders.done, ['dm to nila: Is Koh Lanta calm in July?', 'pay']);
+    expect(orders.done.where((d) => d != 'seen'), ['dm to nila: Is Koh Lanta calm in July?', 'pay']);
     expect(find.text('Nila has your message'), findsOneWidget);
   });
 

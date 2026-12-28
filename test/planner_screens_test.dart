@@ -3182,8 +3182,9 @@ void main() {
       _app(const StudioShopScreen(), studio: _FakeStudio()),
     );
     await _settle(tester);
-    expect(find.text('Featured trip'), findsOneWidget);
-    await tester.tap(find.byTooltip('Move down').first);
+    // Among the parts of the page, and where it is picked.
+    expect(find.text('Featured trip'), findsNWidgets(2));
+    await tester.tap(find.byType(Switch).first);
     await _settle(tester);
     expect(find.text('Save storefront'), findsOneWidget);
     await tester.tap(find.text('Promo items').first);
